@@ -45,6 +45,45 @@ export function isArabicLetter(c) {
   return (c >= '\u0621' && c <= '\u064A') || c === '\u0671';
 }
 
+// Helper: is Arabic vowel/shadda/tanwin combining mark in the same consonant cluster
+function isClusterMark(c) {
+  if (!c) return false;
+  const code = c.charCodeAt(0);
+  return code >= 0x064B && code <= 0x065F;
+}
+
+// ─── Shadda Detection (شَدَّة) ──────────────────────────────────────────────────
+// Returns true for any base Arabic letter carrying a Shadda (ّ, U+0651),
+// the Shadda mark itself, or vowels/tanwin attached to that Shadda'd cluster.
+export function isShadda(arr, i) {
+  if (!arr || i < 0 || i >= arr.length) return false;
+  const ch = arr[i];
+  if (!ch) return false;
+  if (ch === SHADDAH) return true;
+
+  if (isArabicLetter(ch)) {
+    for (let j = i + 1; j < arr.length && isClusterMark(arr[j]); j++) {
+      if (arr[j] === SHADDAH) return true;
+    }
+    return false;
+  }
+
+  if (isClusterMark(ch)) {
+    for (let k = i - 1; k >= 0 && isClusterMark(arr[k]); k--) {
+      if (arr[k] === SHADDAH) return true;
+    }
+    for (let j = i + 1; j < arr.length && isClusterMark(arr[j]); j++) {
+      if (arr[j] === SHADDAH) return true;
+    }
+  }
+
+  return false;
+}
+
+export function hasShaddaInWord(word) {
+  return typeof word === 'string' && word.includes(SHADDAH);
+}
+
 // ─── Qalqala Detection (قلقلة) ───────────────────────────────────────────────
 export function isQalqala(arr, i) {
   if (!arr || !QALQALA_LETTERS.has(arr[i])) return false;
@@ -763,6 +802,7 @@ export const DEFAULT_TAJWEED_COLORS = {
   iqlab: '#2dd4bf',            // Iqlab (Transformation) - Turquoise
   ikhfa: '#c084fc',            // Ikhfa (Dissimulation) - Violet
   ghunnah: '#10b981',          // Ghunnah Mushaddadah - Vert franc
+  shadda: '#ef4444',           // Shadda (Doublement) - Rouge vif
   tafkhim: '#06b6d4',          // Tafkhim (Graves) - Bleu profond
   tarqiq: '#f472b6',           // Tarqiq (Aiguës) - Rose pastel
 };
@@ -791,6 +831,7 @@ export const TAJWEED_PALETTES = {
       iqlab: '#00e5ff',
       ikhfa: '#d500f9',
       ghunnah: '#00c853',
+      shadda: '#ff3b30',
       tafkhim: '#00b0ff',
       tarqiq: '#ff4081',
     },
@@ -812,6 +853,7 @@ export const TAJWEED_PALETTES = {
       iqlab: '#99f6e4',
       ikhfa: '#e9d5ff',
       ghunnah: '#6ee7b7',
+      shadda: '#fca5a5',
       tafkhim: '#67e8f9',
       tarqiq: '#fbcfe8',
     },
@@ -833,6 +875,7 @@ export const TAJWEED_PALETTES = {
       iqlab: '#0d9488',
       ikhfa: '#7e22ce',
       ghunnah: '#15803d',
+      shadda: '#dc2626',
       tafkhim: '#0369a1',
       tarqiq: '#be185d',
     },
@@ -854,6 +897,7 @@ export const TAJWEED_PALETTES = {
       iqlab: '#14b8a6',
       ikhfa: '#a855f7',
       ghunnah: '#059669',
+      shadda: '#ff5722',
       tafkhim: '#0284c7',
       tarqiq: '#ec4899',
     },
@@ -875,6 +919,7 @@ export function getTajweedStyleForChar(fullChars, fullIdx, options = {}) {
     showIkhfa,
     showIqlab,
     showGhunnah,
+    showShadda,
     showTajweedTone,
     palette = 'classic',
     customColors = {},
@@ -892,6 +937,7 @@ export function getTajweedStyleForChar(fullChars, fullIdx, options = {}) {
   const iqlabOn     = showIqlab && isIqlab(fullChars, fullIdx);
   const ikhfaOn     = showIkhfa && isIkhfa(fullChars, fullIdx);
   const ghunnahOn   = showGhunnah && isGhunnah(fullChars, fullIdx);
+  const shaddaOn    = showShadda && isShadda(fullChars, fullIdx);
   const tafkhimOn   = showTajweedTone && isTafkhim(fullChars, fullIdx);
   const tarqiqOn    = showTajweedTone && isTarqiq(fullChars, fullIdx);
 
@@ -934,6 +980,10 @@ export function getTajweedStyleForChar(fullChars, fullIdx, options = {}) {
   if (ghunnahOn) {
     const c = activeColors.ghunnah || DEFAULT_TAJWEED_COLORS.ghunnah;
     return { color: c, textShadow: `0 0 6px ${c}88`, fontWeight: 600 };
+  }
+  if (shaddaOn) {
+    const c = activeColors.shadda || DEFAULT_TAJWEED_COLORS.shadda;
+    return { color: c, textShadow: `0 0 8px ${c}aa`, fontWeight: 700 };
   }
   if (tafkhimOn) {
     const c = activeColors.tafkhim || DEFAULT_TAJWEED_COLORS.tafkhim;

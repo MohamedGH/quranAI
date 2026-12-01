@@ -51,6 +51,7 @@ const uiSlice = createSlice({
     showIkhfa:     load("quran_showIkhfa", false),
     showIqlab:     load("quran_showIqlab", false),
     showGhunnah:   load("quran_showGhunnah", false),
+    showShadda:    load("quran_showShadda", true) !== false,
     showTajweedTone: load("quran_showTajweedTone", false),
     tajweedPalette:  load("quran_tajweedPalette", "classic"), // "classic" | "vibrant" | "pastel" | "gemstone" | "golden"
     tajweedCustomColors: load("quran_tajweedCustomColors", {}), // { [ruleId]: hexColor }
@@ -125,6 +126,8 @@ const uiSlice = createSlice({
     toggleIkhfa:        (s)  => { s.showIkhfa = !s.showIkhfa; save("quran_showIkhfa", s.showIkhfa); },
     toggleIqlab:        (s)  => { s.showIqlab = !s.showIqlab; save("quran_showIqlab", s.showIqlab); },
     toggleGhunnah:      (s)  => { s.showGhunnah = !s.showGhunnah; save("quran_showGhunnah", s.showGhunnah); },
+    toggleShadda:       (s)  => { s.showShadda = !s.showShadda; save("quran_showShadda", s.showShadda); },
+    setShowShadda:      (s, a) => { s.showShadda = !!a.payload; save("quran_showShadda", s.showShadda); },
     toggleTajweedTone:  (s)  => { s.showTajweedTone = !s.showTajweedTone; save("quran_showTajweedTone", s.showTajweedTone); },
     setShowTajweedTone: (s, a) => { s.showTajweedTone = !!a.payload; save("quran_showTajweedTone", s.showTajweedTone); },
     setTajweedPalette:  (s, a) => { s.tajweedPalette = a.payload; save("quran_tajweedPalette", s.tajweedPalette); },
@@ -1377,6 +1380,7 @@ const rawSel = {
   showIkhfa:       (s) => s.ui.showIkhfa,
   showIqlab:       (s) => s.ui.showIqlab,
   showGhunnah:     (s) => s.ui.showGhunnah,
+  showShadda:      (s) => s.ui.showShadda,
   showTajweedTone: (s) => s.ui.showTajweedTone,
   tajweedPalette:  (s) => s.ui.tajweedPalette || 'classic',
   tajweedCustomColors: (s) => s.ui.tajweedCustomColors || {},

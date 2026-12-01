@@ -1023,6 +1023,7 @@ export const buildPageRenderCacheKey = ({
     tajweedOpts.showMadd ? 1 : 0,
     tajweedOpts.showIzhar ? 1 : 0,
     tajweedOpts.showIdgham ? 1 : 0,
+    tajweedOpts.showShadda ? 1 : 0,
   ].join("");
   return `${pageNum || 0}|${resolutionTier}|${tKey}|${activeAyahKey || ""}|${dataVersion}`;
 };

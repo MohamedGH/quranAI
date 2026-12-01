@@ -70,7 +70,7 @@ export const CSS = `
   .header-nav-btn.active-revision{background:linear-gradient(135deg,rgba(86,212,188,.22),rgba(86,212,188,.1));color:var(--teal2);border-color:rgba(86,212,188,.3);box-shadow:0 2px 10px rgba(86,212,188,.18),inset 0 1px 0 rgba(86,212,188,.2);}
 
   /* ── RIGHT ACTION BUTTONS & USER MENU ────────────────────────────── */
-  .header-actions{display:flex;align-items:center;gap:6px;flex-shrink:0;position:relative;}
+  .header-actions{display:flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;max-width:100%;position:relative;}
   .voice-btn{width:34px;height:34px;border-radius:9px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.035);color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;transition:all .2s cubic-bezier(0.4, 0, 0.2, 1);flex-shrink:0;-webkit-tap-highlight-color:transparent;}
   .voice-btn:hover{border-color:rgba(201,168,76,.4);color:var(--gold2);background:rgba(201,168,76,.1);}
   .voice-btn:active{transform:scale(0.94);}
@@ -252,8 +252,10 @@ export const CSS = `
   .sidebar.sidebar-floating{
     position:absolute;left:0;top:0;bottom:0;z-index:300;
     transform:translateX(-100%);box-shadow:4px 0 24px rgba(0,0,0,.4);
+    visibility:hidden;pointer-events:none;
+    transition:transform var(--transition), visibility 0s linear .18s;
   }
-  .sidebar.sidebar-floating.open{transform:translateX(0);}
+  .sidebar.sidebar-floating.open{transform:translateX(0);visibility:visible;pointer-events:auto;transition:transform var(--transition), visibility 0s linear 0s;}
   /* On quran page desktop (non-floating): toggle width on open/close */
   @media (min-width:641px){
     .sidebar:not(.sidebar-floating):not(.open){
@@ -261,9 +263,13 @@ export const CSS = `
       min-width:0 !important;
       border-right:none !important;
       overflow:hidden !important;
+      visibility:hidden;
+      pointer-events:none;
     }
     .sidebar:not(.sidebar-floating).open{
       width:var(--sidebar-w) !important;
+      visibility:visible;
+      pointer-events:auto;
     }
   }
   .sidebar-overlay{display:none;position:absolute;inset:0;z-index:299;background:rgba(0,0,0,.4);}
@@ -360,6 +366,14 @@ export const CSS = `
   }
 
   /* Center clickable surah title */
+  .m-surah-title-edit-slot {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .m-surah-title-edit-slot > .m-surah-compact-title {
+    width: 100%;
+    min-width: 0;
+  }
   .m-surah-compact-title {
     display: flex;
     align-items: center;
@@ -1251,7 +1265,7 @@ export const CSS = `
   .ayat-row.juz-end:not(.page-end):not(.hizb-end):not(.quarter-end)::after{content:'';position:absolute;bottom:-11px;left:22px;right:22px;height:1px;background:linear-gradient(90deg,transparent,rgba(86,212,188,.18),#56d4bc,rgba(86,212,188,.18),transparent);}
   .ayat-row.page-end.hizb-end::after{background:linear-gradient(90deg,transparent,rgba(200,120,255,.2),#c878ff,#ffd166,rgba(255,209,102,.2),transparent);}
   .ayat-row.page-end.hizb-end.juz-end::after{background:linear-gradient(90deg,transparent,rgba(200,120,255,.2),#c878ff,#ffd166,#56d4bc,rgba(86,212,188,.2),transparent);}
-  .edge-pills-bar{position:absolute;left:50%;display:flex;align-items:center;justify-content:center;gap:6px;z-index:2;white-space:nowrap;}
+  .edge-pills-bar{position:absolute;left:50%;display:flex;align-items:center;justify-content:center;gap:4px 6px;z-index:2;max-width:calc(100% - 12px);flex-wrap:wrap;}
   .edge-pills-bar.start{top:-11px;transform:translate(-50%,-50%);}
   .edge-pills-bar.end{bottom:-11px;transform:translate(-50%,50%);}
   .page-edge-pill{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:5px;background:linear-gradient(135deg,#d896ff,#9a4fd1);color:#fff;font-size:7px;letter-spacing:2px;padding:4px 12px;border-radius:20px;font-family:'Cinzel',serif;box-shadow:0 3px 14px rgba(178,90,255,.45),0 0 0 3px var(--surface1,#12141c);white-space:nowrap;z-index:2;}
@@ -2289,11 +2303,17 @@ export const CSS = `
   .empty-arabic{font-family:'Amiri Quran',serif;font-size:32px;color:var(--gold);opacity:.3;direction:rtl;}
 
   /* ══════════════════════════════════════════════════════════════════
-     RESPONSIVE — TABLET  (≤ 900px)
+     RESPONSIVE — TABLET  (≤ 1080px / ≤ 900px)
   ══════════════════════════════════════════════════════════════════ */
+  @media (max-width:1080px) {
+    .desktop-only { display:none !important; }
+    .header-actions { overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+    .header-actions::-webkit-scrollbar { display:none; }
+  }
   @media (max-width:900px) {
     :root{ --sidebar-w:240px; }
     .header-bismillah{ display:none; }
+    .header-nav{ min-width:140px; }
     .ayat-arabic{ font-size:var(--ayat-font-size, 22px); }
     .recit-compare{ font-size:22px; line-height:2.2; }
     .surah-header{ padding:4px 10px; }
@@ -2312,28 +2332,31 @@ export const CSS = `
     button, input, select, a { touch-action: manipulation; }
 
     /* Header: Ultra-compact fluid bar */
-    .header{ padding:max(env(safe-area-inset-top, 0px), 0px) 6px 0 6px; height:var(--header-h); gap:4px; }
-    .header-left{ gap:5px; }
-    .header-menu-btn{ width:30px; height:30px; font-size:13px; border-radius:7px; }
+    .header{ padding:max(env(safe-area-inset-top, 0px), 0px) 5px 0 5px; height:var(--header-h); gap:4px; }
+    .header-left{ gap:4px; flex-shrink:0; }
+    .header-menu-btn{ width:28px; height:28px; font-size:13px; border-radius:7px; }
     .header-logo{ font-size:11px; letter-spacing:1px; }
     .header-logo .header-subtitle{ font-size:4.5px; letter-spacing:1px; }
     
-    .header-nav{ padding:2px; gap:2px; border-radius:7px; flex:1; min-width:0; justify-content:space-around; }
-    .header-nav-btn{ padding:3px 4px; font-size:7.5px; letter-spacing:0; border-radius:5px; flex:1; min-width:0; }
+    .header-nav{ padding:2px; gap:1px; border-radius:7px; flex:1 1 110px; min-width:108px; justify-content:space-around; }
+    .header-nav-btn{ padding:3px 2px; font-size:7.5px; letter-spacing:0; border-radius:5px; flex:1; min-width:20px; }
     .header-nav-btn .nav-label{ display:none; }
-    .header-nav-btn .nav-icon{ font-size:14px; margin:0; }
+    .header-nav-btn .nav-icon{ font-size:13.5px; margin:0; }
 
-    .header-actions{ gap:3px; }
-    .voice-btn{ width:30px; height:30px; font-size:12px; border-radius:7px; }
-    .header-tool-btn{ width:30px; height:30px; padding:0; justify-content:center; border-radius:7px; }
+    .header-actions{ gap:2px; flex:0 1 auto; min-width:0; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+    .header-actions::-webkit-scrollbar{ display:none; }
+    .voice-btn{ width:27px; height:27px; font-size:12px; border-radius:7px; }
+    .header-tool-btn{ width:27px; height:27px; padding:0; justify-content:center; border-radius:7px; }
     .header-tool-btn .tool-label{ display:none; }
+    .header-ui-edit-btn{ width:27px; height:27px; min-width:27px; padding:0; justify-content:center; border-radius:7px; }
+    .header-compact-btn{ width:27px; height:27px; min-width:27px; padding:0; justify-content:center; border-radius:7px; }
     .desktop-only-action{ display:none !important; }
-    .header-ux-badge{ height:26px !important; padding:0 6px !important; font-size:8px !important; gap:3px !important; border-radius:6px !important; }
-    .header-ux-badge .ux-badge-label{ font-size:8px !important; }
+    .header-ux-badge{ height:26px !important; padding:0 5px !important; font-size:8px !important; gap:2px !important; border-radius:6px !important; }
+    .header-ux-badge .ux-badge-label{ display:none !important; }
     .header-ux-badge .ux-badge-icon{ font-size:11px !important; }
     
-    .header-user-btn{ width:30px; height:30px; }
-    .header-avatar,.header-avatar-placeholder{ width:25px; height:25px; font-size:10px; }
+    .header-user-btn{ width:27px; height:27px; }
+    .header-avatar,.header-avatar-placeholder{ width:22px; height:22px; font-size:10px; }
 
     /* Ultra-compact Surah Header Mobile Specifics */
     .m-surah-card-compact{ padding:3px 6px 2px 6px; }
@@ -2342,15 +2365,20 @@ export const CSS = `
     .m-compact-meta{ display:none; } /* Hide 114v on narrow mobile to keep title spacious */
     .m-action-btn{ height:23px; padding:0 6px; font-size:7.5px; }
     .m-compact-bism-text{ font-size:13px; }
+    .edge-pills-bar{ max-width:calc(100% - 8px); gap:3px 4px; }
+    .edge-pills-bar .page-edge-pill,.edge-pills-bar .hizb-edge-pill,.edge-pills-bar .quarter-edge-pill,.edge-pills-bar .juz-edge-pill{
+      font-size:6.5px; letter-spacing:0.7px; padding:3px 7px; max-width:100%; white-space:normal; text-align:center;
+    }
 
     /* Sidebar becomes a sliding drawer aligned below header */
     .sidebar{
       position:fixed; top:var(--header-h); left:0; bottom:0; z-index:300;
       width:var(--sidebar-w); transform:translateX(-100%);
-      transition:transform .25s cubic-bezier(.2,0,0,1);
+      visibility:hidden; pointer-events:none;
+      transition:transform .25s cubic-bezier(.2,0,0,1), visibility 0s linear .25s;
       box-shadow:4px 0 32px rgba(0,0,0,.6);
     }
-    .sidebar.open{ transform:translateX(0); }
+    .sidebar.open{ transform:translateX(0); visibility:visible; pointer-events:auto; transition:transform .25s cubic-bezier(.2,0,0,1), visibility 0s linear 0s; }
 
     /* Overlay when sidebar open */
     .sidebar-overlay{
@@ -2438,7 +2466,8 @@ export const CSS = `
 
     /* Player compact */
     .player-bar{ padding-bottom:max(env(safe-area-inset-bottom, 0px), 4px); }
-    .player-row{ padding:4px 8px; gap:8px; justify-content:space-between; }
+    .player-row{ padding:4px 8px; gap:6px; justify-content:space-between; flex-wrap:wrap; }
+    .player-controls{ flex-wrap:wrap; min-width:0; max-width:100%; justify-content:flex-end; gap:4px; }
     .player-info{ display:flex !important; min-width:0 !important; max-width:130px !important; flex:1 1 auto !important; }
     .player-surah{ font-size:9.5px !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .player-ayah{ font-size:8px !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -2538,16 +2567,18 @@ export const CSS = `
   /* ══════════════════════════════════════════════════════════════════
      RESPONSIVE — SMALL MOBILE  (≤ 400px)
   ══════════════════════════════════════════════════════════════════ */
-  @media (max-width:400px) {
+  @media (max-width:440px) {
     .header{ padding:max(env(safe-area-inset-top, 0px), 0px) 4px 0 4px; gap:3px; }
-    .header-menu-btn{ width:30px; height:30px; font-size:13px; border-radius:7px; }
+    .header-menu-btn{ width:26px; height:26px; font-size:12px; border-radius:7px; }
     .header-logo{ display:none; }
-    .header-nav-btn{ padding:3px 2px; }
-    .header-nav-btn .nav-icon{ font-size:14px; }
-    .voice-btn{ width:30px; height:30px; font-size:12px; border-radius:7px; }
-    .header-tool-btn{ width:30px; height:30px; font-size:12px; border-radius:7px; }
-    .header-user-btn{ width:30px; height:30px; }
-    .header-avatar,.header-avatar-placeholder{ width:24px; height:24px; font-size:10px; }
+    .header-nav{ min-width:100px; }
+    .header-nav-btn{ padding:3px 2px; min-width:18px; }
+    .header-nav-btn .nav-icon{ font-size:13px; }
+    .voice-btn{ width:26px; height:26px; font-size:11.5px; border-radius:7px; }
+    .header-tool-btn{ width:26px; height:26px; font-size:11.5px; border-radius:7px; }
+    .header-ui-edit-btn,.header-compact-btn{ width:26px; height:26px; min-width:26px; font-size:11.5px; border-radius:7px; }
+    .header-user-btn{ width:26px; height:26px; }
+    .header-avatar,.header-avatar-placeholder{ width:21px; height:21px; font-size:9.5px; }
     .ayat-arabic{ font-size:var(--ayat-font-size, 18px); line-height:1.9; }
     .recit-compare{ font-size:16px; }
     .surah-header{ padding:2px 6px; }
@@ -3435,6 +3466,8 @@ export const CSS = `
   .ui-edit-slot.is-block {
     display: block;
     width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
   }
 
   .ui-edit-remove-btn {
@@ -3462,10 +3495,14 @@ export const CSS = `
     padding: 0;
     pointer-events: auto;
   }
+  .ui-edit-slot.is-block > .ui-edit-remove-btn {
+    top: 4px;
+    right: 6px;
+  }
   .ui-edit-remove-btn::after {
     content: "";
     position: absolute;
-    inset: -8px;
+    inset: -5px;
   }
   .ui-edit-remove-btn:hover {
     background: #ef4444;
@@ -3560,12 +3597,8 @@ export const CSS = `
     display: flex;
     align-items: center;
     gap: 6px;
-    overflow-x: auto;
-    scrollbar-width: none;
+    flex-wrap: wrap;
     max-width: 100%;
-  }
-  .ui-edit-toolbar-actions::-webkit-scrollbar {
-    display: none;
   }
   .ui-edit-tb-btn {
     min-height: 36px;
@@ -3613,21 +3646,109 @@ export const CSS = `
     transform: scale(0.96);
   }
 
+  /* ── UI EDIT MODE OVERFLOW-SAFE WRAPPING & CONTAINMENT ─────────────── */
+  .app.is-ui-edit-mode .header {
+    height: auto;
+    min-height: var(--header-h);
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 8px;
+    padding-top: max(env(safe-area-inset-top, 0px), 8px);
+    padding-bottom: 8px;
+    padding-right: 14px;
+    overflow: visible;
+  }
+  .app.is-ui-edit-mode .header-left {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .app.is-ui-edit-mode .header-logo {
+    display: flex !important;
+  }
+  .app.is-ui-edit-mode .header-nav {
+    flex: 1 1 220px;
+    max-width: 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+    overflow: visible;
+    gap: 4px;
+  }
+  .app.is-ui-edit-mode .header-actions {
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: 8px;
+    max-width: 100%;
+    overflow: visible;
+    padding-top: 2px;
+    padding-right: 8px;
+  }
+  .app.is-ui-edit-mode .m-surah-actions-bar {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    padding: 6px 32px 6px 8px;
+    overflow-x: visible;
+  }
+  .app.is-ui-edit-mode .player-row {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    padding: 8px 14px;
+  }
+  .app.is-ui-edit-mode .player-controls {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    gap: 8px;
+    max-width: 100%;
+    padding-right: 8px;
+  }
+  .app.is-ui-edit-mode .sidebar .surah-item {
+    padding-left: 16px;
+    padding-right: 20px;
+    gap: 10px;
+  }
+  .app.is-ui-edit-mode .sidebar .ui-edit-slot.is-inline > .ui-edit-remove-btn {
+    top: -5px;
+    right: -5px;
+  }
+
   @media (max-width: 640px) {
     .ui-edit-toolbar {
-      bottom: calc(env(safe-area-inset-bottom, 0px) + 70px);
-      padding: 7px 10px;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 64px);
+      padding: 6px 8px;
       gap: 6px;
+      width: calc(100vw - 12px);
     }
-    .header-ui-edit-btn {
-      padding: 0 7px;
-      min-width: 32px;
-      height: 32px;
+    .ui-edit-toolbar-actions {
+      width: 100%;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .ui-edit-tb-btn,
+    .ui-edit-tb-done {
+      min-height: 30px;
+      padding: 4px 8px;
+      font-size: 9.5px;
     }
     .ui-edit-add-ghost {
-      min-height: 32px;
+      min-height: 30px;
       padding: 3px 8px;
       font-size: 9px;
+    }
+    .app.is-ui-edit-mode .reciter-trigger {
+      position: static;
+      right: auto;
+      bottom: auto;
+      min-height: 30px;
+      height: 30px;
+      padding: 0 8px;
+      box-shadow: none;
+    }
+    .app.is-ui-edit-mode .header-ui-edit-btn,
+    .app.is-ui-edit-mode .header-compact-btn,
+    .app.is-ui-edit-mode .header-tool-btn,
+    .app.is-ui-edit-mode .voice-btn {
+      width: auto;
+      min-width: 30px;
+      padding: 0 8px;
     }
   }
 `;

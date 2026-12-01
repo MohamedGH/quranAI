@@ -94,13 +94,14 @@ export function CollectionsPage({ collections, learnData, setLData, onCreateColl
           </div>
           <div style={{ marginLeft:"auto", fontFamily:"'Amiri Quran',serif", fontSize:18, color:"#c878ff", opacity:.5, direction:"rtl" }}>مَجْمُوعَاتٌ</div>
         </div>
-        <div style={{ display:"flex", paddingLeft:4 }}>
+        <div style={{ display:"flex", paddingLeft:4, maxWidth:"100%", overflowX:"auto", scrollbarWidth:"none" }}>
           {[["collections","🗂 COLLECTIONS"],["parties","🔗 PARTIES SIMILAIRES"],["nav","🔎 FILTRER COLLECTION"],["search","🔍 RECHERCHE CORAN"]].map(([id,label]) => (
             <button key={id} onClick={() => setTab(id)} style={{
-              fontFamily:"'Cinzel',serif", fontSize:9, letterSpacing:1.5, padding:"7px 16px",
+              fontFamily:"'Cinzel',serif", fontSize:9, letterSpacing:1.5, padding:"7px 14px",
               background:"transparent", border:"none", cursor:"pointer", transition:"all .2s",
               borderBottom: tab===id ? "2px solid #c878ff" : "2px solid transparent",
               color: tab===id ? "#c878ff" : "var(--text3)",
+              whiteSpace:"nowrap", flexShrink:0,
             }}>{label}</button>
           ))}
         </div>

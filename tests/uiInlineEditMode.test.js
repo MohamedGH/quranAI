@@ -445,5 +445,17 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
       fireEvent.click(document.getElementById("btn-surah-options-ui-direct-edit"));
       expect(sel.uiEditMode(store.getState())).toBe(true);
     });
+
+    it("includes overflow-safe responsive CSS containment for desktop-only labels, toolbar wrapping, edge pills, and ui-edit-mode containers", async () => {
+      const { CSS } = await import("../src/components/common/StyleTag.jsx");
+      expect(CSS).toContain(".desktop-only { display:none !important; }");
+      expect(CSS).toContain(".app.is-ui-edit-mode .header");
+      expect(CSS).toContain(".app.is-ui-edit-mode .header-actions");
+      expect(CSS).toContain(".app.is-ui-edit-mode .player-row");
+      expect(CSS).toContain(".app.is-ui-edit-mode .m-surah-actions-bar");
+      expect(CSS).toContain(".ui-edit-slot.is-block > .ui-edit-remove-btn");
+      expect(CSS).toMatch(/\.ui-edit-toolbar-actions\s*\{[^}]*flex-wrap:\s*wrap;/);
+      expect(CSS).toMatch(/\.edge-pills-bar\s*\{[^}]*flex-wrap:\s*wrap;/);
+    });
   });
 });

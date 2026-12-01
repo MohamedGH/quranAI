@@ -58,7 +58,7 @@ export const CSS = `
   .header-nav{display:flex;align-items:center;gap:3px;flex:1;max-width:500px;min-width:0;background:rgba(255,255,255,.03);border-radius:10px;padding:2.5px;border:1px solid rgba(255,255,255,.06);box-shadow:inset 0 1px 3px rgba(0,0,0,.3);overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
   .header-nav::-webkit-scrollbar{display:none;}
   
-  .header-nav-btn{font-family:'Cinzel',serif;font-size:8.5px;font-weight:600;letter-spacing:.8px;padding:5px 9px;border:1px solid transparent;background:transparent;color:var(--text3);cursor:pointer;border-radius:7px;transition:all .2s cubic-bezier(0.4, 0, 0.2, 1);white-space:nowrap;flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;-webkit-tap-highlight-color:transparent;}
+  .header-nav-btn{font-family:'Cinzel',serif;font-size:8.5px;font-weight:600;letter-spacing:.8px;padding:5px 9px;border:1px solid transparent;background:transparent;color:var(--text3);cursor:pointer;border-radius:7px;transition:all .2s cubic-bezier(0.4, 0, 0.2, 1);white-space:nowrap;flex:1 0 max-content;min-width:max-content;display:flex;align-items:center;justify-content:center;gap:5px;-webkit-tap-highlight-color:transparent;}
   .header-nav-btn:hover{color:var(--text2);background:rgba(255,255,255,.06);}
   .header-nav-btn:active{transform:scale(0.96);}
   .header-nav-btn .nav-icon{font-size:13px;line-height:1;display:inline-flex;align-items:center;justify-content:center;}
@@ -1227,7 +1227,7 @@ export const CSS = `
   .ts-status.loaded{border-color:var(--teal);color:var(--teal);}
 
   /* ── AYAT LIST ────────────────────────────────────────────────────── */
-  .ayat-scroll{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y;min-height:0;height:100%;padding:6px 0 calc(var(--player-h) + var(--player-loop-h) + env(safe-area-inset-bottom, 0px) + 24px);will-change:transform;}
+  .ayat-scroll{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y;min-height:0;height:100%;padding:18px 0 calc(var(--player-h) + var(--player-loop-h) + env(safe-area-inset-bottom, 0px) + 24px);will-change:transform;}
   /* ── INTER-SURAH BUTTON NAVIGATION ── */
   .surah-floating-nav{position:fixed;bottom:calc(var(--player-h) + var(--player-loop-h) + 16px);right:12px;display:flex;align-items:center;gap:6px;z-index:88;pointer-events:auto;}
   .surah-floating-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:34px;padding:0 11px;border-radius:18px;background:rgba(15,20,32,0.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--border2);color:var(--text);font-size:11px;font-family:'Cinzel',serif;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.45);transition:all .2s ease;}
@@ -1245,13 +1245,14 @@ export const CSS = `
     .surah-footer-nav-btn{width:100%;justify-content:center;}
   }
   .ayat-row{border-bottom:1px solid rgba(42,47,64,.4);transition:background var(--transition);content-visibility:auto;contain-intrinsic-size:0 80px;}
+  .ayat-row.page-start,.ayat-row.hizb-start,.ayat-row.quarter-start,.ayat-row.juz-start,.ayat-row.page-end,.ayat-row.hizb-end,.ayat-row.quarter-end,.ayat-row.juz-end{content-visibility:visible;scroll-margin-top:36px;}
   .ayat-row.playing{background:var(--highlight);}
   .ayat-row.playing .ayat-main{background:var(--highlight);}
   .ayat-row.current .ayat-number-badge{border-color:var(--gold);color:var(--gold);}
   .ayat-row.learned{background:var(--learned-bg);}
   .ayat-row.selecting{background:rgba(201,168,76,.03);}
   .ayat-row.learned .ayat-number-badge{border-color:var(--green);color:var(--green);}
-  .ayat-row.page-start,.ayat-row.hizb-start,.ayat-row.quarter-start,.ayat-row.juz-start{position:relative;margin-top:22px;}
+  .ayat-row.page-start,.ayat-row.hizb-start,.ayat-row.quarter-start,.ayat-row.juz-start{position:relative;margin-top:26px;}
   .ayat-row.page-start::before{content:'';position:absolute;top:-11px;left:22px;right:22px;height:1px;background:linear-gradient(90deg,transparent,rgba(200,120,255,.15),#c878ff,rgba(200,120,255,.15),transparent);}
   .ayat-row.hizb-start:not(.page-start)::before{content:'';position:absolute;top:-11px;left:22px;right:22px;height:1px;background:linear-gradient(90deg,transparent,rgba(255,209,102,.18),#ffd166,rgba(255,209,102,.18),transparent);}
   .ayat-row.quarter-start:not(.page-start):not(.hizb-start)::before{content:'';position:absolute;top:-11px;left:22px;right:22px;height:1px;background:linear-gradient(90deg,transparent,rgba(56,189,248,.18),#38bdf8,rgba(56,189,248,.18),transparent);}
@@ -1363,48 +1364,91 @@ export const CSS = `
     transition: all 0.2s ease;
   }
 
-  /* ── PAGE & PART NAVIGATOR BARS (SINGLE LINED, NEVER BREAKING ON MOBILE) ── */
+  /* ── PAGE & PART NAVIGATOR BARS (NON-OVERLAPPING RESPONSIVE LAYOUT) ── */
   .page-navigator-bar, .part-navigator-bar {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    flex-wrap: nowrap !important;
-    white-space: nowrap !important;
-    overflow-x: auto !important;
-    scrollbar-width: none !important;
-    -webkit-overflow-scrolling: touch !important;
-    min-width: 0 !important;
-    width: 100% !important;
-    box-sizing: border-box !important;
-  }
-  .page-navigator-bar::-webkit-scrollbar, .part-navigator-bar::-webkit-scrollbar {
-    display: none !important;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 6px 10px;
+    padding: 6px 12px;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
   }
   .page-nav-group-left, .page-nav-group-right {
-    display: flex !important;
-    align-items: center !important;
-    flex-wrap: nowrap !important;
-    flex-shrink: 0 !important;
-    gap: 3px !important;
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    gap: 3px;
+  }
+  .page-nav-group-left {
+    order: 1;
   }
   .page-nav-group-center {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    flex-wrap: nowrap !important;
-    white-space: nowrap !important;
-    flex-shrink: 1 !important;
-    min-width: 0 !important;
-    gap: 5px !important;
+    order: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    flex-shrink: 0;
+    gap: 5px;
+  }
+  .page-nav-meta-group {
+    order: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: nowrap;
+    gap: 5px;
+    flex: 1 1 0%;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .page-nav-meta-group::-webkit-scrollbar {
+    display: none;
+  }
+  .page-nav-group-right {
+    order: 4;
   }
   .page-nav-btn {
-    white-space: nowrap !important;
-    flex-shrink: 0 !important;
-    transition: all 0.15s ease !important;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: all 0.15s ease;
   }
   .page-nav-badge {
-    white-space: nowrap !important;
-    flex-shrink: 0 !important;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  @media (max-width: 1023px) {
+    .page-navigator-bar, .part-navigator-bar {
+      flex-wrap: wrap;
+      row-gap: 5px;
+      padding: 5px 8px;
+    }
+    .page-nav-group-center {
+      flex: 1 1 auto;
+      min-width: 0;
+      justify-content: center;
+    }
+    .page-nav-group-right {
+      order: 3;
+    }
+    .page-nav-meta-group {
+      order: 4;
+      flex: 1 0 100%;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px;
+      padding-top: 5px;
+      margin-top: 1px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      overflow-x: visible;
+    }
   }
 
   @keyframes pageIn{from{opacity:0}to{opacity:1}}
@@ -1451,12 +1495,10 @@ export const CSS = `
     -webkit-mask-image:linear-gradient(to right, transparent 0px, black 24px, black calc(100% - 28px), transparent 100%);
   }
   .submenu-scroll-arrow{
-    position:absolute;
-    top:50%;
-    transform:translateY(-50%);
-    z-index:10;
-    width:24px;
-    height:24px;
+    position:static;
+    flex-shrink:0;
+    width:22px;
+    height:22px;
     border-radius:50%;
     background:rgba(18,22,32,0.94);
     border:1px solid var(--gold);
@@ -1467,21 +1509,35 @@ export const CSS = `
     align-items:center;
     justify-content:center;
     cursor:pointer;
-    box-shadow:0 2px 10px rgba(0,0,0,0.6), 0 0 8px rgba(201,168,76,0.3);
+    box-shadow:0 2px 8px rgba(0,0,0,0.45);
     transition:all 0.15s ease;
     line-height:1;
     padding:0;
+    margin-bottom:2px;
   }
   .submenu-scroll-arrow:hover{
     background:var(--gold);
     color:var(--bg);
-    transform:translateY(-50%) scale(1.08);
+    transform:scale(1.08);
   }
-  .submenu-scroll-arrow.left{
-    left:-6px;
+  .submenu-meta-actions{
+    display:flex;
+    align-items:center;
+    gap:5px;
+    flex-shrink:0;
   }
-  .submenu-scroll-arrow.right{
-    right:68px;
+  @media(max-width:540px){
+    .submenu-header-wrapper{
+      flex-wrap:wrap;
+      row-gap:6px;
+      padding-bottom:6px;
+    }
+    .submenu-meta-actions{
+      flex:1 0 100%;
+      justify-content:flex-end;
+      padding-top:5px;
+      border-top:1px solid rgba(255,255,255,0.06);
+    }
   }
   .submenu-more-wrap{
     position:relative;
@@ -2321,6 +2377,12 @@ export const CSS = `
     .bismillah-line{ font-size:17px; padding:5px 12px; }
     .player-info{ min-width:90px; max-width:140px; }
   }
+  @media (max-width:880px) {
+    .header-nav{ flex:0 1 auto; min-width:0; gap:2px; }
+    .header-nav-btn{ flex:0 0 auto; min-width:34px; padding:5px 8px; }
+    .header-nav-btn .nav-label{ display:none; }
+    .header-nav-btn .nav-icon{ font-size:14px; margin:0; }
+  }
 
   /* ══════════════════════════════════════════════════════════════════
      RESPONSIVE — MOBILE  (≤ 640px)
@@ -2363,11 +2425,14 @@ export const CSS = `
     .m-compact-ar{ font-size:16px; }
     .m-compact-en{ font-size:9px; }
     .m-compact-meta{ display:none; } /* Hide 114v on narrow mobile to keep title spacious */
-    .m-action-btn{ height:23px; padding:0 6px; font-size:7.5px; }
+    .m-surah-actions-bar{ flex-wrap:wrap; justify-content:center; gap:4px; padding:4px 6px; overflow-x:visible; }
+    .m-surah-actions-bar #surah-header-ux-badge{ display:none; }
+    .m-action-btn{ height:24px; padding:0 6px; font-size:7.5px; }
     .m-compact-bism-text{ font-size:13px; }
+    .study-recency-legend-bar{ padding:5px 8px; gap:4px; }
     .edge-pills-bar{ max-width:calc(100% - 8px); gap:3px 4px; }
     .edge-pills-bar .page-edge-pill,.edge-pills-bar .hizb-edge-pill,.edge-pills-bar .quarter-edge-pill,.edge-pills-bar .juz-edge-pill{
-      font-size:6.5px; letter-spacing:0.7px; padding:3px 7px; max-width:100%; white-space:normal; text-align:center;
+      font-size:6.5px; letter-spacing:0.6px; padding:2.5px 7px; max-width:100%; white-space:normal; text-align:center; line-height:1.25;
     }
 
     /* Sidebar becomes a sliding drawer aligned below header */
@@ -2391,7 +2456,9 @@ export const CSS = `
     .main{ width:100%; }
 
     /* Ayat list */
-    .ayat-scroll{ padding-bottom:calc(var(--player-h) + var(--player-loop-h) + env(safe-area-inset-bottom, 0px) + 36px); }
+    .ayat-scroll{ padding:22px 0 calc(var(--player-h) + var(--player-loop-h) + env(safe-area-inset-bottom, 0px) + 36px); }
+    .ayat-row.page-start,.ayat-row.hizb-start,.ayat-row.quarter-start,.ayat-row.juz-start{ margin-top:32px; }
+    .ayat-row.page-end,.ayat-row.hizb-end,.ayat-row.quarter-end,.ayat-row.juz-end{ margin-bottom:28px; }
     .ayat-main{ padding:10px 12px; gap:8px; }
     .ayat-arabic{ font-size:var(--ayat-font-size, 20.5px); line-height:1.95; }
     .ayat-number-badge{ width:28px; height:28px; font-size:9px; }
@@ -2400,17 +2467,14 @@ export const CSS = `
     .submenu-tabs::-webkit-scrollbar{ display:none; }
     .mode-btn{ padding:5px 8px; font-size:8px; white-space:nowrap; flex-shrink:0; }
 
-    /* Single-line Page & Part Navigator Bar on mobile */
+    /* Clean 2-tier Page & Part Navigator Bar on mobile */
     .page-navigator-bar, .part-navigator-bar {
-      padding: 4px 6px !important;
-      gap: 3px !important;
-      flex-wrap: nowrap !important;
-      white-space: nowrap !important;
+      padding: 5px 6px;
+      gap: 4px;
+      row-gap: 5px;
     }
     .page-nav-group-center {
-      gap: 3px !important;
-      flex-wrap: nowrap !important;
-      white-space: nowrap !important;
+      gap: 4px;
     }
     .page-nav-btn {
       padding: 2px 5px !important;
@@ -2424,7 +2488,10 @@ export const CSS = `
     .page-nav-badge {
       font-size: 7px !important;
       padding: 1.5px 5px !important;
-      letter-spacing: 0.5px !important;
+      letter-spacing: 0.4px !important;
+    }
+    .page-nav-badge-sub {
+      display: none;
     }
     .ayat-mastery-col {
       min-width: 46px;
@@ -3681,6 +3748,16 @@ export const CSS = `
     overflow: visible;
     padding-top: 2px;
     padding-right: 8px;
+  }
+  .app.is-ui-edit-mode .m-surah-compact-row {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    column-gap: 12px;
+    padding: 6px 10px;
+    overflow: visible;
+  }
+  .app.is-ui-edit-mode .m-surah-compact-actions {
+    gap: 10px;
   }
   .app.is-ui-edit-mode .m-surah-actions-bar {
     flex-wrap: wrap;

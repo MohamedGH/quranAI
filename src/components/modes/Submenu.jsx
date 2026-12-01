@@ -191,46 +191,21 @@ export function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuM
           </button>
         )}
 
-        {/* Badge Maîtrise du verset — Toujours visible */}
-        <div
-          className="submenu-verse-mastery-chip"
-          title={`Maîtrise de ce verset : ${verseMastery}%${ld?.learned ? ' · Appris' : ''}${ld?.toRevise ? ' · À réviser' : ''}`}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 4,
-            fontSize: 8,
-            padding: "3px 7px",
-            borderRadius: 6,
-            border: `1px solid ${masteryColor(verseMastery)}`,
-            color: masteryColor(verseMastery),
-            background: verseMastery > 0 ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.02)",
-            fontFamily: "'Cinzel',serif",
-            fontWeight: 700,
-            flexShrink: 0,
-            whiteSpace: "nowrap",
-            lineHeight: 1.2,
-          }}
-        >
-          <span style={{ fontSize: 6.5, opacity: 0.8 }}>MAÎTRISE</span>
-          <span>{verseMastery}%</span>
-          {ld?.learned && <span style={{ color: "var(--green)" }}>✓</span>}
-        </div>
-
-        {ayat?.page != null && (
+        <div className="submenu-meta-actions">
+          {/* Badge Maîtrise du verset — Toujours visible */}
           <div
-            className="submenu-page-chip"
-            title={`Page Mushaf : ${ayat.page} (Verset ${ayat.numberInSurah})`}
+            className="submenu-verse-mastery-chip"
+            title={`Maîtrise de ce verset : ${verseMastery}%${ld?.learned ? ' · Appris' : ''}${ld?.toRevise ? ' · À réviser' : ''}`}
             style={{
               display: "inline-flex",
               alignItems: "center",
-              gap: 3,
+              gap: 4,
               fontSize: 8,
               padding: "3px 7px",
               borderRadius: 6,
-              border: "1px solid rgba(200,120,255,.35)",
-              color: "#c878ff",
-              background: "rgba(200,120,255,.12)",
+              border: `1px solid ${masteryColor(verseMastery)}`,
+              color: masteryColor(verseMastery),
+              background: verseMastery > 0 ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.02)",
               fontFamily: "'Cinzel',serif",
               fontWeight: 700,
               flexShrink: 0,
@@ -238,29 +213,56 @@ export function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuM
               lineHeight: 1.2,
             }}
           >
-            <span>📖 P.{ayat.page}</span>
+            <span style={{ fontSize: 6.5, opacity: 0.8 }}>MAÎTRISE</span>
+            <span>{verseMastery}%</span>
+            {ld?.learned && <span style={{ color: "var(--green)" }}>✓</span>}
           </div>
-        )}
 
-        {/* Improved UX Mode Selector Modal Trigger */}
-        <div className="submenu-more-wrap">
-          <button
-            type="button"
-            className={`submenu-more-btn${activeSecondaryMode ? " active" : ""}`}
-            onClick={() => setShowSelectorModal(true)}
-            title="Ouvrir le sélecteur de mode d'étude"
-            style={{
-              borderColor: "var(--gold)",
-              background: "rgba(201, 168, 76, 0.12)",
-              color: "var(--gold2)",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 5,
-            }}
-          >
-            <span>📚 MODES ▾</span>
-            {hasSecondaryBadge && <span className="submenu-more-dot" />}
-          </button>
+          {ayat?.page != null && (
+            <div
+              className="submenu-page-chip"
+              title={`Page Mushaf : ${ayat.page} (Verset ${ayat.numberInSurah})`}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 3,
+                fontSize: 8,
+                padding: "3px 7px",
+                borderRadius: 6,
+                border: "1px solid rgba(200,120,255,.35)",
+                color: "#c878ff",
+                background: "rgba(200,120,255,.12)",
+                fontFamily: "'Cinzel',serif",
+                fontWeight: 700,
+                flexShrink: 0,
+                whiteSpace: "nowrap",
+                lineHeight: 1.2,
+              }}
+            >
+              <span>📖 P.{ayat.page}</span>
+            </div>
+          )}
+
+          {/* Improved UX Mode Selector Modal Trigger */}
+          <div className="submenu-more-wrap">
+            <button
+              type="button"
+              className={`submenu-more-btn${activeSecondaryMode ? " active" : ""}`}
+              onClick={() => setShowSelectorModal(true)}
+              title="Ouvrir le sélecteur de mode d'étude"
+              style={{
+                borderColor: "var(--gold)",
+                background: "rgba(201, 168, 76, 0.12)",
+                color: "var(--gold2)",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 5,
+              }}
+            >
+              <span>📚 MODES ▾</span>
+              {hasSecondaryBadge && <span className="submenu-more-dot" />}
+            </button>
+          </div>
         </div>
       </div>
 

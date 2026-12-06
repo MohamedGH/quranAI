@@ -12,6 +12,7 @@ import {
 } from "../../utils/tajweedGlossary.js";
 import { buildGlossaryRoute, buildQuranRoute } from "../../utils/routeManager.js";
 import { ERROR_CODES, createAppError, trySync } from "../../utils/errorManager.js";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 /**
  * GlossairePage
@@ -150,6 +151,7 @@ export function GlossairePage() {
         }}
       >
       {/* En-tête éditorial sobre */}
+      <EditableUiSlot elementId="glossaireHeader" inline={false} className="ui-edit-header-container">
       <header
         style={{
           padding: compactMode ? (isDesktop ? "10px 18px 8px" : "8px 12px 6px") : (isDesktop ? "18px 28px 14px" : "14px 16px 12px"),
@@ -370,6 +372,7 @@ export function GlossairePage() {
           </div>
         )}
       </header>
+      </EditableUiSlot>
 
       {/* Corps principal : Grille + Fiche détaillée (Split 2 zones sur desktop, empilé sur mobile) */}
       <div

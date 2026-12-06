@@ -20,6 +20,7 @@ import {
 } from "../../utils/recordingsCloudSync.js";
 import { SURAH_NAMES } from "../../utils/voiceCommand.js";
 import { safePlayAudio, safePauseAudio } from "../../utils/safeAudioPlayer.js";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 const formatDuration = (durationMs) => {
   const totalSec = Math.max(0, Math.round((Number(durationMs) || 0) / 1000));
@@ -223,52 +224,54 @@ export function RecordingsPage({ onNavigate }) {
   return (
     <div className="recordings-page" style={{ padding: "16px 14px", maxWidth: 920, margin: "0 auto", color: "var(--text, #e8e4d8)" }}>
       {/* Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 12 }}>
-        <div>
-          <h1 style={{ fontSize: "1.35rem", fontWeight: 700, color: "var(--gold2, #e8c96e)", display: "flex", alignItems: "center", gap: 8 }}>
-            <span>🎙</span> Enregistrements Vocaux
-          </h1>
-          <p style={{ fontSize: "0.85rem", color: "var(--text2, #a89f8c)", marginTop: 4 }}>
-            Stockés localement dans IndexedDB (Opus mono compressé) avec export fichier et sauvegarde Firebase Storage.
-          </p>
-        </div>
+      <EditableUiSlot elementId="recordingsHeader" inline={false} className="ui-edit-header-container">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 12 }}>
+          <div>
+            <h1 style={{ fontSize: "1.35rem", fontWeight: 700, color: "var(--gold2, #e8c96e)", display: "flex", alignItems: "center", gap: 8 }}>
+              <span>🎙</span> Enregistrements Vocaux
+            </h1>
+            <p style={{ fontSize: "0.85rem", color: "var(--text2, #a89f8c)", marginTop: 4 }}>
+              Stockés localement dans IndexedDB (Opus mono compressé) avec export fichier et sauvegarde Firebase Storage.
+            </p>
+          </div>
 
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", width: "100%", maxWidth: 360 }}>
-          <input
-            type="text"
-            placeholder="Filtrer par sourate, verset..."
-            value={searchFilter}
-            onChange={(e) => setSearchFilter(e.target.value)}
-            style={{
-              flex: 1,
-              minWidth: 160,
-              padding: "8px 12px",
-              borderRadius: 8,
-              border: "1px solid var(--border, #2a2f40)",
-              background: "var(--surface2, #1a1e2a)",
-              color: "var(--text, #e8e4d8)",
-              fontSize: "0.85rem",
-              outline: "none",
-            }}
-          />
-          <button
-            type="button"
-            onClick={loadAll}
-            style={{
-              padding: "8px 14px",
-              borderRadius: 8,
-              border: "1px solid var(--border2, #363c52)",
-              background: "var(--surface2, #1a1e2a)",
-              cursor: "pointer",
-              fontWeight: 600,
-              fontSize: "0.85rem",
-              color: "var(--text, #e8e4d8)",
-            }}
-          >
-            Actualiser
-          </button>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", width: "100%", maxWidth: 360 }}>
+            <input
+              type="text"
+              placeholder="Filtrer par sourate, verset..."
+              value={searchFilter}
+              onChange={(e) => setSearchFilter(e.target.value)}
+              style={{
+                flex: 1,
+                minWidth: 160,
+                padding: "8px 12px",
+                borderRadius: 8,
+                border: "1px solid var(--border, #2a2f40)",
+                background: "var(--surface2, #1a1e2a)",
+                color: "var(--text, #e8e4d8)",
+                fontSize: "0.85rem",
+                outline: "none",
+              }}
+            />
+            <button
+              type="button"
+              onClick={loadAll}
+              style={{
+                padding: "8px 14px",
+                borderRadius: 8,
+                border: "1px solid var(--border2, #363c52)",
+                background: "var(--surface2, #1a1e2a)",
+                cursor: "pointer",
+                fontWeight: 600,
+                fontSize: "0.85rem",
+                color: "var(--text, #e8e4d8)",
+              }}
+            >
+              Actualiser
+            </button>
+          </div>
         </div>
-      </div>
+      </EditableUiSlot>
 
       {/* Persistence & Storage Banner */}
       <div

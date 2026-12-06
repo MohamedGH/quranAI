@@ -2780,21 +2780,24 @@ function AppInner({ currentUser, onSignOut }) {
         onDrop={handleDrop}
         onDragOver={e => e.preventDefault()}
       >
-        <header className="header">
-          {/* Left Branding / Hamburger group */}
-          <div className="header-left">
-            <button
-              className="header-menu-btn"
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              aria-label="Menu sourates"
-              style={{
-                background: sidebarOpen ? "rgba(201,168,76,.18)" : undefined,
-                borderColor: sidebarOpen ? "rgba(201,168,76,.55)" : undefined,
-                color: sidebarOpen ? "var(--gold2)" : undefined,
-              }}
-            >
-              ☰
-            </button>
+        <EditableUiSlot elementId="headerBar" inline={false} className="ui-edit-header-container">
+          <header className="header">
+            {/* Left Branding / Hamburger group */}
+            <div className="header-left">
+              <EditableUiSlot elementId="headerMenuBtn" inline={true}>
+                <button
+                  className="header-menu-btn"
+                  onClick={() => setSidebarOpen(!sidebarOpen)}
+                  aria-label="Menu sourates"
+                  style={{
+                    background: sidebarOpen ? "rgba(201,168,76,.18)" : undefined,
+                    borderColor: sidebarOpen ? "rgba(201,168,76,.55)" : undefined,
+                    color: sidebarOpen ? "var(--gold2)" : undefined,
+                  }}
+                >
+                  ☰
+                </button>
+              </EditableUiSlot>
 
             <EditableUiSlot elementId="headerLogo" inline={true}>
               <div
@@ -3017,7 +3020,8 @@ function AppInner({ currentUser, onSignOut }) {
               )}
             </EditableUiSlot>
           </div>
-        </header>
+          </header>
+        </EditableUiSlot>
 
         {/* Voice toast */}
         {voiceToast && (
@@ -3672,113 +3676,123 @@ function AppInner({ currentUser, onSignOut }) {
                   const curPageHizb = getAyatHizb(pageAyatsForCur[0]);
                   const pageMastery = computeDisplayedPartMastery(pageAyatsForCur, learnData, selectedSurah.number);
                   return (
-                    <div style={{ position:'sticky', top:0, zIndex:10, background:'var(--surface2)', borderBottom:'1px solid var(--border)' }}>
-                      <div className="page-navigator-bar">
-                        <div className="page-nav-group-left">
-                          <button onClick={() => setactivePageCoran(pages[0])} disabled={idx<=0}
-                            title="Première page de la sourate"
-                            className="page-nav-btn"
-                            style={{ fontSize:10, padding:'3px 6px', fontFamily:"'Cinzel',serif",
-                              background:'transparent', border:'1px solid var(--border2)',
-                              color: idx>0 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
-                              cursor: idx>0 ? 'pointer' : 'default', lineHeight:1 }}>⏮</button>
-                          <button onClick={() => setactivePageCoran(pages[idx-1])} disabled={idx<=0}
-                            className="page-nav-btn"
-                            style={{ fontSize:8, letterSpacing:0.8, padding:'3px 7px', fontFamily:"'Cinzel',serif",
-                              background:'transparent', border:'1px solid var(--border2)',
-                              color: idx>0 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
-                              cursor: idx>0 ? 'pointer' : 'default', whiteSpace:'nowrap' }}>← {idx>0 ? pages[idx-1] : ''}</button>
+                    <EditableUiSlot elementId="partNavigatorBar" inline={false} className="ui-edit-header-container">
+                      <div style={{ position:'sticky', top:0, zIndex:10, background:'var(--surface2)', borderBottom:'1px solid var(--border)' }}>
+                        <div className="page-navigator-bar">
+                          <EditableUiSlot elementId="partNavArrows" inline={true} showPlaceholder={true} showRemove={true}>
+                            <div className="page-nav-group-left">
+                              <button onClick={() => setactivePageCoran(pages[0])} disabled={idx<=0}
+                                title="Première page de la sourate"
+                                className="page-nav-btn"
+                                style={{ fontSize:10, padding:'3px 6px', fontFamily:"'Cinzel',serif",
+                                  background:'transparent', border:'1px solid var(--border2)',
+                                  color: idx>0 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
+                                  cursor: idx>0 ? 'pointer' : 'default', lineHeight:1 }}>⏮</button>
+                              <button onClick={() => setactivePageCoran(pages[idx-1])} disabled={idx<=0}
+                                className="page-nav-btn"
+                                style={{ fontSize:8, letterSpacing:0.8, padding:'3px 7px', fontFamily:"'Cinzel',serif",
+                                  background:'transparent', border:'1px solid var(--border2)',
+                                  color: idx>0 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
+                                  cursor: idx>0 ? 'pointer' : 'default', whiteSpace:'nowrap' }}>← {idx>0 ? pages[idx-1] : ''}</button>
+                            </div>
+                          </EditableUiSlot>
+                          <EditableUiSlot elementId="partNavSelector" inline={true}>
+                            <div className="page-nav-group-center">
+                              <span className="page-nav-label" style={{ fontSize:7, letterSpacing:1.5, color:'var(--text3)', fontFamily:"'Cinzel',serif", flexShrink:0 }}>PAGE</span>
+                              <input type="number" value={curPage}
+                                onChange={e => { const v=parseInt(e.target.value); if(pages.includes(v)) setactivePageCoran(v); }}
+                                className="page-nav-input"
+                                style={{ width:40, textAlign:'center', background:'var(--surface3)',
+                                  border:'1px solid #c878ff', borderRadius:5, padding:'2px 4px',
+                                  color:'#c878ff', fontSize:12, fontFamily:"'Cinzel',serif", outline:'none', flexShrink:0 }} />
+                              <span className="page-nav-total" style={{ fontSize:7.5, color:'var(--text3)', flexShrink:0 }}>/ {pages[pages.length-1]}</span>
+                              {/* Page loop button */}
+                              {(() => {
+                                const pageAyats = pageAyatsForCur;
+                                const firstIdx  = pageAyats.length ? ayats.indexOf(pageAyats[0]) : -1;
+                                const lastIdx   = pageAyats.length ? ayats.indexOf(pageAyats[pageAyats.length-1]) : -1;
+                                const isPageLoop = loopActive && loopStart === firstIdx && loopEnd === lastIdx;
+                                const togglePageLoop = () => {
+                                  if (isPageLoop) {
+                                    setLoopActive(false);
+                                  } else {
+                                    if (firstIdx < 0) return;
+                                    setLoopStart(firstIdx); setLoopEnd(lastIdx);
+                                    setLoopStartInput(pageAyats[0].numberInSurah);
+                                    setLoopEndInput(pageAyats[pageAyats.length-1].numberInSurah);
+                                    setLoopActive(true); setLoopCount(0);
+                                    playMainAyat(firstIdx);
+                                    setIsMainPlaying(true);
+                                    playWhenReady();
+                                  }
+                                };
+                                return (
+                                  <button onClick={togglePageLoop} title={isPageLoop ? 'Arrêter boucle page' : 'Lire page en boucle'}
+                                    className="page-nav-loop-btn"
+                                    style={{ fontSize:11, padding:'2px 5px', borderRadius:5, cursor:'pointer', lineHeight:1, flexShrink:0,
+                                      background: isPageLoop ? 'rgba(200,120,255,.2)' : 'transparent',
+                                      border: `1px solid ${isPageLoop ? '#c878ff' : 'rgba(255,255,255,.15)'}`,
+                                      color: isPageLoop ? '#c878ff' : 'var(--text3)', transition:'all .2s' }}>
+                                    {isPageLoop ? '⏹' : '🔁'}
+                                  </button>
+                                );
+                              })()}
+                            </div>
+                          </EditableUiSlot>
+                          <EditableUiSlot elementId="partNavMeta" inline={true}>
+                            <div className="page-nav-meta-group">
+                              {/* Page Mastery Badge */}
+                              <span
+                                title={`Maîtrise de la Page ${curPage} : ${pageMastery.masteryPct}% (${pageMastery.learnedCount}/${pageMastery.totalCount} versets appris)`}
+                                className="page-nav-badge"
+                                style={{
+                                  fontSize:7.5, letterSpacing:0.8, padding:'2px 6px', borderRadius:10,
+                                  background:'rgba(255,255,255,.04)',
+                                  border:`1px solid ${masteryColor(pageMastery.masteryPct)}`,
+                                  color:masteryColor(pageMastery.masteryPct),
+                                  fontFamily:"'Cinzel',serif", fontWeight:700,
+                                  display:'inline-flex', alignItems:'center', gap:3, flexShrink:0, whiteSpace:'nowrap',
+                                }}
+                              >
+                                <span>MAÎTRISE {pageMastery.masteryPct}%</span>
+                                <span className="page-nav-badge-sub" style={{ opacity:0.75, fontSize:6.5 }}>({pageMastery.learnedCount}/{pageMastery.totalCount})</span>
+                                {pageMastery.isFullyLearned && <span>✓</span>}
+                              </span>
+                              {curPageHizb != null && (
+                                <span
+                                  className="page-nav-badge"
+                                  style={{ fontSize:7, letterSpacing:1, padding:'2px 6px', borderRadius:10,
+                                  background:'rgba(255,209,102,.12)', border:'1px solid rgba(255,209,102,.4)',
+                                  color:'#ffd166', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0, whiteSpace:'nowrap' }}>
+                                  H.{curPageHizb}
+                                </span>
+                              )}
+                            </div>
+                          </EditableUiSlot>
+                          <EditableUiSlot elementId="partNavArrows" inline={true} showPlaceholder={false} showRemove={false}>
+                            <div className="page-nav-group-right">
+                              <button onClick={() => setactivePageCoran(pages[idx+1])} disabled={idx>=pages.length-1}
+                                className="page-nav-btn"
+                                style={{ fontSize:8, letterSpacing:0.8, padding:'3px 7px', fontFamily:"'Cinzel',serif",
+                                  background:'transparent', border:'1px solid var(--border2)',
+                                  color: idx<pages.length-1 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
+                                  cursor: idx<pages.length-1 ? 'pointer' : 'default', whiteSpace:'nowrap' }}>
+                                {idx<pages.length-1 ? pages[idx+1] : ''} →</button>
+                              <button onClick={() => setactivePageCoran(pages[pages.length-1])} disabled={idx>=pages.length-1}
+                                title="Dernière page de la sourate"
+                                className="page-nav-btn"
+                                style={{ fontSize:10, padding:'3px 6px', fontFamily:"'Cinzel',serif",
+                                  background:'transparent', border:'1px solid var(--border2)',
+                                  color: idx<pages.length-1 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
+                                  cursor: idx<pages.length-1 ? 'pointer' : 'default', lineHeight:1 }}>⏭</button>
+                            </div>
+                          </EditableUiSlot>
                         </div>
-                        <div className="page-nav-group-center">
-                          <span className="page-nav-label" style={{ fontSize:7, letterSpacing:1.5, color:'var(--text3)', fontFamily:"'Cinzel',serif", flexShrink:0 }}>PAGE</span>
-                          <input type="number" value={curPage}
-                            onChange={e => { const v=parseInt(e.target.value); if(pages.includes(v)) setactivePageCoran(v); }}
-                            className="page-nav-input"
-                            style={{ width:40, textAlign:'center', background:'var(--surface3)',
-                              border:'1px solid #c878ff', borderRadius:5, padding:'2px 4px',
-                              color:'#c878ff', fontSize:12, fontFamily:"'Cinzel',serif", outline:'none', flexShrink:0 }} />
-                          <span className="page-nav-total" style={{ fontSize:7.5, color:'var(--text3)', flexShrink:0 }}>/ {pages[pages.length-1]}</span>
-                          {/* Page loop button */}
-                          {(() => {
-                            const pageAyats = pageAyatsForCur;
-                            const firstIdx  = pageAyats.length ? ayats.indexOf(pageAyats[0]) : -1;
-                            const lastIdx   = pageAyats.length ? ayats.indexOf(pageAyats[pageAyats.length-1]) : -1;
-                            const isPageLoop = loopActive && loopStart === firstIdx && loopEnd === lastIdx;
-                            const togglePageLoop = () => {
-                              if (isPageLoop) {
-                                setLoopActive(false);
-                              } else {
-                                if (firstIdx < 0) return;
-                                setLoopStart(firstIdx); setLoopEnd(lastIdx);
-                                setLoopStartInput(pageAyats[0].numberInSurah);
-                                setLoopEndInput(pageAyats[pageAyats.length-1].numberInSurah);
-                                setLoopActive(true); setLoopCount(0);
-                                playMainAyat(firstIdx);
-                                setIsMainPlaying(true);
-                                playWhenReady();
-                              }
-                            };
-                            return (
-                              <button onClick={togglePageLoop} title={isPageLoop ? 'Arrêter boucle page' : 'Lire page en boucle'}
-                                className="page-nav-loop-btn"
-                                style={{ fontSize:11, padding:'2px 5px', borderRadius:5, cursor:'pointer', lineHeight:1, flexShrink:0,
-                                  background: isPageLoop ? 'rgba(200,120,255,.2)' : 'transparent',
-                                  border: `1px solid ${isPageLoop ? '#c878ff' : 'rgba(255,255,255,.15)'}`,
-                                  color: isPageLoop ? '#c878ff' : 'var(--text3)', transition:'all .2s' }}>
-                                {isPageLoop ? '⏹' : '🔁'}
-                              </button>
-                            );
-                          })()}
-                        </div>
-                        <div className="page-nav-meta-group">
-                          {/* Page Mastery Badge */}
-                          <span
-                            title={`Maîtrise de la Page ${curPage} : ${pageMastery.masteryPct}% (${pageMastery.learnedCount}/${pageMastery.totalCount} versets appris)`}
-                            className="page-nav-badge"
-                            style={{
-                              fontSize:7.5, letterSpacing:0.8, padding:'2px 6px', borderRadius:10,
-                              background:'rgba(255,255,255,.04)',
-                              border:`1px solid ${masteryColor(pageMastery.masteryPct)}`,
-                              color:masteryColor(pageMastery.masteryPct),
-                              fontFamily:"'Cinzel',serif", fontWeight:700,
-                              display:'inline-flex', alignItems:'center', gap:3, flexShrink:0, whiteSpace:'nowrap',
-                            }}
-                          >
-                            <span>MAÎTRISE {pageMastery.masteryPct}%</span>
-                            <span className="page-nav-badge-sub" style={{ opacity:0.75, fontSize:6.5 }}>({pageMastery.learnedCount}/{pageMastery.totalCount})</span>
-                            {pageMastery.isFullyLearned && <span>✓</span>}
-                          </span>
-                          {curPageHizb != null && (
-                            <span
-                              className="page-nav-badge"
-                              style={{ fontSize:7, letterSpacing:1, padding:'2px 6px', borderRadius:10,
-                              background:'rgba(255,209,102,.12)', border:'1px solid rgba(255,209,102,.4)',
-                              color:'#ffd166', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0, whiteSpace:'nowrap' }}>
-                              H.{curPageHizb}
-                            </span>
-                          )}
-                        </div>
-                        <div className="page-nav-group-right">
-                          <button onClick={() => setactivePageCoran(pages[idx+1])} disabled={idx>=pages.length-1}
-                            className="page-nav-btn"
-                            style={{ fontSize:8, letterSpacing:0.8, padding:'3px 7px', fontFamily:"'Cinzel',serif",
-                              background:'transparent', border:'1px solid var(--border2)',
-                              color: idx<pages.length-1 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
-                              cursor: idx<pages.length-1 ? 'pointer' : 'default', whiteSpace:'nowrap' }}>
-                            {idx<pages.length-1 ? pages[idx+1] : ''} →</button>
-                          <button onClick={() => setactivePageCoran(pages[pages.length-1])} disabled={idx>=pages.length-1}
-                            title="Dernière page de la sourate"
-                            className="page-nav-btn"
-                            style={{ fontSize:10, padding:'3px 6px', fontFamily:"'Cinzel',serif",
-                              background:'transparent', border:'1px solid var(--border2)',
-                              color: idx<pages.length-1 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
-                              cursor: idx<pages.length-1 ? 'pointer' : 'default', lineHeight:1 }}>⏭</button>
+                        <div style={{ width:'100%', height:2, background:'rgba(255,255,255,.04)' }}>
+                          <div style={{ height:'100%', width:`${pageMastery.masteryPct}%`, background:masteryColor(pageMastery.masteryPct), transition:'width .35s ease' }} />
                         </div>
                       </div>
-                      <div style={{ width:'100%', height:2, background:'rgba(255,255,255,.04)' }}>
-                        <div style={{ height:'100%', width:`${pageMastery.masteryPct}%`, background:masteryColor(pageMastery.masteryPct), transition:'width .35s ease' }} />
-                      </div>
-                    </div>
+                    </EditableUiSlot>
                   );
                 })()}
 
@@ -3833,186 +3847,196 @@ function AppInner({ currentUser, onSignOut }) {
                     }
                   };
                   return (
-                    <div style={{ position:'sticky', top:0, zIndex:10, background:'var(--surface2)', borderBottom:'1px solid var(--border)' }}>
-                      <div className="part-navigator-bar">
-                        <div className="page-nav-group-left">
-                          <button onClick={() => goToHizb(surahHizbs[0] ?? 1)} disabled={curHizb <= 1}
-                            title="Premier Hizb de la sourate"
-                            className="page-nav-btn"
-                            style={{ fontSize:10, padding:'3px 6px', fontFamily:"'Cinzel',serif",
-                              background:'transparent', border:'1px solid var(--border2)',
-                              color: curHizb > 1 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
-                              cursor: curHizb > 1 ? 'pointer' : 'default', lineHeight:1 }}>⏮</button>
-                          <button onClick={() => goToHizb(curHizb - 1)} disabled={curHizb <= 1}
-                            className="page-nav-btn"
-                            style={{ fontSize:8, letterSpacing:0.8, padding:'3px 7px', fontFamily:"'Cinzel',serif",
-                              background:'transparent', border:'1px solid var(--border2)',
-                              color: curHizb > 1 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
-                              cursor: curHizb > 1 ? 'pointer' : 'default', whiteSpace:'nowrap' }}>← {curHizb > 1 ? curHizb - 1 : ''}</button>
-                        </div>
-                        <div className="page-nav-group-center">
-                          <span className="page-nav-label" style={{ fontSize:7, letterSpacing:1.5, color:'var(--text3)', fontFamily:"'Cinzel',serif", flexShrink:0 }}>HIZB</span>
-                          <input type="number" min={1} max={60} value={curHizb ?? ''}
-                            onChange={e => { const v=parseInt(e.target.value, 10); if(v >= 1 && v <= 60) goToHizb(v); }}
-                            className="page-nav-input"
-                            style={{ width:40, textAlign:'center', background:'var(--surface3)',
-                              border:'1px solid #ffd166', borderRadius:5, padding:'2px 4px',
-                              color:'#ffd166', fontSize:12, fontFamily:"'Cinzel',serif", outline:'none', flexShrink:0 }} />
-                          <span className="page-nav-total" style={{ fontSize:7.5, color:'var(--text3)', flexShrink:0 }}>/ 60</span>
-                          {/* Hizb loop button */}
-                          {(() => {
-                            const localHizbAyats = ayats.filter(a => getAyatHizb(a) === curHizb);
-                            const firstIdx  = localHizbAyats.length ? ayats.indexOf(localHizbAyats[0]) : -1;
-                            const lastIdx   = localHizbAyats.length ? ayats.indexOf(localHizbAyats[localHizbAyats.length-1]) : -1;
-                            const isHizbLoop = loopActive && loopStart === firstIdx && loopEnd === lastIdx;
-                            const toggleHizbLoop = () => {
-                              if (isHizbLoop) {
-                                setLoopActive(false);
-                              } else {
-                                if (firstIdx < 0) return;
-                                setLoopStart(firstIdx); setLoopEnd(lastIdx);
-                                setLoopStartInput(localHizbAyats[0].numberInSurah);
-                                setLoopEndInput(localHizbAyats[localHizbAyats.length-1].numberInSurah);
-                                setLoopActive(true); setLoopCount(0);
-                                playMainAyat(firstIdx);
-                                setIsMainPlaying(true);
-                                playWhenReady();
-                              }
-                            };
-                            return (
-                              <button onClick={toggleHizbLoop} title={isHizbLoop ? 'Arrêter boucle hizb' : 'Lire hizb en boucle'}
-                                className="page-nav-loop-btn"
-                                style={{ fontSize:11, padding:'2px 5px', borderRadius:5, cursor:'pointer', lineHeight:1, flexShrink:0,
-                                  background: isHizbLoop ? 'rgba(255,209,102,.2)' : 'transparent',
-                                  border: `1px solid ${isHizbLoop ? '#ffd166' : 'rgba(255,255,255,.15)'}`,
-                                  color: isHizbLoop ? '#ffd166' : 'var(--text3)', transition:'all .2s' }}>
-                                {isHizbLoop ? '⏹' : '🔁'}
-                              </button>
-                            );
-                          })()}
-                        </div>
-                        <div className="page-nav-meta-group">
-                          {/* Hizb Mastery Badge */}
-                          <span
-                            title={`Maîtrise du Hizb ${curHizb} : ${hizbMastery.masteryPct}% (${hizbMastery.learnedCount}/${hizbMastery.totalCount} versets appris)`}
-                            className="page-nav-badge"
-                            style={{
-                              fontSize:7.5, letterSpacing:0.8, padding:'2px 6px', borderRadius:10,
-                              background:'rgba(255,255,255,.04)',
-                              border:`1px solid ${masteryColor(hizbMastery.masteryPct)}`,
-                              color:masteryColor(hizbMastery.masteryPct),
-                              fontFamily:"'Cinzel',serif", fontWeight:700,
-                              display:'inline-flex', alignItems:'center', gap:3, flexShrink:0, whiteSpace:'nowrap',
-                            }}
-                          >
-                            <span>MAÎTRISE {hizbMastery.masteryPct}%</span>
-                            <span className="page-nav-badge-sub" style={{ opacity:0.75, fontSize:6.5 }}>({hizbMastery.learnedCount}/{hizbMastery.totalCount})</span>
-                            {hizbMastery.isFullyLearned && <span>✓</span>}
-                          </span>
-                          {isMultiSurah && (
-                            <span
-                              className="page-nav-badge"
-                              style={{ fontSize:7, letterSpacing:0.8, padding:'2px 6px', borderRadius:10,
-                              background:'rgba(255,209,102,.16)', border:'1px solid rgba(255,209,102,.5)',
-                              color:'#ffd166', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0, whiteSpace:'nowrap' }}>
-                              ⇄ {hizbSegments.length} S.
-                            </span>
-                          )}
-                          {curHizbPages && (
-                            <span
-                              className="page-nav-badge"
-                              title={`Hizb ${curHizb} : ${curHizbPages.pageLabel} (${curHizbPages.totalPages} pages dans le Mushaf)${currentAyatPage ? ` · Verset actuel à la page ${currentAyatPage}` : ''}`}
-                              style={{
-                                fontSize:7.5, letterSpacing:0.8, padding:'2px 7px', borderRadius:10,
-                                background:'rgba(200,120,255,.14)', border:'1px solid rgba(200,120,255,.45)',
-                                color:'#c878ff', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0, whiteSpace:'nowrap',
-                                display:'inline-flex', alignItems:'center', gap:4
-                              }}>
-                              <span>📖 {curHizbPages.pageShort}</span>
-                              {currentAyatPage && (
-                                <span className="page-nav-badge-sub" style={{ opacity:0.75, fontSize:6.5 }}>
-                                  (p.{currentAyatPage})
+                    <EditableUiSlot elementId="partNavigatorBar" inline={false} className="ui-edit-header-container">
+                      <div style={{ position:'sticky', top:0, zIndex:10, background:'var(--surface2)', borderBottom:'1px solid var(--border)' }}>
+                        <div className="part-navigator-bar">
+                          <EditableUiSlot elementId="partNavArrows" inline={true} showPlaceholder={true} showRemove={true}>
+                            <div className="page-nav-group-left">
+                              <button onClick={() => goToHizb(surahHizbs[0] ?? 1)} disabled={curHizb <= 1}
+                                title="Premier Hizb de la sourate"
+                                className="page-nav-btn"
+                                style={{ fontSize:10, padding:'3px 6px', fontFamily:"'Cinzel',serif",
+                                  background:'transparent', border:'1px solid var(--border2)',
+                                  color: curHizb > 1 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
+                                  cursor: curHizb > 1 ? 'pointer' : 'default', lineHeight:1 }}>⏮</button>
+                              <button onClick={() => goToHizb(curHizb - 1)} disabled={curHizb <= 1}
+                                className="page-nav-btn"
+                                style={{ fontSize:8, letterSpacing:0.8, padding:'3px 7px', fontFamily:"'Cinzel',serif",
+                                  background:'transparent', border:'1px solid var(--border2)',
+                                  color: curHizb > 1 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
+                                  cursor: curHizb > 1 ? 'pointer' : 'default', whiteSpace:'nowrap' }}>← {curHizb > 1 ? curHizb - 1 : ''}</button>
+                            </div>
+                          </EditableUiSlot>
+                          <EditableUiSlot elementId="partNavSelector" inline={true}>
+                            <div className="page-nav-group-center">
+                              <span className="page-nav-label" style={{ fontSize:7, letterSpacing:1.5, color:'var(--text3)', fontFamily:"'Cinzel',serif", flexShrink:0 }}>HIZB</span>
+                              <input type="number" min={1} max={60} value={curHizb ?? ''}
+                                onChange={e => { const v=parseInt(e.target.value, 10); if(v >= 1 && v <= 60) goToHizb(v); }}
+                                className="page-nav-input"
+                                style={{ width:40, textAlign:'center', background:'var(--surface3)',
+                                  border:'1px solid #ffd166', borderRadius:5, padding:'2px 4px',
+                                  color:'#ffd166', fontSize:12, fontFamily:"'Cinzel',serif", outline:'none', flexShrink:0 }} />
+                              <span className="page-nav-total" style={{ fontSize:7.5, color:'var(--text3)', flexShrink:0 }}>/ 60</span>
+                              {/* Hizb loop button */}
+                              {(() => {
+                                const localHizbAyats = ayats.filter(a => getAyatHizb(a) === curHizb);
+                                const firstIdx  = localHizbAyats.length ? ayats.indexOf(localHizbAyats[0]) : -1;
+                                const lastIdx   = localHizbAyats.length ? ayats.indexOf(localHizbAyats[localHizbAyats.length-1]) : -1;
+                                const isHizbLoop = loopActive && loopStart === firstIdx && loopEnd === lastIdx;
+                                const toggleHizbLoop = () => {
+                                  if (isHizbLoop) {
+                                    setLoopActive(false);
+                                  } else {
+                                    if (firstIdx < 0) return;
+                                    setLoopStart(firstIdx); setLoopEnd(lastIdx);
+                                    setLoopStartInput(localHizbAyats[0].numberInSurah);
+                                    setLoopEndInput(localHizbAyats[localHizbAyats.length-1].numberInSurah);
+                                    setLoopActive(true); setLoopCount(0);
+                                    playMainAyat(firstIdx);
+                                    setIsMainPlaying(true);
+                                    playWhenReady();
+                                  }
+                                };
+                                return (
+                                  <button onClick={toggleHizbLoop} title={isHizbLoop ? 'Arrêter boucle hizb' : 'Lire hizb en boucle'}
+                                    className="page-nav-loop-btn"
+                                    style={{ fontSize:11, padding:'2px 5px', borderRadius:5, cursor:'pointer', lineHeight:1, flexShrink:0,
+                                      background: isHizbLoop ? 'rgba(255,209,102,.2)' : 'transparent',
+                                      border: `1px solid ${isHizbLoop ? '#ffd166' : 'rgba(255,255,255,.15)'}`,
+                                      color: isHizbLoop ? '#ffd166' : 'var(--text3)', transition:'all .2s' }}>
+                                    {isHizbLoop ? '⏹' : '🔁'}
+                                  </button>
+                                );
+                              })()}
+                            </div>
+                          </EditableUiSlot>
+                          <EditableUiSlot elementId="partNavMeta" inline={true}>
+                            <div className="page-nav-meta-group">
+                              {/* Hizb Mastery Badge */}
+                              <span
+                                title={`Maîtrise du Hizb ${curHizb} : ${hizbMastery.masteryPct}% (${hizbMastery.learnedCount}/${hizbMastery.totalCount} versets appris)`}
+                                className="page-nav-badge"
+                                style={{
+                                  fontSize:7.5, letterSpacing:0.8, padding:'2px 6px', borderRadius:10,
+                                  background:'rgba(255,255,255,.04)',
+                                  border:`1px solid ${masteryColor(hizbMastery.masteryPct)}`,
+                                  color:masteryColor(hizbMastery.masteryPct),
+                                  fontFamily:"'Cinzel',serif", fontWeight:700,
+                                  display:'inline-flex', alignItems:'center', gap:3, flexShrink:0, whiteSpace:'nowrap',
+                                }}
+                              >
+                                <span>MAÎTRISE {hizbMastery.masteryPct}%</span>
+                                <span className="page-nav-badge-sub" style={{ opacity:0.75, fontSize:6.5 }}>({hizbMastery.learnedCount}/{hizbMastery.totalCount})</span>
+                                {hizbMastery.isFullyLearned && <span>✓</span>}
+                              </span>
+                              {isMultiSurah && (
+                                <span
+                                  className="page-nav-badge"
+                                  style={{ fontSize:7, letterSpacing:0.8, padding:'2px 6px', borderRadius:10,
+                                  background:'rgba(255,209,102,.16)', border:'1px solid rgba(255,209,102,.5)',
+                                  color:'#ffd166', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0, whiteSpace:'nowrap' }}>
+                                  ⇄ {hizbSegments.length} S.
                                 </span>
                               )}
-                            </span>
-                          )}
-                          {curHizbJuz != null && (
-                            <span
-                              className="page-nav-badge"
-                              style={{ fontSize:7, letterSpacing:0.8, padding:'2px 6px', borderRadius:10,
-                              background:'rgba(86,212,188,.12)', border:'1px solid rgba(86,212,188,.4)',
-                              color:'#56d4bc', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0, whiteSpace:'nowrap' }}>
-                              J.{curHizbJuz}
-                            </span>
-                          )}
+                              {curHizbPages && (
+                                <span
+                                  className="page-nav-badge"
+                                  title={`Hizb ${curHizb} : ${curHizbPages.pageLabel} (${curHizbPages.totalPages} pages dans le Mushaf)${currentAyatPage ? ` · Verset actuel à la page ${currentAyatPage}` : ''}`}
+                                  style={{
+                                    fontSize:7.5, letterSpacing:0.8, padding:'2px 7px', borderRadius:10,
+                                    background:'rgba(200,120,255,.14)', border:'1px solid rgba(200,120,255,.45)',
+                                    color:'#c878ff', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0, whiteSpace:'nowrap',
+                                    display:'inline-flex', alignItems:'center', gap:4
+                                  }}>
+                                  <span>📖 {curHizbPages.pageShort}</span>
+                                  {currentAyatPage && (
+                                    <span className="page-nav-badge-sub" style={{ opacity:0.75, fontSize:6.5 }}>
+                                      (p.{currentAyatPage})
+                                    </span>
+                                  )}
+                                </span>
+                              )}
+                              {curHizbJuz != null && (
+                                <span
+                                  className="page-nav-badge"
+                                  style={{ fontSize:7, letterSpacing:0.8, padding:'2px 6px', borderRadius:10,
+                                  background:'rgba(86,212,188,.12)', border:'1px solid rgba(86,212,188,.4)',
+                                  color:'#56d4bc', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0, whiteSpace:'nowrap' }}>
+                                  J.{curHizbJuz}
+                                </span>
+                              )}
+                            </div>
+                          </EditableUiSlot>
+                          <EditableUiSlot elementId="partNavArrows" inline={true} showPlaceholder={false} showRemove={false}>
+                            <div className="page-nav-group-right">
+                              <button onClick={() => goToHizb(curHizb + 1)} disabled={curHizb >= 60}
+                                className="page-nav-btn"
+                                style={{ fontSize:8, letterSpacing:0.8, padding:'3px 7px', fontFamily:"'Cinzel',serif",
+                                  background:'transparent', border:'1px solid var(--border2)',
+                                  color: curHizb < 60 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
+                                  cursor: curHizb < 60 ? 'pointer' : 'default', whiteSpace:'nowrap' }}>
+                                {curHizb < 60 ? curHizb + 1 : ''} →</button>
+                              <button onClick={() => goToHizb(surahHizbs[surahHizbs.length-1] ?? 60)} disabled={curHizb >= 60}
+                                title="Dernier Hizb de la sourate"
+                                className="page-nav-btn"
+                                style={{ fontSize:10, padding:'3px 6px', fontFamily:"'Cinzel',serif",
+                                  background:'transparent', border:'1px solid var(--border2)',
+                                  color: curHizb < 60 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
+                                  cursor: curHizb < 60 ? 'pointer' : 'default', lineHeight:1 }}>⏭</button>
+                            </div>
+                          </EditableUiSlot>
                         </div>
-                        <div className="page-nav-group-right">
-                          <button onClick={() => goToHizb(curHizb + 1)} disabled={curHizb >= 60}
-                            className="page-nav-btn"
-                            style={{ fontSize:8, letterSpacing:0.8, padding:'3px 7px', fontFamily:"'Cinzel',serif",
-                              background:'transparent', border:'1px solid var(--border2)',
-                              color: curHizb < 60 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
-                              cursor: curHizb < 60 ? 'pointer' : 'default', whiteSpace:'nowrap' }}>
-                            {curHizb < 60 ? curHizb + 1 : ''} →</button>
-                          <button onClick={() => goToHizb(surahHizbs[surahHizbs.length-1] ?? 60)} disabled={curHizb >= 60}
-                            title="Dernier Hizb de la sourate"
-                            className="page-nav-btn"
-                            style={{ fontSize:10, padding:'3px 6px', fontFamily:"'Cinzel',serif",
-                              background:'transparent', border:'1px solid var(--border2)',
-                              color: curHizb < 60 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
-                              cursor: curHizb < 60 ? 'pointer' : 'default', lineHeight:1 }}>⏭</button>
+                        {/* Cross-Surah quick navigation strip when Hizb spans multiple Surahs */}
+                        <EditableUiSlot elementId="partNavCrossStrip" condition={isMultiSurah} inline={false}>
+                          <div className="hizb-cross-nav-strip" role="navigation" aria-label="Sourates du Hizb">
+                            <span style={{ fontSize:7.5, letterSpacing:1.2, color:'#ffd166', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0 }}>
+                              ۞ SOURATES DU HIZB {curHizb} :
+                            </span>
+                            {hizbSegments.map(seg => {
+                              const isCurrentSurah = seg.surahNum === selectedSurah.number;
+                              const segAyats = hizbAyats.filter(a => (a.surahNumber ?? a.surah?.number ?? selectedSurah.number) === seg.surahNum);
+                              const segMastery = computeDisplayedPartMastery(segAyats, learnData, seg.surahNum);
+                              const segStartPage = segAyats[0]?.page;
+                              const segEndPage = segAyats[segAyats.length - 1]?.page;
+                              const segPageLabel = (segStartPage && segEndPage)
+                                ? (segStartPage === segEndPage ? `p.${segStartPage}` : `p.${segStartPage}–${segEndPage}`)
+                                : null;
+                              return (
+                                <button
+                                  key={seg.surahNum}
+                                  type="button"
+                                  className={`hizb-cross-nav-chip${isCurrentSurah ? ' active' : ''}`}
+                                  onClick={() => {
+                                    const refKey = `${seg.surahNum}:${seg.fromAyah}`;
+                                    const el = ayatRefs.current[refKey] || (isCurrentSurah ? ayatRefs.current[seg.fromAyah] : null);
+                                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                  }}
+                                  title={`Défiler vers S.${seg.surahNum} ${seg.surahEn} (v.${seg.fromAyah}–${seg.toAyah})${segPageLabel ? ` · ${segPageLabel}` : ''} · Maîtrise : ${segMastery.masteryPct}%`}
+                                >
+                                  <span>S.{seg.surahNum} {seg.surahEn}</span>
+                                  <span style={{ opacity: 0.75 }}>v.{seg.fromAyah}–{seg.toAyah}</span>
+                                  {segPageLabel && (
+                                    <span style={{ fontSize: 7, color: '#c878ff', fontWeight: 600, opacity: 0.9 }}>
+                                      📖 {segPageLabel}
+                                    </span>
+                                  )}
+                                  <span style={{ color: masteryColor(segMastery.masteryPct), fontWeight: 700 }}>{segMastery.masteryPct}%</span>
+                                  <span style={{ fontFamily:"'Amiri Quran',serif", fontSize:11, color:'var(--gold)' }}>{seg.surahAr}</span>
+                                </button>
+                              );
+                            })}
+                            {loadingCrossHizb && (
+                              <span style={{ fontSize:7.5, letterSpacing:1, color:'var(--teal2)', fontFamily:"'Cinzel',serif", flexShrink:0 }}>
+                                ⟳ CHARGEMENT DES AUTRES SOURATES...
+                              </span>
+                            )}
+                          </div>
+                        </EditableUiSlot>
+                        <div style={{ width:'100%', height:2, background:'rgba(255,255,255,.04)' }}>
+                          <div style={{ height:'100%', width:`${hizbMastery.masteryPct}%`, background:masteryColor(hizbMastery.masteryPct), transition:'width .35s ease' }} />
                         </div>
                       </div>
-                      {/* Cross-Surah quick navigation strip when Hizb spans multiple Surahs */}
-                      {isMultiSurah && (
-                        <div className="hizb-cross-nav-strip" role="navigation" aria-label="Sourates du Hizb">
-                          <span style={{ fontSize:7.5, letterSpacing:1.2, color:'#ffd166', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0 }}>
-                            ۞ SOURATES DU HIZB {curHizb} :
-                          </span>
-                          {hizbSegments.map(seg => {
-                            const isCurrentSurah = seg.surahNum === selectedSurah.number;
-                            const segAyats = hizbAyats.filter(a => (a.surahNumber ?? a.surah?.number ?? selectedSurah.number) === seg.surahNum);
-                            const segMastery = computeDisplayedPartMastery(segAyats, learnData, seg.surahNum);
-                            const segStartPage = segAyats[0]?.page;
-                            const segEndPage = segAyats[segAyats.length - 1]?.page;
-                            const segPageLabel = (segStartPage && segEndPage)
-                              ? (segStartPage === segEndPage ? `p.${segStartPage}` : `p.${segStartPage}–${segEndPage}`)
-                              : null;
-                            return (
-                              <button
-                                key={seg.surahNum}
-                                type="button"
-                                className={`hizb-cross-nav-chip${isCurrentSurah ? ' active' : ''}`}
-                                onClick={() => {
-                                  const refKey = `${seg.surahNum}:${seg.fromAyah}`;
-                                  const el = ayatRefs.current[refKey] || (isCurrentSurah ? ayatRefs.current[seg.fromAyah] : null);
-                                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                                }}
-                                title={`Défiler vers S.${seg.surahNum} ${seg.surahEn} (v.${seg.fromAyah}–${seg.toAyah})${segPageLabel ? ` · ${segPageLabel}` : ''} · Maîtrise : ${segMastery.masteryPct}%`}
-                              >
-                                <span>S.{seg.surahNum} {seg.surahEn}</span>
-                                <span style={{ opacity: 0.75 }}>v.{seg.fromAyah}–{seg.toAyah}</span>
-                                {segPageLabel && (
-                                  <span style={{ fontSize: 7, color: '#c878ff', fontWeight: 600, opacity: 0.9 }}>
-                                    📖 {segPageLabel}
-                                  </span>
-                                )}
-                                <span style={{ color: masteryColor(segMastery.masteryPct), fontWeight: 700 }}>{segMastery.masteryPct}%</span>
-                                <span style={{ fontFamily:"'Amiri Quran',serif", fontSize:11, color:'var(--gold)' }}>{seg.surahAr}</span>
-                              </button>
-                            );
-                          })}
-                          {loadingCrossHizb && (
-                            <span style={{ fontSize:7.5, letterSpacing:1, color:'var(--teal2)', fontFamily:"'Cinzel',serif", flexShrink:0 }}>
-                              ⟳ CHARGEMENT DES AUTRES SOURATES...
-                            </span>
-                          )}
-                        </div>
-                      )}
-                      <div style={{ width:'100%', height:2, background:'rgba(255,255,255,.04)' }}>
-                        <div style={{ height:'100%', width:`${hizbMastery.masteryPct}%`, background:masteryColor(hizbMastery.masteryPct), transition:'width .35s ease' }} />
-                      </div>
-                    </div>
+                    </EditableUiSlot>
                   );
                 })()}
 
@@ -4065,195 +4089,205 @@ function AppInner({ currentUser, onSignOut }) {
                     }
                   };
                   return (
-                    <div style={{ position:'sticky', top:0, zIndex:10, background:'var(--surface2)', borderBottom:'1px solid var(--border)' }}>
-                      <div className="part-navigator-bar">
-                        <div className="page-nav-group-left">
-                          <button onClick={() => goToQuarter(surahQuarters[0] ?? 1)} disabled={curQuarter <= 1}
-                            title="Premier Quart de Hizb de la sourate"
-                            className="page-nav-btn"
-                            style={{ fontSize:10, padding:'3px 6px', fontFamily:"'Cinzel',serif",
-                              background:'transparent', border:'1px solid var(--border2)',
-                              color: curQuarter > 1 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
-                              cursor: curQuarter > 1 ? 'pointer' : 'default', lineHeight:1 }}>⏮</button>
-                          <button onClick={() => goToQuarter(curQuarter - 1)} disabled={curQuarter <= 1}
-                            className="page-nav-btn"
-                            style={{ fontSize:8, letterSpacing:0.8, padding:'3px 7px', fontFamily:"'Cinzel',serif",
-                              background:'transparent', border:'1px solid var(--border2)',
-                              color: curQuarter > 1 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
-                              cursor: curQuarter > 1 ? 'pointer' : 'default', whiteSpace:'nowrap' }}>← {curQuarter > 1 ? curQuarter - 1 : ''}</button>
-                        </div>
-                        <div className="page-nav-group-center">
-                          <span className="page-nav-label" style={{ fontSize:7, letterSpacing:1.5, color:'#38bdf8', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0 }}>QUART</span>
-                          <input type="number" min={1} max={240} value={curQuarter ?? ''}
-                            onChange={e => { const v=parseInt(e.target.value, 10); if(v >= 1 && v <= 240) goToQuarter(v); }}
-                            className="page-nav-input"
-                            style={{ width:44, textAlign:'center', background:'var(--surface3)',
-                              border:'1px solid #38bdf8', borderRadius:5, padding:'2px 4px',
-                              color:'#38bdf8', fontSize:12, fontFamily:"'Cinzel',serif", outline:'none', flexShrink:0 }} />
-                          <span className="page-nav-total" style={{ fontSize:7.5, color:'var(--text3)', flexShrink:0 }}>/ 240</span>
-                          {/* Quarter loop button */}
-                          {(() => {
-                            const localQuarterAyats = ayats.filter(a => getAyatQuarterHizb(a) === curQuarter);
-                            const firstIdx  = localQuarterAyats.length ? ayats.indexOf(localQuarterAyats[0]) : -1;
-                            const lastIdx   = localQuarterAyats.length ? ayats.indexOf(localQuarterAyats[localQuarterAyats.length-1]) : -1;
-                            const isQuarterLoop = loopActive && loopStart === firstIdx && loopEnd === lastIdx;
-                            const toggleQuarterLoop = () => {
-                              if (isQuarterLoop) {
-                                setLoopActive(false);
-                              } else {
-                                if (firstIdx < 0) return;
-                                setLoopStart(firstIdx); setLoopEnd(lastIdx);
-                                setLoopStartInput(localQuarterAyats[0].numberInSurah);
-                                setLoopEndInput(localQuarterAyats[localQuarterAyats.length-1].numberInSurah);
-                                setLoopActive(true); setLoopCount(0);
-                                playMainAyat(firstIdx);
-                                setIsMainPlaying(true);
-                                playWhenReady();
-                              }
-                            };
-                            return (
-                              <button onClick={toggleQuarterLoop} title={isQuarterLoop ? 'Arrêter boucle quart de hizb' : 'Lire ce quart en boucle'}
-                                className="page-nav-loop-btn"
-                                style={{ fontSize:11, padding:'2px 5px', borderRadius:5, cursor:'pointer', lineHeight:1, flexShrink:0,
-                                  background: isQuarterLoop ? 'rgba(56,189,248,.22)' : 'transparent',
-                                  border: `1px solid ${isQuarterLoop ? '#38bdf8' : 'rgba(255,255,255,.15)'}`,
-                                  color: isQuarterLoop ? '#38bdf8' : 'var(--text3)', transition:'all .2s' }}>
-                                {isQuarterLoop ? '⏹' : '🔁'}
-                              </button>
-                            );
-                          })()}
-                        </div>
-                        <div className="page-nav-meta-group">
-                          {quarterMeta && (
-                            <span
-                              title={`${quarterMeta.fullLabel} · ${quarterMeta.arabicLabel}`}
-                              className="page-nav-badge"
-                              style={{ fontSize:7.5, letterSpacing:0.7, padding:'2px 7px', borderRadius:10,
-                                background:'rgba(56,189,248,.14)', border:'1px solid rgba(56,189,248,.48)',
-                                color:'#7dd3fc', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0, whiteSpace:'nowrap' }}>
-                              H.{quarterMeta.hizb} · {quarterMeta.symbol} · {quarterMeta.frenchLabel}
-                            </span>
-                          )}
-                          {/* Quarter Mastery Badge */}
-                          <span
-                            title={`Maîtrise du Quart ${curQuarter} : ${quarterMastery.masteryPct}% (${quarterMastery.learnedCount}/${quarterMastery.totalCount} versets appris)`}
-                            className="page-nav-badge"
-                            style={{
-                              fontSize:7.5, letterSpacing:0.8, padding:'2px 6px', borderRadius:10,
-                              background:'rgba(255,255,255,.04)',
-                              border:`1px solid ${masteryColor(quarterMastery.masteryPct)}`,
-                              color:masteryColor(quarterMastery.masteryPct),
-                              fontFamily:"'Cinzel',serif", fontWeight:700,
-                              display:'inline-flex', alignItems:'center', gap:3, flexShrink:0, whiteSpace:'nowrap',
-                            }}
-                          >
-                            <span>MAÎTRISE {quarterMastery.masteryPct}%</span>
-                            <span className="page-nav-badge-sub" style={{ opacity:0.75, fontSize:6.5 }}>({quarterMastery.learnedCount}/{quarterMastery.totalCount})</span>
-                            {quarterMastery.isFullyLearned && <span>✓</span>}
-                          </span>
-                          {isMultiSurah && (
-                            <span
-                              className="page-nav-badge"
-                              style={{ fontSize:7, letterSpacing:0.8, padding:'2px 6px', borderRadius:10,
-                                background:'rgba(56,189,248,.16)', border:'1px solid rgba(56,189,248,.5)',
-                                color:'#38bdf8', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0, whiteSpace:'nowrap' }}>
-                              ⇄ {quarterSegments.length} S.
-                            </span>
-                          )}
-                          {quarterBounds && (
-                            <span
-                              className="page-nav-badge"
-                              title={`Quart ${curQuarter} : ${quarterBounds.pageLabel} (${quarterBounds.totalPages} page${quarterBounds.totalPages > 1 ? 's' : ''} dans le Mushaf)${currentAyatPage ? ` · Verset actuel à la page ${currentAyatPage}` : ''}`}
-                              style={{
-                                fontSize:7.5, letterSpacing:0.8, padding:'2px 7px', borderRadius:10,
-                                background:'rgba(200,120,255,.14)', border:'1px solid rgba(200,120,255,.45)',
-                                color:'#c878ff', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0, whiteSpace:'nowrap',
-                                display:'inline-flex', alignItems:'center', gap:4
-                              }}>
-                              <span>📖 {quarterBounds.pageShort}</span>
-                              {currentAyatPage && (
-                                <span className="page-nav-badge-sub" style={{ opacity:0.75, fontSize:6.5 }}>
-                                  (p.{currentAyatPage})
+                    <EditableUiSlot elementId="partNavigatorBar" inline={false} className="ui-edit-header-container">
+                      <div style={{ position:'sticky', top:0, zIndex:10, background:'var(--surface2)', borderBottom:'1px solid var(--border)' }}>
+                        <div className="part-navigator-bar">
+                          <EditableUiSlot elementId="partNavArrows" inline={true} showPlaceholder={true} showRemove={true}>
+                            <div className="page-nav-group-left">
+                              <button onClick={() => goToQuarter(surahQuarters[0] ?? 1)} disabled={curQuarter <= 1}
+                                title="Premier Quart de Hizb de la sourate"
+                                className="page-nav-btn"
+                                style={{ fontSize:10, padding:'3px 6px', fontFamily:"'Cinzel',serif",
+                                  background:'transparent', border:'1px solid var(--border2)',
+                                  color: curQuarter > 1 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
+                                  cursor: curQuarter > 1 ? 'pointer' : 'default', lineHeight:1 }}>⏮</button>
+                              <button onClick={() => goToQuarter(curQuarter - 1)} disabled={curQuarter <= 1}
+                                className="page-nav-btn"
+                                style={{ fontSize:8, letterSpacing:0.8, padding:'3px 7px', fontFamily:"'Cinzel',serif",
+                                  background:'transparent', border:'1px solid var(--border2)',
+                                  color: curQuarter > 1 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
+                                  cursor: curQuarter > 1 ? 'pointer' : 'default', whiteSpace:'nowrap' }}>← {curQuarter > 1 ? curQuarter - 1 : ''}</button>
+                            </div>
+                          </EditableUiSlot>
+                          <EditableUiSlot elementId="partNavSelector" inline={true}>
+                            <div className="page-nav-group-center">
+                              <span className="page-nav-label" style={{ fontSize:7, letterSpacing:1.5, color:'#38bdf8', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0 }}>QUART</span>
+                              <input type="number" min={1} max={240} value={curQuarter ?? ''}
+                                onChange={e => { const v=parseInt(e.target.value, 10); if(v >= 1 && v <= 240) goToQuarter(v); }}
+                                className="page-nav-input"
+                                style={{ width:44, textAlign:'center', background:'var(--surface3)',
+                                  border:'1px solid #38bdf8', borderRadius:5, padding:'2px 4px',
+                                  color:'#38bdf8', fontSize:12, fontFamily:"'Cinzel',serif", outline:'none', flexShrink:0 }} />
+                              <span className="page-nav-total" style={{ fontSize:7.5, color:'var(--text3)', flexShrink:0 }}>/ 240</span>
+                              {/* Quarter loop button */}
+                              {(() => {
+                                const localQuarterAyats = ayats.filter(a => getAyatQuarterHizb(a) === curQuarter);
+                                const firstIdx  = localQuarterAyats.length ? ayats.indexOf(localQuarterAyats[0]) : -1;
+                                const lastIdx   = localQuarterAyats.length ? ayats.indexOf(localQuarterAyats[localQuarterAyats.length-1]) : -1;
+                                const isQuarterLoop = loopActive && loopStart === firstIdx && loopEnd === lastIdx;
+                                const toggleQuarterLoop = () => {
+                                  if (isQuarterLoop) {
+                                    setLoopActive(false);
+                                  } else {
+                                    if (firstIdx < 0) return;
+                                    setLoopStart(firstIdx); setLoopEnd(lastIdx);
+                                    setLoopStartInput(localQuarterAyats[0].numberInSurah);
+                                    setLoopEndInput(localQuarterAyats[localQuarterAyats.length-1].numberInSurah);
+                                    setLoopActive(true); setLoopCount(0);
+                                    playMainAyat(firstIdx);
+                                    setIsMainPlaying(true);
+                                    playWhenReady();
+                                  }
+                                };
+                                return (
+                                  <button onClick={toggleQuarterLoop} title={isQuarterLoop ? 'Arrêter boucle quart de hizb' : 'Lire ce quart en boucle'}
+                                    className="page-nav-loop-btn"
+                                    style={{ fontSize:11, padding:'2px 5px', borderRadius:5, cursor:'pointer', lineHeight:1, flexShrink:0,
+                                      background: isQuarterLoop ? 'rgba(56,189,248,.22)' : 'transparent',
+                                      border: `1px solid ${isQuarterLoop ? '#38bdf8' : 'rgba(255,255,255,.15)'}`,
+                                      color: isQuarterLoop ? '#38bdf8' : 'var(--text3)', transition:'all .2s' }}>
+                                    {isQuarterLoop ? '⏹' : '🔁'}
+                                  </button>
+                                );
+                              })()}
+                            </div>
+                          </EditableUiSlot>
+                          <EditableUiSlot elementId="partNavMeta" inline={true}>
+                            <div className="page-nav-meta-group">
+                              {quarterMeta && (
+                                <span
+                                  title={`${quarterMeta.fullLabel} · ${quarterMeta.arabicLabel}`}
+                                  className="page-nav-badge"
+                                  style={{ fontSize:7.5, letterSpacing:0.7, padding:'2px 7px', borderRadius:10,
+                                    background:'rgba(56,189,248,.14)', border:'1px solid rgba(56,189,248,.48)',
+                                    color:'#7dd3fc', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0, whiteSpace:'nowrap' }}>
+                                  H.{quarterMeta.hizb} · {quarterMeta.symbol} · {quarterMeta.frenchLabel}
                                 </span>
                               )}
-                            </span>
-                          )}
-                          {curQuarterJuz != null && (
-                            <span
-                              className="page-nav-badge"
-                              style={{ fontSize:7, letterSpacing:0.8, padding:'2px 6px', borderRadius:10,
-                                background:'rgba(86,212,188,.12)', border:'1px solid rgba(86,212,188,.4)',
-                                color:'#56d4bc', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0, whiteSpace:'nowrap' }}>
-                              J.{curQuarterJuz}
-                            </span>
-                          )}
-                        </div>
-                        <div className="page-nav-group-right">
-                          <button onClick={() => goToQuarter(curQuarter + 1)} disabled={curQuarter >= 240}
-                            className="page-nav-btn"
-                            style={{ fontSize:8, letterSpacing:0.8, padding:'3px 7px', fontFamily:"'Cinzel',serif",
-                              background:'transparent', border:'1px solid var(--border2)',
-                              color: curQuarter < 240 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
-                              cursor: curQuarter < 240 ? 'pointer' : 'default', whiteSpace:'nowrap' }}>
-                            {curQuarter < 240 ? curQuarter + 1 : ''} →</button>
-                          <button onClick={() => goToQuarter(surahQuarters[surahQuarters.length-1] ?? 240)} disabled={curQuarter >= 240}
-                            title="Dernier Quart de Hizb de la sourate"
-                            className="page-nav-btn"
-                            style={{ fontSize:10, padding:'3px 6px', fontFamily:"'Cinzel',serif",
-                              background:'transparent', border:'1px solid var(--border2)',
-                              color: curQuarter < 240 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
-                              cursor: curQuarter < 240 ? 'pointer' : 'default', lineHeight:1 }}>⏭</button>
-                        </div>
-                      </div>
-                      {isMultiSurah && (
-                        <div className="hizb-cross-nav-strip" role="navigation" aria-label="Sourates du Quart de Hizb">
-                          <span style={{ fontSize:7.5, letterSpacing:1.2, color:'#38bdf8', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0 }}>
-                            ◔ SOURATES DU QUART {curQuarter} ({quarterMeta?.shortLabel}) :
-                          </span>
-                          {quarterSegments.map(seg => {
-                            const isCurrentSurah = seg.surahNum === selectedSurah.number;
-                            const segAyats = quarterAyats.filter(a => (a.surahNumber ?? a.surah?.number ?? selectedSurah.number) === seg.surahNum);
-                            const segMastery = computeDisplayedPartMastery(segAyats, learnData, seg.surahNum);
-                            const segStartPage = segAyats[0]?.page;
-                            const segEndPage = segAyats[segAyats.length - 1]?.page;
-                            const segPageLabel = (segStartPage && segEndPage)
-                              ? (segStartPage === segEndPage ? `p.${segStartPage}` : `p.${segStartPage}–${segEndPage}`)
-                              : null;
-                            return (
-                              <button
-                                key={seg.surahNum}
-                                type="button"
-                                className={`hizb-cross-nav-chip${isCurrentSurah ? ' active' : ''}`}
-                                onClick={() => {
-                                  const refKey = `${seg.surahNum}:${seg.fromAyah}`;
-                                  const el = ayatRefs.current[refKey] || (isCurrentSurah ? ayatRefs.current[seg.fromAyah] : null);
-                                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                              {/* Quarter Mastery Badge */}
+                              <span
+                                title={`Maîtrise du Quart ${curQuarter} : ${quarterMastery.masteryPct}% (${quarterMastery.learnedCount}/${quarterMastery.totalCount} versets appris)`}
+                                className="page-nav-badge"
+                                style={{
+                                  fontSize:7.5, letterSpacing:0.8, padding:'2px 6px', borderRadius:10,
+                                  background:'rgba(255,255,255,.04)',
+                                  border:`1px solid ${masteryColor(quarterMastery.masteryPct)}`,
+                                  color:masteryColor(quarterMastery.masteryPct),
+                                  fontFamily:"'Cinzel',serif", fontWeight:700,
+                                  display:'inline-flex', alignItems:'center', gap:3, flexShrink:0, whiteSpace:'nowrap',
                                 }}
-                                title={`Défiler vers S.${seg.surahNum} ${seg.surahEn} (v.${seg.fromAyah}–${seg.toAyah})${segPageLabel ? ` · ${segPageLabel}` : ''} · Maîtrise : ${segMastery.masteryPct}%`}
                               >
-                                <span>S.{seg.surahNum} {seg.surahEn}</span>
-                                <span style={{ opacity: 0.75 }}>v.{seg.fromAyah}–{seg.toAyah}</span>
-                                {segPageLabel && (
-                                  <span style={{ fontSize: 7, color: '#c878ff', fontWeight: 600, opacity: 0.9 }}>
-                                    📖 {segPageLabel}
-                                  </span>
-                                )}
-                                <span style={{ color: masteryColor(segMastery.masteryPct), fontWeight: 700 }}>{segMastery.masteryPct}%</span>
-                                <span style={{ fontFamily:"'Amiri Quran',serif", fontSize:11, color:'var(--gold)' }}>{seg.surahAr}</span>
-                              </button>
-                            );
-                          })}
-                          {loadingCrossHizb && (
-                            <span style={{ fontSize:7.5, letterSpacing:1, color:'var(--teal2)', fontFamily:"'Cinzel',serif", flexShrink:0 }}>
-                              ⟳ CHARGEMENT DES AUTRES SOURATES...
-                            </span>
-                          )}
+                                <span>MAÎTRISE {quarterMastery.masteryPct}%</span>
+                                <span className="page-nav-badge-sub" style={{ opacity:0.75, fontSize:6.5 }}>({quarterMastery.learnedCount}/{quarterMastery.totalCount})</span>
+                                {quarterMastery.isFullyLearned && <span>✓</span>}
+                              </span>
+                              {isMultiSurah && (
+                                <span
+                                  className="page-nav-badge"
+                                  style={{ fontSize:7, letterSpacing:0.8, padding:'2px 6px', borderRadius:10,
+                                    background:'rgba(56,189,248,.16)', border:'1px solid rgba(56,189,248,.5)',
+                                    color:'#38bdf8', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0, whiteSpace:'nowrap' }}>
+                                  ⇄ {quarterSegments.length} S.
+                                </span>
+                              )}
+                              {quarterBounds && (
+                                <span
+                                  className="page-nav-badge"
+                                  title={`Quart ${curQuarter} : ${quarterBounds.pageLabel} (${quarterBounds.totalPages} page${quarterBounds.totalPages > 1 ? 's' : ''} dans le Mushaf)${currentAyatPage ? ` · Verset actuel à la page ${currentAyatPage}` : ''}`}
+                                  style={{
+                                    fontSize:7.5, letterSpacing:0.8, padding:'2px 7px', borderRadius:10,
+                                    background:'rgba(200,120,255,.14)', border:'1px solid rgba(200,120,255,.45)',
+                                    color:'#c878ff', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0, whiteSpace:'nowrap',
+                                    display:'inline-flex', alignItems:'center', gap:4
+                                  }}>
+                                  <span>📖 {quarterBounds.pageShort}</span>
+                                  {currentAyatPage && (
+                                    <span className="page-nav-badge-sub" style={{ opacity:0.75, fontSize:6.5 }}>
+                                      (p.{currentAyatPage})
+                                    </span>
+                                  )}
+                                </span>
+                              )}
+                              {curQuarterJuz != null && (
+                                <span
+                                  className="page-nav-badge"
+                                  style={{ fontSize:7, letterSpacing:0.8, padding:'2px 6px', borderRadius:10,
+                                    background:'rgba(86,212,188,.12)', border:'1px solid rgba(86,212,188,.4)',
+                                    color:'#56d4bc', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0, whiteSpace:'nowrap' }}>
+                                  J.{curQuarterJuz}
+                                </span>
+                              )}
+                            </div>
+                          </EditableUiSlot>
+                          <EditableUiSlot elementId="partNavArrows" inline={true} showPlaceholder={false} showRemove={false}>
+                            <div className="page-nav-group-right">
+                              <button onClick={() => goToQuarter(curQuarter + 1)} disabled={curQuarter >= 240}
+                                className="page-nav-btn"
+                                style={{ fontSize:8, letterSpacing:0.8, padding:'3px 7px', fontFamily:"'Cinzel',serif",
+                                  background:'transparent', border:'1px solid var(--border2)',
+                                  color: curQuarter < 240 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
+                                  cursor: curQuarter < 240 ? 'pointer' : 'default', whiteSpace:'nowrap' }}>
+                                {curQuarter < 240 ? curQuarter + 1 : ''} →</button>
+                              <button onClick={() => goToQuarter(surahQuarters[surahQuarters.length-1] ?? 240)} disabled={curQuarter >= 240}
+                                title="Dernier Quart de Hizb de la sourate"
+                                className="page-nav-btn"
+                                style={{ fontSize:10, padding:'3px 6px', fontFamily:"'Cinzel',serif",
+                                  background:'transparent', border:'1px solid var(--border2)',
+                                  color: curQuarter < 240 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
+                                  cursor: curQuarter < 240 ? 'pointer' : 'default', lineHeight:1 }}>⏭</button>
+                            </div>
+                          </EditableUiSlot>
                         </div>
-                      )}
-                      <div style={{ width:'100%', height:2, background:'rgba(255,255,255,.04)' }}>
-                        <div style={{ height:'100%', width:`${quarterMastery.masteryPct}%`, background:masteryColor(quarterMastery.masteryPct), transition:'width .35s ease' }} />
+                        <EditableUiSlot elementId="partNavCrossStrip" condition={isMultiSurah} inline={false}>
+                          <div className="hizb-cross-nav-strip" role="navigation" aria-label="Sourates du Quart de Hizb">
+                            <span style={{ fontSize:7.5, letterSpacing:1.2, color:'#38bdf8', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0 }}>
+                              ◔ SOURATES DU QUART {curQuarter} ({quarterMeta?.shortLabel}) :
+                            </span>
+                            {quarterSegments.map(seg => {
+                              const isCurrentSurah = seg.surahNum === selectedSurah.number;
+                              const segAyats = quarterAyats.filter(a => (a.surahNumber ?? a.surah?.number ?? selectedSurah.number) === seg.surahNum);
+                              const segMastery = computeDisplayedPartMastery(segAyats, learnData, seg.surahNum);
+                              const segStartPage = segAyats[0]?.page;
+                              const segEndPage = segAyats[segAyats.length - 1]?.page;
+                              const segPageLabel = (segStartPage && segEndPage)
+                                ? (segStartPage === segEndPage ? `p.${segStartPage}` : `p.${segStartPage}–${segEndPage}`)
+                                : null;
+                              return (
+                                <button
+                                  key={seg.surahNum}
+                                  type="button"
+                                  className={`hizb-cross-nav-chip${isCurrentSurah ? ' active' : ''}`}
+                                  onClick={() => {
+                                    const refKey = `${seg.surahNum}:${seg.fromAyah}`;
+                                    const el = ayatRefs.current[refKey] || (isCurrentSurah ? ayatRefs.current[seg.fromAyah] : null);
+                                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                  }}
+                                  title={`Défiler vers S.${seg.surahNum} ${seg.surahEn} (v.${seg.fromAyah}–${seg.toAyah})${segPageLabel ? ` · ${segPageLabel}` : ''} · Maîtrise : ${segMastery.masteryPct}%`}
+                                >
+                                  <span>S.{seg.surahNum} {seg.surahEn}</span>
+                                  <span style={{ opacity: 0.75 }}>v.{seg.fromAyah}–{seg.toAyah}</span>
+                                  {segPageLabel && (
+                                    <span style={{ fontSize: 7, color: '#c878ff', fontWeight: 600, opacity: 0.9 }}>
+                                      📖 {segPageLabel}
+                                    </span>
+                                  )}
+                                  <span style={{ color: masteryColor(segMastery.masteryPct), fontWeight: 700 }}>{segMastery.masteryPct}%</span>
+                                  <span style={{ fontFamily:"'Amiri Quran',serif", fontSize:11, color:'var(--gold)' }}>{seg.surahAr}</span>
+                                </button>
+                              );
+                            })}
+                            {loadingCrossHizb && (
+                              <span style={{ fontSize:7.5, letterSpacing:1, color:'var(--teal2)', fontFamily:"'Cinzel',serif", flexShrink:0 }}>
+                                ⟳ CHARGEMENT DES AUTRES SOURATES...
+                              </span>
+                            )}
+                          </div>
+                        </EditableUiSlot>
+                        <div style={{ width:'100%', height:2, background:'rgba(255,255,255,.04)' }}>
+                          <div style={{ height:'100%', width:`${quarterMastery.masteryPct}%`, background:masteryColor(quarterMastery.masteryPct), transition:'width .35s ease' }} />
+                        </div>
                       </div>
-                    </div>
+                    </EditableUiSlot>
                   );
                 })()}
 
@@ -4267,121 +4301,131 @@ function AppInner({ currentUser, onSignOut }) {
                   const curJuzHizb = getAyatHizb(juzAyats[0]);
                   const juzMastery = computeDisplayedPartMastery(juzAyats, learnData, selectedSurah.number);
                   return (
-                    <div style={{ position:'sticky', top:0, zIndex:10, background:'var(--surface2)', borderBottom:'1px solid var(--border)' }}>
-                      <div className="part-navigator-bar">
-                        <div className="page-nav-group-left">
-                          <button onClick={() => setActiveJuzCoran(juzs[0])} disabled={idx<=0}
-                            title="Premier Juz de la sourate"
-                            className="page-nav-btn"
-                            style={{ fontSize:10, padding:'3px 6px', fontFamily:"'Cinzel',serif",
-                              background:'transparent', border:'1px solid var(--border2)',
-                              color: idx>0 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
-                              cursor: idx>0 ? 'pointer' : 'default', lineHeight:1 }}>⏮</button>
-                          <button onClick={() => setActiveJuzCoran(juzs[idx-1])} disabled={idx<=0}
-                            className="page-nav-btn"
-                            style={{ fontSize:8, letterSpacing:0.8, padding:'3px 7px', fontFamily:"'Cinzel',serif",
-                              background:'transparent', border:'1px solid var(--border2)',
-                              color: idx>0 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
-                              cursor: idx>0 ? 'pointer' : 'default', whiteSpace:'nowrap' }}>← {idx>0 ? juzs[idx-1] : ''}</button>
+                    <EditableUiSlot elementId="partNavigatorBar" inline={false} className="ui-edit-header-container">
+                      <div style={{ position:'sticky', top:0, zIndex:10, background:'var(--surface2)', borderBottom:'1px solid var(--border)' }}>
+                        <div className="part-navigator-bar">
+                          <EditableUiSlot elementId="partNavArrows" inline={true} showPlaceholder={true} showRemove={true}>
+                            <div className="page-nav-group-left">
+                              <button onClick={() => setActiveJuzCoran(juzs[0])} disabled={idx<=0}
+                                title="Premier Juz de la sourate"
+                                className="page-nav-btn"
+                                style={{ fontSize:10, padding:'3px 6px', fontFamily:"'Cinzel',serif",
+                                  background:'transparent', border:'1px solid var(--border2)',
+                                  color: idx>0 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
+                                  cursor: idx>0 ? 'pointer' : 'default', lineHeight:1 }}>⏮</button>
+                              <button onClick={() => setActiveJuzCoran(juzs[idx-1])} disabled={idx<=0}
+                                className="page-nav-btn"
+                                style={{ fontSize:8, letterSpacing:0.8, padding:'3px 7px', fontFamily:"'Cinzel',serif",
+                                  background:'transparent', border:'1px solid var(--border2)',
+                                  color: idx>0 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
+                                  cursor: idx>0 ? 'pointer' : 'default', whiteSpace:'nowrap' }}>← {idx>0 ? juzs[idx-1] : ''}</button>
+                            </div>
+                          </EditableUiSlot>
+                          <EditableUiSlot elementId="partNavSelector" inline={true}>
+                            <div className="page-nav-group-center">
+                              <span className="page-nav-label" style={{ fontSize:7, letterSpacing:1.5, color:'var(--text3)', fontFamily:"'Cinzel',serif", flexShrink:0 }}>JUZ</span>
+                              <input type="number" value={curJuz ?? ''}
+                                onChange={e => { const v=parseInt(e.target.value); if(juzs.includes(v)) setActiveJuzCoran(v); }}
+                                className="page-nav-input"
+                                style={{ width:40, textAlign:'center', background:'var(--surface3)',
+                                  border:'1px solid #56d4bc', borderRadius:5, padding:'2px 4px',
+                                  color:'#56d4bc', fontSize:12, fontFamily:"'Cinzel',serif", outline:'none', flexShrink:0 }} />
+                              <span className="page-nav-total" style={{ fontSize:7.5, color:'var(--text3)', flexShrink:0 }}>/ {juzs[juzs.length-1]}</span>
+                              {/* Juz loop button */}
+                              {(() => {
+                                const firstIdx  = juzAyats.length ? ayats.indexOf(juzAyats[0]) : -1;
+                                const lastIdx   = juzAyats.length ? ayats.indexOf(juzAyats[juzAyats.length-1]) : -1;
+                                const isJuzLoop = loopActive && loopStart === firstIdx && loopEnd === lastIdx;
+                                const toggleJuzLoop = () => {
+                                  if (isJuzLoop) {
+                                    setLoopActive(false);
+                                  } else {
+                                    if (firstIdx < 0) return;
+                                    setLoopStart(firstIdx); setLoopEnd(lastIdx);
+                                    setLoopStartInput(juzAyats[0].numberInSurah);
+                                    setLoopEndInput(juzAyats[juzAyats.length-1].numberInSurah);
+                                    setLoopActive(true); setLoopCount(0);
+                                    playMainAyat(firstIdx);
+                                    setIsMainPlaying(true);
+                                    playWhenReady();
+                                  }
+                                };
+                                return (
+                                  <button onClick={toggleJuzLoop} title={isJuzLoop ? 'Arrêter boucle juz' : 'Lire juz en boucle'}
+                                    className="page-nav-loop-btn"
+                                    style={{ fontSize:11, padding:'2px 5px', borderRadius:5, cursor:'pointer', lineHeight:1, flexShrink:0,
+                                      background: isJuzLoop ? 'rgba(86,212,188,.2)' : 'transparent',
+                                      border: `1px solid ${isJuzLoop ? '#56d4bc' : 'rgba(255,255,255,.15)'}`,
+                                      color: isJuzLoop ? '#56d4bc' : 'var(--text3)', transition:'all .2s' }}>
+                                    {isJuzLoop ? '⏹' : '🔁'}
+                                  </button>
+                                );
+                              })()}
+                            </div>
+                          </EditableUiSlot>
+                          <EditableUiSlot elementId="partNavMeta" inline={true}>
+                            <div className="page-nav-meta-group">
+                              {/* Juz Mastery Badge */}
+                              <span
+                                title={`Maîtrise du Juz ${curJuz} : ${juzMastery.masteryPct}% (${juzMastery.learnedCount}/${juzMastery.totalCount} versets appris)`}
+                                className="page-nav-badge"
+                                style={{
+                                  fontSize:7.5, letterSpacing:0.8, padding:'2px 6px', borderRadius:10,
+                                  background:'rgba(255,255,255,.04)',
+                                  border:`1px solid ${masteryColor(juzMastery.masteryPct)}`,
+                                  color:masteryColor(juzMastery.masteryPct),
+                                  fontFamily:"'Cinzel',serif", fontWeight:700,
+                                  display:'inline-flex', alignItems:'center', gap:3, flexShrink:0, whiteSpace:'nowrap',
+                                }}
+                              >
+                                <span>MAÎTRISE {juzMastery.masteryPct}%</span>
+                                <span className="page-nav-badge-sub" style={{ opacity:0.75, fontSize:6.5 }}>({juzMastery.learnedCount}/{juzMastery.totalCount})</span>
+                                {juzMastery.isFullyLearned && <span>✓</span>}
+                              </span>
+                              {curJuzHizb != null && (
+                                <span
+                                  className="page-nav-badge"
+                                  style={{ fontSize:7, letterSpacing:0.8, padding:'2px 6px', borderRadius:10,
+                                  background:'rgba(255,209,102,.12)', border:'1px solid rgba(255,209,102,.4)',
+                                  color:'#ffd166', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0, whiteSpace:'nowrap' }}>
+                                  H.{curJuzHizb}
+                                </span>
+                              )}
+                              {curJuzPage != null && (
+                                <span
+                                  className="page-nav-badge"
+                                  style={{ fontSize:7, letterSpacing:0.8, padding:'2px 6px', borderRadius:10,
+                                  background:'rgba(200,120,255,.12)', border:'1px solid rgba(200,120,255,.4)',
+                                  color:'#c878ff', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0, whiteSpace:'nowrap' }}>
+                                  P.{curJuzPage}
+                                </span>
+                              )}
+                            </div>
+                          </EditableUiSlot>
+                          <EditableUiSlot elementId="partNavArrows" inline={true} showPlaceholder={false} showRemove={false}>
+                            <div className="page-nav-group-right">
+                              <button onClick={() => setActiveJuzCoran(juzs[idx+1])} disabled={idx>=juzs.length-1}
+                                className="page-nav-btn"
+                                style={{ fontSize:8, letterSpacing:0.8, padding:'3px 7px', fontFamily:"'Cinzel',serif",
+                                  background:'transparent', border:'1px solid var(--border2)',
+                                  color: idx<juzs.length-1 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
+                                  cursor: idx<juzs.length-1 ? 'pointer' : 'default', whiteSpace:'nowrap' }}>
+                                {idx<juzs.length-1 ? juzs[idx+1] : ''} →</button>
+                              <button onClick={() => setActiveJuzCoran(juzs[juzs.length-1])} disabled={idx>=juzs.length-1}
+                                title="Dernier Juz de la sourate"
+                                className="page-nav-btn"
+                                style={{ fontSize:10, padding:'3px 6px', fontFamily:"'Cinzel',serif",
+                                  background:'transparent', border:'1px solid var(--border2)',
+                                  color: idx<juzs.length-1 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
+                                  cursor: idx<juzs.length-1 ? 'pointer' : 'default', lineHeight:1 }}>⏭</button>
+                            </div>
+                          </EditableUiSlot>
                         </div>
-                        <div className="page-nav-group-center">
-                          <span className="page-nav-label" style={{ fontSize:7, letterSpacing:1.5, color:'var(--text3)', fontFamily:"'Cinzel',serif", flexShrink:0 }}>JUZ</span>
-                          <input type="number" value={curJuz ?? ''}
-                            onChange={e => { const v=parseInt(e.target.value); if(juzs.includes(v)) setActiveJuzCoran(v); }}
-                            className="page-nav-input"
-                            style={{ width:40, textAlign:'center', background:'var(--surface3)',
-                              border:'1px solid #56d4bc', borderRadius:5, padding:'2px 4px',
-                              color:'#56d4bc', fontSize:12, fontFamily:"'Cinzel',serif", outline:'none', flexShrink:0 }} />
-                          <span className="page-nav-total" style={{ fontSize:7.5, color:'var(--text3)', flexShrink:0 }}>/ {juzs[juzs.length-1]}</span>
-                          {/* Juz loop button */}
-                          {(() => {
-                            const firstIdx  = juzAyats.length ? ayats.indexOf(juzAyats[0]) : -1;
-                            const lastIdx   = juzAyats.length ? ayats.indexOf(juzAyats[juzAyats.length-1]) : -1;
-                            const isJuzLoop = loopActive && loopStart === firstIdx && loopEnd === lastIdx;
-                            const toggleJuzLoop = () => {
-                              if (isJuzLoop) {
-                                setLoopActive(false);
-                              } else {
-                                if (firstIdx < 0) return;
-                                setLoopStart(firstIdx); setLoopEnd(lastIdx);
-                                setLoopStartInput(juzAyats[0].numberInSurah);
-                                setLoopEndInput(juzAyats[juzAyats.length-1].numberInSurah);
-                                setLoopActive(true); setLoopCount(0);
-                                playMainAyat(firstIdx);
-                                setIsMainPlaying(true);
-                                playWhenReady();
-                              }
-                            };
-                            return (
-                              <button onClick={toggleJuzLoop} title={isJuzLoop ? 'Arrêter boucle juz' : 'Lire juz en boucle'}
-                                className="page-nav-loop-btn"
-                                style={{ fontSize:11, padding:'2px 5px', borderRadius:5, cursor:'pointer', lineHeight:1, flexShrink:0,
-                                  background: isJuzLoop ? 'rgba(86,212,188,.2)' : 'transparent',
-                                  border: `1px solid ${isJuzLoop ? '#56d4bc' : 'rgba(255,255,255,.15)'}`,
-                                  color: isJuzLoop ? '#56d4bc' : 'var(--text3)', transition:'all .2s' }}>
-                                {isJuzLoop ? '⏹' : '🔁'}
-                              </button>
-                            );
-                          })()}
-                        </div>
-                        <div className="page-nav-meta-group">
-                          {/* Juz Mastery Badge */}
-                          <span
-                            title={`Maîtrise du Juz ${curJuz} : ${juzMastery.masteryPct}% (${juzMastery.learnedCount}/${juzMastery.totalCount} versets appris)`}
-                            className="page-nav-badge"
-                            style={{
-                              fontSize:7.5, letterSpacing:0.8, padding:'2px 6px', borderRadius:10,
-                              background:'rgba(255,255,255,.04)',
-                              border:`1px solid ${masteryColor(juzMastery.masteryPct)}`,
-                              color:masteryColor(juzMastery.masteryPct),
-                              fontFamily:"'Cinzel',serif", fontWeight:700,
-                              display:'inline-flex', alignItems:'center', gap:3, flexShrink:0, whiteSpace:'nowrap',
-                            }}
-                          >
-                            <span>MAÎTRISE {juzMastery.masteryPct}%</span>
-                            <span className="page-nav-badge-sub" style={{ opacity:0.75, fontSize:6.5 }}>({juzMastery.learnedCount}/{juzMastery.totalCount})</span>
-                            {juzMastery.isFullyLearned && <span>✓</span>}
-                          </span>
-                          {curJuzHizb != null && (
-                            <span
-                              className="page-nav-badge"
-                              style={{ fontSize:7, letterSpacing:0.8, padding:'2px 6px', borderRadius:10,
-                              background:'rgba(255,209,102,.12)', border:'1px solid rgba(255,209,102,.4)',
-                              color:'#ffd166', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0, whiteSpace:'nowrap' }}>
-                              H.{curJuzHizb}
-                            </span>
-                          )}
-                          {curJuzPage != null && (
-                            <span
-                              className="page-nav-badge"
-                              style={{ fontSize:7, letterSpacing:0.8, padding:'2px 6px', borderRadius:10,
-                              background:'rgba(200,120,255,.12)', border:'1px solid rgba(200,120,255,.4)',
-                              color:'#c878ff', fontFamily:"'Cinzel',serif", fontWeight:700, flexShrink:0, whiteSpace:'nowrap' }}>
-                              P.{curJuzPage}
-                            </span>
-                          )}
-                        </div>
-                        <div className="page-nav-group-right">
-                          <button onClick={() => setActiveJuzCoran(juzs[idx+1])} disabled={idx>=juzs.length-1}
-                            className="page-nav-btn"
-                            style={{ fontSize:8, letterSpacing:0.8, padding:'3px 7px', fontFamily:"'Cinzel',serif",
-                              background:'transparent', border:'1px solid var(--border2)',
-                              color: idx<juzs.length-1 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
-                              cursor: idx<juzs.length-1 ? 'pointer' : 'default', whiteSpace:'nowrap' }}>
-                            {idx<juzs.length-1 ? juzs[idx+1] : ''} →</button>
-                          <button onClick={() => setActiveJuzCoran(juzs[juzs.length-1])} disabled={idx>=juzs.length-1}
-                            title="Dernier Juz de la sourate"
-                            className="page-nav-btn"
-                            style={{ fontSize:10, padding:'3px 6px', fontFamily:"'Cinzel',serif",
-                              background:'transparent', border:'1px solid var(--border2)',
-                              color: idx<juzs.length-1 ? 'var(--text2)' : 'var(--text3)', borderRadius:5,
-                              cursor: idx<juzs.length-1 ? 'pointer' : 'default', lineHeight:1 }}>⏭</button>
+                        <div style={{ width:'100%', height:2, background:'rgba(255,255,255,.04)' }}>
+                          <div style={{ height:'100%', width:`${juzMastery.masteryPct}%`, background:masteryColor(juzMastery.masteryPct), transition:'width .35s ease' }} />
                         </div>
                       </div>
-                      <div style={{ width:'100%', height:2, background:'rgba(255,255,255,.04)' }}>
-                        <div style={{ height:'100%', width:`${juzMastery.masteryPct}%`, background:masteryColor(juzMastery.masteryPct), transition:'width .35s ease' }} />
-                      </div>
-                    </div>
+                    </EditableUiSlot>
                   );
                 })()}
 
@@ -4442,53 +4486,55 @@ function AppInner({ currentUser, onSignOut }) {
                     : ayats;
                   const summary = computeStudyRecencySummary(scopeAyats, learnData, selectedSurah.number);
                   return (
-                    <div className="study-recency-legend-bar" role="region" aria-label="Ancienneté d'étude des versets">
-                      <span style={{ fontSize: 7.5, letterSpacing: 1, color: 'var(--text3)', fontFamily: "'Cinzel',serif", fontWeight: 700, flexShrink: 0 }}>
-                        🕒 ÉTUDE :
-                      </span>
-                      <button
-                        type="button"
-                        className={`study-recency-chip${studyRecencyFilter === 'all' ? ' active' : ''}`}
-                        onClick={() => dispatch(uiActions.setStudyRecencyFilter('all'))}
-                        style={studyRecencyFilter === 'all' ? { borderColor: 'var(--gold)', background: 'rgba(201,168,76,0.14)', color: 'var(--gold2)' } : undefined}
-                        title="Afficher tous les versets"
-                      >
-                        <span>Tous</span>
-                        <span style={{ opacity: 0.78 }}>({summary.total})</span>
-                      </button>
-                      <button
-                        type="button"
-                        className={`study-recency-chip${studyRecencyFilter === 'toReview' ? ' active' : ''}`}
-                        onClick={() => dispatch(uiActions.setStudyRecencyFilter(studyRecencyFilter === 'toReview' ? 'all' : 'toReview'))}
-                        style={studyRecencyFilter === 'toReview' ? { borderColor: '#fbbf24', background: 'rgba(251,191,36,0.16)', color: '#fcd34d' } : undefined}
-                        title="Filtrer les versets à rafraîchir (≥ 4 jours ou jamais étudiés)"
-                      >
-                        <span>À revoir</span>
-                        <span style={{ opacity: 0.85 }}>({summary.toReviewCount})</span>
-                      </button>
-                      {STUDY_RECENCY_TIER_LIST.map((tier) => {
-                        const isActive = studyRecencyFilter === tier.id;
-                        const count = summary[tier.id] || 0;
-                        return (
-                          <button
-                            key={tier.id}
-                            type="button"
-                            className={`study-recency-chip${isActive ? ' active' : ''}`}
-                            onClick={() => dispatch(uiActions.setStudyRecencyFilter(isActive ? 'all' : tier.id))}
-                            title={`${tier.label} — cliquer pour filtrer (${count} verset${count > 1 ? 's' : ''})`}
-                            style={isActive ? {
-                              borderColor: tier.hex,
-                              background: tier.rgbaBg,
-                              color: tier.textColor,
-                            } : undefined}
-                          >
-                            <span className="study-recency-dot" style={{ background: tier.hex }} />
-                            <span>{tier.rangeLabel}</span>
-                            <span style={{ opacity: 0.78 }}>({count})</span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <EditableUiSlot elementId="studyRecencyBar" inline={false}>
+                      <div className="study-recency-legend-bar" role="region" aria-label="Ancienneté d'étude des versets">
+                        <span style={{ fontSize: 7.5, letterSpacing: 1, color: 'var(--text3)', fontFamily: "'Cinzel',serif", fontWeight: 700, flexShrink: 0 }}>
+                          🕒 ÉTUDE :
+                        </span>
+                        <button
+                          type="button"
+                          className={`study-recency-chip${studyRecencyFilter === 'all' ? ' active' : ''}`}
+                          onClick={() => dispatch(uiActions.setStudyRecencyFilter('all'))}
+                          style={studyRecencyFilter === 'all' ? { borderColor: 'var(--gold)', background: 'rgba(201,168,76,0.14)', color: 'var(--gold2)' } : undefined}
+                          title="Afficher tous les versets"
+                        >
+                          <span>Tous</span>
+                          <span style={{ opacity: 0.78 }}>({summary.total})</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={`study-recency-chip${studyRecencyFilter === 'toReview' ? ' active' : ''}`}
+                          onClick={() => dispatch(uiActions.setStudyRecencyFilter(studyRecencyFilter === 'toReview' ? 'all' : 'toReview'))}
+                          style={studyRecencyFilter === 'toReview' ? { borderColor: '#fbbf24', background: 'rgba(251,191,36,0.16)', color: '#fcd34d' } : undefined}
+                          title="Filtrer les versets à rafraîchir (≥ 4 jours ou jamais étudiés)"
+                        >
+                          <span>À revoir</span>
+                          <span style={{ opacity: 0.85 }}>({summary.toReviewCount})</span>
+                        </button>
+                        {STUDY_RECENCY_TIER_LIST.map((tier) => {
+                          const isActive = studyRecencyFilter === tier.id;
+                          const count = summary[tier.id] || 0;
+                          return (
+                            <button
+                              key={tier.id}
+                              type="button"
+                              className={`study-recency-chip${isActive ? ' active' : ''}`}
+                              onClick={() => dispatch(uiActions.setStudyRecencyFilter(isActive ? 'all' : tier.id))}
+                              title={`${tier.label} — cliquer pour filtrer (${count} verset${count > 1 ? 's' : ''})`}
+                              style={isActive ? {
+                                borderColor: tier.hex,
+                                background: tier.rgbaBg,
+                                color: tier.textColor,
+                              } : undefined}
+                            >
+                              <span className="study-recency-dot" style={{ background: tier.hex }} />
+                              <span>{tier.rangeLabel}</span>
+                              <span style={{ opacity: 0.78 }}>({count})</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </EditableUiSlot>
                   );
                 })()}
 
@@ -5258,7 +5304,7 @@ function AppInner({ currentUser, onSignOut }) {
                               if (isOpen) setAideMemoireClickModes(prev => { const n={...prev}; delete n[ayat.numberInSurah]; return n; });
                               if (!isOpen) setSubmenuMode("lecture");
                             }}>
-                            <div style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:5, flexShrink:0 }}>
+                            <div className="ayat-left-col" style={{ display:"flex", flexDirection:"column", alignItems:"center", gap: uiEditMode ? 14 : 5, flexShrink:0 }}>
                               {isOtherSurah && (
                                 <span className="cross-surah-verse-tag" title={`Sourate ${ayatSurahNum} : ${ayat.surahEnglishName || ''}`}>
                                   S.{ayatSurahNum}

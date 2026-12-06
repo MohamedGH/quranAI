@@ -321,7 +321,8 @@ export function SurahHeader({
       )}
 
       {/* ── Ultra-Compact Surah Header (Height / 2) ── */}
-      <div className="m-surah-card-compact">
+      <EditableUiSlot elementId="surahHeaderCard" inline={false} className="ui-edit-header-container">
+        <div className="m-surah-card-compact">
         {/* Row 1: Navigation + Surah Identity + Quick Status */}
         <div className="m-surah-compact-row">
           {/* Prev Surah */}
@@ -532,29 +533,36 @@ export function SurahHeader({
             )}
           </div>
         )}
-      </div>
+        </div>
+      </EditableUiSlot>
 
       {/* ── Reading Actions Bar (Simplified for Child/Beginner, Full for Standard/Expert) ── */}
-      <EditableUiSlot elementId="surahActionsBar" inline={false}>
+      <EditableUiSlot elementId="surahActionsBar" inline={false} className="ui-edit-header-container">
         <div className="m-surah-actions-bar">
           {isSimplifiedUxMode(uxMode) ? (
             <>
               {/* Quick Translation Toggle for Beginner / Child */}
-              <button
-                type="button"
-                onClick={() => {
-                  setShowLangDrawer(v => !v);
-                  setShowTajweedDrawer(false);
-                  setShowOptionsDrawer(false);
-                }}
-                className={`m-action-btn lang ${translationLang ? 'active' : ''}`}
-              >
-                <span className="m-act-icon">🌐</span>
-                <span className="m-act-label">{translationLang ? langLabel : "TRADUCTION"}</span>
-              </button>
+              <EditableUiSlot elementId="surahActLang" inline={true}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowLangDrawer(v => !v);
+                    setShowTajweedDrawer(false);
+                    setShowOptionsDrawer(false);
+                  }}
+                  className={`m-action-btn lang ${translationLang ? 'active' : ''}`}
+                >
+                  <span className="m-act-icon">🌐</span>
+                  <span className="m-act-label">{translationLang ? langLabel : "TRADUCTION"}</span>
+                </button>
+              </EditableUiSlot>
 
               {/* UX Mode Interactive Badge shown only if configured (top navbar already has it) */}
-              {layoutCfg.showDuplicateUxBadge && (
+              <EditableUiSlot
+                elementId="surahActUx"
+                condition={layoutCfg.showDuplicateUxBadge}
+                inline={true}
+              >
                 <button
                   type="button"
                   id="surah-header-ux-badge"
@@ -565,146 +573,160 @@ export function SurahHeader({
                   <span className="m-act-icon">{currentUx.icon}</span>
                   <span className="m-act-label">{currentUx.shortLabel.toUpperCase()}</span>
                 </button>
-              )}
+              </EditableUiSlot>
 
               {/* All Options Modal Trigger for Child & Beginner Mode */}
-              <button
-                id="surah-header-all-options-btn"
-                onClick={() => setShowAllOptionsModal(true)}
-                className={`m-action-btn all-options-btn ${(showAllOptionsModal || activeTjCount > 0 || anyOpt || isAnyFilterActive) ? 'active' : ''}`}
-                title="Toutes les options de lecture (Tajweed, affichage, versets, filtres)"
-                style={{
-                  borderColor: 'var(--gold)',
-                  background: 'rgba(201, 168, 76, 0.16)',
-                  color: 'var(--gold2)',
-                  fontWeight: 700,
-                }}
-              >
-                <span className="m-act-icon">⚙️</span>
-                <span className="m-act-label">{uxMode === 'child' ? 'OPTIONS & TAJWID' : 'TOUTES LES OPTIONS'}</span>
-                <span style={{ fontSize: 8, opacity: 0.7, marginLeft: 1 }}>▾</span>
-                {(activeTjCount > 0 || activeOptCount > 0 || isAnyFilterActive) && (
-                  <span className="m-act-badge" style={{ background: 'var(--gold)', color: '#000' }}>
-                    {(activeTjCount > 0 ? 1 : 0) + (activeOptCount > 0 ? 1 : 0) + (isAnyFilterActive ? 1 : 0)}
-                  </span>
-                )}
-              </button>
+              <EditableUiSlot elementId="surahActOptions" inline={true}>
+                <button
+                  id="surah-header-all-options-btn"
+                  onClick={() => setShowAllOptionsModal(true)}
+                  className={`m-action-btn all-options-btn ${(showAllOptionsModal || activeTjCount > 0 || anyOpt || isAnyFilterActive) ? 'active' : ''}`}
+                  title="Toutes les options de lecture (Tajweed, affichage, versets, filtres)"
+                  style={{
+                    borderColor: 'var(--gold)',
+                    background: 'rgba(201, 168, 76, 0.16)',
+                    color: 'var(--gold2)',
+                    fontWeight: 700,
+                  }}
+                >
+                  <span className="m-act-icon">⚙️</span>
+                  <span className="m-act-label">{uxMode === 'child' ? 'OPTIONS & TAJWID' : 'TOUTES LES OPTIONS'}</span>
+                  <span style={{ fontSize: 8, opacity: 0.7, marginLeft: 1 }}>▾</span>
+                  {(activeTjCount > 0 || activeOptCount > 0 || isAnyFilterActive) && (
+                    <span className="m-act-badge" style={{ background: 'var(--gold)', color: '#000' }}>
+                      {(activeTjCount > 0 ? 1 : 0) + (activeOptCount > 0 ? 1 : 0) + (isAnyFilterActive ? 1 : 0)}
+                    </span>
+                  )}
+                </button>
+              </EditableUiSlot>
             </>
           ) : (
             <>
               {/* 1. Jump to Verse */}
-              <button
-                onClick={() => setShowAyatJump(v => !v)}
-                className={`m-action-btn jump ${showAyatJump ? 'active' : ''}`}
-              >
-                <span className="m-act-icon">🔎</span>
-                <span className="m-act-label">VERSET</span>
-              </button>
+              <EditableUiSlot elementId="surahActJump" inline={true}>
+                <button
+                  onClick={() => setShowAyatJump(v => !v)}
+                  className={`m-action-btn jump ${showAyatJump ? 'active' : ''}`}
+                >
+                  <span className="m-act-icon">🔎</span>
+                  <span className="m-act-label">VERSET</span>
+                </button>
+              </EditableUiSlot>
 
               {/* 2. Tajweed */}
-              <button
-                onClick={() => {
-                  setShowTajweedDrawer(v => !v);
-                  setShowOptionsDrawer(false);
-                  setShowLangDrawer(false);
-                }}
-                className={`m-action-btn tajweed ${activeTjCount > 0 ? 'active' : ''}`}
-              >
-                <span className="m-act-icon">🎨</span>
-                <span className="m-act-label">تجويد</span>
-                {activeTjCount > 0 && <span className="m-act-badge">{activeTjCount}</span>}
-              </button>
+              <EditableUiSlot elementId="surahActTajweed" inline={true}>
+                <button
+                  onClick={() => {
+                    setShowTajweedDrawer(v => !v);
+                    setShowOptionsDrawer(false);
+                    setShowLangDrawer(false);
+                  }}
+                  className={`m-action-btn tajweed ${activeTjCount > 0 ? 'active' : ''}`}
+                >
+                  <span className="m-act-icon">🎨</span>
+                  <span className="m-act-label">تجويد</span>
+                  {activeTjCount > 0 && <span className="m-act-badge">{activeTjCount}</span>}
+                </button>
+              </EditableUiSlot>
 
               {/* 3. Translation */}
-              <button
-                onClick={() => {
-                  setShowLangDrawer(v => !v);
-                  setShowTajweedDrawer(false);
-                  setShowOptionsDrawer(false);
-                }}
-                className={`m-action-btn lang ${translationLang ? 'active' : ''}`}
-              >
-                <span className="m-act-icon">🌐</span>
-                <span className="m-act-label">{translationLang ? langLabel : "TRAD."}</span>
-              </button>
+              <EditableUiSlot elementId="surahActLang" inline={true}>
+                <button
+                  onClick={() => {
+                    setShowLangDrawer(v => !v);
+                    setShowTajweedDrawer(false);
+                    setShowOptionsDrawer(false);
+                  }}
+                  className={`m-action-btn lang ${translationLang ? 'active' : ''}`}
+                >
+                  <span className="m-act-icon">🌐</span>
+                  <span className="m-act-label">{translationLang ? langLabel : "TRAD."}</span>
+                </button>
+              </EditableUiSlot>
 
               {/* 3b. UX Mode Interactive Badge */}
-              <button
-                id="surah-header-ux-badge"
-                onClick={() => dispatch(uiActions.setShowUxModeModal(true))}
-                className={`m-action-btn ux-mode-btn ${uxMode}`}
-                title={`Mode d'interface : ${currentUx.name} (Cliquez pour changer)`}
-                style={{
-                  borderColor: uxMode === 'beginner' ? 'var(--teal2)' : uxMode === 'child' ? '#ffb703' : uxMode === 'expert' ? '#c878ff' : 'rgba(201,168,76,.4)',
-                  background: uxMode === 'beginner' ? 'rgba(46,196,182,0.18)' : uxMode === 'child' ? 'rgba(255,183,3,0.18)' : uxMode === 'expert' ? 'rgba(200,120,255,0.18)' : 'rgba(201,168,76,0.12)',
-                  color: uxMode === 'beginner' ? 'var(--teal2)' : uxMode === 'child' ? '#ffb703' : uxMode === 'expert' ? '#c878ff' : 'var(--gold2)',
-                  fontWeight: 700,
-                }}
-              >
-                <span className="m-act-icon">{currentUx.icon}</span>
-                <span className="m-act-label">{currentUx.shortLabel.toUpperCase()}</span>
-                <span style={{ fontSize: 8, opacity: 0.7, marginLeft: 1 }}>▾</span>
-              </button>
+              <EditableUiSlot elementId="surahActUx" inline={true}>
+                <button
+                  id="surah-header-ux-badge"
+                  onClick={() => dispatch(uiActions.setShowUxModeModal(true))}
+                  className={`m-action-btn ux-mode-btn ${uxMode}`}
+                  title={`Mode d'interface : ${currentUx.name} (Cliquez pour changer)`}
+                  style={{
+                    borderColor: uxMode === 'beginner' ? 'var(--teal2)' : uxMode === 'child' ? '#ffb703' : uxMode === 'expert' ? '#c878ff' : 'rgba(201,168,76,.4)',
+                    background: uxMode === 'beginner' ? 'rgba(46,196,182,0.18)' : uxMode === 'child' ? 'rgba(255,183,3,0.18)' : uxMode === 'expert' ? 'rgba(200,120,255,0.18)' : 'rgba(201,168,76,0.12)',
+                    color: uxMode === 'beginner' ? 'var(--teal2)' : uxMode === 'child' ? '#ffb703' : uxMode === 'expert' ? '#c878ff' : 'var(--gold2)',
+                    fontWeight: 700,
+                  }}
+                >
+                  <span className="m-act-icon">{currentUx.icon}</span>
+                  <span className="m-act-label">{currentUx.shortLabel.toUpperCase()}</span>
+                  <span style={{ fontSize: 8, opacity: 0.7, marginLeft: 1 }}>▾</span>
+                </button>
+              </EditableUiSlot>
 
               {/* 4. Reading Modes & Display Options */}
-              <button
-                onClick={() => {
-                  setShowOptionsDrawer(v => !v);
-                  setShowTajweedDrawer(false);
-                  setShowLangDrawer(false);
-                }}
-                className={`m-action-btn options ${anyOpt || showTsBar ? 'active' : ''}`}
-              >
-                <span className="m-act-icon">⚙</span>
-                <span className="m-act-label">
-                  {pageMode
-                    ? `PAGE · ${displayPageMastery.masteryPct}%`
-                    : quarterHizbMode
-                    ? `QUART · ${displayQuarterMastery.masteryPct}%`
-                    : hizbMode
-                    ? `HIZB · ${displayHizbMastery.masteryPct}%`
-                    : juzMode
-                    ? `JUZ · ${displayJuzMastery.masteryPct}%`
-                    : "AFFICHAGE"}
-                </span>
-                {activeOptCount > 0 && <span className="m-act-badge">{activeOptCount}</span>}
-              </button>
+              <EditableUiSlot elementId="surahActOptions" inline={true}>
+                <button
+                  onClick={() => {
+                    setShowOptionsDrawer(v => !v);
+                    setShowTajweedDrawer(false);
+                    setShowLangDrawer(false);
+                  }}
+                  className={`m-action-btn options ${anyOpt || showTsBar ? 'active' : ''}`}
+                >
+                  <span className="m-act-icon">⚙</span>
+                  <span className="m-act-label">
+                    {pageMode
+                      ? `PAGE · ${displayPageMastery.masteryPct}%`
+                      : quarterHizbMode
+                      ? `QUART · ${displayQuarterMastery.masteryPct}%`
+                      : hizbMode
+                      ? `HIZB · ${displayHizbMastery.masteryPct}%`
+                      : juzMode
+                      ? `JUZ · ${displayJuzMastery.masteryPct}%`
+                      : "AFFICHAGE"}
+                  </span>
+                  {activeOptCount > 0 && <span className="m-act-badge">{activeOptCount}</span>}
+                </button>
+              </EditableUiSlot>
 
               {/* 5. Filter Action Button (Custom Ayat Range, Mastery Level & Study Recency) */}
-              <button
-                onClick={() => {
-                  setShowMasteryFilter(v => !v);
-                  setShowTajweedDrawer(false);
-                  setShowOptionsDrawer(false);
-                  setShowLangDrawer(false);
-                  setShowAyatJump(false);
-                }}
-                className={`m-action-btn mastery-filter ${isAnyFilterActive || showMasteryFilter ? 'active' : ''}`}
-                title={
-                  isAnyFilterActive
-                    ? `Filtre actif : ${ayatFilterActive ? `v. ${currentAyatRange[0]}–${currentAyatRange[1]}` : ''}${ayatFilterActive && masteryFilterActive ? ' · ' : ''}${masteryFilterActive ? `${masteryFilterRange[0]}–${masteryFilterRange[1]}%` : ''}${studyRecencyFilter !== 'all' ? ` · Ancienneté: ${studyRecencyFilter}` : ''} (${matchingAyatsCount} versets)`
-                    : "Filtrer les versets par plage, maîtrise ou ancienneté d'étude"
-                }
-                style={isAnyFilterActive ? { borderColor: 'var(--teal)', color: 'var(--teal2)', background: 'rgba(62,184,160,0.18)' } : undefined}
-              >
-                <span className="m-act-icon">🎯</span>
-                <span className="m-act-label">
-                  {ayatFilterActive && masteryFilterActive
-                    ? `v.${currentAyatRange[0]}–${currentAyatRange[1]} · ${masteryFilterRange[0]}–${masteryFilterRange[1]}%`
-                    : ayatFilterActive
-                    ? `v. ${currentAyatRange[0]}–${currentAyatRange[1]}`
-                    : masteryFilterActive
-                    ? `${masteryFilterRange[0]}–${masteryFilterRange[1]}%`
-                    : studyRecencyFilter !== 'all'
-                    ? `ÉTUDE: ${STUDY_RECENCY_FILTERS.find(f => f.id === studyRecencyFilter)?.shortLabel || studyRecencyFilter}`
-                    : "FILTRER"}
-                </span>
-                {isAnyFilterActive && (
-                  <span className="m-act-badge" style={{ background: 'var(--teal)', color: '#000', fontWeight: 'bold' }}>
-                    {matchingAyatsCount}
+              <EditableUiSlot elementId="surahActFilter" inline={true}>
+                <button
+                  onClick={() => {
+                    setShowMasteryFilter(v => !v);
+                    setShowTajweedDrawer(false);
+                    setShowOptionsDrawer(false);
+                    setShowLangDrawer(false);
+                    setShowAyatJump(false);
+                  }}
+                  className={`m-action-btn mastery-filter ${isAnyFilterActive || showMasteryFilter ? 'active' : ''}`}
+                  title={
+                    isAnyFilterActive
+                      ? `Filtre actif : ${ayatFilterActive ? `v. ${currentAyatRange[0]}–${currentAyatRange[1]}` : ''}${ayatFilterActive && masteryFilterActive ? ' · ' : ''}${masteryFilterActive ? `${masteryFilterRange[0]}–${masteryFilterRange[1]}%` : ''}${studyRecencyFilter !== 'all' ? ` · Ancienneté: ${studyRecencyFilter}` : ''} (${matchingAyatsCount} versets)`
+                      : "Filtrer les versets par plage, maîtrise ou ancienneté d'étude"
+                  }
+                  style={isAnyFilterActive ? { borderColor: 'var(--teal)', color: 'var(--teal2)', background: 'rgba(62,184,160,0.18)' } : undefined}
+                >
+                  <span className="m-act-icon">🎯</span>
+                  <span className="m-act-label">
+                    {ayatFilterActive && masteryFilterActive
+                      ? `v.${currentAyatRange[0]}–${currentAyatRange[1]} · ${masteryFilterRange[0]}–${masteryFilterRange[1]}%`
+                      : ayatFilterActive
+                      ? `v. ${currentAyatRange[0]}–${currentAyatRange[1]}`
+                      : masteryFilterActive
+                      ? `${masteryFilterRange[0]}–${masteryFilterRange[1]}%`
+                      : studyRecencyFilter !== 'all'
+                      ? `ÉTUDE: ${STUDY_RECENCY_FILTERS.find(f => f.id === studyRecencyFilter)?.shortLabel || studyRecencyFilter}`
+                      : "FILTRER"}
                   </span>
-                )}
-              </button>
+                  {isAnyFilterActive && (
+                    <span className="m-act-badge" style={{ background: 'var(--teal)', color: '#000', fontWeight: 'bold' }}>
+                      {matchingAyatsCount}
+                    </span>
+                  )}
+                </button>
+              </EditableUiSlot>
             </>
           )}
         </div>

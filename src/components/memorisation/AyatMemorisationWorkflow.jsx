@@ -18,6 +18,7 @@ import { normalizeArabic } from "../../utils/recitationDiff.js";
 import { MasteryBar, masteryColor } from "../common/Mastery.jsx";
 import { applyAudioPlaybackRate } from "../../utils/safeAudioPlayer.js";
 import { useSyncedAudioPlaybackRate } from "../../hooks/useSyncedAudioPlaybackRate.js";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 export function AyatMemorisationWorkflow({
   ayat,
@@ -273,98 +274,100 @@ export function AyatMemorisationWorkflow({
       }}
     >
       {/* ── Top Header & Ayat Card ── */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: 10,
-          borderBottom: "1px solid var(--border2)",
-          paddingBottom: 12,
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div
-            style={{
-              padding: "4px 10px",
-              background: "rgba(201,168,76,.12)",
-              border: "1px solid var(--gold)",
-              borderRadius: 6,
-              color: "var(--gold2)",
-              fontSize: 10,
-              letterSpacing: 1.5,
-              fontWeight: 600,
-            }}
-          >
-            AYAT {ayat?.numberInSurah}
-          </div>
-          <div>
-            <div style={{ fontSize: 10, letterSpacing: 1.5, color: "var(--text)" }}>
-              {effectiveSurah.englishName} ({surahNum})
-            </div>
-            <div style={{ fontSize: 8, color: "var(--text3)", letterSpacing: 0.5, marginTop: 2 }}>
-              Page {effectiveAyat.page ?? "—"} · Juz {effectiveAyat.juz ?? "—"} · {verseWords.length} mots
-            </div>
-          </div>
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          {directAudio && (
-            <>
-              <audio
-                ref={(el) => {
-                  audioRef.current = el;
-                  if (el) applyAudioPlaybackRate(el, playbackRate);
-                }}
-                src={directAudio}
-                onLoadedMetadata={(e) => applyAudioPlaybackRate(e.currentTarget, playbackRate)}
-                onEnded={() => setIsPlayingAudio(false)}
-                onPause={() => setIsPlayingAudio(false)}
-                onPlay={(e) => {
-                  applyAudioPlaybackRate(e.currentTarget, playbackRate);
-                  setIsPlayingAudio(true);
-                }}
-              />
-              <button
-                onClick={toggleAudio}
-                style={{
-                  padding: "6px 12px",
-                  borderRadius: 20,
-                  fontSize: 9,
-                  letterSpacing: 1,
-                  background: isPlayingAudio ? "rgba(62,184,160,.2)" : "rgba(201,168,76,.08)",
-                  border: `1px solid ${isPlayingAudio ? "var(--teal)" : "var(--gold)"}`,
-                  color: isPlayingAudio ? "var(--teal2)" : "var(--gold2)",
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 6,
-                }}
-              >
-                <span>{isPlayingAudio ? "⏸ PAUSE" : "▶ ÉCOUTER"}</span>
-              </button>
-            </>
-          )}
-
-          {onClose && (
-            <button
-              onClick={onClose}
+      <EditableUiSlot elementId="studyModeInnerHeaders" inline={false}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 10,
+            borderBottom: "1px solid var(--border2)",
+            paddingBottom: 12,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div
               style={{
-                padding: "6px 10px",
+                padding: "4px 10px",
+                background: "rgba(201,168,76,.12)",
+                border: "1px solid var(--gold)",
                 borderRadius: 6,
-                fontSize: 9,
-                background: "transparent",
-                border: "1px solid var(--border2)",
-                color: "var(--text3)",
-                cursor: "pointer",
+                color: "var(--gold2)",
+                fontSize: 10,
+                letterSpacing: 1.5,
+                fontWeight: 600,
               }}
             >
-              ✕
-            </button>
-          )}
+              AYAT {ayat?.numberInSurah}
+            </div>
+            <div>
+              <div style={{ fontSize: 10, letterSpacing: 1.5, color: "var(--text)" }}>
+                {effectiveSurah.englishName} ({surahNum})
+              </div>
+              <div style={{ fontSize: 8, color: "var(--text3)", letterSpacing: 0.5, marginTop: 2 }}>
+                Page {effectiveAyat.page ?? "—"} · Juz {effectiveAyat.juz ?? "—"} · {verseWords.length} mots
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            {directAudio && (
+              <>
+                <audio
+                  ref={(el) => {
+                    audioRef.current = el;
+                    if (el) applyAudioPlaybackRate(el, playbackRate);
+                  }}
+                  src={directAudio}
+                  onLoadedMetadata={(e) => applyAudioPlaybackRate(e.currentTarget, playbackRate)}
+                  onEnded={() => setIsPlayingAudio(false)}
+                  onPause={() => setIsPlayingAudio(false)}
+                  onPlay={(e) => {
+                    applyAudioPlaybackRate(e.currentTarget, playbackRate);
+                    setIsPlayingAudio(true);
+                  }}
+                />
+                <button
+                  onClick={toggleAudio}
+                  style={{
+                    padding: "6px 12px",
+                    borderRadius: 20,
+                    fontSize: 9,
+                    letterSpacing: 1,
+                    background: isPlayingAudio ? "rgba(62,184,160,.2)" : "rgba(201,168,76,.08)",
+                    border: `1px solid ${isPlayingAudio ? "var(--teal)" : "var(--gold)"}`,
+                    color: isPlayingAudio ? "var(--teal2)" : "var(--gold2)",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                  }}
+                >
+                  <span>{isPlayingAudio ? "⏸ PAUSE" : "▶ ÉCOUTER"}</span>
+                </button>
+              </>
+            )}
+
+            {onClose && (
+              <button
+                onClick={onClose}
+                style={{
+                  padding: "6px 10px",
+                  borderRadius: 6,
+                  fontSize: 9,
+                  background: "transparent",
+                  border: "1px solid var(--border2)",
+                  color: "var(--text3)",
+                  cursor: "pointer",
+                }}
+              >
+                ✕
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      </EditableUiSlot>
 
       {/* ── Arabic Text Preview ── */}
       <div

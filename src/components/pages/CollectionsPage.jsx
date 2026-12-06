@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { fetchSurahDefault } from "../../utils/reciterAudio.js";
 import { CollectionModal } from "../collections/CollectionModal.jsx";
 import { CollectionAyatRow } from "../collections/CollectionAyatRow.jsx";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 export function CollectionsPage({ collections, learnData, setLData, onCreateCollection, onDeleteCollection, onToggleAyat, onOpenCollModal, ayatInCollectionsFn, surahs, onNavigate, showQalqala, showMadd, showIzhar, showIdgham, initialSearchQuery, onConsumeSearchQuery }) {
   const [newName, setNewName]   = useState("");
@@ -84,28 +85,38 @@ export function CollectionsPage({ collections, learnData, setLData, onCreateColl
 
   return (
     <main className="main" style={{ background:"var(--bg)", display:"flex", flexDirection:"column" }}>
-      <div style={{ flexShrink:0, borderBottom:"1px solid var(--border)", background:"linear-gradient(180deg,var(--surface),var(--bg))" }}>
-        <div style={{ display:"flex", alignItems:"center", gap:12, padding:"8px 20px 0" }}>
-          <div>
-            <div style={{ fontFamily:"'Cinzel',serif", fontSize:12, letterSpacing:3, color:"#c878ff" }}>COLLECTIONS &amp; RECHERCHE</div>
-            <div style={{ fontSize:9, letterSpacing:1.5, color:"var(--text3)", marginTop:1 }}>
-              {collections.length} COLL. · {totalAyats} AYAT{totalAyats!==1?"S":""}
+      <EditableUiSlot elementId="collHeader" inline={false} className="ui-edit-header-container">
+        <div style={{ flexShrink:0, borderBottom:"1px solid var(--border)", background:"linear-gradient(180deg,var(--surface),var(--bg))" }}>
+          <div style={{ display:"flex", alignItems:"center", gap:12, padding:"8px 20px 0", flexWrap:"wrap" }}>
+            <EditableUiSlot elementId="collTitle" inline={true}>
+              <div>
+                <div style={{ fontFamily:"'Cinzel',serif", fontSize:12, letterSpacing:3, color:"#c878ff" }}>COLLECTIONS &amp; RECHERCHE</div>
+                <div style={{ fontSize:9, letterSpacing:1.5, color:"var(--text3)", marginTop:1 }}>
+                  {collections.length} COLL. · {totalAyats} AYAT{totalAyats!==1?"S":""}
+                </div>
+              </div>
+            </EditableUiSlot>
+            <div style={{ marginLeft:"auto" }}>
+              <EditableUiSlot elementId="collArabicLabel" inline={true}>
+                <div style={{ fontFamily:"'Amiri Quran',serif", fontSize:18, color:"#c878ff", opacity:.5, direction:"rtl" }}>مَجْمُوعَاتٌ</div>
+              </EditableUiSlot>
             </div>
           </div>
-          <div style={{ marginLeft:"auto", fontFamily:"'Amiri Quran',serif", fontSize:18, color:"#c878ff", opacity:.5, direction:"rtl" }}>مَجْمُوعَاتٌ</div>
+          <EditableUiSlot elementId="collTabs" inline={false}>
+            <div style={{ display:"flex", paddingLeft:4, maxWidth:"100%", overflowX:"auto", scrollbarWidth:"none" }}>
+              {[["collections","🗂 COLLECTIONS"],["parties","🔗 PARTIES SIMILAIRES"],["nav","🔎 FILTRER COLLECTION"],["search","🔍 RECHERCHE CORAN"]].map(([id,label]) => (
+                <button key={id} onClick={() => setTab(id)} style={{
+                  fontFamily:"'Cinzel',serif", fontSize:9, letterSpacing:1.5, padding:"7px 14px",
+                  background:"transparent", border:"none", cursor:"pointer", transition:"all .2s",
+                  borderBottom: tab===id ? "2px solid #c878ff" : "2px solid transparent",
+                  color: tab===id ? "#c878ff" : "var(--text3)",
+                  whiteSpace:"nowrap", flexShrink:0,
+                }}>{label}</button>
+              ))}
+            </div>
+          </EditableUiSlot>
         </div>
-        <div style={{ display:"flex", paddingLeft:4, maxWidth:"100%", overflowX:"auto", scrollbarWidth:"none" }}>
-          {[["collections","🗂 COLLECTIONS"],["parties","🔗 PARTIES SIMILAIRES"],["nav","🔎 FILTRER COLLECTION"],["search","🔍 RECHERCHE CORAN"]].map(([id,label]) => (
-            <button key={id} onClick={() => setTab(id)} style={{
-              fontFamily:"'Cinzel',serif", fontSize:9, letterSpacing:1.5, padding:"7px 14px",
-              background:"transparent", border:"none", cursor:"pointer", transition:"all .2s",
-              borderBottom: tab===id ? "2px solid #c878ff" : "2px solid transparent",
-              color: tab===id ? "#c878ff" : "var(--text3)",
-              whiteSpace:"nowrap", flexShrink:0,
-            }}>{label}</button>
-          ))}
-        </div>
-      </div>
+      </EditableUiSlot>
 
       {tab === "collections" && (
         <div className="collections-page">

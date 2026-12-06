@@ -1,19 +1,21 @@
 import React, { useState } from "react";
 import { usePWAInstall } from "../../hooks/usePWAInstall.js";
+import { EditableUiSlot } from "./EditableUiSlot.jsx";
 
 export const PWAInstallButton = () => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
-  // If already running as an installed PWA, hide the button
-  if (isInstalled) {
+  // If already running as an installed PWA or not installable on this browser, skip empty slot
+  if (isInstalled || (!isInstallable && !isIOS)) {
     return null;
   }
 
   // Chromium / Android / Desktop flow
   if (isInstallable) {
     return (
-      <button
+      <EditableUiSlot elementId="headerPwaInstall" inline={true}>
+        <button
         onClick={install}
         className="pwa-install-btn"
         title="Installer l'application pour une utilisation hors-ligne"
@@ -36,7 +38,8 @@ export const PWAInstallButton = () => {
       >
         <span>📲</span>
         <span>INSTALLER L'APP</span>
-      </button>
+        </button>
+      </EditableUiSlot>
     );
   }
 
@@ -44,30 +47,32 @@ export const PWAInstallButton = () => {
   if (isIOS) {
     return (
       <>
-        <button
-          onClick={() => setShowIOSGuide(true)}
-          className="pwa-install-btn"
-          title="Installer sur iPhone / iPad"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 6,
-            padding: "5px 12px",
-            borderRadius: 20,
-            background: "rgba(201,168,76,0.12)",
-            border: "1px solid var(--gold)",
-            color: "var(--gold2)",
-            fontFamily: "'Cinzel',serif",
-            fontSize: 9,
-            letterSpacing: 1.2,
-            fontWeight: 700,
-            cursor: "pointer",
-            transition: "all 0.2s ease",
-          }}
-        >
-          <span>📲</span>
-          <span>INSTALLER (iOS)</span>
-        </button>
+        <EditableUiSlot elementId="headerPwaInstall" inline={true}>
+          <button
+            onClick={() => setShowIOSGuide(true)}
+            className="pwa-install-btn"
+            title="Installer sur iPhone / iPad"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "5px 12px",
+              borderRadius: 20,
+              background: "rgba(201,168,76,0.12)",
+              border: "1px solid var(--gold)",
+              color: "var(--gold2)",
+              fontFamily: "'Cinzel',serif",
+              fontSize: 9,
+              letterSpacing: 1.2,
+              fontWeight: 700,
+              cursor: "pointer",
+              transition: "all 0.2s ease",
+            }}
+          >
+            <span>📲</span>
+            <span>INSTALLER (iOS)</span>
+          </button>
+        </EditableUiSlot>
 
         {showIOSGuide && (
           <div

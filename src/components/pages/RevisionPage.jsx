@@ -13,6 +13,7 @@ import { computeMastery, MasteryBar, MasteryBadge, masteryColor } from "../commo
 import { LearningEvolutionChart } from "../common/LearningEvolutionChart.jsx";
 import { SurahAyatsMasteryRibbon } from "../common/SurahAyatsMasteryRibbon.jsx";
 import { getAyatRevisionInfo, REVISION_LEVEL_LEGEND } from "../../utils/ayatRevisionLevel.js";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 export function RevisionPage({ learnData, surahs, setLData, activity = {}, goals = {}, surahTextCache = {}, onNavigate, initialFilter }) {
   const { surahNum: urlSn, rangeFrom: urlRf, rangeTo: urlRt, qIdx: urlQIdx } = useParams();
@@ -165,50 +166,58 @@ export function RevisionPage({ learnData, surahs, setLData, activity = {}, goals
   return (
     <div className="rev-page">
       {/* Header */}
-      <div className="rev-header-block">
-        <div>
-          <div className="rev-title">✏ RÉVISION</div>
-          <div className="rev-subtitle">EXERCICES D'ÉCRITURE · AYATS APPRIS</div>
+      <EditableUiSlot elementId="revHeader" inline={false} className="ui-edit-header-container">
+        <div className="rev-header-block">
+          <EditableUiSlot elementId="revTitle" inline={true}>
+            <div>
+              <div className="rev-title">✏ RÉVISION</div>
+              <div className="rev-subtitle">EXERCICES D'ÉCRITURE · AYATS APPRIS</div>
+            </div>
+          </EditableUiSlot>
+          <EditableUiSlot elementId="revStats" inline={true}>
+            <div className="rev-stats-row">
+              <div className="rev-stat-pill">
+                <div className="rev-stat-num" style={{ color:"var(--gold2)" }}>{totalLearned}</div>
+                <div className="rev-stat-label">APPRIS</div>
+              </div>
+              <div className="rev-stat-pill">
+                <div className="rev-stat-num" style={{ color:"var(--green)" }}>{totalPerfect}</div>
+                <div className="rev-stat-label">PARFAITS</div>
+              </div>
+              <div className="rev-stat-pill">
+                <div className="rev-stat-num" style={{ color:"var(--text3)" }}>{totalNone}</div>
+                <div className="rev-stat-label">À DÉBUTER</div>
+              </div>
+              {totalToRevise > 0 && (
+              <div className="rev-stat-pill" style={{ cursor:'pointer' }} onClick={() => setFilter("toRevise")}>
+                <div className="rev-stat-num" style={{ color:"var(--gold2)" }}>{totalToRevise}</div>
+                <div className="rev-stat-label">🔖 RÉVISER</div>
+              </div>
+              )}
+            </div>
+          </EditableUiSlot>
         </div>
-        <div className="rev-stats-row">
-          <div className="rev-stat-pill">
-            <div className="rev-stat-num" style={{ color:"var(--gold2)" }}>{totalLearned}</div>
-            <div className="rev-stat-label">APPRIS</div>
-          </div>
-          <div className="rev-stat-pill">
-            <div className="rev-stat-num" style={{ color:"var(--green)" }}>{totalPerfect}</div>
-            <div className="rev-stat-label">PARFAITS</div>
-          </div>
-          <div className="rev-stat-pill">
-            <div className="rev-stat-num" style={{ color:"var(--text3)" }}>{totalNone}</div>
-            <div className="rev-stat-label">À DÉBUTER</div>
-          </div>
-          {totalToRevise > 0 && (
-          <div className="rev-stat-pill" style={{ cursor:'pointer' }} onClick={() => setFilter("toRevise")}>
-            <div className="rev-stat-num" style={{ color:"var(--gold2)" }}>{totalToRevise}</div>
-            <div className="rev-stat-label">🔖 RÉVISER</div>
-          </div>
-          )}
-        </div>
-      </div>
+      </EditableUiSlot>
 
       {/* Filters */}
-      <div className="rev-filter-row">
-        {[
-          { id:"carte",     label:"📊 CARTE & MAÎTRISE" },
-          { id:"exercices", label:`✏ EXERCICES (${totalLearned})` },
-          ...(totalToRevise > 0 ? [{ id:"toRevise", label:`🔖 À RÉVISER (${totalToRevise})`, color:"#ff7eb3" }] : []),
-          { id:"evolution", label:"📈 ÉVOLUTION (30J)" },
-          { id:"questions", label:"❓ QUESTIONS" },
-        ].map(f => (
-          <button key={f.id}
-            className={`rev-filter-btn${filter===f.id || (filter==="all" && f.id==="exercices")?" active":""}`}
-            style={f.color && (filter===f.id) ? { borderColor: f.color, color: f.color, background: 'rgba(255,126,179,0.12)' } : undefined}
-            onClick={() => setFilter(f.id)}>
-            {f.label}
-          </button>
-        ))}
-      </div>
+      <EditableUiSlot elementId="revFilterTabs" inline={false}>
+        <div className="rev-filter-row">
+          {[
+            { id:"carte",     label:"📊 CARTE & MAÎTRISE" },
+            { id:"exercices", label:`✏ EXERCICES (${totalLearned})` },
+            ...(totalToRevise > 0 ? [{ id:"toRevise", label:`🔖 À RÉVISER (${totalToRevise})`, color:"#ff7eb3" }] : []),
+            { id:"evolution", label:"📈 ÉVOLUTION (30J)" },
+            { id:"questions", label:"❓ QUESTIONS" },
+          ].map(f => (
+            <button key={f.id}
+              className={`rev-filter-btn${filter===f.id || (filter==="all" && f.id==="exercices")?" active":""}`}
+              style={f.color && (filter===f.id) ? { borderColor: f.color, color: f.color, background: 'rgba(255,126,179,0.12)' } : undefined}
+              onClick={() => setFilter(f.id)}>
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </EditableUiSlot>
 
       {filter === "carte" && (
         <LearningMapPage
@@ -254,7 +263,7 @@ export function RevisionPage({ learnData, surahs, setLData, activity = {}, goals
       )}
 
       {/* Surah blocks */}
-      {(filter !== "questions" && filter !== "carte" && filter !== "evolution") && filteredSurahNums.map(sn => {
+      {(filter !== "questions" && filter !== "carte" && filter !== "evolution") && filteredSurahNums.map((sn, snIdx) => {
         const surahInfo  = surahs.find(s => s.number === sn);
         let ayatItems    = filteredBySurah[sn] || [];
         const isOpen     = !!openSurahs[sn];
@@ -275,38 +284,40 @@ export function RevisionPage({ learnData, surahs, setLData, activity = {}, goals
         return (
           <div key={sn} className="rev-surah-block" style={{ marginBottom: 12 }}>
             {/* Surah header */}
-            <div className="rev-surah-header" onClick={() => toggleSurah(sn)}>
-              <div className="rev-surah-num">{sn}</div>
-              <div className="rev-surah-name">
-                <div className="rev-surah-name-ar">{surahInfo?.name ?? `Sourate ${sn}`}</div>
-                <div className="rev-surah-name-en">{surahInfo?.englishName?.toUpperCase() ?? ""}</div>
-                <div className="rev-progress-bar" style={{ width: 130, marginTop: 6 }}>
-                  <div className="rev-progress-fill" style={{ width:`${pct}%`, background: pct===100?"var(--green)":pct>0?"var(--gold)":"var(--border2)" }} />
+            <EditableUiSlot elementId="revSurahHeaders" inline={false} showRemove={snIdx === 0} showPlaceholder={snIdx === 0}>
+              <div className="rev-surah-header" onClick={() => toggleSurah(sn)}>
+                <div className="rev-surah-num">{sn}</div>
+                <div className="rev-surah-name">
+                  <div className="rev-surah-name-ar">{surahInfo?.name ?? `Sourate ${sn}`}</div>
+                  <div className="rev-surah-name-en">{surahInfo?.englishName?.toUpperCase() ?? ""}</div>
+                  <div className="rev-progress-bar" style={{ width: 130, marginTop: 6 }}>
+                    <div className="rev-progress-fill" style={{ width:`${pct}%`, background: pct===100?"var(--green)":pct>0?"var(--gold)":"var(--border2)" }} />
+                  </div>
                 </div>
-              </div>
 
-              {toReviseCount > 0 && (
-                <div style={{
-                  fontSize: 8,
-                  color: '#ff7eb3',
-                  background: 'rgba(255, 126, 179, 0.15)',
-                  border: '1px solid rgba(255, 126, 179, 0.4)',
-                  padding: '2px 8px',
-                  borderRadius: 6,
-                  fontFamily: "'Cinzel',serif",
-                  fontWeight: 600,
-                  letterSpacing: 0.5,
-                  marginRight: 6
-                }}>
-                  🔖 {toReviseCount} À RÉVISER
+                {toReviseCount > 0 && (
+                  <div style={{
+                    fontSize: 8,
+                    color: '#ff7eb3',
+                    background: 'rgba(255, 126, 179, 0.15)',
+                    border: '1px solid rgba(255, 126, 179, 0.4)',
+                    padding: '2px 8px',
+                    borderRadius: 6,
+                    fontFamily: "'Cinzel',serif",
+                    fontWeight: 600,
+                    letterSpacing: 0.5,
+                    marginRight: 6
+                  }}>
+                    🔖 {toReviseCount} À RÉVISER
+                  </div>
+                )}
+
+                <div className="rev-surah-badge" style={{ borderColor: pct===100?"var(--green)":"var(--border2)", color: pct===100?"var(--green)":"var(--text3)" }}>
+                  {perfectCnt}/{ayatItems.length} PARFAIT{perfectCnt!==1?"S":""}
                 </div>
-              )}
-
-              <div className="rev-surah-badge" style={{ borderColor: pct===100?"var(--green)":"var(--border2)", color: pct===100?"var(--green)":"var(--text3)" }}>
-                {perfectCnt}/{ayatItems.length} PARFAIT{perfectCnt!==1?"S":""}
+                <span style={{ fontSize:12, color:"var(--text3)", marginLeft:4 }}>{isOpen ? "▲" : "▼"}</span>
               </div>
-              <span style={{ fontSize:12, color:"var(--text3)", marginLeft:4 }}>{isOpen ? "▲" : "▼"}</span>
-            </div>
+            </EditableUiSlot>
 
             {/* Surah Ayats Mastery Ribbon - Displaying all ayats numbers with color depending on level of reviser */}
             <div style={{ padding: isOpen ? '4px 16px 14px' : '0 16px 10px' }}>

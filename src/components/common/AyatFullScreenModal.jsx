@@ -15,6 +15,7 @@ import { calculateTouchDistance, detectPinchGesture, detectSheetDismissGesture }
 import { getQuarterHizbForSurahAyah, getQuarterFractionMeta } from "../../utils/quarterHizbUtils.js";
 import { getStudyRecencyInfo } from "../../utils/studyRecency.js";
 import { PlaybackSpeedControl } from "../audio/PlaybackSpeedControl.jsx";
+import { EditableUiSlot } from "./EditableUiSlot.jsx";
 
 // Helper for Arabic Eastern digits: e.g. 108 -> ۱۰۸
 function toArabicDigits(num) {
@@ -868,559 +869,575 @@ export function AyatFullScreenModal({
       }}
     >
       {/* ── Top Header Bar ────────────────────────────────────────────── */}
-      <header
-        className="fs-header"
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          padding: isMobile ? "max(env(safe-area-inset-top, 0px), 6px) 10px 8px" : "10px 16px",
-          borderBottom: "1px solid rgba(201,168,76,0.18)",
-          background: "rgba(12,15,22,0.95)",
-          backdropFilter: "blur(14px)",
-          WebkitBackdropFilter: "blur(14px)",
-          zIndex: 20,
-          flexShrink: 0,
-          gap: isMobile ? 6 : 8,
-          width: "100%",
-          boxSizing: "border-box",
-        }}
-      >
-        {/* ROW 1: Return to Normal Mode + Surah Info + Quick Controls */}
-        <div
-          className="fs-header-row-1"
+      <EditableUiSlot elementId="fsHeader" inline={false} className="ui-edit-header-container">
+        <header
+          className="fs-header"
           style={{
             display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            width: "100%",
-            gap: 6,
+            flexDirection: "column",
+            padding: isMobile ? "max(env(safe-area-inset-top, 0px), 6px) 10px 8px" : "10px 16px",
+            borderBottom: "1px solid rgba(201,168,76,0.18)",
+            background: "rgba(12,15,22,0.95)",
+            backdropFilter: "blur(14px)",
+            WebkitBackdropFilter: "blur(14px)",
+            zIndex: 20,
             flexShrink: 0,
+            gap: isMobile ? 6 : 8,
+            width: "100%",
+            boxSizing: "border-box",
           }}
         >
-          {/* Left: Prominent Back to Normal Mode Button */}
-          <button
-            id="btn-fs-return-normal"
-            onClick={onExitToNormalMode || onClose}
-            title={
-              isPriorityListLabels
-                ? "Passer à la liste des versets (Échap)"
-                : "Revenir au mode normal du Coran (Échap)"
-            }
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 4,
-              padding: isMobile ? "5px 10px" : "6px 12px",
-              borderRadius: "var(--radius-sm)",
-              border: "1px solid rgba(201,168,76,0.55)",
-              background: "linear-gradient(135deg, rgba(201,168,76,0.22) 0%, rgba(201,168,76,0.08) 100%)",
-              color: "var(--gold2)",
-              fontFamily: "'Cinzel',serif",
-              fontSize: isMobile ? 11 : 11,
-              fontWeight: 700,
-              letterSpacing: 0.6,
-              cursor: "pointer",
-              flexShrink: 0,
-              minHeight: isMobile ? 34 : 32,
-              boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
-              transition: "all .15s ease",
-            }}
-          >
-            <span style={{ fontSize: 13, lineHeight: 1 }}>←</span>
-            <span>
-              {isPriorityListLabels
-                ? (isMobile ? "Liste" : "LISTE AYATS")
-                : (isMobile ? "Normal" : "MODE NORMAL")}
-            </span>
-          </button>
-
-          {/* Center: Surah Title Badge */}
+          {/* ROW 1: Return to Normal Mode + Surah Info + Quick Controls */}
           <div
-            className="fs-header-title-badge"
+            className="fs-header-row-1"
             style={{
               display: "flex",
               alignItems: "center",
-              gap: 5,
-              background: "rgba(201,168,76,0.1)",
-              border: "1px solid rgba(201,168,76,0.28)",
-              padding: "4px 8px",
-              borderRadius: "var(--radius-sm)",
-              minWidth: 0,
-              flex: "1 1 auto",
-              justifyContent: "center",
-              overflow: "hidden",
+              justifyContent: "space-between",
+              width: "100%",
+              gap: 6,
+              flexShrink: 0,
             }}
           >
-            <span style={{ fontSize: 11, color: "var(--gold)", flexShrink: 0 }}>⛶</span>
-            <span
-              style={{
-                fontFamily: "'Cinzel',serif",
-                fontWeight: 700,
-                fontSize: isMobile ? 10.5 : 11.5,
-                letterSpacing: 0.8,
-                color: "var(--gold2)",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {isChild ? `🌟 ${selectedSurah.name} · ${selectedSurah.englishName}` : `${selectedSurah.number}. ${selectedSurah.englishName}`}
-            </span>
-            <span
-              style={{
-                fontFamily: "'Cinzel',serif",
-                fontWeight: 700,
-                fontSize: isMobile ? 9.5 : 10.5,
-                color: "#ffd166",
-                flexShrink: 0,
-              }}
-            >
-              {isChild ? ` · Verset ${currentAyatNum}/${totalAyats}` : ` · V.${currentAyatNum}`}
-            </span>
-          </div>
-
-          {/* Right Action Buttons */}
-          <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
-            {typeof onOpenBook3D === "function" && (
+            {/* Left: Prominent Back to Normal Mode Button */}
+            <EditableUiSlot elementId="fsHeaderReturn" inline={true}>
               <button
-                id="btn-fs-open-book3d"
-                type="button"
-                onClick={onOpenBook3D}
-                title="Revenir au Saint Coran 3D (Priorité 1)"
-                aria-label="Ouvrir le Coran 3D"
+                id="btn-fs-return-normal"
+                onClick={onExitToNormalMode || onClose}
+                title={
+                  isPriorityListLabels
+                    ? "Passer à la liste des versets (Échap)"
+                    : "Revenir au mode normal du Coran (Échap)"
+                }
                 style={{
-                  height: isMobile ? 34 : 32,
-                  padding: "0 8px",
-                  borderRadius: 6,
-                  border: "1px solid rgba(212,175,55,0.45)",
-                  background: "rgba(212,175,55,0.14)",
-                  color: "var(--gold2)",
-                  fontSize: 11,
-                  fontFamily: "'Cinzel',serif",
-                  fontWeight: 700,
-                  cursor: "pointer",
                   display: "inline-flex",
                   alignItems: "center",
                   gap: 4,
+                  padding: isMobile ? "5px 10px" : "6px 12px",
+                  borderRadius: "var(--radius-sm)",
+                  border: "1px solid rgba(201,168,76,0.55)",
+                  background: "linear-gradient(135deg, rgba(201,168,76,0.22) 0%, rgba(201,168,76,0.08) 100%)",
+                  color: "var(--gold2)",
+                  fontFamily: "'Cinzel',serif",
+                  fontSize: isMobile ? 11 : 11,
+                  fontWeight: 700,
+                  letterSpacing: 0.6,
+                  cursor: "pointer",
                   flexShrink: 0,
+                  minHeight: isMobile ? 34 : 32,
+                  boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
+                  transition: "all .15s ease",
                 }}
               >
-                <span>🧊</span>
-                <span className="hide-mobile">3D</span>
+                <span style={{ fontSize: 13, lineHeight: 1 }}>←</span>
+                <span>
+                  {isPriorityListLabels
+                    ? (isMobile ? "Liste" : "LISTE AYATS")
+                    : (isMobile ? "Normal" : "MODE NORMAL")}
+                </span>
               </button>
-            )}
-            {/* Tajweed Toggle Button */}
-            <button
-              id={isMobile ? "btn-fs-mobile-tajweed" : "btn-fs-tajweed"}
-              onClick={() => setShowTajweedBar((v) => !v)}
-              title="Options Tajweed (Graves/Aiguës, Qalqala, Madd, Idh-har, Idgham)"
-              style={{
-                height: isMobile ? 34 : 32,
-                padding: "0 8px",
-                borderRadius: 6,
-                border: `1px solid ${anyTajweedActive ? "var(--gold)" : "rgba(255,255,255,0.15)"}`,
-                background: anyTajweedActive ? "rgba(201,168,76,0.2)" : "rgba(255,255,255,0.05)",
-                color: anyTajweedActive ? "var(--gold2)" : "var(--text2)",
-                fontSize: 11,
-                fontFamily: "'Cinzel',serif",
-                cursor: "pointer",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 4,
-                flexShrink: 0,
-              }}
-            >
-              <span>🎨</span>
-              <span className="hide-mobile">TAJWEED</span>
-              {activeTajweedCount > 0 && <span style={{ fontSize: 10, fontWeight: 700 }}>{activeTajweedCount}</span>}
-            </button>
+            </EditableUiSlot>
 
-            {/* Quick Settings Gear (Mobile) */}
-            {isMobile && (
-              <button
-                id="btn-fs-mobile-settings"
-                onClick={() => setShowQuickSettings((v) => !v)}
-                title="Options d'affichage et mode normal"
+            {/* Center: Surah Title Badge */}
+            <EditableUiSlot elementId="fsHeaderTitle" inline={true} className="ui-edit-fs-title-slot">
+              <div
+                className="fs-header-title-badge"
                 style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 6,
-                  border: `1px solid ${showQuickSettings ? "var(--gold)" : "rgba(255,255,255,0.15)"}`,
-                  background: showQuickSettings ? "rgba(201,168,76,0.2)" : "rgba(255,255,255,0.05)",
-                  color: showQuickSettings ? "var(--gold2)" : "var(--text2)",
-                  fontSize: 14,
-                  cursor: "pointer",
                   display: "flex",
                   alignItems: "center",
+                  gap: 5,
+                  background: "rgba(201,168,76,0.1)",
+                  border: "1px solid rgba(201,168,76,0.28)",
+                  padding: "4px 8px",
+                  borderRadius: "var(--radius-sm)",
+                  minWidth: 0,
+                  flex: "1 1 auto",
                   justifyContent: "center",
-                  flexShrink: 0,
+                  overflow: "hidden",
                 }}
               >
-                ⚙
-              </button>
-            )}
-
-            {/* Close / Return Button */}
-            <button
-              id={isMobile ? "btn-fs-mobile-close" : "btn-fs-close"}
-              onClick={onClose}
-              title="Fermer la vue agrandie (Échap)"
-              style={{
-                width: isMobile ? 34 : 32,
-                height: isMobile ? 34 : 32,
-                borderRadius: 6,
-                border: "1px solid rgba(224,90,90,0.45)",
-                background: "rgba(224,90,90,0.18)",
-                color: "#ff8282",
-                fontSize: 15,
-                fontWeight: 700,
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                lineHeight: 1,
-                flexShrink: 0,
-              }}
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-
-        {/* ROW 2: Ayat Stepper + Reciter Selector + Desktop Options */}
-        <div
-          className="fs-header-row-2"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            width: "100%",
-            gap: 6,
-            flexWrap: isMobile ? "nowrap" : "wrap",
-          }}
-        >
-          {/* Ayat Stepper with Direct Select */}
-          <div style={{ display: "flex", alignItems: "center", gap: 3, minWidth: 0, flex: "1 1 auto" }}>
-            <button
-              id="btn-fs-prev-ayat"
-              disabled={!hasPrev}
-              onClick={() => onSelectAyat?.(currentAyatNum - 1)}
-              title="Verset précédent (Flèche gauche)"
-              style={{
-                background: hasPrev ? "rgba(201,168,76,0.15)" : "rgba(255,255,255,0.03)",
-                border: `1px solid ${hasPrev ? "rgba(201,168,76,0.35)" : "rgba(255,255,255,0.06)"}`,
-                color: hasPrev ? "var(--gold2)" : "rgba(255,255,255,0.2)",
-                borderRadius: 4,
-                padding: isMobile ? "5px 8px" : "4px 8px",
-                cursor: hasPrev ? "pointer" : "default",
-                fontSize: 11,
-                transition: "all .15s",
-                minWidth: 28,
-                minHeight: 28,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexShrink: 0,
-              }}
-            >
-              ◀
-            </button>
-
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 4,
-                background: "rgba(201,168,76,0.12)",
-                border: "1px solid rgba(201,168,76,0.35)",
-                borderRadius: "var(--radius-sm)",
-                padding: "2px 6px",
-                minWidth: 0,
-              }}
-            >
-              <select
-                id="select-fs-ayat-num"
-                value={currentAyatNum}
-                onChange={(e) => onSelectAyat?.(Number(e.target.value))}
-                style={{
-                  background: "#0d1017",
-                  border: "1px solid rgba(201,168,76,0.5)",
-                  color: "#ffd166",
-                  borderRadius: 4,
-                  padding: "2px 4px",
-                  fontSize: 11,
-                  fontFamily: "'Cinzel',serif",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                  outline: "none",
-                  maxWidth: isMobile ? 86 : 110,
-                }}
-                title="Sélectionner directement le numéro de verset"
-              >
-                {Array.from({ length: totalAyats }, (_, i) => i + 1).map((num) => (
-                  <option key={num} value={num} style={{ background: "#10141e", color: "#f8f5ed" }}>
-                    V.{num} ﴾{toArabicDigits(num)}﴿
-                  </option>
-                ))}
-              </select>
-              <span style={{ fontSize: 9, fontFamily: "'Cinzel',serif", color: "var(--text3)", flexShrink: 0 }}>
-                / {totalAyats}
-              </span>
-              {ayat.page != null && (
+                <span style={{ fontSize: 11, color: "var(--gold)", flexShrink: 0 }}>⛶</span>
                 <span
                   style={{
-                    fontSize: 8.5,
                     fontFamily: "'Cinzel',serif",
-                    color: "#c878ff",
                     fontWeight: 700,
-                    padding: "1px 5px",
-                    borderRadius: 4,
-                    background: "rgba(200,120,255,.14)",
-                    border: "1px solid rgba(200,120,255,.35)",
+                    fontSize: isMobile ? 10.5 : 11.5,
+                    letterSpacing: 0.8,
+                    color: "var(--gold2)",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
+                  }}
+                >
+                  {isChild ? `🌟 ${selectedSurah.name} · ${selectedSurah.englishName}` : `${selectedSurah.number}. ${selectedSurah.englishName}`}
+                </span>
+                <span
+                  style={{
+                    fontFamily: "'Cinzel',serif",
+                    fontWeight: 700,
+                    fontSize: isMobile ? 9.5 : 10.5,
+                    color: "#ffd166",
                     flexShrink: 0,
                   }}
-                  title={`Mushaf : Page ${ayat.page}`}
                 >
-                  P.{ayat.page}
+                  {isChild ? ` · Verset ${currentAyatNum}/${totalAyats}` : ` · V.${currentAyatNum}`}
                 </span>
-              )}
-              {(() => {
-                const qNum = ayat.hizbQuarter ?? getQuarterHizbForSurahAyah(selectedSurah?.number, currentAyatNum);
-                const qMeta = qNum ? getQuarterFractionMeta(qNum) : null;
-                if (!qMeta) return null;
-                return (
-                  <span
-                    className="hide-mobile"
+              </div>
+            </EditableUiSlot>
+
+            {/* Right Action Buttons (close button kept outside EditableUiSlot so user is never trapped) */}
+            <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
+              <EditableUiSlot elementId="fsHeaderActions" inline={true}>
+                <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
+                  {typeof onOpenBook3D === "function" && (
+                    <button
+                      id="btn-fs-open-book3d"
+                      type="button"
+                      onClick={onOpenBook3D}
+                      title="Revenir au Saint Coran 3D (Priorité 1)"
+                      aria-label="Ouvrir le Coran 3D"
+                      style={{
+                        height: isMobile ? 34 : 32,
+                        padding: "0 8px",
+                        borderRadius: 6,
+                        border: "1px solid rgba(212,175,55,0.45)",
+                        background: "rgba(212,175,55,0.14)",
+                        color: "var(--gold2)",
+                        fontSize: 11,
+                        fontFamily: "'Cinzel',serif",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                        flexShrink: 0,
+                      }}
+                    >
+                      <span>🧊</span>
+                      <span className="hide-mobile">3D</span>
+                    </button>
+                  )}
+                  {/* Tajweed Toggle Button */}
+                  <button
+                    id={isMobile ? "btn-fs-mobile-tajweed" : "btn-fs-tajweed"}
+                    onClick={() => setShowTajweedBar((v) => !v)}
+                    title="Options Tajweed (Graves/Aiguës, Qalqala, Madd, Idh-har, Idgham)"
                     style={{
-                      fontSize: 8.5,
+                      height: isMobile ? 34 : 32,
+                      padding: "0 8px",
+                      borderRadius: 6,
+                      border: `1px solid ${anyTajweedActive ? "var(--gold)" : "rgba(255,255,255,0.15)"}`,
+                      background: anyTajweedActive ? "rgba(201,168,76,0.2)" : "rgba(255,255,255,0.05)",
+                      color: anyTajweedActive ? "var(--gold2)" : "var(--text2)",
+                      fontSize: 11,
                       fontFamily: "'Cinzel',serif",
-                      color: "#38bdf8",
-                      fontWeight: 700,
-                      padding: "1px 5px",
-                      borderRadius: 4,
-                      background: "rgba(56,189,248,.14)",
-                      border: "1px solid rgba(56,189,248,.35)",
-                      whiteSpace: "nowrap",
-                      flexShrink: 0,
-                    }}
-                    title={qMeta.fullLabel}
-                  >
-                    {qMeta.shortLabel}
-                  </span>
-                );
-              })()}
-              {(() => {
-                const rec = getStudyRecencyInfo(ld);
-                return (
-                  <span
-                    style={{
+                      cursor: "pointer",
                       display: "inline-flex",
                       alignItems: "center",
                       gap: 4,
-                      fontSize: 8.5,
-                      fontFamily: "'Cinzel',serif",
-                      color: rec.textColor,
-                      fontWeight: 700,
-                      padding: "1px 6px",
-                      borderRadius: 4,
-                      background: rec.rgbaBg,
-                      border: `1px solid ${rec.rgbaBorder}`,
-                      whiteSpace: "nowrap",
                       flexShrink: 0,
-                      fontVariantNumeric: "tabular-nums",
                     }}
-                    title={rec.tooltip}
                   >
-                    <span style={{ width: 6, height: 6, borderRadius: "50%", background: rec.hex, flexShrink: 0 }} />
-                    <span>{rec.shortLabel}</span>
-                  </span>
-                );
-              })()}
-            </div>
+                    <span>🎨</span>
+                    <span className="hide-mobile">TAJWEED</span>
+                    {activeTajweedCount > 0 && <span style={{ fontSize: 10, fontWeight: 700 }}>{activeTajweedCount}</span>}
+                  </button>
 
-            <button
-              id="btn-fs-next-ayat"
-              disabled={!hasNext}
-              onClick={() => onSelectAyat?.(currentAyatNum + 1)}
-              title="Verset suivant (Flèche droite)"
-              style={{
-                background: hasNext ? "rgba(201,168,76,0.15)" : "rgba(255,255,255,0.03)",
-                border: `1px solid ${hasNext ? "rgba(201,168,76,0.35)" : "rgba(255,255,255,0.06)"}`,
-                color: hasNext ? "var(--gold2)" : "rgba(255,255,255,0.2)",
-                borderRadius: 4,
-                padding: isMobile ? "5px 8px" : "4px 8px",
-                cursor: hasNext ? "pointer" : "default",
-                fontSize: 11,
-                transition: "all .15s",
-                minWidth: 28,
-                minHeight: 28,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexShrink: 0,
-              }}
-            >
-              ▶
-            </button>
+                  {/* Quick Settings Gear (Mobile) */}
+                  {isMobile && (
+                    <button
+                      id="btn-fs-mobile-settings"
+                      onClick={() => setShowQuickSettings((v) => !v)}
+                      title="Options d'affichage et mode normal"
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 6,
+                        border: `1px solid ${showQuickSettings ? "var(--gold)" : "rgba(255,255,255,0.15)"}`,
+                        background: showQuickSettings ? "rgba(201,168,76,0.2)" : "rgba(255,255,255,0.05)",
+                        color: showQuickSettings ? "var(--gold2)" : "var(--text2)",
+                        fontSize: 14,
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        flexShrink: 0,
+                      }}
+                    >
+                      ⚙
+                    </button>
+                  )}
+                </div>
+              </EditableUiSlot>
+
+              {/* Close / Return Button */}
+              <button
+                id={isMobile ? "btn-fs-mobile-close" : "btn-fs-close"}
+                onClick={onClose}
+                title="Fermer la vue agrandie (Échap)"
+                style={{
+                  width: isMobile ? 34 : 32,
+                  height: isMobile ? 34 : 32,
+                  borderRadius: 6,
+                  border: "1px solid rgba(224,90,90,0.45)",
+                  background: "rgba(224,90,90,0.18)",
+                  color: "#ff8282",
+                  fontSize: 15,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  lineHeight: 1,
+                  flexShrink: 0,
+                }}
+              >
+                ✕
+              </button>
+            </div>
           </div>
 
-          {/* Reciter Selector Button */}
-          <button
-            id="btn-fs-reciter"
-            onClick={() => {
-              setReciterSearch("");
-              setShowReciterModal(true);
-            }}
-            title="Changer de récitateur"
+          {/* ROW 2: Ayat Stepper + Reciter Selector + Desktop Options */}
+          <div
+            className="fs-header-row-2"
             style={{
               display: "flex",
               alignItems: "center",
-              gap: 5,
-              background: "rgba(255,255,255,0.06)",
-              border: "1px solid rgba(201,168,76,0.35)",
-              borderRadius: "var(--radius-sm)",
-              padding: "4px 8px",
-              color: "var(--gold2)",
-              fontSize: 10,
-              fontFamily: "'Cinzel',serif",
-              letterSpacing: 0.5,
-              cursor: "pointer",
-              transition: "all .15s",
-              maxWidth: isMobile ? 150 : 160,
-              flexShrink: 0,
+              justifyContent: "space-between",
+              width: "100%",
+              gap: 6,
+              flexWrap: isMobile ? "nowrap" : "wrap",
             }}
           >
-            <span>{activeReciterObj?.flag || "🎙️"}</span>
-            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {activeReciterObj?.label || reciterName || recitatorId || "Récitateur"}
-            </span>
-            <span style={{ fontSize: 8, opacity: 0.7 }}>▼</span>
-          </button>
+            {/* Ayat Stepper with Direct Select */}
+            <EditableUiSlot elementId="fsHeaderStepper" inline={true} className="ui-edit-fs-stepper-slot">
+              <div style={{ display: "flex", alignItems: "center", gap: 3, minWidth: 0, flex: "1 1 auto" }}>
+                <button
+                  id="btn-fs-prev-ayat"
+                  disabled={!hasPrev}
+                  onClick={() => onSelectAyat?.(currentAyatNum - 1)}
+                  title="Verset précédent (Flèche gauche)"
+                  style={{
+                    background: hasPrev ? "rgba(201,168,76,0.15)" : "rgba(255,255,255,0.03)",
+                    border: `1px solid ${hasPrev ? "rgba(201,168,76,0.35)" : "rgba(255,255,255,0.06)"}`,
+                    color: hasPrev ? "var(--gold2)" : "rgba(255,255,255,0.2)",
+                    borderRadius: 4,
+                    padding: isMobile ? "5px 8px" : "4px 8px",
+                    cursor: hasPrev ? "pointer" : "default",
+                    fontSize: 11,
+                    transition: "all .15s",
+                    minWidth: 28,
+                    minHeight: 28,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                  }}
+                >
+                  ◀
+                </button>
 
-          {/* Desktop-only Quick Controls */}
-          <div className="hide-mobile" style={{ alignItems: "center", gap: 6 }}>
-            {/* Font Size Adjusters */}
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                background: "rgba(255,255,255,0.05)",
-                borderRadius: "var(--radius-sm)",
-                border: "1px solid rgba(255,255,255,0.1)",
-                padding: "2px",
-              }}
-            >
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 4,
+                    background: "rgba(201,168,76,0.12)",
+                    border: "1px solid rgba(201,168,76,0.35)",
+                    borderRadius: "var(--radius-sm)",
+                    padding: "2px 6px",
+                    minWidth: 0,
+                  }}
+                >
+                  <select
+                    id="select-fs-ayat-num"
+                    value={currentAyatNum}
+                    onChange={(e) => onSelectAyat?.(Number(e.target.value))}
+                    style={{
+                      background: "#0d1017",
+                      border: "1px solid rgba(201,168,76,0.5)",
+                      color: "#ffd166",
+                      borderRadius: 4,
+                      padding: "2px 4px",
+                      fontSize: 11,
+                      fontFamily: "'Cinzel',serif",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      outline: "none",
+                      maxWidth: isMobile ? 86 : 110,
+                    }}
+                    title="Sélectionner directement le numéro de verset"
+                  >
+                    {Array.from({ length: totalAyats }, (_, i) => i + 1).map((num) => (
+                      <option key={num} value={num} style={{ background: "#10141e", color: "#f8f5ed" }}>
+                        V.{num} ﴾{toArabicDigits(num)}﴿
+                      </option>
+                    ))}
+                  </select>
+                  <span style={{ fontSize: 9, fontFamily: "'Cinzel',serif", color: "var(--text3)", flexShrink: 0 }}>
+                    / {totalAyats}
+                  </span>
+                  {ayat.page != null && (
+                    <span
+                      style={{
+                        fontSize: 8.5,
+                        fontFamily: "'Cinzel',serif",
+                        color: "#c878ff",
+                        fontWeight: 700,
+                        padding: "1px 5px",
+                        borderRadius: 4,
+                        background: "rgba(200,120,255,.14)",
+                        border: "1px solid rgba(200,120,255,.35)",
+                        whiteSpace: "nowrap",
+                        flexShrink: 0,
+                      }}
+                      title={`Mushaf : Page ${ayat.page}`}
+                    >
+                      P.{ayat.page}
+                    </span>
+                  )}
+                  {(() => {
+                    const qNum = ayat.hizbQuarter ?? getQuarterHizbForSurahAyah(selectedSurah?.number, currentAyatNum);
+                    const qMeta = qNum ? getQuarterFractionMeta(qNum) : null;
+                    if (!qMeta) return null;
+                    return (
+                      <span
+                        className="hide-mobile"
+                        style={{
+                          fontSize: 8.5,
+                          fontFamily: "'Cinzel',serif",
+                          color: "#38bdf8",
+                          fontWeight: 700,
+                          padding: "1px 5px",
+                          borderRadius: 4,
+                          background: "rgba(56,189,248,.14)",
+                          border: "1px solid rgba(56,189,248,.35)",
+                          whiteSpace: "nowrap",
+                          flexShrink: 0,
+                        }}
+                        title={qMeta.fullLabel}
+                      >
+                        {qMeta.shortLabel}
+                      </span>
+                    );
+                  })()}
+                  {(() => {
+                    const rec = getStudyRecencyInfo(ld);
+                    return (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 4,
+                          fontSize: 8.5,
+                          fontFamily: "'Cinzel',serif",
+                          color: rec.textColor,
+                          fontWeight: 700,
+                          padding: "1px 6px",
+                          borderRadius: 4,
+                          background: rec.rgbaBg,
+                          border: `1px solid ${rec.rgbaBorder}`,
+                          whiteSpace: "nowrap",
+                          flexShrink: 0,
+                          fontVariantNumeric: "tabular-nums",
+                        }}
+                        title={rec.tooltip}
+                      >
+                        <span style={{ width: 6, height: 6, borderRadius: "50%", background: rec.hex, flexShrink: 0 }} />
+                        <span>{rec.shortLabel}</span>
+                      </span>
+                    );
+                  })()}
+                </div>
+
+                <button
+                  id="btn-fs-next-ayat"
+                  disabled={!hasNext}
+                  onClick={() => onSelectAyat?.(currentAyatNum + 1)}
+                  title="Verset suivant (Flèche droite)"
+                  style={{
+                    background: hasNext ? "rgba(201,168,76,0.15)" : "rgba(255,255,255,0.03)",
+                    border: `1px solid ${hasNext ? "rgba(201,168,76,0.35)" : "rgba(255,255,255,0.06)"}`,
+                    color: hasNext ? "var(--gold2)" : "rgba(255,255,255,0.2)",
+                    borderRadius: 4,
+                    padding: isMobile ? "5px 8px" : "4px 8px",
+                    cursor: hasNext ? "pointer" : "default",
+                    fontSize: 11,
+                    transition: "all .15s",
+                    minWidth: 28,
+                    minHeight: 28,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                  }}
+                >
+                  ▶
+                </button>
+              </div>
+            </EditableUiSlot>
+
+            {/* Reciter Selector Button */}
+            <EditableUiSlot elementId="fsHeaderReciter" inline={true}>
               <button
-                id="btn-fs-font-minus"
-                onClick={() => updateFontSize(-3)}
-                title="Diminuer la police"
+                id="btn-fs-reciter"
+                onClick={() => {
+                  setReciterSearch("");
+                  setShowReciterModal(true);
+                }}
+                title="Changer de récitateur"
                 style={{
-                  background: "transparent",
-                  border: "none",
-                  color: "var(--text2)",
-                  width: 26,
-                  height: 24,
-                  cursor: "pointer",
-                  fontSize: 12,
                   display: "flex",
                   alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                A-
-              </button>
-              <span style={{ fontSize: 10, color: "var(--text3)", padding: "0 4px", fontFamily: "monospace" }}>
-                {fontSize}
-              </span>
-              <button
-                id="btn-fs-font-plus"
-                onClick={() => updateFontSize(3)}
-                title="Agrandir la police"
-                style={{
-                  background: "transparent",
-                  border: "none",
-                  color: "var(--text2)",
-                  width: 26,
-                  height: 24,
-                  cursor: "pointer",
-                  fontSize: 12,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                A+
-              </button>
-            </div>
-
-            {/* Toggle Translation Button */}
-            {translationText && (
-              <button
-                id="btn-fs-toggle-trans"
-                onClick={() => setShowTranslation((v) => !v)}
-                title={showTranslation ? "Masquer la traduction" : "Afficher la traduction"}
-                style={{
-                  padding: "4px 8px",
+                  gap: 5,
+                  background: "rgba(255,255,255,0.06)",
+                  border: "1px solid rgba(201,168,76,0.35)",
                   borderRadius: "var(--radius-sm)",
-                  border: `1px solid ${showTranslation ? "rgba(91,200,245,0.4)" : "rgba(255,255,255,0.1)"}`,
-                  background: showTranslation ? "rgba(91,200,245,0.12)" : "rgba(255,255,255,0.03)",
-                  color: showTranslation ? "var(--teal2)" : "var(--text3)",
+                  padding: "4px 8px",
+                  color: "var(--gold2)",
                   fontSize: 10,
                   fontFamily: "'Cinzel',serif",
-                  cursor: "pointer",
                   letterSpacing: 0.5,
-                }}
-              >
-                TRAD {showTranslation ? "ON" : "OFF"}
-              </button>
-            )}
-
-            {/* Auto Open Fullscreen Preference */}
-            {onToggleFullScreenOption && (
-              <button
-                id="btn-fs-toggle-auto-open"
-                onClick={onToggleFullScreenOption}
-                title="Ouvrir automatiquement en grand au clic sur un verset"
-                style={{
-                  padding: "4px 8px",
-                  borderRadius: "var(--radius-sm)",
-                  border: `1px solid ${fullScreenOption ? "var(--gold)" : "rgba(255,255,255,0.1)"}`,
-                  background: fullScreenOption ? "rgba(201,168,76,0.15)" : "transparent",
-                  color: fullScreenOption ? "var(--gold2)" : "var(--text3)",
-                  fontSize: 10,
-                  fontFamily: "'Cinzel',serif",
                   cursor: "pointer",
+                  transition: "all .15s",
+                  maxWidth: isMobile ? 150 : 160,
+                  flexShrink: 0,
                 }}
               >
-                AUTO {fullScreenOption ? "✓" : "○"}
+                <span>{activeReciterObj?.flag || "🎙️"}</span>
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {activeReciterObj?.label || reciterName || recitatorId || "Récitateur"}
+                </span>
+                <span style={{ fontSize: 8, opacity: 0.7 }}>▼</span>
               </button>
-            )}
+            </EditableUiSlot>
 
-            {/* Browser Fullscreen Trigger */}
-            <button
-              id="btn-fs-native"
-              onClick={toggleNativeFullscreen}
-              title={isNativeFs ? "Quitter le plein écran (F)" : "Plein écran navigateur (F)"}
-              style={{
-                width: 30,
-                height: 30,
-                borderRadius: "var(--radius-sm)",
-                border: "1px solid rgba(255,255,255,0.1)",
-                background: "rgba(255,255,255,0.03)",
-                color: "var(--text2)",
-                fontSize: 12,
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              {isNativeFs ? "⤓" : "⛶"}
-            </button>
+            {/* Desktop-only Quick Controls */}
+            <EditableUiSlot elementId="fsHeaderQuickOpts" inline={true} className="hide-mobile">
+              <div className="hide-mobile" style={{ alignItems: "center", gap: 6 }}>
+                {/* Font Size Adjusters */}
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    background: "rgba(255,255,255,0.05)",
+                    borderRadius: "var(--radius-sm)",
+                    border: "1px solid rgba(255,255,255,0.1)",
+                    padding: "2px",
+                  }}
+                >
+                  <button
+                    id="btn-fs-font-minus"
+                    onClick={() => updateFontSize(-3)}
+                    title="Diminuer la police"
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "var(--text2)",
+                      width: 26,
+                      height: 24,
+                      cursor: "pointer",
+                      fontSize: 12,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    A-
+                  </button>
+                  <span style={{ fontSize: 10, color: "var(--text3)", padding: "0 4px", fontFamily: "monospace" }}>
+                    {fontSize}
+                  </span>
+                  <button
+                    id="btn-fs-font-plus"
+                    onClick={() => updateFontSize(3)}
+                    title="Agrandir la police"
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "var(--text2)",
+                      width: 26,
+                      height: 24,
+                      cursor: "pointer",
+                      fontSize: 12,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    A+
+                  </button>
+                </div>
+
+                {/* Toggle Translation Button */}
+                {translationText && (
+                  <button
+                    id="btn-fs-toggle-trans"
+                    onClick={() => setShowTranslation((v) => !v)}
+                    title={showTranslation ? "Masquer la traduction" : "Afficher la traduction"}
+                    style={{
+                      padding: "4px 8px",
+                      borderRadius: "var(--radius-sm)",
+                      border: `1px solid ${showTranslation ? "rgba(91,200,245,0.4)" : "rgba(255,255,255,0.1)"}`,
+                      background: showTranslation ? "rgba(91,200,245,0.12)" : "rgba(255,255,255,0.03)",
+                      color: showTranslation ? "var(--teal2)" : "var(--text3)",
+                      fontSize: 10,
+                      fontFamily: "'Cinzel',serif",
+                      cursor: "pointer",
+                      letterSpacing: 0.5,
+                    }}
+                  >
+                    TRAD {showTranslation ? "ON" : "OFF"}
+                  </button>
+                )}
+
+                {/* Auto Open Fullscreen Preference */}
+                {onToggleFullScreenOption && (
+                  <button
+                    id="btn-fs-toggle-auto-open"
+                    onClick={onToggleFullScreenOption}
+                    title="Ouvrir automatiquement en grand au clic sur un verset"
+                    style={{
+                      padding: "4px 8px",
+                      borderRadius: "var(--radius-sm)",
+                      border: `1px solid ${fullScreenOption ? "var(--gold)" : "rgba(255,255,255,0.1)"}`,
+                      background: fullScreenOption ? "rgba(201,168,76,0.15)" : "transparent",
+                      color: fullScreenOption ? "var(--gold2)" : "var(--text3)",
+                      fontSize: 10,
+                      fontFamily: "'Cinzel',serif",
+                      cursor: "pointer",
+                    }}
+                  >
+                    AUTO {fullScreenOption ? "✓" : "○"}
+                  </button>
+                )}
+
+                {/* Browser Fullscreen Trigger */}
+                <button
+                  id="btn-fs-native"
+                  onClick={toggleNativeFullscreen}
+                  title={isNativeFs ? "Quitter le plein écran (F)" : "Plein écran navigateur (F)"}
+                  style={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: "var(--radius-sm)",
+                    border: "1px solid rgba(255,255,255,0.1)",
+                    background: "rgba(255,255,255,0.03)",
+                    color: "var(--text2)",
+                    fontSize: 12,
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {isNativeFs ? "⤓" : "⛶"}
+                </button>
+              </div>
+            </EditableUiSlot>
           </div>
-        </div>
-      </header>
+        </header>
+      </EditableUiSlot>
 
       {/* ── Mobile Quick Settings Popover Modal ──────────────────────── */}
       {showQuickSettings && (

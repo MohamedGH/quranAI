@@ -3625,7 +3625,7 @@ export const CSS = `
     left: 50%;
     bottom: calc(env(safe-area-inset-bottom, 0px) + 76px);
     transform: translateX(-50%);
-    z-index: 2450;
+    z-index: 2650;
     width: min(calc(100vw - 20px), 760px);
     background: rgba(16, 19, 29, 0.94);
     backdrop-filter: blur(14px);
@@ -3719,9 +3719,9 @@ export const CSS = `
     min-height: var(--header-h);
     flex-wrap: wrap;
     align-items: center;
-    row-gap: 8px;
-    padding-top: max(env(safe-area-inset-top, 0px), 8px);
-    padding-bottom: 8px;
+    row-gap: 14px;
+    padding-top: max(env(safe-area-inset-top, 0px), 10px);
+    padding-bottom: 10px;
     padding-right: 14px;
     overflow: visible;
   }
@@ -3738,15 +3738,16 @@ export const CSS = `
     min-width: 0;
     flex-wrap: wrap;
     overflow: visible;
-    gap: 4px;
+    gap: 6px;
   }
   .app.is-ui-edit-mode .header-actions {
     flex: 1 1 auto;
     flex-wrap: wrap;
-    gap: 8px;
+    row-gap: 12px;
+    column-gap: 8px;
     max-width: 100%;
     overflow: visible;
-    padding-top: 2px;
+    padding-top: 4px;
     padding-right: 8px;
   }
   .app.is-ui-edit-mode .m-surah-compact-row {
@@ -3761,9 +3762,24 @@ export const CSS = `
   }
   .app.is-ui-edit-mode .m-surah-actions-bar {
     flex-wrap: wrap;
-    row-gap: 6px;
-    padding: 6px 32px 6px 8px;
+    row-gap: 14px;
+    column-gap: 10px;
+    padding: 12px 32px 10px 8px;
+    margin-top: 8px;
     overflow-x: visible;
+  }
+  .app.is-ui-edit-mode .ayat-left-col {
+    gap: 14px !important;
+  }
+  .app.is-ui-edit-mode .edge-pills-bar.start {
+    position: static;
+    transform: none;
+    left: auto;
+    top: auto;
+    margin: 4px auto 12px;
+  }
+  .app.is-ui-edit-mode .ayat-main {
+    margin-top: 4px;
   }
   .app.is-ui-edit-mode .player-row {
     flex-wrap: wrap;
@@ -3780,14 +3796,102 @@ export const CSS = `
   .app.is-ui-edit-mode .sidebar .surah-item {
     padding-left: 16px;
     padding-right: 20px;
-    gap: 10px;
+    gap: 16px;
+  }
+  .app.is-ui-edit-mode .sidebar .surah-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
   }
   .app.is-ui-edit-mode .sidebar .ui-edit-slot.is-inline > .ui-edit-remove-btn {
     top: -5px;
     right: -5px;
   }
+  .ui-edit-slot.ui-edit-header-container {
+    outline-color: rgba(62, 184, 160, 0.55);
+  }
+  .ui-edit-slot.ui-edit-header-container > .ui-edit-remove-btn {
+    top: 4px;
+    right: 4px;
+    z-index: 260;
+  }
+  .ui-edit-slot.ui-edit-header-container > :not(.ui-edit-remove-btn) {
+    padding-right: 32px !important;
+  }
+  .ui-edit-submenu-tabs-slot {
+    flex: 1 1 200px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .ui-edit-fs-title-slot {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .ui-edit-fs-stepper-slot {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .ui-edit-dash-actions-slot {
+    margin-left: auto;
+    max-width: 100%;
+  }
+  .app.is-ui-edit-mode .submenu-header-wrapper {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    padding-bottom: 8px;
+  }
+  .app.is-ui-edit-mode .submenu-meta-actions {
+    flex-wrap: wrap;
+    gap: 8px;
+    max-width: 100%;
+  }
+  .app.is-ui-edit-mode .page-navigator-bar,
+  .app.is-ui-edit-mode .part-navigator-bar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    overflow: visible;
+  }
+  .app.is-ui-edit-mode .hizb-cross-nav-strip,
+  .app.is-ui-edit-mode .study-recency-legend-bar {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    overflow-x: visible;
+  }
+  .app.is-ui-edit-mode .fs-header,
+  .app.is-ui-edit-mode #ayat-fullscreen-modal .fs-header {
+    flex-wrap: wrap !important;
+    row-gap: 12px;
+    padding: max(env(safe-area-inset-top, 0px), 18px) 38px 10px 10px !important;
+    overflow: visible !important;
+  }
+  .app.is-ui-edit-mode .fs-header-row-1,
+  .app.is-ui-edit-mode .fs-header-row-2 {
+    flex-wrap: wrap !important;
+    row-gap: 12px;
+    column-gap: 10px;
+    overflow: visible !important;
+  }
+  .app.is-ui-edit-mode .rev-header-block,
+  .app.is-ui-edit-mode .rev-stats-row,
+  .app.is-ui-edit-mode .rev-filter-row {
+    flex-wrap: wrap;
+    gap: 8px;
+    overflow: visible;
+  }
+  .app.is-ui-edit-mode .pronon-nav-tabs,
+  .app.is-ui-edit-mode .concord-mode-tabs,
+  .app.is-ui-edit-mode .qbook-topbar {
+    flex-wrap: wrap;
+    gap: 6px;
+    overflow-x: visible;
+  }
 
   @media (max-width: 640px) {
+    .app.is-ui-edit-mode .m-surah-actions-bar #surah-header-ux-badge {
+      display: inline-flex;
+    }
     .ui-edit-toolbar {
       bottom: calc(env(safe-area-inset-bottom, 0px) + 64px);
       padding: 6px 8px;

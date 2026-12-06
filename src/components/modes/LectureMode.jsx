@@ -7,6 +7,7 @@ import { VoiceRecorder } from "../audio/VoiceRecorder.jsx";
 import { safePlayAudio, safePauseAudio, applyAudioPlaybackRate } from "../../utils/safeAudioPlayer.js";
 import { useSyncedAudioPlaybackRate } from "../../hooks/useSyncedAudioPlaybackRate.js";
 import { PlaybackSpeedControl } from "../audio/PlaybackSpeedControl.jsx";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 export function LectureMode({ ayat, surahNum, audioUrl, isMainPlaying, timestamps, onLoadTimestamps, onUpdateTimestamps, onLocalPlay }) {
   const audioRef  = useRef(null);
@@ -140,35 +141,39 @@ export function LectureMode({ ayat, surahNum, audioUrl, isMainPlaying, timestamp
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
       {/* Tab bar */}
-      <div style={{ display:"flex", gap:6 }}>
-        {[["listen","📖 ÉCOUTER"],["record","🎙 ENREGISTRER"]].map(([id,label])=>(
-          <button key={id} onClick={() => setLectureTab(id)} style={{
-            fontSize:8, letterSpacing:2, padding:"5px 14px", fontFamily:"'Cinzel',serif",
-            background: lectureTab===id ? "rgba(201,168,76,.12)" : "transparent",
-            border: `1px solid ${lectureTab===id ? "var(--gold)" : "var(--border2)"}`,
-            color: lectureTab===id ? "var(--gold2)" : "var(--text3)",
-            borderRadius:6, cursor:"pointer", transition:"all .15s",
-          }}>{label}</button>
-        ))}
-      </div>
+      <EditableUiSlot elementId="studyModeInnerHeaders" inline={false}>
+        <div style={{ display:"flex", gap:6 }}>
+          {[["listen","📖 ÉCOUTER"],["record","🎙 ENREGISTRER"]].map(([id,label])=>(
+            <button key={id} onClick={() => setLectureTab(id)} style={{
+              fontSize:8, letterSpacing:2, padding:"5px 14px", fontFamily:"'Cinzel',serif",
+              background: lectureTab===id ? "rgba(201,168,76,.12)" : "transparent",
+              border: `1px solid ${lectureTab===id ? "var(--gold)" : "var(--border2)"}`,
+              color: lectureTab===id ? "var(--gold2)" : "var(--text3)",
+              borderRadius:6, cursor:"pointer", transition:"all .15s",
+            }}>{label}</button>
+          ))}
+        </div>
+      </EditableUiSlot>
 
       {lectureTab === "listen" && (
         <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
           {/* Header */}
-          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-            <div style={{ fontSize:8, letterSpacing:2, color:"var(--text3)", fontFamily:"'Cinzel',serif" }}>
-              AYAT {ayat.numberInSurah}
+          <EditableUiSlot elementId="studyModeInnerHeaders" inline={false} showPlaceholder={false}>
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+              <div style={{ fontSize:8, letterSpacing:2, color:"var(--text3)", fontFamily:"'Cinzel',serif" }}>
+                AYAT {ayat.numberInSurah}
+              </div>
+              {timestamps && (
+                <button onClick={() => setShowEditor(s => !s)} style={{
+                  fontSize:7, letterSpacing:1, padding:"3px 10px", fontFamily:"'Cinzel',serif",
+                  background: showEditor ? "rgba(201,168,76,.1)" : "transparent",
+                  border:`1px solid ${showEditor?"var(--gold)":"var(--border2)"}`,
+                  color: showEditor ? "var(--gold2)" : "var(--text3)",
+                  borderRadius:4, cursor:"pointer",
+                }}>{showEditor ? "✕ FERMER ÉDITEUR" : "✏ TIMESTAMPS"}</button>
+              )}
             </div>
-            {timestamps && (
-              <button onClick={() => setShowEditor(s => !s)} style={{
-                fontSize:7, letterSpacing:1, padding:"3px 10px", fontFamily:"'Cinzel',serif",
-                background: showEditor ? "rgba(201,168,76,.1)" : "transparent",
-                border:`1px solid ${showEditor?"var(--gold)":"var(--border2)"}`,
-                color: showEditor ? "var(--gold2)" : "var(--text3)",
-                borderRadius:4, cursor:"pointer",
-              }}>{showEditor ? "✕ FERMER ÉDITEUR" : "✏ TIMESTAMPS"}</button>
-            )}
-          </div>
+          </EditableUiSlot>
 
           {/* Custom player */}
           <div style={{

@@ -12,6 +12,7 @@ import {
   computeSpreadPages,
 } from "../../utils/quranBookEngine.js";
 import { withErrorRecovery, ERROR_CODES } from "../../utils/errorManager.js";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 const MUSHAF_TOTAL = MUSHAF_TOTAL_PAGES;
 
@@ -285,6 +286,7 @@ export function QuranBookPage({ surahs }) {
   return (
     <div className="qbook-wrapper">
       {/* ── Top bar ── */}
+      <EditableUiSlot elementId="quran2dTopbar" inline={false} className="ui-edit-header-container">
       <div className="qbook-topbar" style={{ maxWidth: totalW + 60 }}>
         <button
           onClick={() => navigate("/quran")}
@@ -464,6 +466,7 @@ export function QuranBookPage({ surahs }) {
           </div>
         )}
       </div>
+      </EditableUiSlot>
 
       {/* ── Book scene ── */}
       <div

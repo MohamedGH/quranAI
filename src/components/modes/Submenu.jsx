@@ -15,6 +15,7 @@ import { ErrorBoundary } from "../common/ErrorBoundary.jsx";
 import { computeMastery, masteryColor } from "../common/Mastery.jsx";
 import { scanAyatTajweed } from "../../utils/tajweedRules.js";
 import { SubmenuSelectorModal } from "../common/SubmenuSelectorModal.jsx";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 export function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuMode, audioUrl, isMainPlaying, timestamps, onLoadTimestamps, onUpdateTimestamps, onLocalPlay, partSelectAyat, partSelectStep, onStartPartCreate, collections, ayatInCollections, onOpenCollModal, aideMemoireClickMode, setAideMemoireClickMode, spellCheck, onSetLoop, ayatLoopActive, translationLang, ayatTranslation, wbwWords, onFullScreen }) {
   const [copied, setCopied] = useState(false);
@@ -66,7 +67,7 @@ export function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuM
     window.addEventListener("resize", checkScroll);
 
     const activeBtn = el.querySelector(".mode-btn.active");
-    if (activeBtn) {
+    if (typeof activeBtn?.scrollIntoView === "function") {
       activeBtn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
     }
 
@@ -116,155 +117,163 @@ export function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuM
       onTouchStart={e => e.stopPropagation()}
       onTouchEnd={e => e.stopPropagation()}
     >
-      <div className="submenu-header-wrapper">
-        {canScrollLeft && (
-          <button
-            type="button"
-            className="submenu-scroll-arrow left"
-            onClick={() => slideModes("left")}
-            aria-label="Faire défiler vers la gauche"
-          >
-            ‹
-          </button>
-        )}
+      <EditableUiSlot elementId="studyHeaderWrapper" inline={false} className="ui-edit-header-container">
+        <div className="submenu-header-wrapper">
+          <EditableUiSlot elementId="studyModeTabs" inline={true} className="ui-edit-submenu-tabs-slot">
+            {canScrollLeft && (
+              <button
+                type="button"
+                className="submenu-scroll-arrow left"
+                onClick={() => slideModes("left")}
+                aria-label="Faire défiler vers la gauche"
+              >
+                ‹
+              </button>
+            )}
 
-        <div
-          ref={scrollRef}
-          className={`submenu-header${canScrollLeft ? " fade-left" : ""}${canScrollRight ? " fade-right" : ""}`}
-          data-no-swipe="true"
-          onWheel={handleWheel}
-          onTouchStart={e => e.stopPropagation()}
-          onTouchEnd={e => { e.stopPropagation(); checkScroll(); }}
-          style={{ touchAction: "pan-x", WebkitOverflowScrolling: "touch" }}
-        >
-          {PRIMARY_MODES.map(m => (
-            <button
-              key={m.id}
-              type="button"
-              className={`mode-btn${submenuMode === m.id ? " active" : ""}`}
-              onClick={() => { setSubmenuMode(m.id); setShowMoreMenu(false); }}
-              style={submenuMode !== m.id && m.highlight ? { color: "var(--gold2)" } : undefined}
+            <div
+              ref={scrollRef}
+              className={`submenu-header${canScrollLeft ? " fade-left" : ""}${canScrollRight ? " fade-right" : ""}`}
+              data-no-swipe="true"
+              onWheel={handleWheel}
+              onTouchStart={e => e.stopPropagation()}
+              onTouchEnd={e => { e.stopPropagation(); checkScroll(); }}
+              style={{ touchAction: "pan-x", WebkitOverflowScrolling: "touch" }}
             >
-              <span>{m.label}</span>
-              {m.badge && (
-                <span
-                  title={m.badgeTitle}
+              {PRIMARY_MODES.map(m => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={`mode-btn${submenuMode === m.id ? " active" : ""}`}
+                  onClick={() => { setSubmenuMode(m.id); setShowMoreMenu(false); }}
+                  style={submenuMode !== m.id && m.highlight ? { color: "var(--gold2)" } : undefined}
+                >
+                  <span>{m.label}</span>
+                  {m.badge && (
+                    <span
+                      title={m.badgeTitle}
+                      style={{
+                        marginLeft: 5,
+                        fontSize: 7.5,
+                        padding: "1px 5px",
+                        borderRadius: 10,
+                        background: submenuMode === m.id ? "rgba(251, 191, 36, 0.28)" : "rgba(251, 191, 36, 0.14)",
+                        border: "1px solid rgba(251, 191, 36, 0.45)",
+                        color: "#fbbf24",
+                        fontWeight: 700,
+                        lineHeight: 1,
+                        display: "inline-flex",
+                        alignItems: "center"
+                      }}
+                    >
+                      {m.badge}
+                    </span>
+                  )}
+                </button>
+              ))}
+
+              {activeSecondaryMode && (
+                <button
+                  type="button"
+                  className="mode-btn active"
+                  onClick={() => setShowMoreMenu(v => !v)}
+                >
+                  {activeSecondaryMode.label.toUpperCase()}
+                </button>
+              )}
+            </div>
+
+            {canScrollRight && (
+              <button
+                type="button"
+                className="submenu-scroll-arrow right"
+                onClick={() => slideModes("right")}
+                aria-label="Faire défiler vers la droite"
+              >
+                ›
+              </button>
+            )}
+          </EditableUiSlot>
+
+          <div className="submenu-meta-actions">
+            {/* Badge Maîtrise du verset */}
+            <EditableUiSlot elementId="studyVerseMastery" inline={true}>
+              <div
+                className="submenu-verse-mastery-chip"
+                title={`Maîtrise de ce verset : ${verseMastery}%${ld?.learned ? ' · Appris' : ''}${ld?.toRevise ? ' · À réviser' : ''}`}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  fontSize: 8,
+                  padding: "3px 7px",
+                  borderRadius: 6,
+                  border: `1px solid ${masteryColor(verseMastery)}`,
+                  color: masteryColor(verseMastery),
+                  background: verseMastery > 0 ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.02)",
+                  fontFamily: "'Cinzel',serif",
+                  fontWeight: 700,
+                  flexShrink: 0,
+                  whiteSpace: "nowrap",
+                  lineHeight: 1.2,
+                }}
+              >
+                <span style={{ fontSize: 6.5, opacity: 0.8 }}>MAÎTRISE</span>
+                <span>{verseMastery}%</span>
+                {ld?.learned && <span style={{ color: "var(--green)" }}>✓</span>}
+              </div>
+            </EditableUiSlot>
+
+            <EditableUiSlot elementId="studyVersePage" condition={ayat?.page != null} inline={true}>
+              <div
+                className="submenu-page-chip"
+                title={`Page Mushaf : ${ayat?.page} (Verset ${ayat?.numberInSurah})`}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 3,
+                  fontSize: 8,
+                  padding: "3px 7px",
+                  borderRadius: 6,
+                  border: "1px solid rgba(200,120,255,.35)",
+                  color: "#c878ff",
+                  background: "rgba(200,120,255,.12)",
+                  fontFamily: "'Cinzel',serif",
+                  fontWeight: 700,
+                  flexShrink: 0,
+                  whiteSpace: "nowrap",
+                  lineHeight: 1.2,
+                }}
+              >
+                <span>📖 P.{ayat?.page}</span>
+              </div>
+            </EditableUiSlot>
+
+            {/* Improved UX Mode Selector Modal Trigger */}
+            <EditableUiSlot elementId="studyModesBtn" inline={true}>
+              <div className="submenu-more-wrap">
+                <button
+                  type="button"
+                  className={`submenu-more-btn${activeSecondaryMode ? " active" : ""}`}
+                  onClick={() => setShowSelectorModal(true)}
+                  title="Ouvrir le sélecteur de mode d'étude"
                   style={{
-                    marginLeft: 5,
-                    fontSize: 7.5,
-                    padding: "1px 5px",
-                    borderRadius: 10,
-                    background: submenuMode === m.id ? "rgba(251, 191, 36, 0.28)" : "rgba(251, 191, 36, 0.14)",
-                    border: "1px solid rgba(251, 191, 36, 0.45)",
-                    color: "#fbbf24",
-                    fontWeight: 700,
-                    lineHeight: 1,
+                    borderColor: "var(--gold)",
+                    background: "rgba(201, 168, 76, 0.12)",
+                    color: "var(--gold2)",
                     display: "inline-flex",
-                    alignItems: "center"
+                    alignItems: "center",
+                    gap: 5,
                   }}
                 >
-                  {m.badge}
-                </span>
-              )}
-            </button>
-          ))}
-
-          {activeSecondaryMode && (
-            <button
-              type="button"
-              className="mode-btn active"
-              onClick={() => setShowMoreMenu(v => !v)}
-            >
-              {activeSecondaryMode.label.toUpperCase()}
-            </button>
-          )}
-        </div>
-
-        {canScrollRight && (
-          <button
-            type="button"
-            className="submenu-scroll-arrow right"
-            onClick={() => slideModes("right")}
-            aria-label="Faire défiler vers la droite"
-          >
-            ›
-          </button>
-        )}
-
-        <div className="submenu-meta-actions">
-          {/* Badge Maîtrise du verset — Toujours visible */}
-          <div
-            className="submenu-verse-mastery-chip"
-            title={`Maîtrise de ce verset : ${verseMastery}%${ld?.learned ? ' · Appris' : ''}${ld?.toRevise ? ' · À réviser' : ''}`}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 4,
-              fontSize: 8,
-              padding: "3px 7px",
-              borderRadius: 6,
-              border: `1px solid ${masteryColor(verseMastery)}`,
-              color: masteryColor(verseMastery),
-              background: verseMastery > 0 ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.02)",
-              fontFamily: "'Cinzel',serif",
-              fontWeight: 700,
-              flexShrink: 0,
-              whiteSpace: "nowrap",
-              lineHeight: 1.2,
-            }}
-          >
-            <span style={{ fontSize: 6.5, opacity: 0.8 }}>MAÎTRISE</span>
-            <span>{verseMastery}%</span>
-            {ld?.learned && <span style={{ color: "var(--green)" }}>✓</span>}
-          </div>
-
-          {ayat?.page != null && (
-            <div
-              className="submenu-page-chip"
-              title={`Page Mushaf : ${ayat.page} (Verset ${ayat.numberInSurah})`}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 3,
-                fontSize: 8,
-                padding: "3px 7px",
-                borderRadius: 6,
-                border: "1px solid rgba(200,120,255,.35)",
-                color: "#c878ff",
-                background: "rgba(200,120,255,.12)",
-                fontFamily: "'Cinzel',serif",
-                fontWeight: 700,
-                flexShrink: 0,
-                whiteSpace: "nowrap",
-                lineHeight: 1.2,
-              }}
-            >
-              <span>📖 P.{ayat.page}</span>
-            </div>
-          )}
-
-          {/* Improved UX Mode Selector Modal Trigger */}
-          <div className="submenu-more-wrap">
-            <button
-              type="button"
-              className={`submenu-more-btn${activeSecondaryMode ? " active" : ""}`}
-              onClick={() => setShowSelectorModal(true)}
-              title="Ouvrir le sélecteur de mode d'étude"
-              style={{
-                borderColor: "var(--gold)",
-                background: "rgba(201, 168, 76, 0.12)",
-                color: "var(--gold2)",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 5,
-              }}
-            >
-              <span>📚 MODES ▾</span>
-              {hasSecondaryBadge && <span className="submenu-more-dot" />}
-            </button>
+                  <span>📚 MODES ▾</span>
+                  {hasSecondaryBadge && <span className="submenu-more-dot" />}
+                </button>
+              </div>
+            </EditableUiSlot>
           </div>
         </div>
-      </div>
+      </EditableUiSlot>
 
       {/* Submenu Selector Modal */}
       <SubmenuSelectorModal

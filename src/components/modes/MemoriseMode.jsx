@@ -11,6 +11,7 @@ import { safeGetItem, safeSetItem } from "../../utils/safeStorage.js";
 import { AyatMemorisationWorkflow } from "../memorisation/AyatMemorisationWorkflow.jsx";
 import { applyAudioPlaybackRate } from "../../utils/safeAudioPlayer.js";
 import { useSyncedAudioPlaybackRate } from "../../hooks/useSyncedAudioPlaybackRate.js";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 export function MemoriseMode({ surahs, learnData, setLData, initialSurahNum, initialRangeFrom, initialRangeTo }) {
   // ── Persistence helpers ──
@@ -303,18 +304,20 @@ export function MemoriseMode({ surahs, learnData, setLData, initialSurahNum, ini
     return (
       <div style={{ display:"flex", flexDirection:"column", gap:0 }}>
         {/* Header */}
-        <div style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 0 12px", flexWrap:"wrap" }}>
-          <button onClick={() => { setStarted(false); setIdx(0); setResults([]); setStep("sens"); }}
-            style={{ fontSize:8, letterSpacing:1, padding:"4px 10px", borderRadius:6, cursor:"pointer",
-              background:"none", border:"1px solid var(--border2)", color:"var(--text3)", fontFamily:"'Cinzel',serif" }}>← STOP</button>
-          <div style={{ fontSize:8, letterSpacing:1.5, color:"var(--text3)" }}>
-            {idx+1}/{multiList.length}
+        <EditableUiSlot elementId="studyModeInnerHeaders" inline={false}>
+          <div style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 0 12px", flexWrap:"wrap" }}>
+            <button onClick={() => { setStarted(false); setIdx(0); setResults([]); setStep("sens"); }}
+              style={{ fontSize:8, letterSpacing:1, padding:"4px 10px", borderRadius:6, cursor:"pointer",
+                background:"none", border:"1px solid var(--border2)", color:"var(--text3)", fontFamily:"'Cinzel',serif" }}>← STOP</button>
+            <div style={{ fontSize:8, letterSpacing:1.5, color:"var(--text3)" }}>
+              {idx+1}/{multiList.length}
+            </div>
+            <div style={{ display:"flex", alignItems:"center", gap:6, marginLeft:"auto" }}>
+              <span style={{ fontSize:9, color:"var(--gold)", fontFamily:"'Amiri Quran',serif" }}>{mSurah?.name}</span>
+              <span style={{ fontSize:8, letterSpacing:1, color:"var(--text3)" }}>{mSurah?.englishName} · {item.ayatNum}</span>
+            </div>
           </div>
-          <div style={{ display:"flex", alignItems:"center", gap:6, marginLeft:"auto" }}>
-            <span style={{ fontSize:9, color:"var(--gold)", fontFamily:"'Amiri Quran',serif" }}>{mSurah?.name}</span>
-            <span style={{ fontSize:8, letterSpacing:1, color:"var(--text3)" }}>{mSurah?.englishName} · {item.ayatNum}</span>
-          </div>
-        </div>
+        </EditableUiSlot>
         {/* Progress */}
         <div style={{ height:3, background:"var(--surface3)", borderRadius:2, marginBottom:12 }}>
           <div style={{ height:"100%", borderRadius:2, background:"var(--gold)", width: `${((idx)/multiList.length)*100}%`, transition:"width .3s" }} />
@@ -436,11 +439,13 @@ export function MemoriseMode({ surahs, learnData, setLData, initialSurahNum, ini
     const learnedInRange = rangeVals.filter((_,i) => learnData[`${selectedSn}:${rfN+i}`]?.learned).length;
     return (
     <div style={{ display:"flex", flexDirection:"column", gap:20, padding:"20px 0" }}>
-      <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-        <button onClick={() => { setSelectedSn(null); memNavigate("/revision/memorise"); }} style={{ fontSize:9, letterSpacing:1, padding:"4px 10px", fontFamily:"'Cinzel',serif", background:"transparent", border:"1px solid var(--border2)", color:"var(--text3)", borderRadius:6, cursor:"pointer" }}>←</button>
-        <span style={{ fontFamily:"'Amiri Quran',serif", fontSize:20, color:"var(--gold)", direction:"rtl" }}>{surahInfo?.name}</span>
-        <span style={{ fontSize:9, color:"var(--text3)", letterSpacing:1 }}>{maxAyat} VERSETS</span>
-      </div>
+      <EditableUiSlot elementId="studyModeInnerHeaders" inline={false}>
+        <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+          <button onClick={() => { setSelectedSn(null); memNavigate("/revision/memorise"); }} style={{ fontSize:9, letterSpacing:1, padding:"4px 10px", fontFamily:"'Cinzel',serif", background:"transparent", border:"1px solid var(--border2)", color:"var(--text3)", borderRadius:6, cursor:"pointer" }}>←</button>
+          <span style={{ fontFamily:"'Amiri Quran',serif", fontSize:20, color:"var(--gold)", direction:"rtl" }}>{surahInfo?.name}</span>
+          <span style={{ fontSize:9, color:"var(--text3)", letterSpacing:1 }}>{maxAyat} VERSETS</span>
+        </div>
+      </EditableUiSlot>
       {/* Mastery stats */}
       <div style={{ display:"flex", gap:10 }}>
         {/* Whole surah */}
@@ -578,13 +583,15 @@ export function MemoriseMode({ surahs, learnData, setLData, initialSurahNum, ini
   const currentMastery = computeMastery(ld, ayatText);
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16, padding:"16px 0" }}>
-      <div style={{ display:"flex", alignItems:"center", gap:12 }}>
-        <button onClick={back} style={{ fontSize:9, letterSpacing:1, padding:"4px 10px", fontFamily:"'Cinzel',serif", background:"transparent", border:"1px solid var(--border2)", color:"var(--text3)", borderRadius:6, cursor:"pointer" }}>← {surahInfo?.englishName?.toUpperCase()}</button>
-        <div style={{ flex:1, height:4, background:"var(--surface3)", borderRadius:2, overflow:"hidden" }}>
-          <div style={{ height:"100%", width:progress+"%", background:"var(--gold)", borderRadius:2, transition:"width .3s" }} />
+      <EditableUiSlot elementId="studyModeInnerHeaders" inline={false}>
+        <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+          <button onClick={back} style={{ fontSize:9, letterSpacing:1, padding:"4px 10px", fontFamily:"'Cinzel',serif", background:"transparent", border:"1px solid var(--border2)", color:"var(--text3)", borderRadius:6, cursor:"pointer" }}>← {surahInfo?.englishName?.toUpperCase()}</button>
+          <div style={{ flex:1, height:4, background:"var(--surface3)", borderRadius:2, overflow:"hidden" }}>
+            <div style={{ height:"100%", width:progress+"%", background:"var(--gold)", borderRadius:2, transition:"width .3s" }} />
+          </div>
+          <div style={{ fontSize:9, color:"var(--text3)", letterSpacing:1, flexShrink:0 }}>{idx+1}/{ayatList.length}</div>
         </div>
-        <div style={{ fontSize:9, color:"var(--text3)", letterSpacing:1, flexShrink:0 }}>{idx+1}/{ayatList.length}</div>
-      </div>
+      </EditableUiSlot>
       <div style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:16, padding:"28px 20px", background:"var(--surface2)", border:"1px solid var(--border)", borderRadius:12 }}>
         <div style={{ fontSize:9, letterSpacing:3, color:"var(--text3)" }}>VERSET</div>
         <div style={{ display:'flex', alignItems:'center', gap:12 }}>

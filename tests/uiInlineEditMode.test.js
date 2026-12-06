@@ -22,6 +22,9 @@ import { OptionsModal } from "../src/components/sync/OptionsModal.jsx";
 import { SurahAllOptionsModal } from "../src/components/common/SurahAllOptionsModal.jsx";
 import { SurahHeader } from "../src/components/common/SurahHeader.jsx";
 import { BeginnerGuideBanner } from "../src/components/common/BeginnerGuideBanner.jsx";
+import { Submenu } from "../src/components/modes/Submenu.jsx";
+import { PrononciationPage } from "../src/components/pages/PrononciationPage.jsx";
+import { CollectionsPage } from "../src/components/pages/CollectionsPage.jsx";
 
 describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
   beforeEach(() => {
@@ -453,9 +456,96 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
       expect(CSS).toContain(".app.is-ui-edit-mode .header-actions");
       expect(CSS).toContain(".app.is-ui-edit-mode .player-row");
       expect(CSS).toContain(".app.is-ui-edit-mode .m-surah-actions-bar");
+      expect(CSS).toContain(".app.is-ui-edit-mode .submenu-header-wrapper");
+      expect(CSS).toContain(".app.is-ui-edit-mode .fs-header");
       expect(CSS).toContain(".ui-edit-slot.is-block > .ui-edit-remove-btn");
+      expect(CSS).toContain(".ui-edit-slot.ui-edit-header-container > .ui-edit-remove-btn");
       expect(CSS).toMatch(/\.ui-edit-toolbar-actions\s*\{[^}]*flex-wrap:\s*wrap;/);
       expect(CSS).toMatch(/\.edge-pills-bar\s*\{[^}]*flex-wrap:\s*wrap;/);
+    });
+
+    it("enables direct toggle of SurahHeader action buttons, Submenu study header components, and page headers in UI edit mode", () => {
+      store.dispatch(uiActions.setUiEditMode(true));
+
+      // 1. Submenu (Ayat Study Header)
+      const { unmount: unmountSubmenu } = render(
+        React.createElement(
+          Provider,
+          { store },
+          React.createElement(Submenu, {
+            ayat: { ...mockAyats[0], text: "بِسْمِ ٱللَّهِ" },
+            surahNum: 1,
+            ld: { learned: true },
+            setLData: () => {},
+            submenuMode: "lecture",
+            setSubmenuMode: () => {},
+            audioUrl: "",
+            isMainPlaying: false,
+            timestamps: null,
+            onLoadTimestamps: () => {},
+            onUpdateTimestamps: () => {},
+            onLocalPlay: () => {},
+            collections: [],
+            ayatInCollections: [],
+            onOpenCollModal: () => {},
+          })
+        )
+      );
+
+      expect(document.querySelector(".submenu-header-wrapper")).toBeTruthy();
+      fireEvent.click(document.querySelector('[data-testid="ui-edit-remove-studyVerseMastery"]'));
+      expect(sel.isUiElementVisible(store.getState(), "studyVerseMastery")).toBe(false);
+      expect(document.querySelector('[data-testid="ui-edit-add-studyVerseMastery"]')).toBeTruthy();
+      fireEvent.click(document.querySelector('[data-testid="ui-edit-add-studyVerseMastery"]'));
+      expect(sel.isUiElementVisible(store.getState(), "studyVerseMastery")).toBe(true);
+
+      fireEvent.click(document.querySelector('[data-testid="ui-edit-remove-studyHeaderWrapper"]'));
+      expect(document.querySelector(".submenu-header-wrapper")).toBeNull();
+      expect(document.querySelector('[data-testid="ui-edit-add-studyHeaderWrapper"]')).toBeTruthy();
+      unmountSubmenu();
+
+      // 2. PrononciationPage header & tabs
+      const { unmount: unmountPronon } = render(
+        React.createElement(
+          Provider,
+          { store },
+          React.createElement(MemoryRouter, null, React.createElement(PrononciationPage))
+        )
+      );
+      expect(document.querySelector('[data-testid="ui-edit-remove-prononHeader"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="ui-edit-remove-prononTabs"]')).toBeTruthy();
+      fireEvent.click(document.querySelector('[data-testid="ui-edit-remove-prononTabs"]'));
+      expect(document.querySelector(".pronon-nav-tabs")).toBeNull();
+      fireEvent.click(document.querySelector('[data-testid="ui-edit-add-prononTabs"]'));
+      expect(document.querySelector(".pronon-nav-tabs")).toBeTruthy();
+      unmountPronon();
+
+      // 3. CollectionsPage header & tabs
+      render(
+        React.createElement(
+          Provider,
+          { store },
+          React.createElement(
+            MemoryRouter,
+            null,
+            React.createElement(CollectionsPage, {
+              collections: [],
+              learnData: {},
+              setLData: () => {},
+              onCreateCollection: () => {},
+              onDeleteCollection: () => {},
+              onToggleAyat: () => {},
+              onOpenCollModal: () => {},
+              ayatInCollectionsFn: () => [],
+              surahs: [mockSurah],
+              onNavigate: () => {},
+            })
+          )
+        )
+      );
+      expect(document.querySelector('[data-testid="ui-edit-remove-collHeader"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="ui-edit-remove-collTitle"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="ui-edit-remove-collTabs"]')).toBeTruthy();
     });
   });
 });

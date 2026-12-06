@@ -4,6 +4,7 @@ import { useSelector } from "react-redux";
 import { sel } from "../../store.js";
 import { diffRecitation, compareRecitation, normalizeArabic } from "../../utils/recitationDiff.js";
 import { useArabicKeyboard } from "../common/ArabicKeyboard.jsx";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 export function RecitationChecker({ ayat, saveScore, attempts }) {
   const { activeInput: arabicActiveInput } = useArabicKeyboard();
@@ -280,25 +281,27 @@ export function RecitationChecker({ ayat, saveScore, attempts }) {
   return (
     <div style={{ border:"1px solid var(--border)", borderRadius:8, overflow:"hidden", marginTop:8 }}>
       {/* Toggleable header */}
-      <button onClick={() => setRecitOpen(v => !v)} style={{
-        width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between",
-        padding:"8px 12px", background:"var(--surface2)", border:"none", cursor:"pointer",
-        fontFamily:"'Cinzel',serif",
-      }}>
-        <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-          <span style={{ fontSize:9, letterSpacing:2, color:"var(--text3)" }}>🎙 CORRECTION DE RÉCITATION</span>
-          {bestScore !== null && (
-            <span style={{ fontSize:8, padding:"2px 8px", borderRadius:10,
-              background: bestScore===100?"rgba(76,175,129,.15)":bestScore>=70?"rgba(201,168,76,.1)":"rgba(224,90,90,.1)",
-              color: bestScore===100?"var(--green)":bestScore>=70?"var(--gold2)":"var(--red)",
-              border:"1px solid "+(bestScore===100?"var(--green)":bestScore>=70?"var(--gold)":"var(--red)") }}>
-              {bestScore}%
-            </span>
-          )}
-        </div>
-        <span style={{ fontSize:10, color:"var(--text3)", transition:"transform .2s",
-          display:"inline-block", transform: recitOpen ? "rotate(180deg)" : "rotate(0deg)" }}>▾</span>
-      </button>
+      <EditableUiSlot elementId="studyModeInnerHeaders" inline={false}>
+        <button onClick={() => setRecitOpen(v => !v)} style={{
+          width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between",
+          padding:"8px 12px", background:"var(--surface2)", border:"none", cursor:"pointer",
+          fontFamily:"'Cinzel',serif",
+        }}>
+          <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+            <span style={{ fontSize:9, letterSpacing:2, color:"var(--text3)" }}>🎙 CORRECTION DE RÉCITATION</span>
+            {bestScore !== null && (
+              <span style={{ fontSize:8, padding:"2px 8px", borderRadius:10,
+                background: bestScore===100?"rgba(76,175,129,.15)":bestScore>=70?"rgba(201,168,76,.1)":"rgba(224,90,90,.1)",
+                color: bestScore===100?"var(--green)":bestScore>=70?"var(--gold2)":"var(--red)",
+                border:"1px solid "+(bestScore===100?"var(--green)":bestScore>=70?"var(--gold)":"var(--red)") }}>
+                {bestScore}%
+              </span>
+            )}
+          </div>
+          <span style={{ fontSize:10, color:"var(--text3)", transition:"transform .2s",
+            display:"inline-block", transform: recitOpen ? "rotate(180deg)" : "rotate(0deg)" }}>▾</span>
+        </button>
+      </EditableUiSlot>
 
       {recitOpen && <div className="recit-section">
       {/* Reset button row */}

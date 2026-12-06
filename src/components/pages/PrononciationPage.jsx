@@ -112,101 +112,111 @@ export function PrononciationPage() {
   return (
     <main className="main" data-compact-mode={compactMode ? "true" : "false"} style={{ background: "var(--bg)" }}>
       {/* ── TOP HEADER TITLE ── */}
-      <div
-        style={{
-          padding: compactMode ? "6px 12px" : "10px 18px",
-          borderBottom: "1px solid var(--border)",
-          flexShrink: 0,
-          display: "flex",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: compactMode ? 6 : 10,
-          background: "linear-gradient(180deg, var(--surface), var(--bg))",
-        }}
-      >
-        <div style={{ fontFamily: "'Amiri Quran', serif", fontSize: compactMode ? 18 : 21, color: "var(--gold)", direction: "rtl", opacity: 0.9 }}>
-          {isChild ? "🌟 مَخَارِجُ الحُرُوفِ لِلأَطْفَالِ" : "مَخَارِجُ الحُرُوفِ وَالتَّجْوِيد"}
-        </div>
-        <div style={{ flex: 1 }} />
-        {isChild && questBannerState === "closed" && (
-          <button
-            type="button"
-            id="btn-quest-reopen"
-            onClick={() => dispatch(uiActions.reopenChildQuestBanner())}
-            title="Afficher le défi des 28 lettres"
-            aria-label="Afficher le défi des 28 lettres"
-            style={{
-              minHeight: 36,
-              padding: "5px 11px",
-              borderRadius: 7,
-              border: "1px solid rgba(255, 209, 102, 0.5)",
-              background: "rgba(255, 209, 102, 0.14)",
-              color: "#ffd166",
-              fontSize: 10.5,
-              fontWeight: 700,
-              cursor: "pointer",
-              whiteSpace: "nowrap",
-              flexShrink: 0,
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 5,
-            }}
-          >
-            <span>🏰</span>
-            <span>Défi {validatedCount}/28 ⭐</span>
-          </button>
-        )}
-        {!isSimplified && (
-          <>
-            <button
-              type="button"
-              id="btn-pronon-open-glossary"
-              onClick={() => navigate(buildGlossaryRoute())}
-              style={{
-                minHeight: 36,
-                padding: "5px 11px",
-                borderRadius: 7,
-                border: "1px solid rgba(255, 209, 102, 0.45)",
-                background: "rgba(255, 209, 102, 0.12)",
-                color: "#ffd166",
-                fontSize: 10,
-                fontWeight: 700,
-                cursor: "pointer",
-                whiteSpace: "nowrap",
-                flexShrink: 0,
-              }}
-            >
-              📚 Glossaire
-            </button>
-            <div style={{ fontSize: 9, letterSpacing: 2, color: "var(--text3)", fontFamily: "'Cinzel', serif" }}>
-              POINTS D'ARTICULATION · ANATOMIE · LETTRES GRAVES
+      <EditableUiSlot elementId="prononHeader" inline={false} className="ui-edit-header-container">
+        <div
+          style={{
+            padding: compactMode ? "6px 12px" : "10px 18px",
+            borderBottom: "1px solid var(--border)",
+            flexShrink: 0,
+            display: "flex",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: compactMode ? 6 : 10,
+            background: "linear-gradient(180deg, var(--surface), var(--bg))",
+          }}
+        >
+          <EditableUiSlot elementId="prononHeaderTitle" inline={true}>
+            <div style={{ fontFamily: "'Amiri Quran', serif", fontSize: compactMode ? 18 : 21, color: "var(--gold)", direction: "rtl", opacity: 0.9 }}>
+              {isChild ? "🌟 مَخَارِجُ الحُرُوفِ لِلأَطْفَالِ" : "مَخَارِجُ الحُرُوفِ وَالتَّجْوِيد"}
             </div>
-          </>
-        )}
-      </div>
+          </EditableUiSlot>
+          <div style={{ flex: 1 }} />
+          <EditableUiSlot elementId="prononHeaderMeta" inline={true} condition={(isChild && questBannerState === "closed") || !isSimplified}>
+            <div style={{ display: "inline-flex", alignItems: "center", flexWrap: "wrap", gap: compactMode ? 6 : 10, maxWidth: "100%" }}>
+              {isChild && questBannerState === "closed" && (
+                <button
+                  type="button"
+                  id="btn-quest-reopen"
+                  onClick={() => dispatch(uiActions.reopenChildQuestBanner())}
+                  title="Afficher le défi des 28 lettres"
+                  aria-label="Afficher le défi des 28 lettres"
+                  style={{
+                    minHeight: 36,
+                    padding: "5px 11px",
+                    borderRadius: 7,
+                    border: "1px solid rgba(255, 209, 102, 0.5)",
+                    background: "rgba(255, 209, 102, 0.14)",
+                    color: "#ffd166",
+                    fontSize: 10.5,
+                    fontWeight: 700,
+                    cursor: "pointer",
+                    whiteSpace: "nowrap",
+                    flexShrink: 0,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                  }}
+                >
+                  <span>🏰</span>
+                  <span>Défi {validatedCount}/28 ⭐</span>
+                </button>
+              )}
+              {!isSimplified && (
+                <>
+                  <button
+                    type="button"
+                    id="btn-pronon-open-glossary"
+                    onClick={() => navigate(buildGlossaryRoute())}
+                    style={{
+                      minHeight: 36,
+                      padding: "5px 11px",
+                      borderRadius: 7,
+                      border: "1px solid rgba(255, 209, 102, 0.45)",
+                      background: "rgba(255, 209, 102, 0.12)",
+                      color: "#ffd166",
+                      fontSize: 10,
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      whiteSpace: "nowrap",
+                      flexShrink: 0,
+                    }}
+                  >
+                    📚 Glossaire
+                  </button>
+                  <div style={{ fontSize: 9, letterSpacing: 2, color: "var(--text3)", fontFamily: "'Cinzel', serif" }}>
+                    POINTS D'ARTICULATION · ANATOMIE · LETTRES GRAVES
+                  </div>
+                </>
+              )}
+            </div>
+          </EditableUiSlot>
+        </div>
+      </EditableUiSlot>
 
       {/* ── NAVIGATION TABS ── */}
-      <div style={{ padding: "0 18px", borderBottom: "1px solid var(--border)", flexShrink: 0, background: "var(--surface)" }}>
-        <div className="pronon-nav-tabs">
-          {[
-            ["lettres", isChild ? "🌟 Lettres" : isSimplified ? "🔤 Lettres" : "🔤 LETTRES & ANATOMIE"],
-            ["graves", isChild ? "🦁 Graves" : isSimplified ? "⚖️ Lettres graves" : "⚖️ LETTRES GRAVES (TAFKHÎM)"],
-            ["harakat", isChild ? "🎨 Voyelles" : isSimplified ? "◌ Voyelles" : "◌ VOYELLES & SIGNES"],
-            ["tajwid", isChild ? "✨ Secrets" : isSimplified ? "📚 Règles simples" : "📚 RÈGLES DE TAJWID"],
-          ].map(([k, label]) => (
-            <button
-              key={k}
-              className={`pronon-nav-tab${tab === k ? " active" : ""}`}
-              onClick={() => {
-                setTab(k);
-                stopSpeak();
-              }}
-            >
-              {label}
-            </button>
-          ))}
+      <EditableUiSlot elementId="prononTabs" inline={false}>
+        <div style={{ padding: "0 18px", borderBottom: "1px solid var(--border)", flexShrink: 0, background: "var(--surface)" }}>
+          <div className="pronon-nav-tabs">
+            {[
+              ["lettres", isChild ? "🌟 Lettres" : isSimplified ? "🔤 Lettres" : "🔤 LETTRES & ANATOMIE"],
+              ["graves", isChild ? "🦁 Graves" : isSimplified ? "⚖️ Lettres graves" : "⚖️ LETTRES GRAVES (TAFKHÎM)"],
+              ["harakat", isChild ? "🎨 Voyelles" : isSimplified ? "◌ Voyelles" : "◌ VOYELLES & SIGNES"],
+              ["tajwid", isChild ? "✨ Secrets" : isSimplified ? "📚 Règles simples" : "📚 RÈGLES DE TAJWID"],
+            ].map(([k, label]) => (
+              <button
+                key={k}
+                className={`pronon-nav-tab${tab === k ? " active" : ""}`}
+                onClick={() => {
+                  setTab(k);
+                  stopSpeak();
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      </EditableUiSlot>
 
       <div className="pronon-page">
         {/* ── CHILD LETTERS QUEST BANNER (collapsible & closable inside scrollable workspace) ── */}

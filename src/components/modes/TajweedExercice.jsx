@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { scanAyatTajweed, TAJWEED_RULES, TAJWEED_CATEGORIES } from "../../utils/tajweedRules.js";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 export function TajweedExercice({ ayat }) {
   const [mode, setMode] = useState('detect'); // 'detect' | 'match' | 'guide'
@@ -145,65 +146,69 @@ export function TajweedExercice({ ayat }) {
   return (
     <div style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* ── Mode Navigation Bar ────────────────────────────────────────────── */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        borderBottom: '1px solid var(--border)',
-        paddingBottom: 4
-      }}>
-        <div style={{ display: 'flex', gap: 6 }}>
-          {[
-            ['detect', '🔍 ANALYSE DU VERSET'],
-            ['match', `🎯 QUIZ TAJWEED ${findings.length > 0 ? `(${findings.length})` : ''}`],
-            ['guide', '📖 GUIDE DES RÈGLES']
-          ].map(([m, label]) => (
-            <button
-              key={m}
-              id={`tajweed-tab-${m}`}
-              onClick={() => {
-                setMode(m);
-                setActiveInspector(null);
-                setSelectedTarget(null);
-                setSelectedRule(null);
-              }}
-              style={{
-                padding: '9px 15px',
-                fontSize: 9,
-                letterSpacing: 1.5,
-                fontFamily: "'Cinzel', serif",
-                fontWeight: mode === m ? 700 : 500,
-                background: mode === m ? 'rgba(201,168,76,.1)' : 'transparent',
-                border: 'none',
-                borderRadius: '6px 6px 0 0',
-                cursor: 'pointer',
-                borderBottom: mode === m ? '2px solid var(--gold)' : '2px solid transparent',
-                color: mode === m ? 'var(--gold)' : 'var(--text3)',
-                transition: 'all .15s ease'
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {findings.length > 0 && (
-          <div style={{
-            fontSize: 9,
-            padding: '3px 10px',
-            borderRadius: 12,
-            background: 'rgba(56,189,248,.12)',
-            color: '#38bdf8',
-            border: '1px solid rgba(56,189,248,.3)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 5
-          }}>
-            <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#38bdf8' }} />
-            {findings.length} règle{findings.length > 1 ? 's' : ''} détectée{findings.length > 1 ? 's' : ''}
+      <EditableUiSlot elementId="studyModeInnerHeaders" inline={false}>
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          borderBottom: '1px solid var(--border)',
+          paddingBottom: 4,
+          flexWrap: 'wrap',
+          gap: 6
+        }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {[
+              ['detect', '🔍 ANALYSE DU VERSET'],
+              ['match', `🎯 QUIZ TAJWEED ${findings.length > 0 ? `(${findings.length})` : ''}`],
+              ['guide', '📖 GUIDE DES RÈGLES']
+            ].map(([m, label]) => (
+              <button
+                key={m}
+                id={`tajweed-tab-${m}`}
+                onClick={() => {
+                  setMode(m);
+                  setActiveInspector(null);
+                  setSelectedTarget(null);
+                  setSelectedRule(null);
+                }}
+                style={{
+                  padding: '9px 15px',
+                  fontSize: 9,
+                  letterSpacing: 1.5,
+                  fontFamily: "'Cinzel', serif",
+                  fontWeight: mode === m ? 700 : 500,
+                  background: mode === m ? 'rgba(201,168,76,.1)' : 'transparent',
+                  border: 'none',
+                  borderRadius: '6px 6px 0 0',
+                  cursor: 'pointer',
+                  borderBottom: mode === m ? '2px solid var(--gold)' : '2px solid transparent',
+                  color: mode === m ? 'var(--gold)' : 'var(--text3)',
+                  transition: 'all .15s ease'
+                }}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-        )}
-      </div>
+
+          {findings.length > 0 && (
+            <div style={{
+              fontSize: 9,
+              padding: '3px 10px',
+              borderRadius: 12,
+              background: 'rgba(56,189,248,.12)',
+              color: '#38bdf8',
+              border: '1px solid rgba(56,189,248,.3)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 5
+            }}>
+              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#38bdf8' }} />
+              {findings.length} règle{findings.length > 1 ? 's' : ''} détectée{findings.length > 1 ? 's' : ''}
+            </div>
+          )}
+        </div>
+      </EditableUiSlot>
 
       {/* ── MODE 1: DÉTECTION & ANALYSE DÉTAILLÉE ────────────────────────────── */}
       {mode === 'detect' && (

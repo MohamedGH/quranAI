@@ -47,24 +47,26 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
   });
 
   describe("1. Pure Functional Architecture & Schema Validation", () => {
-    it("defines 7 frozen UI categories with valid IDs and names", () => {
-      expect(UI_CATEGORIES).toHaveLength(7);
+    it("defines 9 frozen UI categories with valid IDs and names", () => {
+      expect(UI_CATEGORIES).toHaveLength(9);
       const catIds = UI_CATEGORIES.map((c) => c.id);
       expect(catIds).toEqual([
         "header",
         "surahHeader",
+        "studyHeader",
         "ayat",
         "player",
         "sidebar",
         "guides",
         "quran3d",
+        "pageHeaders",
       ]);
       expect(Object.isFrozen(UI_CATEGORIES)).toBe(true);
       UI_CATEGORIES.forEach((c) => expect(Object.isFrozen(c)).toBe(true));
     });
 
-    it("defines 42 modular UI elements across all defined categories", () => {
-      expect(UI_ELEMENTS).toHaveLength(42);
+    it("defines 94 modular UI elements across all defined categories", () => {
+      expect(UI_ELEMENTS).toHaveLength(94);
       expect(Object.isFrozen(UI_ELEMENTS)).toBe(true);
 
       const validCatIds = new Set(UI_CATEGORIES.map((c) => c.id));
@@ -183,8 +185,16 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
 
     it("getElementsByCategory returns only elements belonging to that category", () => {
       const headerEls = getElementsByCategory("header");
-      expect(headerEls.length).toBe(7);
+      expect(headerEls.length).toBe(10);
       expect(headerEls.every((e) => e.category === "header")).toBe(true);
+
+      const studyEls = getElementsByCategory("studyHeader");
+      expect(studyEls.length).toBe(14);
+      expect(studyEls.every((e) => e.category === "studyHeader")).toBe(true);
+
+      const pageHeaderEls = getElementsByCategory("pageHeaders");
+      expect(pageHeaderEls.length).toBe(22);
+      expect(pageHeaderEls.every((e) => e.category === "pageHeaders")).toBe(true);
     });
 
     it("searchUiElements filters elements by label, description, or ID case-insensitively", () => {
@@ -304,11 +314,13 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
       expect(document.getElementById("filter-category-all")).not.toBeNull();
       expect(document.getElementById("filter-category-header")).not.toBeNull();
       expect(document.getElementById("filter-category-surahHeader")).not.toBeNull();
+      expect(document.getElementById("filter-category-studyHeader")).not.toBeNull();
       expect(document.getElementById("filter-category-ayat")).not.toBeNull();
       expect(document.getElementById("filter-category-player")).not.toBeNull();
       expect(document.getElementById("filter-category-sidebar")).not.toBeNull();
       expect(document.getElementById("filter-category-guides")).not.toBeNull();
       expect(document.getElementById("filter-category-quran3d")).not.toBeNull();
+      expect(document.getElementById("filter-category-pageHeaders")).not.toBeNull();
 
       // Preset action buttons
       expect(document.getElementById("btn-ui-preset-all")).not.toBeNull();

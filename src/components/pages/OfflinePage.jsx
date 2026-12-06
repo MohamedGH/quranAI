@@ -18,6 +18,7 @@ import { clearAudioCache } from "../../utils/audioCache.js";
 import { fetchSurahs, fetchAyats, fetchSurahSimple, fetchSurahDefault, fetchSurahMeta, loadTimestampsForSurah, getGlobalRecitator } from "../../utils/reciterAudio.js";
 import { ERROR_CODES, createAppError } from "../../utils/errorManager.js";
 import { buildQuranRoute } from "../../utils/routeManager.js";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 export function OfflinePage() {
   const dispatch = useDispatch();
@@ -278,54 +279,56 @@ export function OfflinePage() {
   return (
     <div className="offline-page" style={{ padding: "16px", maxWidth: 1040, margin: "0 auto", color: "var(--text)" }}>
       {/* Page Title & Status Banner */}
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 20 }}>
-        <div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <h1 style={{ margin: 0, fontSize: 20, fontFamily: "'Cinzel', serif", color: "var(--gold2)", letterSpacing: 1.5 }}>
-              💾 GESTIONNAIRE HORS-LIGNE
-            </h1>
-            <span
+      <EditableUiSlot elementId="offlineHeader" inline={false} className="ui-edit-header-container">
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 20 }}>
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <h1 style={{ margin: 0, fontSize: 20, fontFamily: "'Cinzel', serif", color: "var(--gold2)", letterSpacing: 1.5 }}>
+                💾 GESTIONNAIRE HORS-LIGNE
+              </h1>
+              <span
+                style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  padding: "3px 8px",
+                  borderRadius: 12,
+                  background: isOnline ? "rgba(46,204,113,0.15)" : "rgba(241,196,15,0.15)",
+                  color: isOnline ? "#2ecc71" : "#f1c40f",
+                  border: `1px solid ${isOnline ? "rgba(46,204,113,0.4)" : "rgba(241,196,15,0.4)"}`,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                }}
+              >
+                <span style={{ width: 6, height: 6, borderRadius: "50%", background: isOnline ? "#2ecc71" : "#f1c40f" }} />
+                {isOnline ? "EN LIGNE" : "HORS-LIGNE"}
+              </span>
+            </div>
+            <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--text3)" }}>
+              Téléchargez les sourates, textes, traductions et récitations audio pour étudier sans connexion internet.
+            </p>
+          </div>
+
+          <div style={{ display: "flex", gap: 8 }}>
+            <button
+              onClick={refreshStorageAndScan}
+              disabled={isScanning || downloadTask.active}
               style={{
-                fontSize: 10,
-                fontWeight: 700,
-                padding: "3px 8px",
-                borderRadius: 12,
-                background: isOnline ? "rgba(46,204,113,0.15)" : "rgba(241,196,15,0.15)",
-                color: isOnline ? "#2ecc71" : "#f1c40f",
-                border: `1px solid ${isOnline ? "rgba(46,204,113,0.4)" : "rgba(241,196,15,0.4)"}`,
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 5,
+                padding: "7px 12px",
+                fontSize: 11,
+                fontFamily: "'Cinzel', serif",
+                background: "var(--surface2)",
+                border: "1px solid var(--border)",
+                color: "var(--text2)",
+                borderRadius: 8,
+                cursor: "pointer",
               }}
             >
-              <span style={{ width: 6, height: 6, borderRadius: "50%", background: isOnline ? "#2ecc71" : "#f1c40f" }} />
-              {isOnline ? "EN LIGNE" : "HORS-LIGNE"}
-            </span>
+              {isScanning ? "🔄 Analyse..." : "🔄 Actualiser"}
+            </button>
           </div>
-          <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--text3)" }}>
-            Téléchargez les sourates, textes, traductions et récitations audio pour étudier sans connexion internet.
-          </p>
         </div>
-
-        <div style={{ display: "flex", gap: 8 }}>
-          <button
-            onClick={refreshStorageAndScan}
-            disabled={isScanning || downloadTask.active}
-            style={{
-              padding: "7px 12px",
-              fontSize: 11,
-              fontFamily: "'Cinzel', serif",
-              background: "var(--surface2)",
-              border: "1px solid var(--border)",
-              color: "var(--text2)",
-              borderRadius: 8,
-              cursor: "pointer",
-            }}
-          >
-            {isScanning ? "🔄 Analyse..." : "🔄 Actualiser"}
-          </button>
-        </div>
-      </div>
+      </EditableUiSlot>
 
       {/* Info Feedback Toast */}
       {infoMessage && (

@@ -7,6 +7,7 @@ import { TranslationDebugModal } from "../debug/TranslationDebugModal.jsx";
 import { arabicRoot } from "../../utils/arabicUtils.js";
 import { segmentAyatTranslation } from "../../utils/translationUtils.js";
 import { safeGetItem, safeSetItem } from "../../utils/safeStorage.js";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, audioUrl, isSelectingThisAyat, partSelectStep, onStartPartCreate, clickMode, setClickMode, translationLang, ayatTranslation, wbwWords }) {
   const words  = ayat.text ? ayat.text.split(" ").filter(Boolean) : [];
@@ -95,40 +96,42 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
     <div className="learn-section">
       {/* ── Workflow Ayat Principale (Écouter, Mémoriser, Réciter) ── */}
       <div style={{ border:"1px solid var(--border)", borderRadius:8, overflow:"hidden", background:"var(--surface)", marginBottom:10 }}>
-        <div style={{
-          display:"flex", alignItems:"center", justifyContent:"space-between",
-          padding:"8px 12px", background:"var(--surface2)", borderBottom:"1px solid var(--border)",
-          flexWrap:"wrap", gap:6
-        }}>
-          <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-            <div style={{ fontSize:9, letterSpacing:2, color:"var(--gold2)", fontFamily:"'Cinzel',serif", fontWeight:700 }}>
-              AYAT PRINCIPALE · {words.length} MOTS
+        <EditableUiSlot elementId="studyModeInnerHeaders" inline={false}>
+          <div style={{
+            display:"flex", alignItems:"center", justifyContent:"space-between",
+            padding:"8px 12px", background:"var(--surface2)", borderBottom:"1px solid var(--border)",
+            flexWrap:"wrap", gap:6
+          }}>
+            <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+              <div style={{ fontSize:9, letterSpacing:2, color:"var(--gold2)", fontFamily:"'Cinzel',serif", fontWeight:700 }}>
+                AYAT PRINCIPALE · {words.length} MOTS
+              </div>
+              {(ld.readCount || 0) > 0 && (
+                <span style={{ fontSize:8, letterSpacing:1, color:"var(--text3)", fontFamily:"'Cinzel',serif" }}>
+                  · {ld.readCount} LECT.
+                </span>
+              )}
             </div>
-            {(ld.readCount || 0) > 0 && (
-              <span style={{ fontSize:8, letterSpacing:1, color:"var(--text3)", fontFamily:"'Cinzel',serif" }}>
-                · {ld.readCount} LECT.
-              </span>
-            )}
+            <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+              <button onClick={advanceMain} style={{
+                fontSize:8, letterSpacing:1, padding:'3px 10px', borderRadius:6, cursor:'pointer',
+                fontFamily:"'Cinzel',serif", transition:'all .2s',
+                background: btnMainStep.bg, border:`1px solid ${btnMainStep.color}`, color: btnMainStep.color,
+              }}>{btnMainStep.label}</button>
+              <button className={`btn-small${ld.learned ? " done" : ""}`}
+                onClick={() => update(d => {
+                  const newLearned = !d.learned;
+                  return {
+                    ...d,
+                    learned: newLearned,
+                    parts: newLearned ? (d.parts || []).map(p => ({ ...p, learned: true })) : d.parts,
+                  };
+                })}>
+                {ld.learned ? "✓ APPRIS" : "APPRIS"}
+              </button>
+            </div>
           </div>
-          <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-            <button onClick={advanceMain} style={{
-              fontSize:8, letterSpacing:1, padding:'3px 10px', borderRadius:6, cursor:'pointer',
-              fontFamily:"'Cinzel',serif", transition:'all .2s',
-              background: btnMainStep.bg, border:`1px solid ${btnMainStep.color}`, color: btnMainStep.color,
-            }}>{btnMainStep.label}</button>
-            <button className={`btn-small${ld.learned ? " done" : ""}`}
-              onClick={() => update(d => {
-                const newLearned = !d.learned;
-                return {
-                  ...d,
-                  learned: newLearned,
-                  parts: newLearned ? (d.parts || []).map(p => ({ ...p, learned: true })) : d.parts,
-                };
-              })}>
-              {ld.learned ? "✓ APPRIS" : "APPRIS"}
-            </button>
-          </div>
-        </div>
+        </EditableUiSlot>
 
         {/* Progress bar steps 1-3 */}
         {mainLearningStep > 0 && (
@@ -209,25 +212,27 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
 
       <div style={{ border:"1px solid var(--border)", borderRadius:8, overflow:"hidden" }}>
         {/* Collapsible header */}
-        <button onClick={() => setPartsOpen(v => !v)} style={{
-          width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between",
-          padding:"8px 12px", background:"var(--surface2)", border:"none", cursor:"pointer",
-          fontFamily:"'Cinzel',serif"
-        }}>
-          <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-            <span style={{ fontSize:9, letterSpacing:2, color:"var(--text3)" }}>PARTIES</span>
-            {ld.parts?.length > 0 && (
-              <span style={{ fontSize:8, padding:"2px 8px", borderRadius:10,
-                background: allPartsLearned ? "rgba(76,175,129,.15)" : "rgba(201,168,76,.1)",
-                color: allPartsLearned ? "var(--green)" : "var(--gold2)",
-                border:"1px solid " + (allPartsLearned ? "var(--green)" : "var(--gold)") }}>
-                {ld.parts.filter(p=>p.learned).length}/{ld.parts.length}
-              </span>
-            )}
-          </div>
-          <span style={{ fontSize:10, color:"var(--text3)", transition:"transform .2s",
-            display:"inline-block", transform: partsOpen ? "rotate(180deg)" : "rotate(0deg)" }}>▾</span>
-        </button>
+        <EditableUiSlot elementId="studyModeInnerHeaders" inline={false} showPlaceholder={false}>
+          <button onClick={() => setPartsOpen(v => !v)} style={{
+            width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between",
+            padding:"8px 12px", background:"var(--surface2)", border:"none", cursor:"pointer",
+            fontFamily:"'Cinzel',serif"
+          }}>
+            <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+              <span style={{ fontSize:9, letterSpacing:2, color:"var(--text3)" }}>PARTIES</span>
+              {ld.parts?.length > 0 && (
+                <span style={{ fontSize:8, padding:"2px 8px", borderRadius:10,
+                  background: allPartsLearned ? "rgba(76,175,129,.15)" : "rgba(201,168,76,.1)",
+                  color: allPartsLearned ? "var(--green)" : "var(--gold2)",
+                  border:"1px solid " + (allPartsLearned ? "var(--green)" : "var(--gold)") }}>
+                  {ld.parts.filter(p=>p.learned).length}/{ld.parts.length}
+                </span>
+              )}
+            </div>
+            <span style={{ fontSize:10, color:"var(--text3)", transition:"transform .2s",
+              display:"inline-block", transform: partsOpen ? "rotate(180deg)" : "rotate(0deg)" }}>▾</span>
+          </button>
+        </EditableUiSlot>
 
         {partsOpen && (
           <div style={{ padding:"12px", display:"flex", flexDirection:"column", gap:8 }}>
@@ -273,7 +278,7 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
             )}
 
             {/* Barre d'enchaînement audio des parties */}
-            {ld.parts?.length > 1 && (
+            <EditableUiSlot elementId="studyChainBar" condition={ld.parts?.length > 1} inline={false}>
               <div className="part-global-chain-bar">
                 <div className="part-global-chain-title">
                   ⚡ ENCHAÎNEMENT AUDIO :
@@ -305,7 +310,7 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
                   </button>
                 </div>
               </div>
-            )}
+            </EditableUiSlot>
 
             {(ld.parts || []).map((part, pi) => (
               <PartItem

@@ -6,6 +6,7 @@ import { normalizeArabic } from "../../utils/recitationDiff.js";
 import { splitArabicWords, stripDiacritics, wordTranslit, ARABIC_ROOTS, SURAH_INFO, SUGGESTED_SEARCHES } from "../../utils/arabicUtils.js";
 import { fetchSurahSimple, fetchSurahs } from "../../utils/reciterAudio.js";
 import { safeGetItem, safeSetItem } from "../../utils/safeStorage.js";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 
 function ConcordGroup({ group, debouncedQ, onNavigate, isLinked, toggleLink, textCache, onOpenCollModal, ayatInCollectionsFn }) {
@@ -414,16 +415,18 @@ export function ConcordancePage({ surahs: surahList, onNavigate, collections, on
           autoComplete="off"
           spellCheck={false}
         />
-        <div className="concord-mode-tabs">
-          <button className={`concord-mode-tab${searchMode==="exact"?" active":""}`} onClick={()=>setSearchMode("exact")} title="Correspondance exacte n'importe où dans le mot">EXACT</button>
-          <button className={`concord-mode-tab${searchMode==="word"?" active":""}`} onClick={()=>setSearchMode("word")} title="Mot entier — premier ou dernier mot de l'ayat inclus">MOT</button>
-          <button className={`concord-mode-tab${searchMode==="fuzzy"?" active":""}`} onClick={()=>setSearchMode("fuzzy")} title="Tous les mots de la recherche présents dans l'ayat">FLOU</button>
-          <button className={`concord-mode-tab${searchMode==="start"?" active":""}`} onClick={()=>setSearchMode("start")} title="L'ayat commence par ces mots">DÉBUT</button>
-          <button className={`concord-mode-tab${searchMode==="end"?" active":""}`} onClick={()=>setSearchMode("end")} title="L'ayat se termine par ces mots">FIN</button>
-          <button className={`concord-mode-tab${searchMode==="shared-start"?" active":""}`} onClick={()=>setSearchMode("shared-start")} title="Ayats partageant les mêmes N premiers mots">DÉBUT COMMUN</button>
-          <button className={`concord-mode-tab${searchMode==="shared-end"?" active":""}`} onClick={()=>setSearchMode("shared-end")} title="Ayats partageant les mêmes N derniers mots">FIN COMMUNE</button>
-          <button className={`concord-mode-tab${searchMode==="shared-contain"?" active":""}`} onClick={()=>setSearchMode("shared-contain")} title="Ayats partageant une séquence de N mots identiques">SÉQUENCE</button>
-        </div>
+        <EditableUiSlot elementId="concordModeTabs" inline={false}>
+          <div className="concord-mode-tabs">
+            <button className={`concord-mode-tab${searchMode==="exact"?" active":""}`} onClick={()=>setSearchMode("exact")} title="Correspondance exacte n'importe où dans le mot">EXACT</button>
+            <button className={`concord-mode-tab${searchMode==="word"?" active":""}`} onClick={()=>setSearchMode("word")} title="Mot entier — premier ou dernier mot de l'ayat inclus">MOT</button>
+            <button className={`concord-mode-tab${searchMode==="fuzzy"?" active":""}`} onClick={()=>setSearchMode("fuzzy")} title="Tous les mots de la recherche présents dans l'ayat">FLOU</button>
+            <button className={`concord-mode-tab${searchMode==="start"?" active":""}`} onClick={()=>setSearchMode("start")} title="L'ayat commence par ces mots">DÉBUT</button>
+            <button className={`concord-mode-tab${searchMode==="end"?" active":""}`} onClick={()=>setSearchMode("end")} title="L'ayat se termine par ces mots">FIN</button>
+            <button className={`concord-mode-tab${searchMode==="shared-start"?" active":""}`} onClick={()=>setSearchMode("shared-start")} title="Ayats partageant les mêmes N premiers mots">DÉBUT COMMUN</button>
+            <button className={`concord-mode-tab${searchMode==="shared-end"?" active":""}`} onClick={()=>setSearchMode("shared-end")} title="Ayats partageant les mêmes N derniers mots">FIN COMMUNE</button>
+            <button className={`concord-mode-tab${searchMode==="shared-contain"?" active":""}`} onClick={()=>setSearchMode("shared-contain")} title="Ayats partageant une séquence de N mots identiques">SÉQUENCE</button>
+          </div>
+        </EditableUiSlot>
         {isSharedMode && (
           <div style={{display:'flex',alignItems:'center',gap:8,padding:'6px 0 2px',flexWrap:'wrap'}}>
             <span style={{fontSize:9,letterSpacing:1.5,color:'var(--text3)',fontFamily:"'Cinzel',serif"}}>MOTS :</span>

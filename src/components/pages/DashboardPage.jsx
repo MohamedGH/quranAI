@@ -10,6 +10,7 @@ import { MasteryTimelineWidget } from "../common/MasteryTimelineWidget.jsx";
 import { fetchSurahSimple } from "../../utils/reciterAudio.js";
 import { safeGetItem, safeSetItem } from "../../utils/safeStorage.js";
 import { AyatMetadataExplorer } from "../dashboard/AyatMetadataExplorer.jsx";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 export function DashboardPage({ learnData, surahs, onNavigate, goals, activity, onSetGoal, onRecordActivity, surahStats, surahTextCache = {}, onOpenReminders }) {
   const today = new Date();
@@ -414,33 +415,39 @@ export function DashboardPage({ learnData, surahs, onNavigate, goals, activity, 
   return (
     <main className="main" style={{background:"var(--bg)"}}>
       {/* Header */}
-      <div style={{padding:"14px 28px 14px",borderBottom:"1px solid var(--border)",flexShrink:0,
-        display:"flex",alignItems:"center",gap:16,
-        background:"linear-gradient(180deg,var(--surface),var(--bg))"}}>
-        <div>
-          <div style={{fontFamily:"'Cinzel',serif",fontSize:13,letterSpacing:3,color:"var(--gold2)"}}>TABLEAU DE BORD</div>
-          <div style={{fontSize:9,letterSpacing:2,color:"var(--text3)",marginTop:2}}>
-            {today.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).toUpperCase()}
-          </div>
+      <EditableUiSlot elementId="dashHeader" inline={false} className="ui-edit-header-container">
+        <div style={{padding:"14px 28px 14px",borderBottom:"1px solid var(--border)",flexShrink:0,
+          display:"flex",alignItems:"center",gap:16,flexWrap:"wrap",
+          background:"linear-gradient(180deg,var(--surface),var(--bg))"}}>
+          <EditableUiSlot elementId="dashHeaderTitle" inline={true}>
+            <div>
+              <div style={{fontFamily:"'Cinzel',serif",fontSize:13,letterSpacing:3,color:"var(--gold2)"}}>TABLEAU DE BORD</div>
+              <div style={{fontSize:9,letterSpacing:2,color:"var(--text3)",marginTop:2}}>
+                {today.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).toUpperCase()}
+              </div>
+            </div>
+          </EditableUiSlot>
+          <EditableUiSlot elementId="dashHeaderActions" inline={true} className="ui-edit-dash-actions-slot">
+            <div style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+              {hiddenLayout.length > 0 && !editMode && (
+                <button onClick={showAllCharts} style={{
+                  fontSize:8,letterSpacing:1.5,padding:"5px 10px",fontFamily:"'Cinzel',serif",
+                  background:"rgba(62,184,160,.1)",border:"1px solid var(--teal)",color:"var(--teal2)",
+                  borderRadius:6,cursor:"pointer"
+                }}>📊 AFFICHER TOUS LES GRAPHIQUES</button>
+              )}
+              <button onClick={()=>setEditMode(v=>!v)} style={{
+                fontSize:8,letterSpacing:2,padding:"5px 12px",fontFamily:"'Cinzel',serif",
+                background:editMode?"rgba(201,168,76,.15)":"transparent",
+                border:`1px solid ${editMode?"var(--gold)":"var(--border2)"}`,
+                color:editMode?"var(--gold2)":"var(--text3)",borderRadius:6,cursor:"pointer"
+              }}>{editMode ? "✓ TERMINER" : "✏ PERSONNALISER"}</button>
+              {editMode && <button onClick={resetLayout} style={{fontSize:8,letterSpacing:1,padding:"5px 10px",fontFamily:"'Cinzel',serif",background:"transparent",border:"1px solid var(--border2)",color:"var(--text3)",borderRadius:6,cursor:"pointer"}}>↺ RESET</button>}
+              <div style={{fontFamily:"'Amiri Quran',serif",fontSize:20,color:"var(--gold)",opacity:.7,direction:"rtl"}}>وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا</div>
+            </div>
+          </EditableUiSlot>
         </div>
-        <div style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:8}}>
-          {hiddenLayout.length > 0 && !editMode && (
-            <button onClick={showAllCharts} style={{
-              fontSize:8,letterSpacing:1.5,padding:"5px 10px",fontFamily:"'Cinzel',serif",
-              background:"rgba(62,184,160,.1)",border:"1px solid var(--teal)",color:"var(--teal2)",
-              borderRadius:6,cursor:"pointer"
-            }}>📊 AFFICHER TOUS LES GRAPHIQUES</button>
-          )}
-          <button onClick={()=>setEditMode(v=>!v)} style={{
-            fontSize:8,letterSpacing:2,padding:"5px 12px",fontFamily:"'Cinzel',serif",
-            background:editMode?"rgba(201,168,76,.15)":"transparent",
-            border:`1px solid ${editMode?"var(--gold)":"var(--border2)"}`,
-            color:editMode?"var(--gold2)":"var(--text3)",borderRadius:6,cursor:"pointer"
-          }}>{editMode ? "✓ TERMINER" : "✏ PERSONNALISER"}</button>
-          {editMode && <button onClick={resetLayout} style={{fontSize:8,letterSpacing:1,padding:"5px 10px",fontFamily:"'Cinzel',serif",background:"transparent",border:"1px solid var(--border2)",color:"var(--text3)",borderRadius:6,cursor:"pointer"}}>↺ RESET</button>}
-          <div style={{fontFamily:"'Amiri Quran',serif",fontSize:20,color:"var(--gold)",opacity:.7,direction:"rtl"}}>وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا</div>
-        </div>
-      </div>
+      </EditableUiSlot>
 
       <div className="dash-page">
         {isEmpty && (
@@ -502,7 +509,9 @@ export function DashboardPage({ learnData, surahs, onNavigate, goals, activity, 
                       style={{fontSize:9,padding:"2px 8px",background:"rgba(224,90,90,.1)",border:"1px solid var(--red)",color:"var(--red)",borderRadius:4,cursor:"pointer"}}>✕</button>
                   </div>
                 )}
-                {!editMode && <div className="dash-section-title">{meta?.label}</div>}
+                <EditableUiSlot elementId="dashWidgetTitles" condition={!editMode} inline={false} showRemove={wi === 0} showPlaceholder={wi === 0}>
+                  <div className="dash-section-title">{meta?.label}</div>
+                </EditableUiSlot>
                 {renderWidget(w.id)}
               </div>
             );

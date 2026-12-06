@@ -15,6 +15,7 @@ import {
 import { getReviseTimeColor, getWordReviseDate } from "../../utils/reviseColorGradient.js";
 import { applyAudioPlaybackRate } from "../../utils/safeAudioPlayer.js";
 import { useSyncedAudioPlaybackRate } from "../../hooks/useSyncedAudioPlaybackRate.js";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 export function DecouverteMode({ ayat, surahNum, ld, setLData, audioUrl, timestamps }) {
   const words = ayat.text ? ayat.text.split(' ').filter(Boolean) : [];
@@ -195,7 +196,7 @@ export function DecouverteMode({ ayat, surahNum, ld, setLData, audioUrl, timesta
       />
 
       {/* Revision Toolbar & Controls */}
-      {hasToRevise && (
+      <EditableUiSlot elementId="studyModeInnerHeaders" condition={hasToRevise} inline={false}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: 'rgba(255,255,255,.02)', border: '1px solid var(--border)', borderRadius: 8, padding: '10px 12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -248,7 +249,7 @@ export function DecouverteMode({ ayat, surahNum, ld, setLData, audioUrl, timesta
             </div>
           )}
         </div>
-      )}
+      </EditableUiSlot>
 
       {/* Tajweed Rules Summary Banner in Découverte Mode (if any) */}
       {tajweedRules.length > 0 && (

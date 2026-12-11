@@ -105,11 +105,11 @@ export function getCleanVerseWords(text) {
  * Invalid, duplicated and out-of-range values are discarded.
  */
 function normalizeLearnedWordIndices(indices, totalWords) {
+  if (!Array.isArray(indices)) return [];
   const count = Math.max(0, Math.floor(Number(totalWords) || 0));
-  if (!count || !Array.isArray(indices)) return [];
   return [...new Set(indices
     .map(Number)
-    .filter(index => Number.isInteger(index) && index >= 0 && index < count))]
+    .filter(index => Number.isInteger(index) && index >= 0 && (count === 0 || index < count)))]
     .sort((a, b) => a - b);
 }
 
@@ -126,7 +126,31 @@ function getInitialLearnedWordIndices(ld, totalWords) {
   return [];
 }
 
-function getStepCompletionFlags(ld, totalWords, learnedWordIndices) {
+/**
+ * Migration fallback for records created before verifiedWordIndices existed.
+ * New records always store this array, including an empty array, so manual
+ * self-assessment can never be mistaken for a successful recall test.
+ */
+function getInitialVerifiedWordIndices(ld, totalWords) {
+  const memState = ld?.memorisationState || {};
+  if (Array.isArray(memState.verifiedWordIndices)) {
+    return normalizeLearnedWordIndices(memState.verifiedWordIndices, totalWords);
+  }
+
+  const learnedWordIndices = getInitialLearnedWordIndices(ld, totalWords);
+  const oldAllWords = memState.stepProgress?.allWords || {};
+  const legacyLearned = ld?.learned === true && !Array.isArray(memState.learnedWordIndices);
+  if (
+    totalWords > 0 &&
+    learnedWordIndices.length === totalWords &&
+    (oldAllWords.mastered === true || legacyLearned)
+  ) {
+    return learnedWordIndices;
+  }
+  return [];
+}
+
+function getStepCompletionFlags(ld, totalWords, verifiedWordIndices) {
   const stepProgress = ld?.memorisationState?.stepProgress || {};
   const topic = stepProgress.topic || {};
   const number = stepProgress.number || {};
@@ -150,7 +174,7 @@ function getStepCompletionFlags(ld, totalWords, learnedWordIndices) {
       (hasSpecificWords && specificWords.tested)
     ),
     metrics: Boolean(metrics.mastered || Number(metrics.score) >= 80),
-    allWords: totalWords > 0 && learnedWordIndices.length === totalWords,
+    allWords: totalWords > 0 && verifiedWordIndices.length === totalWords,
   };
 }
 
@@ -160,13 +184,20 @@ function updateLearnedFlagFromWorkflow(ld, totalWords, memorisationState) {
     memorisationState.learnedWordIndices,
     count
   );
+  const verifiedWordIndices = normalizeLearnedWordIndices(
+    Array.isArray(memorisationState.verifiedWordIndices)
+      ? memorisationState.verifiedWordIndices
+      : getInitialVerifiedWordIndices({ ...ld, memorisationState }, count),
+    count
+  );
   const nextMemorisationState = {
     ...memorisationState,
     ...(count > 0 ? { totalWords: count } : {}),
     learnedWordIndices,
+    verifiedWordIndices,
   };
   const nextLd = { ...ld, memorisationState: nextMemorisationState };
-  const completion = getStepCompletionFlags(nextLd, count, learnedWordIndices);
+  const completion = getStepCompletionFlags(nextLd, count, verifiedWordIndices);
   const fullyMastered = MEMORISATION_STEPS.every(step => completion[step.id]);
   return { ...nextLd, learned: fullyMastered };
 }
@@ -174,8 +205,8 @@ function updateLearnedFlagFromWorkflow(ld, totalWords, memorisationState) {
 /**
  * Computes the complete memorisation state of an ayat.
  *
- * The word list is the sole source of truth for step 7. A previous 90% quiz
- * score or the legacy root-level learned flag must not bypass word completion.
+ * Step 7 is validated by active recall, not by manually checking words.
+ * A previous 90% score or a self-assessment cannot bypass verification.
  */
 export function computeAyatMemorisationState(ld = {}, ayat = {}, surahInfo = {}, words = null) {
   const verseText = ayat?.text || "";
@@ -184,10 +215,14 @@ export function computeAyatMemorisationState(ld = {}, ayat = {}, surahInfo = {},
   const memState = ld?.memorisationState || {};
   const stepProgress = memState.stepProgress || {};
   const learnedWordIndices = getInitialLearnedWordIndices(ld, totalWords);
+  const verifiedWordIndices = getInitialVerifiedWordIndices(ld, totalWords);
   const percentWordsLearned = totalWords > 0
     ? Math.min(100, Math.round((learnedWordIndices.length / totalWords) * 100))
     : 0;
-  const completion = getStepCompletionFlags(ld, totalWords, learnedWordIndices);
+  const percentWordsVerified = totalWords > 0
+    ? Math.min(100, Math.round((verifiedWordIndices.length / totalWords) * 100))
+    : 0;
+  const completion = getStepCompletionFlags(ld, totalWords, verifiedWordIndices);
 
   const topicData = stepProgress.topic || {};
   const numberData = stepProgress.number || {};
@@ -263,13 +298,15 @@ export function computeAyatMemorisationState(ld = {}, ayat = {}, surahInfo = {},
     allWords: {
       ...MEMORISATION_STEPS[6],
       isCompleted: completion.allWords,
-      score: percentWordsLearned,
+      score: percentWordsVerified,
       attempts: allWordsData.attempts || 0,
       lastTestedAt: allWordsData.lastTestedAt || null,
       learnedCount: learnedWordIndices.length,
+      verifiedCount: verifiedWordIndices.length,
       totalWords,
       percentLearned: percentWordsLearned,
-      summary: `${learnedWordIndices.length}/${totalWords} mots appris (${percentWordsLearned}%)`,
+      percentVerified: percentWordsVerified,
+      summary: `${learnedWordIndices.length}/${totalWords} mots connus · ${verifiedWordIndices.length}/${totalWords} vérifiés`,
     },
   };
 
@@ -281,6 +318,7 @@ export function computeAyatMemorisationState(ld = {}, ayat = {}, surahInfo = {},
     overallPercentage: Math.round((completedCount / MEMORISATION_STEPS.length) * 100),
     overallLevel: completedCount,
     learnedWordIndices,
+    verifiedWordIndices,
     totalWords,
     isFullyMastered: completedCount === MEMORISATION_STEPS.length,
     updatedAt: memState.updatedAt || null,
@@ -289,7 +327,7 @@ export function computeAyatMemorisationState(ld = {}, ayat = {}, surahInfo = {},
 
 /**
  * Updates learnData with step test results immutably.
- * Steps 1-6 accept a successful quiz; step 7 requires every verse word.
+ * Steps 1-6 accept a successful quiz; step 7 requires every verse word verified.
  */
 export function recordStepQuizResult(currentLd = {}, stepId, passed, score = 100, details = {}) {
   if (!MEMORISATION_STEPS.some(step => step.id === stepId)) return currentLd;
@@ -307,16 +345,34 @@ export function recordStepQuizResult(currentLd = {}, stepId, passed, score = 100
   const learnedWordIndices = Array.isArray(details.learnedWordIndices)
     ? normalizeLearnedWordIndices(details.learnedWordIndices, totalWords)
     : getInitialLearnedWordIndices(currentLd, totalWords);
+  let verifiedWordIndices = Array.isArray(details.verifiedWordIndices)
+    ? normalizeLearnedWordIndices(details.verifiedWordIndices, totalWords)
+    : getInitialVerifiedWordIndices(currentLd, totalWords);
+
+  // The full reconstruction quiz validates all words at once. A successful
+  // 100% result may also be used by other all-word quiz entry points.
+  if (
+    stepId === "allWords" &&
+    Boolean(passed) &&
+    safeScore >= 100 &&
+    totalWords > 0 &&
+    learnedWordIndices.length === totalWords &&
+    !Array.isArray(details.verifiedWordIndices)
+  ) {
+    verifiedWordIndices = learnedWordIndices;
+  }
 
   const attempts = (prevStep.attempts || 0) + 1;
   const mastered = stepId === "allWords"
-    ? totalWords > 0 && learnedWordIndices.length === totalWords
+    ? totalWords > 0 && verifiedWordIndices.length === totalWords
     : Boolean(passed || safeScore >= 80 || prevStep.mastered);
 
   const stepDetails = { ...details };
   delete stepDetails.totalWords;
+  delete stepDetails.learnedWordIndices;
+  delete stepDetails.verifiedWordIndices;
   const stepScore = stepId === "allWords"
-    ? (totalWords > 0 ? Math.round((learnedWordIndices.length / totalWords) * 100) : 0)
+    ? (totalWords > 0 ? Math.round((verifiedWordIndices.length / totalWords) * 100) : 0)
     : Math.max(Number(prevStep.score) || 0, safeScore);
 
   const updatedStepProgress = {
@@ -338,6 +394,7 @@ export function recordStepQuizResult(currentLd = {}, stepId, passed, score = 100
     ...(totalWords > 0 ? { totalWords } : {}),
     stepProgress: updatedStepProgress,
     learnedWordIndices,
+    verifiedWordIndices,
     updatedAt: new Date().toISOString(),
   };
 
@@ -358,6 +415,7 @@ export function saveAyatSubject(currentLd = {}, subject = "", totalWords = 0) {
   const prevMemState = currentLd.memorisationState || {};
   const total = Math.max(0, Math.floor(Number(totalWords || prevMemState.totalWords) || 0));
   const learnedWordIndices = getInitialLearnedWordIndices(currentLd, total);
+  const verifiedWordIndices = getInitialVerifiedWordIndices(currentLd, total);
   const previousTopic = prevMemState.stepProgress?.topic || {};
   const subjectChanged = normalizedSubject !== previousSubject;
   const topic = subjectChanged
@@ -375,6 +433,7 @@ export function saveAyatSubject(currentLd = {}, subject = "", totalWords = 0) {
     ...prevMemState,
     ...(total > 0 ? { totalWords: total } : {}),
     learnedWordIndices,
+    verifiedWordIndices,
     stepProgress: {
       ...(prevMemState.stepProgress || {}),
       topic,
@@ -389,34 +448,41 @@ export function saveAyatSubject(currentLd = {}, subject = "", totalWords = 0) {
 }
 
 /**
- * Toggles a word learned status inside learnData.
+ * Toggles a word's self-assessed knowledge state. Unchecking a word also
+ * invalidates its previous verification.
  */
 export function toggleWordLearnedStatus(currentLd = {}, wordIndex, totalWords = 1) {
   const count = Math.max(0, Math.floor(Number(totalWords) || 0));
   if (!Number.isInteger(wordIndex) || wordIndex < 0 || wordIndex >= count) return currentLd;
 
   const prevMemState = currentLd.memorisationState || {};
-  const prevLearned = new Set(getInitialLearnedWordIndices(currentLd, count));
-  if (prevLearned.has(wordIndex)) prevLearned.delete(wordIndex);
-  else prevLearned.add(wordIndex);
+  const learnedSet = new Set(getInitialLearnedWordIndices(currentLd, count));
+  const verifiedSet = new Set(getInitialVerifiedWordIndices(currentLd, count));
 
-  const learnedWordIndices = [...prevLearned].sort((a, b) => a - b);
-  const isAllLearned = count > 0 && learnedWordIndices.length === count;
-  const score = count > 0 ? Math.round((learnedWordIndices.length / count) * 100) : 0;
+  if (learnedSet.has(wordIndex)) {
+    learnedSet.delete(wordIndex);
+    verifiedSet.delete(wordIndex);
+  } else {
+    learnedSet.add(wordIndex);
+  }
+
+  const learnedWordIndices = [...learnedSet].sort((a, b) => a - b);
+  const verifiedWordIndices = [...verifiedSet].sort((a, b) => a - b);
+  const verifiedScore = count > 0
+    ? Math.round((verifiedWordIndices.length / count) * 100)
+    : 0;
   const now = new Date().toISOString();
   const nextMemState = {
     ...prevMemState,
     totalWords: count,
     learnedWordIndices,
+    verifiedWordIndices,
     stepProgress: {
       ...(prevMemState.stepProgress || {}),
       allWords: {
         ...(prevMemState.stepProgress?.allWords || {}),
-        mastered: isAllLearned,
-        score,
-        lastScore: score,
-        lastPassed: isAllLearned,
-        lastTestedAt: now,
+        mastered: count > 0 && verifiedWordIndices.length === count,
+        score: verifiedScore,
       },
     },
     updatedAt: now,
@@ -425,7 +491,8 @@ export function toggleWordLearnedStatus(currentLd = {}, wordIndex, totalWords = 
 }
 
 /**
- * Marks all words as learned or resets them.
+ * Marks all words as self-assessed or resets the word list.
+ * Self-assessment alone does not complete the verification step.
  */
 export function setAllWordsLearned(currentLd = {}, totalWords, shouldLearnAll = true) {
   const count = Math.max(0, Math.floor(Number(totalWords) || 0));
@@ -435,20 +502,62 @@ export function setAllWordsLearned(currentLd = {}, totalWords, shouldLearnAll = 
   const learnedWordIndices = shouldLearnAll
     ? Array.from({ length: count }, (_, index) => index)
     : [];
-  const score = shouldLearnAll ? 100 : 0;
+  const verifiedWordIndices = shouldLearnAll
+    ? getInitialVerifiedWordIndices(currentLd, count)
+    : [];
+  const verifiedScore = Math.round((verifiedWordIndices.length / count) * 100);
   const now = new Date().toISOString();
   const nextMemState = {
     ...prevMemState,
     totalWords: count,
     learnedWordIndices,
+    verifiedWordIndices,
     stepProgress: {
       ...(prevMemState.stepProgress || {}),
       allWords: {
         ...(prevMemState.stepProgress?.allWords || {}),
-        mastered: Boolean(shouldLearnAll),
-        score,
-        lastScore: score,
-        lastPassed: Boolean(shouldLearnAll),
+        mastered: verifiedWordIndices.length === count,
+        score: verifiedScore,
+      },
+    },
+    updatedAt: now,
+  };
+  return updateLearnedFlagFromWorkflow(currentLd, count, nextMemState);
+}
+
+/**
+ * Records a correct unaided word-recall answer. Repeated correct answers are
+ * retained as attempts, while the verified word set stays unique.
+ */
+export function markWordVerified(currentLd = {}, wordIndex, totalWords = 1) {
+  const count = Math.max(0, Math.floor(Number(totalWords) || 0));
+  if (!Number.isInteger(wordIndex) || wordIndex < 0 || wordIndex >= count) return currentLd;
+
+  const prevMemState = currentLd.memorisationState || {};
+  const learnedSet = new Set(getInitialLearnedWordIndices(currentLd, count));
+  const verifiedSet = new Set(getInitialVerifiedWordIndices(currentLd, count));
+  learnedSet.add(wordIndex);
+  verifiedSet.add(wordIndex);
+
+  const learnedWordIndices = [...learnedSet].sort((a, b) => a - b);
+  const verifiedWordIndices = [...verifiedSet].sort((a, b) => a - b);
+  const verifiedScore = Math.round((verifiedWordIndices.length / count) * 100);
+  const now = new Date().toISOString();
+  const previousAllWords = prevMemState.stepProgress?.allWords || {};
+  const nextMemState = {
+    ...prevMemState,
+    totalWords: count,
+    learnedWordIndices,
+    verifiedWordIndices,
+    stepProgress: {
+      ...(prevMemState.stepProgress || {}),
+      allWords: {
+        ...previousAllWords,
+        mastered: verifiedWordIndices.length === count,
+        score: verifiedScore,
+        attempts: (previousAllWords.attempts || 0) + 1,
+        lastScore: verifiedScore,
+        lastPassed: true,
         lastTestedAt: now,
       },
     },

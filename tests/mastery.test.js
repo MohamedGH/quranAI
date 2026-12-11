@@ -18,13 +18,26 @@ describe("Mastery Engine", () => {
     expect(info.words.length).toBeGreaterThan(2);
 
     const stats = getAyatLetterStats({
-      memorisationState: { learnedWordIndices: [0] },
+      memorisationState: { verifiedWordIndices: [0], learnedWordIndices: [0] },
     }, verse);
 
     expect(stats.learnedLetters).toBe(info.wordLetterCounts[0]);
     expect(stats.masteryPct).toBe(Math.round(
       (info.wordLetterCounts[0] / info.totalLetters) * 100
     ));
+  });
+
+  it("does not count self-assessed words as verified letter mastery", () => {
+    const verse = "وَالضُّحَى وَاللَّيْلِ";
+    const stats = getAyatLetterStats({
+      memorisationState: {
+        learnedWordIndices: [0],
+        verifiedWordIndices: [],
+      },
+    }, verse);
+
+    expect(stats.learnedLetters).toBe(0);
+    expect(stats.masteryPct).toBe(0);
   });
 
   it("computes correct mastery color based on score", () => {

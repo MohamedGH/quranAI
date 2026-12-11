@@ -170,8 +170,7 @@ function getStepCompletionFlags(ld, totalWords, verifiedWordIndices) {
     lastWord: Boolean(lastWord.mastered || Number(lastWord.score) >= 80),
     specificWords: Boolean(
       specificWords.mastered ||
-      Number(specificWords.score) >= 80 ||
-      (hasSpecificWords && specificWords.tested)
+      Number(specificWords.score) >= 80
     ),
     metrics: Boolean(metrics.mastered || Number(metrics.score) >= 80),
     allWords: totalWords > 0 && verifiedWordIndices.length === totalWords,
@@ -365,7 +364,7 @@ export function recordStepQuizResult(currentLd = {}, stepId, passed, score = 100
   const attempts = (prevStep.attempts || 0) + 1;
   const mastered = stepId === "allWords"
     ? totalWords > 0 && verifiedWordIndices.length === totalWords
-    : Boolean(passed || safeScore >= 80 || prevStep.mastered);
+    : Boolean(passed || safeScore >= 80);
 
   const stepDetails = { ...details };
   delete stepDetails.totalWords;
@@ -373,7 +372,8 @@ export function recordStepQuizResult(currentLd = {}, stepId, passed, score = 100
   delete stepDetails.verifiedWordIndices;
   const stepScore = stepId === "allWords"
     ? (totalWords > 0 ? Math.round((verifiedWordIndices.length / totalWords) * 100) : 0)
-    : Math.max(Number(prevStep.score) || 0, safeScore);
+    : safeScore;
+  const bestScore = Math.max(Number(prevStep.bestScore ?? prevStep.score) || 0, safeScore);
 
   const updatedStepProgress = {
     ...prevStepProgress,
@@ -382,6 +382,7 @@ export function recordStepQuizResult(currentLd = {}, stepId, passed, score = 100
       ...stepDetails,
       mastered,
       score: stepScore,
+      bestScore,
       attempts,
       lastScore: safeScore,
       lastPassed: Boolean(passed) && mastered,
@@ -423,6 +424,8 @@ export function saveAyatSubject(currentLd = {}, subject = "", totalWords = 0) {
         ...previousTopic,
         mastered: false,
         score: 0,
+        bestScore: 0,
+        successStreak: 0,
         lastScore: null,
         lastPassed: false,
         lastTestedAt: null,

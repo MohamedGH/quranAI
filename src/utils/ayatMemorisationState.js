@@ -159,10 +159,6 @@ function getStepCompletionFlags(ld, totalWords, verifiedWordIndices) {
   const specificWords = stepProgress.specificWords || {};
   const metrics = stepProgress.metrics || {};
   const hasSubject = Boolean(ld?.subject && ld.subject.trim());
-  const hasSpecificWords = Boolean(
-    (ld?.unknownWords || []).length || ld?.highlight || ld?.toRevise
-  );
-
   return {
     topic: Boolean(topic.mastered || (hasSubject && Number(topic.score) >= 80)),
     number: Boolean(number.mastered || Number(number.score) >= 80),
@@ -373,7 +369,10 @@ export function recordStepQuizResult(currentLd = {}, stepId, passed, score = 100
   const stepScore = stepId === "allWords"
     ? (totalWords > 0 ? Math.round((verifiedWordIndices.length / totalWords) * 100) : 0)
     : safeScore;
-  const bestScore = Math.max(Number(prevStep.bestScore ?? prevStep.score) || 0, safeScore);
+  const bestScore = Math.max(Number(prevStep.bestScore ?? prevStep.score) || 0, stepScore);
+  const successStreak = mastered
+    ? (prevStep.successStreak || 0) + 1
+    : 0;
 
   const updatedStepProgress = {
     ...prevStepProgress,
@@ -383,8 +382,9 @@ export function recordStepQuizResult(currentLd = {}, stepId, passed, score = 100
       mastered,
       score: stepScore,
       bestScore,
+      successStreak,
       attempts,
-      lastScore: safeScore,
+      lastScore: stepScore,
       lastPassed: Boolean(passed) && mastered,
       lastTestedAt: new Date().toISOString(),
     },

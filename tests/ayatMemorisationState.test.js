@@ -93,6 +93,20 @@ describe("ayatMemorisationState", () => {
     expect(state.stepsStatus.allWords.percentVerified).toBe(100);
   });
 
+  it("revokes a step after a failed retest while preserving its best score", () => {
+    let ld = recordStepQuizResult({}, "number", true, 100, { totalWords: 4 });
+    let state = computeAyatMemorisationState(ld, sampleAyat, sampleSurah);
+    expect(state.stepsStatus.number.isCompleted).toBe(true);
+
+    ld = recordStepQuizResult(ld, "number", false, 0, { totalWords: 4 });
+    state = computeAyatMemorisationState(ld, sampleAyat, sampleSurah);
+    expect(state.stepsStatus.number.isCompleted).toBe(false);
+    expect(state.stepsStatus.number.score).toBe(0);
+    expect(ld.memorisationState.stepProgress.number.bestScore).toBe(100);
+    expect(ld.memorisationState.stepProgress.number.attempts).toBe(2);
+    expect(ld.memorisationState.stepProgress.number.successStreak).toBe(0);
+  });
+
   it("does not confuse self-assessed words with verified recall", () => {
     let ld = setAllWordsLearned({}, 4, true);
     let state = computeAyatMemorisationState(ld, sampleAyat, sampleSurah);

@@ -423,11 +423,10 @@ export function recordStepQuizResult(currentLd = {}, stepId, passed, score = 100
 
 /**
  * Saves a custom subject without treating the act of typing as a successful test.
- * Changing the subject invalidates the previous topic validation.
+ * Every save requires the topic to be tested again.
  */
 export function saveAyatSubject(currentLd = {}, subject = "", totalWords = 0) {
   const normalizedSubject = String(subject || "").trim() || null;
-  const previousSubject = currentLd?.subject || null;
   const prevMemState = currentLd.memorisationState || {};
   const total = Math.max(0, Math.floor(Number(totalWords || prevMemState.totalWords) || 0));
   const learnedWordIndices = getInitialLearnedWordIndices(currentLd, total);

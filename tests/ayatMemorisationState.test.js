@@ -5,6 +5,7 @@ import {
   recordStepQuizResult,
   toggleWordLearnedStatus,
   setAllWordsLearned,
+  saveAyatSubject,
   generateTopicQuiz,
   generateNumberQuiz,
   generateFirstWordQuiz,
@@ -79,6 +80,122 @@ describe("ayatMemorisationState", () => {
     state = computeAyatMemorisationState(ld, sampleAyat, sampleSurah);
     expect(state.stepsStatus.allWords.isCompleted).toBe(true);
     expect(state.stepsStatus.allWords.percentLearned).toBe(100);
+  });
+
+  it("requires every word for step 7 even when a score reaches 90%", () => {
+    const totalWords = 4;
+    const ld = recordStepQuizResult({}, "allWords", true, 90, {
+      totalWords,
+      learnedWordIndices: [0, 1, 2],
+    });
+
+    const state = computeAyatMemorisationState(ld, sampleAyat, sampleSurah);
+    expect(state.stepsStatus.allWords.isCompleted).toBe(false);
+    expect(state.stepsStatus.allWords.percentLearned).toBe(75);
+    expect(state.isFullyMastered).toBe(false);
+    expect(ld.learned).toBe(false);
+  });
+
+  it("keeps word indexes unique and within the current verse", () => {
+    const ld = {
+      memorisationState: {
+        learnedWordIndices: [0, 0, 1, 99, -1, "2"],
+      },
+    };
+    const state = computeAyatMemorisationState(ld, sampleAyat, sampleSurah);
+    expect(state.learnedWordIndices).toEqual([0, 1, 2]);
+    expect(state.stepsStatus.allWords.percentLearned).toBe(75);
+    expect(state.stepsStatus.allWords.isCompleted).toBe(false);
+  });
+
+  it("synchronizes the global learned flag when a learned word is unchecked", () => {
+    const ld = {
+      learned: true,
+      memorisationState: {
+        totalWords: 4,
+        learnedWordIndices: [0, 1, 2, 3],
+        stepProgress: {
+          topic: { mastered: true },
+          number: { mastered: true },
+          firstWord: { mastered: true },
+          lastWord: { mastered: true },
+          specificWords: { mastered: true },
+          metrics: { mastered: true },
+          allWords: { mastered: true, score: 100 },
+        },
+      },
+    };
+
+    const updated = toggleWordLearnedStatus(ld, 2, 4);
+    const state = computeAyatMemorisationState(updated, sampleAyat, sampleSurah);
+    expect(state.learnedWordIndices).toEqual([0, 1, 3]);
+    expect(state.stepsStatus.allWords.isCompleted).toBe(false);
+    expect(state.isFullyMastered).toBe(false);
+    expect(updated.learned).toBe(false);
+  });
+
+  it("clears the learned flag when all words are reset", () => {
+    const ld = {
+      learned: true,
+      memorisationState: {
+        totalWords: 4,
+        learnedWordIndices: [0, 1, 2, 3],
+        stepProgress: {
+          topic: { mastered: true },
+          number: { mastered: true },
+          firstWord: { mastered: true },
+          lastWord: { mastered: true },
+          specificWords: { mastered: true },
+          metrics: { mastered: true },
+          allWords: { mastered: true, score: 100 },
+        },
+      },
+    };
+
+    const updated = setAllWordsLearned(ld, 4, false);
+    expect(updated.learned).toBe(false);
+    expect(updated.memorisationState.stepProgress.allWords.mastered).toBe(false);
+    expect(updated.memorisationState.learnedWordIndices).toEqual([]);
+  });
+
+  it("preserves legacy learned ayats until word-level tracking is introduced", () => {
+    const state = computeAyatMemorisationState({ learned: true }, sampleAyat, sampleSurah);
+    expect(state.stepsStatus.allWords.isCompleted).toBe(true);
+    expect(state.stepsStatus.allWords.percentLearned).toBe(100);
+    expect(state.learnedWordIndices).toHaveLength(state.totalWords);
+  });
+
+  it("does not validate a topic merely because a custom subject was saved", () => {
+    const saved = saveAyatSubject({}, "Tawhid et miséricorde", 4);
+    const state = computeAyatMemorisationState(saved, sampleAyat, sampleSurah);
+    expect(saved.subject).toBe("Tawhid et miséricorde");
+    expect(state.stepsStatus.topic.isCompleted).toBe(false);
+    expect(state.stepsStatus.topic.score).toBe(0);
+  });
+
+  it("invalidates topic mastery when its saved subject changes", () => {
+    const mastered = {
+      learned: true,
+      subject: "Ancien thème",
+      memorisationState: {
+        totalWords: 4,
+        learnedWordIndices: [0, 1, 2, 3],
+        stepProgress: {
+          topic: { mastered: true, score: 100 },
+          number: { mastered: true },
+          firstWord: { mastered: true },
+          lastWord: { mastered: true },
+          specificWords: { mastered: true },
+          metrics: { mastered: true },
+          allWords: { mastered: true, score: 100 },
+        },
+      },
+    };
+
+    const updated = saveAyatSubject(mastered, "Nouveau thème", 4);
+    const state = computeAyatMemorisationState(updated, sampleAyat, sampleSurah);
+    expect(state.stepsStatus.topic.isCompleted).toBe(false);
+    expect(updated.learned).toBe(false);
   });
 
   it("should generate valid quizzes for each of the 6 step types", () => {

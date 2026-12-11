@@ -241,7 +241,14 @@ export function AyatMemorisationWorkflow({
   // Missing word quiz setup
   const startMissingWordQuiz = () => {
     if (verseWords.length <= 1) return;
-    const missingIdx = Math.floor(Math.random() * verseWords.length);
+    const verified = new Set(memState.verifiedWordIndices || []);
+    const unverifiedIndices = verseWords
+      .map((_, index) => index)
+      .filter(index => !verified.has(index));
+    const candidates = unverifiedIndices.length > 0
+      ? unverifiedIndices
+      : verseWords.map((_, index) => index);
+    const missingIdx = candidates[Math.floor(Math.random() * candidates.length)];
     setMissingIndex(missingIdx);
     setMissingPickedOption(null);
     setWbwPracticeMode("missing");

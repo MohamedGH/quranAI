@@ -5,6 +5,7 @@ import {
   recordStepQuizResult,
   toggleWordLearnedStatus,
   setAllWordsLearned,
+  markWordVerified,
   saveAyatSubject,
   getCleanVerseWords,
   generateTopicQuiz,
@@ -44,6 +45,7 @@ export function AyatMemorisationWorkflow({
   // Word-by-word practice state (Step 7)
   const [wbwPracticeMode, setWbwPracticeMode] = useState("overview"); // "overview" | "scramble" | "missing" | "reveal"
   const [scramblePicks, setScramblePicks] = useState([]);
+  const [scrambleRound, setScrambleRound] = useState(0);
   const [revealIndex, setRevealIndex] = useState(0);
   const [missingIndex, setMissingIndex] = useState(null);
   const [missingPickedOption, setMissingPickedOption] = useState(null);
@@ -135,6 +137,7 @@ export function AyatMemorisationWorkflow({
     } else if (activeStepId === "allWords") {
       // For all words step, launch interactive missing word or scramble quiz
       setWbwPracticeMode("scramble");
+      setScrambleRound(round => round + 1);
       setScramblePicks([]);
       setQuizMode(false);
       return;
@@ -206,8 +209,14 @@ export function AyatMemorisationWorkflow({
 
   // Scrambled words for Step 7 scramble quiz
   const scrambledPool = useMemo(() => {
-    return verseWords.map((w, i) => ({ word: w, originalIndex: i })).sort(() => Math.random() - 0.5);
-  }, [verseWords]);
+    const items = verseWords.map((word, originalIndex) => ({ word, originalIndex }));
+    // Fisher-Yates gives each ordering an equal chance and changes on every retry.
+    for (let i = items.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [items[i], items[j]] = [items[j], items[i]];
+    }
+    return items;
+  }, [verseWords, scrambleRound]);
 
   const handlePickScrambleWord = (item) => {
     if (scramblePicks.includes(item.originalIndex)) return;
@@ -222,6 +231,7 @@ export function AyatMemorisationWorkflow({
           recordStepQuizResult(prev, "allWords", true, 100, {
             totalWords: verseWords.length,
             learnedWordIndices: verseWords.map((_, i) => i),
+            verifiedWordIndices: verseWords.map((_, i) => i),
           })
         );
       }
@@ -256,7 +266,7 @@ export function AyatMemorisationWorkflow({
     const isCorrect = normalizeArabic(opt) === normalizeArabic(verseWords[missingIndex]);
     if (isCorrect && setLData) {
       setLData(surahNum, ayat.numberInSurah, prev =>
-        toggleWordLearnedStatus(prev, missingIndex, verseWords.length)
+        markWordVerified(prev, missingIndex, verseWords.length)
       );
     }
   };
@@ -940,7 +950,7 @@ export function AyatMemorisationWorkflow({
               <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
                   <div style={{ fontSize: 9, color: "var(--text3)", letterSpacing: 1 }}>
-                    TABLEAU D'APPRENTISSAGE MOT À MOT ({memState.learnedWordIndices.length}/{verseWords.length} MAÎTRISÉS) :
+                    MOTS CONNUS : {memState.learnedWordIndices.length}/{verseWords.length} · VÉRIFIÉS SANS AIDE : {memState.verifiedWordIndices.length}/{verseWords.length}
                   </div>
                   <div style={{ display: "flex", gap: 6 }}>
                     <button
@@ -986,7 +996,10 @@ export function AyatMemorisationWorkflow({
                       key={m.id}
                       onClick={() => {
                         setWbwPracticeMode(m.id);
-                        if (m.id === "scramble") setScramblePicks([]);
+                        if (m.id === "scramble") {
+                          setScrambleRound(round => round + 1);
+                          setScramblePicks([]);
+                        }
                         if (m.id === "missing") startMissingWordQuiz();
                         if (m.id === "reveal") setRevealIndex(0);
                       }}
@@ -1018,6 +1031,7 @@ export function AyatMemorisationWorkflow({
                   >
                     {verseWords.map((word, idx) => {
                       const isLearned = memState.learnedWordIndices.includes(idx);
+                      const isVerified = memState.verifiedWordIndices.includes(idx);
                       const isUnk = (ld?.unknownWords || []).includes(idx);
                       return (
                         <div
@@ -1026,14 +1040,18 @@ export function AyatMemorisationWorkflow({
                           style={{
                             padding: "10px",
                             borderRadius: 8,
-                            background: isLearned
-                              ? "rgba(76,175,129,.08)"
+                            background: isVerified
+                              ? "rgba(76,175,129,.12)"
+                              : isLearned
+                              ? "rgba(201,168,76,.08)"
                               : isUnk
                               ? "rgba(255,126,179,.1)"
                               : "var(--surface3)",
                             border: `1px solid ${
-                              isLearned
+                              isVerified
                                 ? "var(--green)"
+                                : isLearned
+                                ? "var(--gold)"
                                 : isUnk
                                 ? "#ff7eb3"
                                 : "var(--border2)"
@@ -1053,7 +1071,7 @@ export function AyatMemorisationWorkflow({
                             style={{
                               fontFamily: "'Amiri Quran', serif",
                               fontSize: 22,
-                              color: isLearned ? "var(--green)" : isUnk ? "#ff7eb3" : "var(--text)",
+                              color: isVerified ? "var(--green)" : isLearned ? "var(--gold2)" : isUnk ? "#ff7eb3" : "var(--text)",
                               lineHeight: 1.6,
                             }}
                           >
@@ -1063,11 +1081,11 @@ export function AyatMemorisationWorkflow({
                             style={{
                               fontSize: 7,
                               letterSpacing: 0.5,
-                              color: isLearned ? "var(--green)" : "var(--text3)",
+                              color: isVerified ? "var(--green)" : isLearned ? "var(--gold2)" : "var(--text3)",
                               marginTop: 2,
                             }}
                           >
-                            {isLearned ? "✓ APPRIS" : "CLIQUEZ POUR VALIDER"}
+                            {isVerified ? "✓ VÉRIFIÉ" : isLearned ? "AUTO-ÉVALUÉ" : "CLIQUEZ POUR INDIQUER CONNU"}
                           </div>
                         </div>
                       );
@@ -1151,7 +1169,10 @@ export function AyatMemorisationWorkflow({
                     </div>
 
                     <button
-                      onClick={() => setScramblePicks([])}
+                      onClick={() => {
+                        setScrambleRound(round => round + 1);
+                        setScramblePicks([]);
+                      }}
                       style={{
                         alignSelf: "flex-start",
                         padding: "6px 12px",

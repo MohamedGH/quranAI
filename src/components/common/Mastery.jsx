@@ -93,7 +93,10 @@ export function getAyatLetterStats(ld, ayatText) {
     // The seven-step workflow stores learned words in memorisationState.
     // Use the same splitArabicWords tokenizer so these indexes map to the
     // exact same word/letter buckets as the workflow UI.
-    const memorisedWordIndices = ld.memorisationState?.learnedWordIndices;
+    const memorisationState = ld.memorisationState || {};
+    const memorisedWordIndices = Array.isArray(memorisationState.verifiedWordIndices)
+      ? memorisationState.verifiedWordIndices
+      : memorisationState.learnedWordIndices; // Legacy records predate verifiedWordIndices.
     if (Array.isArray(memorisedWordIndices)) {
       memorisedWordIndices.forEach(wi => learnedWordIndices.add(Number(wi)));
     }

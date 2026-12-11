@@ -5,6 +5,7 @@ import {
   recordStepQuizResult,
   toggleWordLearnedStatus,
   setAllWordsLearned,
+  markWordVerified,
   saveAyatSubject,
   generateTopicQuiz,
   generateNumberQuiz,
@@ -78,8 +79,31 @@ describe("ayatMemorisationState", () => {
     // Learn all remaining words
     ld = setAllWordsLearned(ld, 4, true);
     state = computeAyatMemorisationState(ld, sampleAyat, sampleSurah);
-    expect(state.stepsStatus.allWords.isCompleted).toBe(true);
+    expect(state.stepsStatus.allWords.isCompleted).toBe(false);
     expect(state.stepsStatus.allWords.percentLearned).toBe(100);
+    expect(state.stepsStatus.allWords.verifiedCount).toBe(0);
+
+    // Every word must also be recalled correctly without looking at the verse.
+    for (let index = 0; index < 4; index++) {
+      ld = markWordVerified(ld, index, 4);
+    }
+    state = computeAyatMemorisationState(ld, sampleAyat, sampleSurah);
+    expect(state.stepsStatus.allWords.isCompleted).toBe(true);
+    expect(state.stepsStatus.allWords.verifiedCount).toBe(4);
+    expect(state.stepsStatus.allWords.percentVerified).toBe(100);
+  });
+
+  it("does not confuse self-assessed words with verified recall", () => {
+    let ld = setAllWordsLearned({}, 4, true);
+    let state = computeAyatMemorisationState(ld, sampleAyat, sampleSurah);
+    expect(state.stepsStatus.allWords.percentLearned).toBe(100);
+    expect(state.stepsStatus.allWords.percentVerified).toBe(0);
+    expect(state.stepsStatus.allWords.isCompleted).toBe(false);
+
+    ld = markWordVerified(ld, 0, 4);
+    state = computeAyatMemorisationState(ld, sampleAyat, sampleSurah);
+    expect(state.stepsStatus.allWords.verifiedCount).toBe(1);
+    expect(state.stepsStatus.allWords.isCompleted).toBe(false);
   });
 
   it("requires every word for step 7 even when a score reaches 90%", () => {

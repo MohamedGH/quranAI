@@ -101,70 +101,107 @@ export function getCleanVerseWords(text) {
 }
 
 /**
- * Computes the complete memorisation state of an ayat
+ * Normalizes word indexes against the current verse length.
+ * Invalid, duplicated and out-of-range values are discarded.
+ */
+function normalizeLearnedWordIndices(indices, totalWords) {
+  const count = Math.max(0, Math.floor(Number(totalWords) || 0));
+  if (!count || !Array.isArray(indices)) return [];
+  return [...new Set(indices
+    .map(Number)
+    .filter(index => Number.isInteger(index) && index >= 0 && index < count))]
+    .sort((a, b) => a - b);
+}
+
+/**
+ * Keeps older records compatible: a legacy learned=true record without
+ * word-level tracking is treated as fully learned until the new workflow edits it.
+ */
+function getInitialLearnedWordIndices(ld, totalWords) {
+  const stored = ld?.memorisationState?.learnedWordIndices;
+  if (Array.isArray(stored)) return normalizeLearnedWordIndices(stored, totalWords);
+  if (ld?.learned === true && totalWords > 0) {
+    return Array.from({ length: totalWords }, (_, index) => index);
+  }
+  return [];
+}
+
+function getStepCompletionFlags(ld, totalWords, learnedWordIndices) {
+  const stepProgress = ld?.memorisationState?.stepProgress || {};
+  const topic = stepProgress.topic || {};
+  const number = stepProgress.number || {};
+  const firstWord = stepProgress.firstWord || {};
+  const lastWord = stepProgress.lastWord || {};
+  const specificWords = stepProgress.specificWords || {};
+  const metrics = stepProgress.metrics || {};
+  const hasSubject = Boolean(ld?.subject && ld.subject.trim());
+  const hasSpecificWords = Boolean(
+    (ld?.unknownWords || []).length || ld?.highlight || ld?.toRevise
+  );
+
+  return {
+    topic: Boolean(topic.mastered || (hasSubject && Number(topic.score) >= 80)),
+    number: Boolean(number.mastered || Number(number.score) >= 80),
+    firstWord: Boolean(firstWord.mastered || Number(firstWord.score) >= 80),
+    lastWord: Boolean(lastWord.mastered || Number(lastWord.score) >= 80),
+    specificWords: Boolean(
+      specificWords.mastered ||
+      Number(specificWords.score) >= 80 ||
+      (hasSpecificWords && specificWords.tested)
+    ),
+    metrics: Boolean(metrics.mastered || Number(metrics.score) >= 80),
+    allWords: totalWords > 0 && learnedWordIndices.length === totalWords,
+  };
+}
+
+function updateLearnedFlagFromWorkflow(ld, totalWords, memorisationState) {
+  const count = Math.max(0, Math.floor(Number(totalWords) || 0));
+  const learnedWordIndices = normalizeLearnedWordIndices(
+    memorisationState.learnedWordIndices,
+    count
+  );
+  const nextMemorisationState = {
+    ...memorisationState,
+    ...(count > 0 ? { totalWords: count } : {}),
+    learnedWordIndices,
+  };
+  const nextLd = { ...ld, memorisationState: nextMemorisationState };
+  const completion = getStepCompletionFlags(nextLd, count, learnedWordIndices);
+  const fullyMastered = MEMORISATION_STEPS.every(step => completion[step.id]);
+  return { ...nextLd, learned: fullyMastered };
+}
+
+/**
+ * Computes the complete memorisation state of an ayat.
+ *
+ * The word list is the sole source of truth for step 7. A previous 90% quiz
+ * score or the legacy root-level learned flag must not bypass word completion.
  */
 export function computeAyatMemorisationState(ld = {}, ayat = {}, surahInfo = {}, words = null) {
   const verseText = ayat?.text || "";
   const verseWords = words || getCleanVerseWords(verseText);
-  const totalWords = verseWords.length || 1;
-
+  const totalWords = verseWords.length;
   const memState = ld?.memorisationState || {};
   const stepProgress = memState.stepProgress || {};
+  const learnedWordIndices = getInitialLearnedWordIndices(ld, totalWords);
+  const percentWordsLearned = totalWords > 0
+    ? Math.min(100, Math.round((learnedWordIndices.length / totalWords) * 100))
+    : 0;
+  const completion = getStepCompletionFlags(ld, totalWords, learnedWordIndices);
 
-  // Learned words tracking
-  const learnedWordIndices = Array.isArray(memState.learnedWordIndices)
-    ? [...memState.learnedWordIndices]
-    : [];
-  
-  // Specific / unknown words
-  const unknownIndices = Array.isArray(ld?.unknownWords) ? ld.unknownWords : [];
-  const markedHighlight = Boolean(ld?.highlight);
-  const hasSpecificWords = unknownIndices.length > 0 || markedHighlight || Boolean(ld?.toRevise);
-
-  // 1. Topic
-  const hasSubject = Boolean(ld?.subject && ld.subject.trim());
   const topicData = stepProgress.topic || {};
-  const isTopicMastered = Boolean(topicData.mastered || (hasSubject && topicData.score >= 80));
-
-  // 2. Number
   const numberData = stepProgress.number || {};
-  const isNumberMastered = Boolean(numberData.mastered || numberData.score >= 80);
-
-  // 3. First Word
   const firstWordData = stepProgress.firstWord || {};
-  const isFirstWordMastered = Boolean(firstWordData.mastered || firstWordData.score >= 80);
-
-  // 4. Last Word
   const lastWordData = stepProgress.lastWord || {};
-  const isLastWordMastered = Boolean(lastWordData.mastered || lastWordData.score >= 80);
-
-  // 5. Specific Words
   const specificWordsData = stepProgress.specificWords || {};
-  const isSpecificWordsMastered = Boolean(
-    specificWordsData.mastered ||
-    (specificWordsData.score >= 80) ||
-    (hasSpecificWords && specificWordsData.tested)
-  );
-
-  // 6. Metrics
   const metricsData = stepProgress.metrics || {};
-  const isMetricsMastered = Boolean(metricsData.mastered || metricsData.score >= 80);
-
-  // 7. All Words
   const allWordsData = stepProgress.allWords || {};
-  const percentWordsLearned = Math.min(100, Math.round((learnedWordIndices.length / Math.max(1, totalWords)) * 100));
-  const isAllWordsMastered = Boolean(
-    allWordsData.mastered ||
-    percentWordsLearned === 100 ||
-    allWordsData.score >= 90 ||
-    ld?.learned === true
-  );
 
   const stepsStatus = {
     topic: {
       ...MEMORISATION_STEPS[0],
-      isCompleted: isTopicMastered,
-      score: topicData.score ?? (isTopicMastered ? 100 : hasSubject ? 70 : 0),
+      isCompleted: completion.topic,
+      score: topicData.score ?? (completion.topic ? 100 : ld?.subject ? 70 : 0),
       attempts: topicData.attempts || 0,
       lastTestedAt: topicData.lastTestedAt || null,
       customSubject: ld?.subject || null,
@@ -172,8 +209,8 @@ export function computeAyatMemorisationState(ld = {}, ayat = {}, surahInfo = {},
     },
     number: {
       ...MEMORISATION_STEPS[1],
-      isCompleted: isNumberMastered,
-      score: numberData.score ?? (isNumberMastered ? 100 : 0),
+      isCompleted: completion.number,
+      score: numberData.score ?? (completion.number ? 100 : 0),
       attempts: numberData.attempts || 0,
       lastTestedAt: numberData.lastTestedAt || null,
       ayatNum: ayat?.numberInSurah,
@@ -182,8 +219,8 @@ export function computeAyatMemorisationState(ld = {}, ayat = {}, surahInfo = {},
     },
     firstWord: {
       ...MEMORISATION_STEPS[2],
-      isCompleted: isFirstWordMastered,
-      score: firstWordData.score ?? (isFirstWordMastered ? 100 : 0),
+      isCompleted: completion.firstWord,
+      score: firstWordData.score ?? (completion.firstWord ? 100 : 0),
       attempts: firstWordData.attempts || 0,
       lastTestedAt: firstWordData.lastTestedAt || null,
       firstWord: verseWords[0] || "",
@@ -191,31 +228,31 @@ export function computeAyatMemorisationState(ld = {}, ayat = {}, surahInfo = {},
     },
     lastWord: {
       ...MEMORISATION_STEPS[3],
-      isCompleted: isLastWordMastered,
-      score: lastWordData.score ?? (isLastWordMastered ? 100 : 0),
+      isCompleted: completion.lastWord,
+      score: lastWordData.score ?? (completion.lastWord ? 100 : 0),
       attempts: lastWordData.attempts || 0,
       lastTestedAt: lastWordData.lastTestedAt || null,
       lastWord: verseWords[verseWords.length - 1] || "",
-      summary: verseWords[verseWords.length - 1] ? `Fin : « ${verseWords[verseWords.length - 1]} »` : "Dernier mot",
+      summary: verseWords.length ? `Fin : « ${verseWords[verseWords.length - 1]} »` : "Dernier mot",
     },
     specificWords: {
       ...MEMORISATION_STEPS[4],
-      isCompleted: isSpecificWordsMastered,
-      score: specificWordsData.score ?? (isSpecificWordsMastered ? 100 : 0),
+      isCompleted: completion.specificWords,
+      score: specificWordsData.score ?? (completion.specificWords ? 100 : 0),
       attempts: specificWordsData.attempts || 0,
       lastTestedAt: specificWordsData.lastTestedAt || null,
-      unknownCount: unknownIndices.length,
-      hasHighlight: markedHighlight,
-      summary: unknownIndices.length > 0
-        ? `${unknownIndices.length} mot(s) inconnu(s) ciblé(s)`
-        : markedHighlight
+      unknownCount: (ld?.unknownWords || []).length,
+      hasHighlight: Boolean(ld?.highlight),
+      summary: (ld?.unknownWords || []).length > 0
+        ? `${ld.unknownWords.length} mot(s) inconnu(s) ciblé(s)`
+        : ld?.highlight
         ? `Mot clé : ${ld.highlight}`
         : "Mots cibles et vocabulaire",
     },
     metrics: {
       ...MEMORISATION_STEPS[5],
-      isCompleted: isMetricsMastered,
-      score: metricsData.score ?? (isMetricsMastered ? 100 : 0),
+      isCompleted: completion.metrics,
+      score: metricsData.score ?? (completion.metrics ? 100 : 0),
       attempts: metricsData.attempts || 0,
       lastTestedAt: metricsData.lastTestedAt || null,
       page: ayat?.page || null,
@@ -225,8 +262,8 @@ export function computeAyatMemorisationState(ld = {}, ayat = {}, surahInfo = {},
     },
     allWords: {
       ...MEMORISATION_STEPS[6],
-      isCompleted: isAllWordsMastered,
-      score: allWordsData.score ?? percentWordsLearned,
+      isCompleted: completion.allWords,
+      score: percentWordsLearned,
       attempts: allWordsData.attempts || 0,
       lastTestedAt: allWordsData.lastTestedAt || null,
       learnedCount: learnedWordIndices.length,
@@ -236,14 +273,12 @@ export function computeAyatMemorisationState(ld = {}, ayat = {}, surahInfo = {},
     },
   };
 
-  const completedCount = Object.values(stepsStatus).filter(s => s.isCompleted).length;
-  const overallPercentage = Math.round((completedCount / MEMORISATION_STEPS.length) * 100);
-
+  const completedCount = Object.values(stepsStatus).filter(step => step.isCompleted).length;
   return {
     stepsStatus,
     completedCount,
     totalSteps: MEMORISATION_STEPS.length,
-    overallPercentage,
+    overallPercentage: Math.round((completedCount / MEMORISATION_STEPS.length) * 100),
     overallLevel: completedCount,
     learnedWordIndices,
     totalWords,
@@ -253,128 +288,172 @@ export function computeAyatMemorisationState(ld = {}, ayat = {}, surahInfo = {},
 }
 
 /**
- * Updates learnData with step test results immutably
+ * Updates learnData with step test results immutably.
+ * Steps 1-6 accept a successful quiz; step 7 requires every verse word.
  */
 export function recordStepQuizResult(currentLd = {}, stepId, passed, score = 100, details = {}) {
+  if (!MEMORISATION_STEPS.some(step => step.id === stepId)) return currentLd;
+
   const prevMemState = currentLd.memorisationState || {};
   const prevStepProgress = prevMemState.stepProgress || {};
   const prevStep = prevStepProgress[stepId] || {};
+  const totalWords = Math.max(
+    0,
+    Math.floor(Number(details.totalWords || prevMemState.totalWords) || 0)
+  );
+  const safeScore = Number.isFinite(Number(score))
+    ? Math.max(0, Math.min(100, Number(score)))
+    : 0;
+  const learnedWordIndices = Array.isArray(details.learnedWordIndices)
+    ? normalizeLearnedWordIndices(details.learnedWordIndices, totalWords)
+    : getInitialLearnedWordIndices(currentLd, totalWords);
 
   const attempts = (prevStep.attempts || 0) + 1;
-  const wasMastered = prevStep.mastered || false;
-  const mastered = passed || (score >= 80) || wasMastered;
+  const mastered = stepId === "allWords"
+    ? totalWords > 0 && learnedWordIndices.length === totalWords
+    : Boolean(passed || safeScore >= 80 || prevStep.mastered);
+
+  const { totalWords: _ignoredTotalWords, ...stepDetails } = details;
+  const stepScore = stepId === "allWords"
+    ? (totalWords > 0 ? Math.round((learnedWordIndices.length / totalWords) * 100) : 0)
+    : Math.max(Number(prevStep.score) || 0, safeScore);
 
   const updatedStepProgress = {
     ...prevStepProgress,
     [stepId]: {
       ...prevStep,
+      ...stepDetails,
       mastered,
-      score: Math.max(prevStep.score || 0, score),
+      score: stepScore,
       attempts,
-      lastScore: score,
-      lastPassed: passed,
+      lastScore: safeScore,
+      lastPassed: Boolean(passed) && mastered,
       lastTestedAt: new Date().toISOString(),
-      ...details,
     },
   };
-
-  let updatedLearnedWords = prevMemState.learnedWordIndices
-    ? [...prevMemState.learnedWordIndices]
-    : [];
-
-  if (stepId === "allWords" && details.learnedWordIndices) {
-    updatedLearnedWords = details.learnedWordIndices;
-  }
 
   const updatedMemState = {
     ...prevMemState,
+    ...(totalWords > 0 ? { totalWords } : {}),
     stepProgress: updatedStepProgress,
-    learnedWordIndices: updatedLearnedWords,
+    learnedWordIndices,
     updatedAt: new Date().toISOString(),
   };
 
-  // Also sync to root learnData fields where beneficial
-  const updatedLd = {
-    ...currentLd,
-    memorisationState: updatedMemState,
-  };
-
-  if (details.customSubject) {
+  const updatedLd = { ...currentLd, memorisationState: updatedMemState };
+  if (details.customSubject !== undefined) {
     updatedLd.subject = details.customSubject;
   }
-
-  // If all steps passed or step 7 passed with 100%, mark as learned
-  const allMastered = MEMORISATION_STEPS.every(s =>
-    s.id === stepId ? mastered : updatedStepProgress[s.id]?.mastered
-  );
-  if (allMastered) {
-    updatedLd.learned = true;
-  }
-
-  return updatedLd;
+  return updateLearnedFlagFromWorkflow(updatedLd, totalWords, updatedMemState);
 }
 
 /**
- * Toggles a word learned status inside learnData
+ * Saves a custom subject without treating the act of typing as a successful test.
+ * Changing the subject invalidates the previous topic validation.
+ */
+export function saveAyatSubject(currentLd = {}, subject = "", totalWords = 0) {
+  const normalizedSubject = String(subject || "").trim() || null;
+  const previousSubject = currentLd?.subject || null;
+  const prevMemState = currentLd.memorisationState || {};
+  const total = Math.max(0, Math.floor(Number(totalWords || prevMemState.totalWords) || 0));
+  const learnedWordIndices = getInitialLearnedWordIndices(currentLd, total);
+  const previousTopic = prevMemState.stepProgress?.topic || {};
+  const subjectChanged = normalizedSubject !== previousSubject;
+  const topic = subjectChanged
+    ? {
+        ...previousTopic,
+        mastered: false,
+        score: 0,
+        lastScore: null,
+        lastPassed: false,
+        lastTestedAt: null,
+        subjectSnapshot: normalizedSubject,
+      }
+    : previousTopic;
+  const nextMemState = {
+    ...prevMemState,
+    ...(total > 0 ? { totalWords: total } : {}),
+    learnedWordIndices,
+    stepProgress: {
+      ...(prevMemState.stepProgress || {}),
+      topic,
+    },
+    updatedAt: new Date().toISOString(),
+  };
+  return updateLearnedFlagFromWorkflow(
+    { ...currentLd, subject: normalizedSubject, memorisationState: nextMemState },
+    total,
+    nextMemState
+  );
+}
+
+/**
+ * Toggles a word learned status inside learnData.
  */
 export function toggleWordLearnedStatus(currentLd = {}, wordIndex, totalWords = 1) {
+  const count = Math.max(0, Math.floor(Number(totalWords) || 0));
+  if (!Number.isInteger(wordIndex) || wordIndex < 0 || wordIndex >= count) return currentLd;
+
   const prevMemState = currentLd.memorisationState || {};
-  const prevLearned = new Set(prevMemState.learnedWordIndices || []);
+  const prevLearned = new Set(getInitialLearnedWordIndices(currentLd, count));
+  if (prevLearned.has(wordIndex)) prevLearned.delete(wordIndex);
+  else prevLearned.add(wordIndex);
 
-  if (prevLearned.has(wordIndex)) {
-    prevLearned.delete(wordIndex);
-  } else {
-    prevLearned.add(wordIndex);
-  }
-
-  const learnedWordIndices = Array.from(prevLearned).sort((a, b) => a - b);
-  const isAllLearned = learnedWordIndices.length >= totalWords;
-
-  return {
-    ...currentLd,
-    memorisationState: {
-      ...prevMemState,
-      learnedWordIndices,
-      stepProgress: {
-        ...(prevMemState.stepProgress || {}),
-        allWords: {
-          ...(prevMemState.stepProgress?.allWords || {}),
-          mastered: isAllLearned,
-          score: Math.round((learnedWordIndices.length / totalWords) * 100),
-          lastTestedAt: new Date().toISOString(),
-        },
+  const learnedWordIndices = [...prevLearned].sort((a, b) => a - b);
+  const isAllLearned = count > 0 && learnedWordIndices.length === count;
+  const score = count > 0 ? Math.round((learnedWordIndices.length / count) * 100) : 0;
+  const now = new Date().toISOString();
+  const nextMemState = {
+    ...prevMemState,
+    totalWords: count,
+    learnedWordIndices,
+    stepProgress: {
+      ...(prevMemState.stepProgress || {}),
+      allWords: {
+        ...(prevMemState.stepProgress?.allWords || {}),
+        mastered: isAllLearned,
+        score,
+        lastScore: score,
+        lastPassed: isAllLearned,
+        lastTestedAt: now,
       },
-      updatedAt: new Date().toISOString(),
     },
+    updatedAt: now,
   };
+  return updateLearnedFlagFromWorkflow(currentLd, count, nextMemState);
 }
 
 /**
- * Marks all words as learned or resets them
+ * Marks all words as learned or resets them.
  */
 export function setAllWordsLearned(currentLd = {}, totalWords, shouldLearnAll = true) {
+  const count = Math.max(0, Math.floor(Number(totalWords) || 0));
+  if (count === 0) return currentLd;
+
   const prevMemState = currentLd.memorisationState || {};
   const learnedWordIndices = shouldLearnAll
-    ? Array.from({ length: totalWords }, (_, i) => i)
+    ? Array.from({ length: count }, (_, index) => index)
     : [];
-
-  return {
-    ...currentLd,
-    memorisationState: {
-      ...prevMemState,
-      learnedWordIndices,
-      stepProgress: {
-        ...(prevMemState.stepProgress || {}),
-        allWords: {
-          ...(prevMemState.stepProgress?.allWords || {}),
-          mastered: shouldLearnAll,
-          score: shouldLearnAll ? 100 : 0,
-          lastTestedAt: new Date().toISOString(),
-        },
+  const score = shouldLearnAll ? 100 : 0;
+  const now = new Date().toISOString();
+  const nextMemState = {
+    ...prevMemState,
+    totalWords: count,
+    learnedWordIndices,
+    stepProgress: {
+      ...(prevMemState.stepProgress || {}),
+      allWords: {
+        ...(prevMemState.stepProgress?.allWords || {}),
+        mastered: Boolean(shouldLearnAll),
+        score,
+        lastScore: score,
+        lastPassed: Boolean(shouldLearnAll),
+        lastTestedAt: now,
       },
-      updatedAt: new Date().toISOString(),
     },
+    updatedAt: now,
   };
+  return updateLearnedFlagFromWorkflow(currentLd, count, nextMemState);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

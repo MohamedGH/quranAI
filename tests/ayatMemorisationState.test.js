@@ -229,6 +229,28 @@ describe("ayatMemorisationState", () => {
     expect(state.stepsStatus.topic.score).toBe(0);
   });
 
+  it("requires a fresh topic quiz for legacy saved subjects", () => {
+    const legacy = {
+      subject: "Tawhid et miséricorde",
+      memorisationState: {
+        stepProgress: {
+          topic: { mastered: true, score: 90, attempts: 1, lastPassed: true },
+        },
+      },
+    };
+
+    let state = computeAyatMemorisationState(legacy, sampleAyat, sampleSurah);
+    expect(state.stepsStatus.topic.isCompleted).toBe(false);
+
+    const savedAgain = saveAyatSubject(legacy, "Tawhid et miséricorde", 4);
+    state = computeAyatMemorisationState(savedAgain, sampleAyat, sampleSurah);
+    expect(state.stepsStatus.topic.isCompleted).toBe(false);
+
+    const retested = recordStepQuizResult(savedAgain, "topic", true, 100, { totalWords: 4 });
+    state = computeAyatMemorisationState(retested, sampleAyat, sampleSurah);
+    expect(state.stepsStatus.topic.isCompleted).toBe(true);
+  });
+
   it("invalidates topic mastery when its saved subject changes", () => {
     const mastered = {
       learned: true,

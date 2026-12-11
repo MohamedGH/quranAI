@@ -1,6 +1,42 @@
+import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+
 plugins {
     id 'com.android.application'
     id 'com.google.gms.google-services'
+}
+
+def googleServicesJson = file("google-services.json")
+
+// A fresh clone may not contain the local Firebase Android configuration.
+// Keep debug builds usable, but never silently produce a release without it.
+googleServices {
+    missingGoogleServicesStrategy = googleServicesJson.exists()
+        ? MissingGoogleServicesStrategy.ERROR
+        : MissingGoogleServicesStrategy.WARN
+}
+
+if (!googleServicesJson.exists()) {
+    logger.warn(
+        "[Firebase] android/app/google-services.json is missing. " +
+        "Debug compilation can continue, but native Google Sign-In will not work " +
+        "until the Android app is registered in Firebase and this file is installed."
+    )
+}
+
+tasks.register("verifyFirebaseConfigForRelease") {
+    doLast {
+        if (!googleServicesJson.isFile()) {
+            throw new GradleException(
+                "Missing android/app/google-services.json. " +
+                "Download the Android configuration for package com.quranpath.app " +
+                "from Firebase Console before building a release."
+            )
+        }
+    }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    dependsOn("verifyFirebaseConfigForRelease")
 }
 
 android {

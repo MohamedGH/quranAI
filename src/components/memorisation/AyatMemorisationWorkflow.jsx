@@ -5,6 +5,7 @@ import {
   recordStepQuizResult,
   toggleWordLearnedStatus,
   setAllWordsLearned,
+  saveAyatSubject,
   getCleanVerseWords,
   generateTopicQuiz,
   generateNumberQuiz,
@@ -38,6 +39,7 @@ export function AyatMemorisationWorkflow({
   const [isAnswerGraded, setIsAnswerGraded] = useState(false);
   const [isCorrectAnswer, setIsCorrectAnswer] = useState(false);
   const [meta, setMeta] = useState(null);
+  const [workflowNotice, setWorkflowNotice] = useState("");
 
   // Word-by-word practice state (Step 7)
   const [wbwPracticeMode, setWbwPracticeMode] = useState("overview"); // "overview" | "scramble" | "missing" | "reveal"
@@ -60,6 +62,10 @@ export function AyatMemorisationWorkflow({
   }, [ayat?.text]);
 
   // Load verse metadata (page, juz, hizb) if not already on ayat
+  useEffect(() => {
+    setCustomSubjectText(ld?.subject || "");
+  }, [surahNum, ayat?.numberInSurah, ld?.subject]);
+
   useEffect(() => {
     let active = true;
     if (surahNum && ayat?.numberInSurah) {
@@ -98,6 +104,7 @@ export function AyatMemorisationWorkflow({
 
   // Reset quiz when changing active step
   const handleSelectStep = (stepId) => {
+    setWorkflowNotice("");
     setActiveStepId(stepId);
     setQuizMode(false);
     setQuizState(null);
@@ -109,6 +116,11 @@ export function AyatMemorisationWorkflow({
   const startStepQuiz = () => {
     let q = null;
     if (activeStepId === "topic") {
+      if (!ld?.subject?.trim() && !ayatTranslation?.trim()) {
+        setWorkflowNotice("Ajoutez d’abord un thème ou une traduction de référence. L’enregistrement du texte ne valide pas sa compréhension : le quiz reste nécessaire.");
+        setIsEditingSubject(true);
+        return;
+      }
       q = generateTopicQuiz(effectiveAyat, effectiveSurah, ld, ayatTranslation);
     } else if (activeStepId === "number") {
       q = generateNumberQuiz(effectiveAyat, effectiveSurah);
@@ -146,7 +158,9 @@ export function AyatMemorisationWorkflow({
     const score = isCorrect ? 100 : 0;
     if (setLData && surahNum && ayat?.numberInSurah) {
       setLData(surahNum, ayat.numberInSurah, prev =>
-        recordStepQuizResult(prev, activeStepId, isCorrect, score)
+        recordStepQuizResult(prev, activeStepId, isCorrect, score, {
+          totalWords: verseWords.length,
+        })
       );
     }
   };
@@ -154,13 +168,11 @@ export function AyatMemorisationWorkflow({
   // Save custom subject
   const saveCustomSubject = () => {
     if (setLData && surahNum && ayat?.numberInSurah) {
-      setLData(surahNum, ayat.numberInSurah, prev => {
-        const next = { ...prev, subject: customSubjectText.trim() || null };
-        return recordStepQuizResult(next, "topic", Boolean(customSubjectText.trim()), 90, {
-          customSubject: customSubjectText.trim() || null,
-        });
-      });
+      setLData(surahNum, ayat.numberInSurah, prev =>
+        saveAyatSubject(prev, customSubjectText, verseWords.length)
+      );
     }
+    setWorkflowNotice("");
     setIsEditingSubject(false);
   };
 
@@ -208,6 +220,7 @@ export function AyatMemorisationWorkflow({
       if (isPerfect && setLData) {
         setLData(surahNum, ayat.numberInSurah, prev =>
           recordStepQuizResult(prev, "allWords", true, 100, {
+            totalWords: verseWords.length,
             learnedWordIndices: verseWords.map((_, i) => i),
           })
         );
@@ -710,6 +723,14 @@ export function AyatMemorisationWorkflow({
                     >
                       ANNULER
                     </button>
+                  </div>
+                )}
+                <div style={{ fontSize: 8, color: "var(--text3)", lineHeight: 1.5 }}>
+                  Enregistrer un thème conserve votre aide-mémoire. Pour valider cette étape, vous devez ensuite réussir le quiz.
+                </div>
+                {workflowNotice && (
+                  <div role="alert" style={{ fontSize: 9, color: "var(--gold2)", background: "rgba(201,168,76,.08)", border: "1px solid var(--gold)", borderRadius: 6, padding: "8px 10px" }}>
+                    {workflowNotice}
                   </div>
                 )}
               </div>

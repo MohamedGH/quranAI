@@ -158,9 +158,16 @@ function getStepCompletionFlags(ld, totalWords, verifiedWordIndices) {
   const lastWord = stepProgress.lastWord || {};
   const specificWords = stepProgress.specificWords || {};
   const metrics = stepProgress.metrics || {};
-  const hasSubject = Boolean(ld?.subject && ld.subject.trim());
+  const currentSubject = ld?.subject?.trim() || null;
+  const topicValidatedForCurrentSubject =
+    topic.validationSource === "quiz" &&
+    (topic.validatedSubject || null) === currentSubject;
+  const hasSubject = Boolean(currentSubject);
   return {
-    topic: Boolean(topic.mastered || (hasSubject && Number(topic.score) >= 80)),
+    topic: Boolean(
+      topicValidatedForCurrentSubject &&
+      (topic.mastered || Number(topic.score) >= 80)
+    ),
     number: Boolean(number.mastered || Number(number.score) >= 80),
     firstWord: Boolean(firstWord.mastered || Number(firstWord.score) >= 80),
     lastWord: Boolean(lastWord.mastered || Number(lastWord.score) >= 80),
@@ -231,7 +238,11 @@ export function computeAyatMemorisationState(ld = {}, ayat = {}, surahInfo = {},
     topic: {
       ...MEMORISATION_STEPS[0],
       isCompleted: completion.topic,
-      score: topicData.score ?? (completion.topic ? 100 : ld?.subject ? 70 : 0),
+      score: completion.topic
+        ? (topicData.score ?? 100)
+        : topicData.validationSource === "quiz"
+        ? (topicData.score ?? 0)
+        : ld?.subject ? 70 : 0,
       attempts: topicData.attempts || 0,
       lastTestedAt: topicData.lastTestedAt || null,
       customSubject: ld?.subject || null,
@@ -366,6 +377,10 @@ export function recordStepQuizResult(currentLd = {}, stepId, passed, score = 100
   delete stepDetails.totalWords;
   delete stepDetails.learnedWordIndices;
   delete stepDetails.verifiedWordIndices;
+  if (stepId === "topic") {
+    stepDetails.validationSource = "quiz";
+    stepDetails.validatedSubject = currentLd?.subject?.trim() || null;
+  }
   const stepScore = stepId === "allWords"
     ? (totalWords > 0 ? Math.round((verifiedWordIndices.length / totalWords) * 100) : 0)
     : safeScore;
@@ -418,20 +433,20 @@ export function saveAyatSubject(currentLd = {}, subject = "", totalWords = 0) {
   const learnedWordIndices = getInitialLearnedWordIndices(currentLd, total);
   const verifiedWordIndices = getInitialVerifiedWordIndices(currentLd, total);
   const previousTopic = prevMemState.stepProgress?.topic || {};
-  const subjectChanged = normalizedSubject !== previousSubject;
-  const topic = subjectChanged
-    ? {
-        ...previousTopic,
-        mastered: false,
-        score: 0,
-        bestScore: 0,
-        successStreak: 0,
-        lastScore: null,
-        lastPassed: false,
-        lastTestedAt: null,
-        subjectSnapshot: normalizedSubject,
-      }
-    : previousTopic;
+  // Saving a note is not a comprehension test, even when the text is unchanged.
+  const topic = {
+    ...previousTopic,
+    mastered: false,
+    score: 0,
+    bestScore: 0,
+    successStreak: 0,
+    lastScore: null,
+    lastPassed: false,
+    lastTestedAt: null,
+    validationSource: null,
+    validatedSubject: null,
+    subjectSnapshot: normalizedSubject,
+  };
   const nextMemState = {
     ...prevMemState,
     ...(total > 0 ? { totalWords: total } : {}),

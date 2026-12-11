@@ -972,7 +972,7 @@ export function AyatMemorisationWorkflow({
                         cursor: "pointer",
                       }}
                     >
-                      ✓ TOUT MARQUER APPRIS
+                      ✓ TOUT MARQUER CONNU
                     </button>
                     <button
                       onClick={() => handleMarkAllWords(false)}
@@ -989,6 +989,9 @@ export function AyatMemorisationWorkflow({
                       RÉINITIALISER
                     </button>
                   </div>
+                </div>
+                <div style={{ fontSize: 8, color: "var(--text3)", lineHeight: 1.5 }}>
+                  Les cases sont une auto-évaluation. Pour valider l’étape, chaque mot doit aussi être retrouvé correctement sans voir le texte complet.
                 </div>
 
                 {/* Sub-practice mode selector for Step 7 */}

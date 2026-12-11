@@ -93,6 +93,24 @@ describe("ayatMemorisationState", () => {
     expect(state.stepsStatus.allWords.percentVerified).toBe(100);
   });
 
+  it("sets and revokes the global learned flag from the complete workflow", () => {
+    let ld = {};
+    for (const step of MEMORISATION_STEPS.slice(0, 6)) {
+      ld = recordStepQuizResult(ld, step.id, true, 100, { totalWords: 4 });
+    }
+    expect(ld.learned).toBe(false);
+
+    for (let index = 0; index < 4; index++) {
+      ld = markWordVerified(ld, index, 4);
+    }
+    expect(ld.learned).toBe(true);
+    expect(computeAyatMemorisationState(ld, sampleAyat, sampleSurah).isFullyMastered).toBe(true);
+
+    ld = recordStepQuizResult(ld, "firstWord", false, 0, { totalWords: 4 });
+    expect(ld.learned).toBe(false);
+    expect(computeAyatMemorisationState(ld, sampleAyat, sampleSurah).isFullyMastered).toBe(false);
+  });
+
   it("revokes a step after a failed retest while preserving its best score", () => {
     let ld = recordStepQuizResult({}, "number", true, 100, { totalWords: 4 });
     let state = computeAyatMemorisationState(ld, sampleAyat, sampleSurah);

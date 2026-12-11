@@ -313,7 +313,8 @@ export function recordStepQuizResult(currentLd = {}, stepId, passed, score = 100
     ? totalWords > 0 && learnedWordIndices.length === totalWords
     : Boolean(passed || safeScore >= 80 || prevStep.mastered);
 
-  const { totalWords: _ignoredTotalWords, ...stepDetails } = details;
+  const stepDetails = { ...details };
+  delete stepDetails.totalWords;
   const stepScore = stepId === "allWords"
     ? (totalWords > 0 ? Math.round((learnedWordIndices.length / totalWords) * 100) : 0)
     : Math.max(Number(prevStep.score) || 0, safeScore);

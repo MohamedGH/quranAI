@@ -242,7 +242,7 @@ export function computeAyatMemorisationState(ld = {}, ayat = {}, surahInfo = {},
         ? (topicData.score ?? 100)
         : topicData.validationSource === "quiz"
         ? (topicData.score ?? 0)
-        : ld?.subject ? 70 : 0,
+        : 0,
       attempts: topicData.attempts || 0,
       lastTestedAt: topicData.lastTestedAt || null,
       customSubject: ld?.subject || null,

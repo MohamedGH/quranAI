@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeMastery, computeDisplayedPartMastery, masteryColor } from "../src/components/common/Mastery.jsx";
+import { computeMastery, computeDisplayedPartMastery, masteryColor, getAyatLetterStats, getTextLetterInfo } from "../src/components/common/Mastery.jsx";
 
 describe("Mastery Engine", () => {
   it("computes 100% mastery when no toRevise is set", () => {
@@ -10,6 +10,21 @@ describe("Mastery Engine", () => {
   it("computes 0% mastery when toRevise is true", () => {
     const res = computeMastery({ toRevise: true }, "بِسْمِ ٱللَّهِ");
     expect(res).toBe(0);
+  });
+
+  it("includes memorisation workflow word indexes in letter mastery using the same tokenizer", () => {
+    const verse = "وَالضُّحَى وَاللَّيْلِ";
+    const info = getTextLetterInfo(verse);
+    expect(info.words.length).toBeGreaterThan(2);
+
+    const stats = getAyatLetterStats({
+      memorisationState: { learnedWordIndices: [0] },
+    }, verse);
+
+    expect(stats.learnedLetters).toBe(info.wordLetterCounts[0]);
+    expect(stats.masteryPct).toBe(Math.round(
+      (info.wordLetterCounts[0] / info.totalLetters) * 100
+    ));
   });
 
   it("computes correct mastery color based on score", () => {

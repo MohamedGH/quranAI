@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { splitArabicClusters } from "../../utils/arabicUtils.js";
+import { splitArabicClusters, splitArabicWords } from "../../utils/arabicUtils.js";
 
 // Cache for static Quranic ayat letter breakdowns: Map<ayatText, { words, wordLetterCounts, totalLetters }>
 const textLetterCache = new Map();
@@ -8,7 +8,8 @@ export function getTextLetterInfo(ayatText) {
   if (!ayatText) return { words: [], wordLetterCounts: [], totalLetters: 0 };
   let info = textLetterCache.get(ayatText);
   if (!info) {
-    const words = ayatText.split(' ').filter(Boolean);
+    // Keep indexes aligned with memorisationState.learnedWordIndices (same tokenizer as the workflow).
+    const words = splitArabicWords(ayatText).filter(Boolean);
     const wordLetterCounts = words.map(w => splitArabicClusters(w).length);
     const totalLetters = wordLetterCounts.reduce((s, c) => s + c, 0);
     info = { words, wordLetterCounts, totalLetters };
@@ -87,6 +88,14 @@ export function getAyatLetterStats(ld, ayatText) {
           learnedWordIndices.add(Number(wi));
         }
       });
+    }
+
+    // The seven-step workflow stores learned words in memorisationState.
+    // Use the same splitArabicWords tokenizer so these indexes map to the
+    // exact same word/letter buckets as the workflow UI.
+    const memorisedWordIndices = ld.memorisationState?.learnedWordIndices;
+    if (Array.isArray(memorisedWordIndices)) {
+      memorisedWordIndices.forEach(wi => learnedWordIndices.add(Number(wi)));
     }
 
     learnedWordIndices.forEach(wi => {

@@ -1,0 +1,25 @@
+name: Quiz regression checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quiz-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run question and quiz regression tests
+        run: npx vitest run tests/questionTypes.test.js tests/quizEnhancements.test.js
+      - name: Build application
+        run: npm run build

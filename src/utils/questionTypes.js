@@ -17,7 +17,7 @@ export const QUESTION_TYPES = Object.freeze([
   { id: "previous_verse", label: "Verset précédent", category: "Repérage", icon: "⬅️", description: "Identifier le numéro du verset précédent.", answerKind: "verse_number", renderer: "choice" },
   { id: "verse_number", label: "Numéro du verset", category: "Repérage", icon: "🔢", description: "Associer un texte au numéro de son verset.", answerKind: "verse_number", renderer: "choice" },
   { id: "find_ayat", label: "Retrouver un ayat", category: "Repérage", icon: "🔎", description: "Retrouver le numéro d'un ayat à partir d'un extrait.", answerKind: "verse_number", renderer: "choice" },
-  { id: "find_surah", label: "Retrouver la sourate", category: "Repérage", icon: "📚", description: "Identifier la sourate correspondant à un texte.", answerKind: "surah_name", renderer: "choice" },
+  { id: "find_surah", label: "Retrouver la sourate", category: "Repérage", icon: "📚", description: "Identifier la sourate correspondant à un texte.", answerKind: "surah_number", renderer: "surah_picker" },
   { id: "reconstruct", label: "Reconstituer un ayat", category: "Reconstitution", icon: "🧩", description: "Remettre les mots d'un ayat dans leur ordre exact.", answerKind: "arabic_sequence", renderer: "word_sequence" },
   { id: "reconstruct_page", label: "Reconstituer une page", category: "Reconstitution", icon: "📖", description: "Remettre les ayats d'une même page dans l'ordre du Coran.", answerKind: "ayat_sequence", renderer: "ayat_sequence" },
   { id: "match_ayat_number", label: "Lier ayat et numéro", category: "Association", icon: "🔗", description: "Associer chaque texte d'ayat à son numéro de verset.", answerKind: "ayat_number_pairs", renderer: "matching" },

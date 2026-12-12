@@ -80,10 +80,11 @@ export function SurahProgressInsights({
     () => getSurahProgressTimeline(surahNum, total, trainingState, 90),
     [surahNum, total, trainingState]
   );
-  const history = useMemo(
-    () => getSurahReviewHistory(surahNum, trainingState, 6),
+  const allHistory = useMemo(
+    () => getSurahReviewHistory(surahNum, trainingState, 5000),
     [surahNum, trainingState]
   );
+  const history = allHistory.slice(0, 6);
   const forecast = useMemo(
     () => estimateSurahGoalForecast({ surahNum, total, learned, trainingState, dailyTarget }),
     [surahNum, total, learned, trainingState, dailyTarget]
@@ -118,8 +119,8 @@ export function SurahProgressInsights({
           <div style={{ color: "var(--text3)", fontSize: 9 }}>Ayats appris</div>
         </div>
         <div style={{ padding: "9px 10px", borderRadius: 9, background: "var(--surface3)" }}>
-          <div style={{ color: "var(--text1)", fontSize: 17, fontWeight: 800 }}>{history.length}</div>
-          <div style={{ color: "var(--text3)", fontSize: 9 }}>Révisions récentes</div>
+          <div style={{ color: "var(--text1)", fontSize: 17, fontWeight: 800 }}>{allHistory.length}</div>
+          <div style={{ color: "var(--text3)", fontSize: 9 }}>Révisions enregistrées</div>
         </div>
         <div style={{ padding: "9px 10px", borderRadius: 9, background: "var(--surface3)" }}>
           <div style={{ color: overdueReviews ? "#ff7eb3" : "var(--text1)", fontSize: 12, fontWeight: 800 }}>{nextReviewAt ? formatDate(nextReviewAt, { day: "numeric", month: "short" }) : overdueReviews ? overdueReviews + " en retard" : "Aucune"}</div>
@@ -167,7 +168,7 @@ export function SurahProgressInsights({
             <div style={{ color: "var(--text3)", fontSize: 9 }}>
               {forecast.observedRatePerDay === null
                 ? "Historique encore trop court"
-                : forecast.observedRatePerDay.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " nouvel(le)(s) ayat(s)/jour · confiance " + forecast.confidence}
+                : forecast.observedRatePerDay.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " ayat(s) abordé(s)/jour · confiance " + forecast.confidence}
             </div>
           </div>
         </div>

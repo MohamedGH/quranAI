@@ -6,6 +6,7 @@ import {
   getSurahProgressTimeline,
   getSurahReviewHistory,
   estimateSurahGoalForecast,
+  getSurahComparisonMetrics,
 } from "../src/utils/learningMap.js";
 
 describe("surah learning map", () => {
@@ -177,3 +178,79 @@ describe("surah progress history and forecasts", () => {
     expect(forecast.observedDate).toBeNull();
   });
 });
+
+describe("surah comparison indicators", () => {
+  const now = new Date("2026-01-31T12:00:00.000Z");
+  const surahStats = [
+    { sn: 1, ename: "Al-Fatiha", total: 7, learned: 5, masteryPct: 82 },
+    { sn: 2, ename: "Al-Baqara", total: 286, learned: 20, masteryPct: 40 },
+    { sn: 3, ename: "Al-Imran", total: 200, learned: 0, masteryPct: 0 },
+  ];
+  const trainingState = {
+    reviewHistory: [
+      { id: "s1-r1", surahNum: 1, ayatNum: 1, quality: 4, at: "2026-01-04T10:00:00.000Z", source: "manual" },
+      { id: "s1-r2", surahNum: 1, ayatNum: 2, quality: 5, at: "2026-01-14T10:00:00.000Z", source: "manual" },
+      { id: "s1-r3", surahNum: 1, ayatNum: 1, quality: 4, at: "2026-01-20T10:00:00.000Z", source: "manual" },
+      { id: "s2-r1", surahNum: 2, ayatNum: 1, quality: 3, at: "2026-01-04T10:00:00.000Z", source: "manual" },
+      { id: "s2-old", surahNum: 2, ayatNum: 2, quality: 4, at: "2025-11-01T10:00:00.000Z", source: "manual" },
+    ],
+    attempts: {},
+  };
+  const learnData = {
+    "1:1": { learned: true, firstLearnedAt: "2026-01-03T08:00:00.000Z" },
+    "1:2": { learned: true, firstLearnedAt: "2026-01-13T08:00:00.000Z" },
+    "2:1": { learned: true, firstLearnedAt: "2026-01-14T08:00:00.000Z" },
+    "2:2": { learned: true, firstLearnedAt: "2025-11-01T08:00:00.000Z" },
+    "3:1": { learned: true },
+  };
+
+  it("compares review regularity and memorization speed over one shared window", () => {
+    const metrics = getSurahComparisonMetrics(surahStats, trainingState, learnData, now, 30);
+    const fatiha = metrics.find((item) => item.sn === 1);
+    const baqara = metrics.find((item) => item.sn === 2);
+
+    expect(fatiha.masteryPct).toBe(82);
+    expect(fatiha.reviewCount).toBe(3);
+    expect(fatiha.reviewDays).toBe(3);
+    expect(fatiha.regularityPct).toBe(10);
+    expect(fatiha.newlyLearned).toBe(2);
+    expect(fatiha.memorizationRatePerWeek).toBe(0.47);
+
+    expect(baqara.reviewCount).toBe(1);
+    expect(baqara.regularityPct).toBe(3);
+    expect(baqara.newlyLearned).toBe(1);
+    expect(baqara.memorizationRatePerWeek).toBe(0.23);
+  });
+
+  it("keeps unavailable metrics distinct from a measured zero", () => {
+    const metrics = getSurahComparisonMetrics(surahStats, { reviewHistory: [], attempts: {} }, {
+      "3:1": { learned: true },
+    }, now, 30);
+    const untouched = metrics.find((item) => item.sn === 3);
+    expect(untouched.regularityPct).toBeNull();
+    expect(untouched.memorizationRatePerWeek).toBeNull();
+    expect(untouched.hasLearningHistory).toBe(false);
+  });
+
+  it("uses the chosen period and ignores future review and learning timestamps", () => {
+    const stats = [{ sn: 1, total: 7, learned: 1, masteryPct: 20 }];
+    const state = {
+      reviewHistory: [
+        { id: "past", surahNum: 1, ayatNum: 1, quality: 4, at: "2026-01-10T10:00:00.000Z", source: "manual" },
+        { id: "future", surahNum: 1, ayatNum: 2, quality: 4, at: "2026-02-02T10:00:00.000Z", source: "manual" },
+      ],
+      attempts: {},
+    };
+    const learn = {
+      "1:1": { firstLearnedAt: "2026-01-10T10:00:00.000Z" },
+      "1:2": { firstLearnedAt: "2026-02-02T10:00:00.000Z" },
+    };
+    const [metric] = getSurahComparisonMetrics(stats, state, learn, now, 7);
+    expect(metric.reviewCount).toBe(0);
+    expect(metric.reviewDays).toBe(0);
+    expect(metric.regularityPct).toBe(0);
+    expect(metric.newlyLearned).toBe(0);
+    expect(metric.memorizationRatePerWeek).toBe(0);
+  });
+});
+

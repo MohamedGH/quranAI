@@ -22,6 +22,7 @@ import { RevisePartQuestion } from "./RevisePartQuestion.jsx";
 import { PageStructureQuestion } from "./PageStructureQuestion.jsx";
 import { SequenceReconstructionQuestion } from "./SequenceReconstructionQuestion.jsx";
 import { MatchAyatNumberQuestion } from "./MatchAyatNumberQuestion.jsx";
+import { validateQuestionPayload } from "../../utils/questionTypes.js";
 import { FirstContactQuestion } from "./FirstContactQuestion.jsx";
 import { QAyatPlayer } from "../audio/QAyatPlayer.jsx";
 import { TextAnswerInput } from "../common/TextAnswerInput.jsx";
@@ -641,9 +642,13 @@ export function QuestionsMode({
       });
     }
 
+    // Reject malformed question payloads before any renderer sees them.
+    // This catches mixed answer types at generation time, not after user input.
+    const validQuestions = qs.filter(question => validateQuestionPayload(question).valid);
+
     // Filter by selected types
     const activeTypes = selectedQTypes || null;
-    let filtered = activeTypes ? qs.filter((q) => activeTypes.has(q.type)) : qs;
+    let filtered = activeTypes ? validQuestions.filter((q) => activeTypes.has(q.type)) : validQuestions;
     qs.length = 0;
     filtered.forEach((q) => qs.push(q));
 

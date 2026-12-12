@@ -83,7 +83,7 @@ export function filterAndSortLearningSurahs(
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function getTrainingEventsForSurah(surahNum, trainingState = {}) {
+function getTrainingEventsForSurah(surahNum, trainingState = {}, learnData = {}) {
   const eventsByKey = new Map();
   const addEvent = (event) => {
     const sn = Number(event?.surahNum);
@@ -101,6 +101,7 @@ function getTrainingEventsForSurah(surahNum, trainingState = {}) {
         surahNum: sn,
         ayatNum: ayat,
         quality,
+        scorePct: Number.isFinite(Number(event.scorePct)) ? Math.max(0, Math.min(100, Number(event.scorePct))) : null,
         at,
         source,
       });
@@ -121,18 +122,35 @@ function getTrainingEventsForSurah(surahNum, trainingState = {}) {
       });
     });
   });
+  Object.entries(learnData || {}).forEach(([key, data]) => {
+    const [sn, ayatNum] = key.split(":").map(Number);
+    if (sn !== Number(surahNum) || !Array.isArray(data?.writingAttempts)) return;
+    data.writingAttempts.forEach((attempt, index) => {
+      const scorePct = Number(attempt?.score);
+      if (!attempt?.date || !Number.isFinite(scorePct)) return;
+      addEvent({
+        id: "writing:" + key + ":" + attempt.date + ":" + index,
+        surahNum: sn,
+        ayatNum,
+        quality: Math.max(0, Math.min(5, Math.round(scorePct / 20))),
+        scorePct,
+        at: attempt.date,
+        source: "writing",
+      });
+    });
+  });
 
   return [...eventsByKey.values()].sort((a, b) => a.at.localeCompare(b.at));
 }
 
-export function getSurahReviewHistory(surahNum, trainingState = {}, limit = 8) {
-  return getTrainingEventsForSurah(surahNum, trainingState)
+export function getSurahReviewHistory(surahNum, trainingState = {}, limit = 8, learnData = {}) {
+  return getTrainingEventsForSurah(surahNum, trainingState, learnData)
     .slice(-Math.max(0, Number(limit) || 0))
     .reverse()
     .map((event) => ({
       ...event,
       successful: event.quality >= 3,
-      sourceLabel: event.source === "manual" ? "Révision manuelle" : (getQuestionType(event.source)?.label || event.source),
+      sourceLabel: event.source === "manual" ? "Révision manuelle" : event.source === "writing" ? "Révision écrite" : (getQuestionType(event.source)?.label || event.source),
     }));
 }
 
@@ -141,10 +159,10 @@ export function getSurahReviewHistory(surahNum, trainingState = {}, limit = 8) {
  * This is an indicative reconstruction, not a historical snapshot of the
  * application's current text-based mastery calculation.
  */
-export function getSurahProgressTimeline(surahNum, totalAyats, trainingState = {}, limit = 90) {
+export function getSurahProgressTimeline(surahNum, totalAyats, trainingState = {}, limit = 90, learnData = {}) {
   const total = Math.max(0, Number(totalAyats) || 0);
   if (!total) return [];
-  const events = getTrainingEventsForSurah(surahNum, trainingState);
+  const events = getTrainingEventsForSurah(surahNum, trainingState, learnData);
   const byDay = new Map();
   events.forEach((event) => {
     const day = event.at.slice(0, 10);
@@ -159,7 +177,7 @@ export function getSurahProgressTimeline(surahNum, totalAyats, trainingState = {
     dayEvents.forEach((event) => {
       const key = String(event.ayatNum);
       if (!trackedScores.has(key)) newAyats++;
-      trackedScores.set(key, event.quality * 20);
+      trackedScores.set(key, event.scorePct === null ? event.quality * 20 : event.scorePct);
     });
     const sum = [...trackedScores.values()].reduce((value, score) => value + score, 0);
     points.push({
@@ -185,6 +203,7 @@ export function estimateSurahGoalForecast({
   dailyTarget = 5,
   now = new Date(),
   lookbackDays = 30,
+  learnData = {},
 } = {}) {
   const currentDate = now instanceof Date ? now : new Date(now);
   const safeNow = Number.isNaN(currentDate.getTime()) ? new Date() : currentDate;
@@ -196,7 +215,7 @@ export function estimateSurahGoalForecast({
   const targetDate = targetDays ? new Date(safeNow.getTime() + targetDays * DAY_MS).toISOString() : null;
 
   const cutoff = safeNow.getTime() - Math.max(1, Number(lookbackDays) || 30) * DAY_MS;
-  const recentEvents = getTrainingEventsForSurah(surahNum, trainingState)
+  const recentEvents = getTrainingEventsForSurah(surahNum, trainingState, learnData)
     .filter((event) => new Date(event.at).getTime() >= cutoff && new Date(event.at).getTime() <= safeNow.getTime());
   const firstReviewByAyat = new Map();
   const activeDays = new Set();

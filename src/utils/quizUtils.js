@@ -438,23 +438,37 @@ export const QUIZ_PRESETS = Object.freeze([
     .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
     .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)));
   const targetAnswer = cleanQuranText(rawAnswer);
-  const distractors = new Set();
+  const targetKey = answerKind === "verse_number"
+    ? normalizeDigits(targetAnswer)
+    : answerKind === "arabic_word"
+    ? normalizeArabic(targetAnswer)
+    : targetAnswer.toLocaleLowerCase();
+  const distractors = new Map();
+  const addDistractor = (value) => {
+    const label = cleanQuranText(value);
+    const key = answerKind === "verse_number"
+      ? normalizeDigits(label)
+      : answerKind === "arabic_word"
+      ? normalizeArabic(label)
+      : label.toLocaleLowerCase();
+    if (label && key && key !== targetKey && !distractors.has(key)) distractors.set(key, label);
+  };
 
   if (answerKind === "verse_number") {
     const targetNumber = Number(normalizeDigits(targetAnswer));
     if (!Number.isInteger(targetNumber) || targetNumber < 1) return [];
-    // Numeric questions only receive numeric distractors.
-    [
-      targetNumber - 3, targetNumber - 2, targetNumber - 1,
-      targetNumber + 1, targetNumber + 2, targetNumber + 3,
-      targetNumber + 4, targetNumber + 5,
-    ].filter(number => number >= 1 && number <= 286 && number !== targetNumber)
-      .forEach(number => distractors.add(String(number)));
+    const maxAyat = Number(surahs.find(surah => Number(surah.number) === Number(question.sn))?.numberOfAyahs) || 286;
+    // Generate valid numbers for this surah only (never arbitrary text).
+    Array.from({ length: maxAyat }, (_, index) => index + 1)
+      .filter(number => number !== targetNumber)
+      .sort((a, b) => Math.abs(a - targetNumber) - Math.abs(b - targetNumber))
+      .slice(0, wantedCount - 1)
+      .forEach(number => addDistractor(String(number)));
   } else if (answerKind === "surah_name") {
     const targetIsArabic = /[\u0600-\u06FF]/.test(targetAnswer);
     (Array.isArray(surahs) ? surahs : []).forEach(surah => {
       const label = targetIsArabic ? surah?.name : surah?.englishName;
-      if (label && label.trim() !== targetAnswer) distractors.add(label.trim());
+      if (label && label.trim() !== targetAnswer) addDistractor(label.trim());
     });
   } else if (answerKind === "arabic_word") {
     const targetNormalized = normalizeArabic(targetAnswer);
@@ -466,13 +480,11 @@ export const QUIZ_PRESETS = Object.freeze([
           cleaned &&
           arabicUtils.splitArabicWords(cleaned).length === 1 &&
           normalizeArabic(cleaned) !== targetNormalized
-        ) distractors.add(cleaned);
+        ) addDistractor(cleaned);
       });
     });
-    // Arabic-only fallback. Never mix numbers, prose or full ayat into word choices.
-    ["اللَّهِ", "الرَّحْمَٰنِ", "آمَنُوا", "الصَّالِحَاتِ", "الْجَنَّةِ", "الْأَرْضِ"].forEach(word => {
-      if (normalizeArabic(word) !== targetNormalized) distractors.add(word);
-    });
+    // If the selected corpus does not provide enough valid distractors, the
+    // generator returns a smaller QCM (or no QCM) instead of inventing choices.
   } else {
     // Sequences, recitation, sets and page metadata require their own renderer.
     return [];
@@ -480,8 +492,7 @@ export const QUIZ_PRESETS = Object.freeze([
 
   const options = [
     { id: "correct", text: targetAnswer, isCorrect: true, answerKind },
-    ...Array.from(distractors)
-      .filter(value => value !== targetAnswer)
+    ...Array.from(distractors.values())
       .slice(0, wantedCount - 1)
       .map((value, index) => ({ id: "dist_" + index, text: value, isCorrect: false, answerKind })),
   ];

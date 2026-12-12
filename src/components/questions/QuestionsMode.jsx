@@ -20,6 +20,8 @@ import { UnknownWordQuestion } from "./UnknownWordQuestion.jsx";
 import { UnknownPickQuestion } from "./UnknownPickQuestion.jsx";
 import { RevisePartQuestion } from "./RevisePartQuestion.jsx";
 import { PageStructureQuestion } from "./PageStructureQuestion.jsx";
+import { SequenceReconstructionQuestion } from "./SequenceReconstructionQuestion.jsx";
+import { MatchAyatNumberQuestion } from "./MatchAyatNumberQuestion.jsx";
 import { FirstContactQuestion } from "./FirstContactQuestion.jsx";
 import { QAyatPlayer } from "../audio/QAyatPlayer.jsx";
 import { TextAnswerInput } from "../common/TextAnswerInput.jsx";
@@ -438,6 +440,58 @@ export function QuestionsMode({
       }
     });
 
+    // Page-level exercises use the canonical page metadata fetched for each
+    // selected surah. A selected ayat activates its whole Quran page.
+    const activePageKeys = new Set();
+    _items.forEach(({ sn: itemSn, ayatNum }) => {
+      const effectiveSn = itemSn ?? selectedSn;
+      const pageInfo = pageAyatData[effectiveSn]?.find(item => item.numberInSurah === ayatNum);
+      if (pageInfo?.page) activePageKeys.add(`${effectiveSn}:${pageInfo.page}`);
+    });
+
+    activePageKeys.forEach(pageKey => {
+      const [pageSn, pageNumber] = pageKey.split(":").map(Number);
+      const pageEntries = (pageAyatData[pageSn] || [])
+        .filter(item => item.page === pageNumber)
+        .sort((a, b) => a.numberInSurah - b.numberInSurah)
+        .map(item => ({
+          id: `${pageSn}:${item.numberInSurah}`,
+          sn: pageSn,
+          ayatNum: item.numberInSurah,
+          text: ayatTexts[`${pageSn}:${item.numberInSurah}`] || "",
+        }))
+        .filter(item => item.text);
+
+      if (pageEntries.length < 2) return;
+
+      qs.push({
+        id: `page:${pageSn}:${pageNumber}:reconstruct_page`,
+        sn: pageSn,
+        ayatNum: pageEntries[0].ayatNum,
+        pageNumber,
+        type: "reconstruct_page",
+        question: `Reconstitue la page ${pageNumber} dans l'ordre des ayats`,
+        entries: pageEntries,
+        answer: pageEntries.map(item => item.ayatNum).join("|"),
+      });
+
+      // Keep matching sets short enough to remain usable on mobile.
+      for (let offset = 0; offset < pageEntries.length; offset += 4) {
+        const entries = pageEntries.slice(offset, offset + 4);
+        if (entries.length < 2) continue;
+        qs.push({
+          id: `page:${pageSn}:${pageNumber}:match_ayat_number:${offset}`,
+          sn: pageSn,
+          ayatNum: entries[0].ayatNum,
+          pageNumber,
+          type: "match_ayat_number",
+          question: `Associe chaque ayat de la page ${pageNumber} à son numéro`,
+          entries,
+          answer: entries.map(item => item.ayatNum).join("|"),
+        });
+      }
+    });
+
     // Multi-surah compare
     if (multiItems && multiItems.length > 0) {
       const byAyatNum = {};
@@ -493,6 +547,8 @@ export function QuestionsMode({
       "verse_number",
       "find_ayat",
       "reconstruct",
+      "reconstruct_page",
+      "match_ayat_number",
       "compare_verse",
       "find_surah",
       "unknown_word",
@@ -536,7 +592,7 @@ export function QuestionsMode({
     }
 
     return qs;
-  }, [_items, selectedSn, ayatTexts, maxAyat, randomize, selectedQTypes, multiItems, surahs, learnData]);
+  }, [_items, selectedSn, ayatTexts, maxAyat, randomize, selectedQTypes, multiItems, surahs, learnData, pageAyatData]);
 
   // Persist session whenever qIdx or results change
   React.useEffect(() => {
@@ -696,17 +752,8 @@ export function QuestionsMode({
   // ── Smart Multiple Choice Options Generation ─────────────────────────────────
   const multipleChoiceOptions = React.useMemo(() => {
     if (answerMode !== "choice" || !q) return [];
-    const choiceCompatible = [
-      "first_word",
-      "last_word",
-      "missing_word",
-      "next_verse",
-      "previous_verse",
-      "verse_number",
-      "find_ayat",
-      "find_surah",
-    ];
-    if (!choiceCompatible.includes(q.type)) return [];
+    // The generator reads answerKind from the central question type registry.
+    // Unsupported types return [] and use their dedicated interaction renderer.
     return generateMultipleChoiceOptions({
       question: q,
       allAyatTexts: ayatTexts,
@@ -1863,6 +1910,10 @@ export function QuestionsMode({
           <FindSurahQuestion q={q} surahs={surahs} onAnswer={answer} />
         ) : q.type === "reconstruct" ? (
           <ReconstructQuestion q={q} ayatTexts={ayatTexts} selectedSn={qSn} onAnswer={answer} />
+        ) : q.type === "reconstruct_page" ? (
+          <SequenceReconstructionQuestion key={q.id} q={q} onAnswer={answer} />
+        ) : q.type === "match_ayat_number" ? (
+          <MatchAyatNumberQuestion key={q.id} q={q} onAnswer={answer} />
         ) : q.type === "unknown_word" || q.type === "revise_word" ? (
           <UnknownWordQuestion key={q.id} q={q} onAnswer={answer} />
         ) : q.type === "unknown_pick" ? (

@@ -101,7 +101,7 @@ function getTrainingEventsForSurah(surahNum, trainingState = {}, learnData = {})
         surahNum: sn,
         ayatNum: ayat,
         quality,
-        scorePct: Number.isFinite(Number(event.scorePct)) ? Math.max(0, Math.min(100, Number(event.scorePct))) : null,
+        scorePct: event.scorePct !== null && event.scorePct !== undefined && Number.isFinite(Number(event.scorePct)) ? Math.max(0, Math.min(100, Number(event.scorePct))) : null,
         at,
         source,
       });

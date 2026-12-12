@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { fetchSurahDefault } from "../../utils/reciterAudio.js";
 import React, { useState, useEffect } from "react";
 import { QuestionsMode } from "../questions/QuestionsMode.jsx";
+import { QuestionTypeLibrary } from "../questions/QuestionTypeLibrary.jsx";
 import { getAyatRevisionInfo, REVISION_LEVEL_LEGEND } from "../../utils/ayatRevisionLevel.js";
 import { SurahAyatsMasteryRibbon } from "../common/SurahAyatsMasteryRibbon.jsx";
 import { safeGetItem, safeSetItem, safeRemoveItem } from "../../utils/safeStorage.js";
@@ -1637,47 +1638,19 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
 
   // ── Reusable question type library (available without starting a quiz) ──
   if (stage === "types") {
-    const categories = [...new Set(QUESTION_TYPES.map(type => type.category))];
     return (
-      <div style={{ display:"flex", flexDirection:"column", gap:14, padding:"18px 0" }}>
-        <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-          <button type="button" onClick={() => setStage("surah")}
-            style={{ padding:"5px 11px", borderRadius:7, border:"1px solid var(--border2)", background:"transparent", color:"var(--text3)", cursor:"pointer" }}>←</button>
-          <div style={{ display:"flex", flexDirection:"column", gap:3 }}>
-            <div style={{ fontSize:10, letterSpacing:2, color:"var(--gold2)", fontFamily:"'Cinzel',serif" }}>BIBLIOTHÈQUE DES QUESTIONS</div>
-            <div style={{ fontSize:9, color:"var(--text3)" }}>Consulte les formats indépendamment d'une session de quiz.</div>
-          </div>
-        </div>
-        {categories.map(category => (
-          <section key={category} style={{ display:"flex", flexDirection:"column", gap:8 }}>
-            <div style={{ fontSize:8, letterSpacing:2, color:"var(--teal2)", fontFamily:"'Cinzel',serif" }}>{category.toUpperCase()}</div>
-            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))", gap:8 }}>
-              {QUESTION_TYPES.filter(type => type.category === category).map(type => (
-                <div key={type.id} style={{ display:"flex", flexDirection:"column", gap:7, padding:11, borderRadius:9, background:"var(--surface2)", border:"1px solid var(--border)" }}>
-                  <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-                    <span style={{ fontSize:18 }}>{type.icon}</span>
-                    <strong style={{ fontSize:10, color:"var(--text1)" }}>{type.label}</strong>
-                  </div>
-                  <div style={{ fontSize:9, color:"var(--text3)", lineHeight:1.5 }}>{type.description}</div>
-                  <div style={{ fontSize:8, color:"var(--teal2)" }}>Réponse : {type.answerKind}</div>
-                  <button type="button" onClick={() => {
-                    setSelectedQTypes(new Set([type.id]));
-                    setMultiSns([]);
-                    setOnlyRevise(false);
-                    setOnlyFirstContact(false);
-                    setStage(selectedSn ? "range" : "surah");
-                  }} style={{ marginTop:"auto", padding:"7px 9px", borderRadius:7, border:"1px solid var(--teal)", background:"rgba(62,184,160,.08)", color:"var(--teal2)", fontSize:8, letterSpacing:1, cursor:"pointer" }}>
-                    PRATIQUER CE TYPE →
-                  </button>
-                </div>
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
+      <QuestionTypeLibrary
+        onBack={() => setStage("surah")}
+        onPractice={(type) => {
+          setSelectedQTypes(new Set([type.id]));
+          setMultiSns([]);
+          setOnlyRevise(false);
+          setOnlyFirstContact(false);
+          setStage(selectedSn ? "range" : "surah");
+        }}
+      />
     );
   }
-
 
   // ── Active session ──
   if (stage === "session" || started) {

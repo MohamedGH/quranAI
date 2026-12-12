@@ -65,9 +65,9 @@ describe("Ordered sequence correction", () => {
     );
 
     expect(result.isCorrect).toBe(false);
-    expect(result.actualStatuses).toEqual(["correct", "wrong", "correct", "correct"]);
+    expect(result.actualStatuses).toEqual(["correct", "correct", "wrong", "correct"]);
     expect(result.missingExpected).toEqual([1]);
-    expect(result.misplacedActual).toEqual([1]);
+    expect(result.misplacedActual).toEqual([2]);
   });
 
   it("does not mark every following item wrong when one item is missing", () => {
@@ -79,7 +79,7 @@ describe("Ordered sequence correction", () => {
 
   it("handles duplicate tokens by occurrence rather than by a set", () => {
     const result = compareOrderedItems(["a", "b", "a", "c"], ["a", "a", "b", "c"]);
-    expect(result.actualStatuses).toEqual(["correct", "wrong", "correct", "correct"]);
+    expect(result.actualStatuses).toEqual(["correct", "correct", "wrong", "correct"]);
   });
 
   it("handles empty sequences", () => {

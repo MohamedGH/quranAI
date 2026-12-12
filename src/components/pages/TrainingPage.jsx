@@ -5,6 +5,7 @@ import { sel } from "../../store.js";
 import { getUxProfile } from "../../utils/uxProfileManager.js";
 import { QUESTION_TYPES } from "../../utils/questionTypes.js";
 import { getTrainingOverview, getTrainingProfileConfig, getTrainingRecommendation, readTrainingState } from "../../utils/trainingEngine.js";
+import { MemorizationPlanPanel } from "./MemorizationPlanPanel.jsx";
 
 const PROFILE_COPY = {
   beginner: { title: "Apprendre pas à pas", intro: "Choisissez un exercice : QuranAI vous accompagne progressivement.", primary: "Commencer" },
@@ -85,6 +86,8 @@ export function TrainingPage() {
           })}
         </section>
       )}
+
+      <MemorizationPlanPanel />
 
       <section style={{ ...styles.hero, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
         <div style={{ minWidth: 0, flex: "1 1 280px" }}><h2 style={{ margin: "0 0 5px", fontSize: 19 }}>Mémorisation et maîtrise des ayats</h2><p style={{ ...styles.muted, margin: 0 }}>Retrouvez la carte de maîtrise, les révisions classiques et les exercices d’écriture déjà présents dans QuranAI.</p></div>

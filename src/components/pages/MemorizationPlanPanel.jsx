@@ -50,6 +50,20 @@ export function MemorizationPlanPanel() {
   const [loadingText, setLoadingText] = useState(false);
 
   useEffect(() => {
+    const refresh = () => setState(readTrainingState());
+    if (typeof window !== "undefined") {
+      window.addEventListener("quran:training-updated", refresh);
+      window.addEventListener("storage", refresh);
+    }
+    return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("quran:training-updated", refresh);
+        window.removeEventListener("storage", refresh);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     fetchSurahs().then((items) => {
       if (!cancelled && Array.isArray(items)) setSurahs(items);

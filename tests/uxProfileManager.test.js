@@ -125,7 +125,7 @@ describe("uxProfileManager - Pure functional profiles & metadata", () => {
       const prononTab = tabs.find((t) => t.id === "prononciation");
       expect(prononTab.label).toBe("LETTRES");
 
-      const revTab = tabs.find((t) => t.id === "revision");
+      const revTab = tabs.find((t) => t.id === "training");
       expect(revTab.label).toBe("JEUX & QUIZ");
     });
 

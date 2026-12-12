@@ -169,12 +169,12 @@ export function SurahProgressInsights({
             <div style={{ color: "var(--text3)", fontSize: 9 }}>
               {forecast.observedRatePerDay === null
                 ? "Historique encore trop court"
-                : forecast.observedRatePerDay.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " ayat(s) abordé(s)/jour · confiance " + forecast.confidence}
+                : forecast.observedRatePerDay.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " versets distincts travaillés/jour · confiance " + forecast.confidence}
             </div>
           </div>
         </div>
         <p style={{ margin: "8px 0 0", color: "var(--text3)", fontSize: 9, lineHeight: 1.45 }}>
-          Projection indicative pour terminer les ayats actuellement non appris. Elle suppose un rythme régulier et se réajuste avec vos nouvelles séances.
+          La date selon l'objectif utilise les ayats restant à apprendre. Le rythme observé mesure les versets distincts ayant une trace de rappel sur la période ; ce n'est pas une preuve qu'ils ont tous été appris récemment. La projection reste indicative et se réajuste avec les nouvelles séances.
         </p>
       </div>
 

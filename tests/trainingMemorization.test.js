@@ -11,6 +11,7 @@ import {
   getTrainingProfileConfig,
   mergeTrainingStates,
   readTrainingState,
+  serializeTrainingStateForCloud,
   recordAyatReview,
   recordTrainingAttempt,
   updateMemorizationPlan,

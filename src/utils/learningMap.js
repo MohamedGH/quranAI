@@ -42,10 +42,11 @@ export function getSurahLearningStatus(surah = {}) {
   const toReviseCount = Math.max(0, Number(surah.toReviseCount) || 0);
   const masteryPct = Math.max(0, Math.min(100, Number(surah.masteryPct) || 0));
   const questioned = Math.max(0, Number(surah.questioned) || 0);
+  const started = Math.max(0, Number(surah.started) || 0);
 
   if (toReviseCount > 0) return LEARNING_MAP_STATUS.TO_REVISE;
   if (total > 0 && learned >= total) return LEARNING_MAP_STATUS.MASTERED;
-  if (learned > 0 || masteryPct > 0 || questioned > 0) return LEARNING_MAP_STATUS.IN_PROGRESS;
+  if (learned > 0 || masteryPct > 0 || questioned > 0 || started > 0) return LEARNING_MAP_STATUS.IN_PROGRESS;
   return LEARNING_MAP_STATUS.NOT_STARTED;
 }
 

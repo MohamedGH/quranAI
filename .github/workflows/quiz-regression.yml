@@ -20,6 +20,6 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund --package-lock=false --legacy-peer-deps
       - name: Run question and quiz regression tests
-        run: npx vitest run tests/questionTypes.test.js tests/quizEnhancements.test.js
+        run: npx vitest run tests/questionTypes.test.js tests/quizEnhancements.test.js tests/trainingEngine.test.js tests/uxProfileManager.test.js
       - name: Build application
         run: npm run build

@@ -538,7 +538,7 @@ export const getNavigationTabs = (uxMode = UX_MODES.STANDARD, isQuranUnlocked = 
       { id: "quran",         icon: "📖", label: "CORAN",          title: "Lecture du Saint Coran" },
       { id: "prononciation", icon: "🔤", label: "PRONONCIATION",  title: "Guide de prononciation pas-à-pas" },
       { id: "dashboard",     icon: "📊", label: "PROGRESSION",    title: "Suivi de votre apprentissage" },
-      { id: "training",      icon: "🔁", label: "RÉVISION",       title: "Réviser vos versets mémorisés" },
+      { id: "training",      icon: "🔁", label: "APPRENDRE",    title: "Espace d’apprentissage et de mémorisation" },
     ]);
   }
 
@@ -548,7 +548,7 @@ export const getNavigationTabs = (uxMode = UX_MODES.STANDARD, isQuranUnlocked = 
       { id: "prononciation", icon: "🔤", label: "TAJWEED",   title: "Analyse acoustique et règles de Tajweed" },
       { id: "dashboard",     icon: "📊", label: "MÉTRIQUES", title: "Analytique détaillée de mémorisation" },
       { id: "collections",   icon: "🗂", label: "COLL.",     title: "Collections et concordances thématiques" },
-      { id: "training",      icon: "⚡", label: "RÉVISION",  title: "Révision active avec silences paramétrables" },
+      { id: "training",      icon: "⚡", label: "ENTRAÎNEMENT", title: "Entraînement avancé et révisions ciblées" },
     ]);
   }
 
@@ -558,7 +558,7 @@ export const getNavigationTabs = (uxMode = UX_MODES.STANDARD, isQuranUnlocked = 
     { id: "prononciation", icon: "🔤", label: "PRONON.",   title: "Prononciation et Tajweed" },
     { id: "dashboard",     icon: "📊", label: "DASH",      title: "Tableau de bord" },
     { id: "collections",   icon: "🗂", label: "COLL.",     title: "Collections de versets" },
-    { id: "training",      icon: "✏",  label: "RÉVISION",  title: "Révision et mémorisation" },
+    { id: "training",      icon: "✏",  label: "APPRENDRE", title: "Mémorisation, exercices et révisions" },
   ]);
 };
 

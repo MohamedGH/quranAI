@@ -134,6 +134,7 @@ describe("uxProfileManager - Pure functional profiles & metadata", () => {
       expect(tabs).toHaveLength(4);
       const tabIds = tabs.map((t) => t.id);
       expect(tabIds).toEqual(["quran", "prononciation", "dashboard", "training"]);
+      expect(tabs.find((tab) => tab.id === "training").label).toBe("APPRENDRE");
 
       const prononTab = tabs.find((t) => t.id === "prononciation");
       expect(prononTab.label).toBe("PRONONCIATION");

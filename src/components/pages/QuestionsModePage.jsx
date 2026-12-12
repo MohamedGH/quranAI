@@ -192,13 +192,12 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
         ? `${surahInfo2.englishName.toUpperCase()} — ${rangeFrom}→${rangeTo || surahInfo2.numberOfAyahs}`
         : null;
     const TYPE_LABELS_SHORT = {
-      first_word:"1er mot", last_word:"Dernier mot", missing_word:"Mot manquant",
+      first_contact:"Premier contact", first_word:"1er mot", last_word:"Dernier mot", missing_word:"Mot manquant",
       next_verse:"Verset suiv.", previous_verse:"Verset préc.",
       verse_number:"N° verset", find_ayat:"Trouver verset", reconstruct:"Reconstituer ayat",
       reconstruct_page:"Reconstituer page", match_ayat_number:"Lier ayat / numéro",
       compare_verse:"Comparer", find_surah:"Trouver sourate",
       unknown_word:"Mot inconnu", unknown_pick:"Mots inconnus", page_structure:"Structure page",
-      reconstruct_page:"Reconstituer page", match_ayat_number:"Lier ayat / numéro",
       revise_word:"🔖 Mot(s) à réviser", revise_part:"🔖 Partie à réviser",
     };
     const allTypesSelected = [...selectedQTypes].length === ALL_Q_TYPES.length;
@@ -855,7 +854,8 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
         first_word:"Premier mot", last_word:"Dernier mot", missing_word:"Mot manquant",
         next_verse:"Verset suivant", previous_verse:"Verset précédent",
         verse_number:"Numéro du verset", find_ayat:"Trouver le verset",
-        reconstruct:"Reconstituer", compare_verse:"Comparer sourates",
+        reconstruct:"Reconstituer un ayat", reconstruct_page:"Reconstituer une page",
+        match_ayat_number:"Lier ayat / numéro", compare_verse:"Comparer sourates",
         find_surah:"Trouver la sourate", page_structure:"Structure de la page",
         reconstruct_page:"Reconstituer page", match_ayat_number:"Lier ayat / numéro",
         revise_word:"🔖 Mot(s) à réviser", revise_part:"🔖 Partie à réviser",
@@ -1232,8 +1232,9 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
       first_word:"Premier mot", last_word:"Dernier mot", missing_word:"Mot manquant",
       next_verse:"Verset suivant", previous_verse:"Verset précédent",
       verse_number:"Numéro du verset", find_ayat:"Trouver le verset",
-      reconstruct:"Reconstituer", compare_verse:"Comparer sourates",
-      find_surah:"Trouver la sourate",
+      reconstruct:"Reconstituer un ayat", reconstruct_page:"Reconstituer une page",
+      match_ayat_number:"Lier ayat / numéro", compare_verse:"Comparer sourates",
+      find_surah:"Trouver la sourate", page_structure:"Structure de la page",
       unknown_word:"Mot inconnu manquant", unknown_pick:"Identifier les mots inconnus",
     };
     const toggle = (t) => setSelectedQTypes(prev => {

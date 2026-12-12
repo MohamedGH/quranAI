@@ -78,3 +78,163 @@ export function filterAndSortLearningSurahs(
   }
   return result;
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function getTrainingEventsForSurah(surahNum, trainingState = {}) {
+  const eventsByKey = new Map();
+  const addEvent = (event) => {
+    const sn = Number(event?.surahNum);
+    const ayat = Number(event?.ayatNum);
+    const date = event?.at ? new Date(event.at) : null;
+    const quality = Number(event?.quality);
+    if (sn !== Number(surahNum) || !Number.isInteger(ayat) || ayat < 1 || ayat > 286 ||
+        !date || Number.isNaN(date.getTime()) || !Number.isInteger(quality) || quality < 0 || quality > 5) return;
+    const at = date.toISOString();
+    const source = String(event.source || "manual");
+    const key = [sn, ayat, at, source].join(":");
+    if (!eventsByKey.has(key)) {
+      eventsByKey.set(key, {
+        id: String(event.id || key),
+        surahNum: sn,
+        ayatNum: ayat,
+        quality,
+        at,
+        source,
+      });
+    }
+  };
+
+  (Array.isArray(trainingState.reviewHistory) ? trainingState.reviewHistory : []).forEach(addEvent);
+  Object.entries(trainingState.attempts || {}).forEach(([type, attempts]) => {
+    (Array.isArray(attempts) ? attempts : []).forEach((attempt) => {
+      if (!attempt || typeof attempt.correct !== "boolean") return;
+      addEvent({
+        id: attempt.id,
+        surahNum: attempt.surahNum,
+        ayatNum: attempt.ayatNum,
+        quality: attempt.correct ? 4 : 1,
+        at: attempt.at,
+        source: type,
+      });
+    });
+  });
+
+  return [...eventsByKey.values()].sort((a, b) => a.at.localeCompare(b.at));
+}
+
+export function getSurahReviewHistory(surahNum, trainingState = {}, limit = 8) {
+  return getTrainingEventsForSurah(surahNum, trainingState)
+    .slice(-Math.max(0, Number(limit) || 0))
+    .reverse()
+    .map((event) => ({
+      ...event,
+      successful: event.quality >= 3,
+      sourceLabel: event.source === "manual" ? "Révision" : event.source,
+    }));
+}
+
+/**
+ * Rebuilds a historical recall index from saved per-ayat review scores.
+ * This is an indicative reconstruction, not a historical snapshot of the
+ * application's current text-based mastery calculation.
+ */
+export function getSurahProgressTimeline(surahNum, totalAyats, trainingState = {}, limit = 90) {
+  const total = Math.max(0, Number(totalAyats) || 0);
+  if (!total) return [];
+  const events = getTrainingEventsForSurah(surahNum, trainingState);
+  const byDay = new Map();
+  events.forEach((event) => {
+    const day = event.at.slice(0, 10);
+    if (!byDay.has(day)) byDay.set(day, []);
+    byDay.get(day).push(event);
+  });
+
+  const trackedScores = new Map();
+  const points = [];
+  [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).forEach(([day, dayEvents]) => {
+    let newAyats = 0;
+    dayEvents.forEach((event) => {
+      const key = String(event.ayatNum);
+      if (!trackedScores.has(key)) newAyats++;
+      trackedScores.set(key, event.quality * 20);
+    });
+    const sum = [...trackedScores.values()].reduce((value, score) => value + score, 0);
+    points.push({
+      day,
+      label: new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "short" }).format(new Date(day + "T12:00:00")),
+      masteryPct: Math.round(sum / total),
+      coveragePct: Math.round((trackedScores.size / total) * 100),
+      recallPct: trackedScores.size ? Math.round(sum / trackedScores.size) : 0,
+      reviews: dayEvents.length,
+      newAyats,
+      ayatsTracked: trackedScores.size,
+    });
+  });
+
+  return points.slice(-Math.max(1, Number(limit) || 90));
+}
+
+export function estimateSurahGoalForecast({
+  surahNum,
+  total,
+  learned = 0,
+  trainingState = {},
+  dailyTarget = 5,
+  now = new Date(),
+  lookbackDays = 30,
+} = {}) {
+  const currentDate = now instanceof Date ? now : new Date(now);
+  const safeNow = Number.isNaN(currentDate.getTime()) ? new Date() : currentDate;
+  const totalAyats = Math.max(0, Number(total) || 0);
+  const learnedAyats = Math.min(totalAyats, Math.max(0, Number(learned) || 0));
+  const target = Math.min(50, Math.max(1, Math.round(Number(dailyTarget) || 5)));
+  const remaining = Math.max(0, totalAyats - learnedAyats);
+  const targetDays = remaining ? Math.ceil(remaining / target) : 0;
+  const targetDate = targetDays ? new Date(safeNow.getTime() + targetDays * DAY_MS).toISOString() : null;
+
+  const cutoff = safeNow.getTime() - Math.max(1, Number(lookbackDays) || 30) * DAY_MS;
+  const recentEvents = getTrainingEventsForSurah(surahNum, trainingState)
+    .filter((event) => new Date(event.at).getTime() >= cutoff && new Date(event.at).getTime() <= safeNow.getTime());
+  const firstReviewByAyat = new Map();
+  const activeDays = new Set();
+  recentEvents.forEach((event) => {
+    const key = String(event.ayatNum);
+    if (!firstReviewByAyat.has(key)) firstReviewByAyat.set(key, event);
+    activeDays.add(event.at.slice(0, 10));
+  });
+  const firstEvents = [...firstReviewByAyat.values()];
+  const firstAt = firstEvents.length ? Math.min(...firstEvents.map((event) => new Date(event.at).getTime())) : null;
+  const observedSpanDays = firstAt === null ? 0 : Math.max(1, Math.ceil((safeNow.getTime() - firstAt) / DAY_MS) + 1);
+  const observedRate = observedSpanDays ? firstEvents.length / observedSpanDays : 0;
+  const hasUsableSample = firstEvents.length >= 3 && activeDays.size >= 2 && observedRate > 0;
+  const observedDays = hasUsableSample && remaining ? Math.ceil(remaining / observedRate) : null;
+  const observedDate = observedDays !== null
+    ? new Date(safeNow.getTime() + observedDays * DAY_MS).toISOString()
+    : null;
+  const confidence = firstEvents.length >= 12 && activeDays.size >= 6
+    ? "élevée"
+    : firstEvents.length >= 6 && activeDays.size >= 3
+      ? "moyenne"
+      : hasUsableSample
+        ? "faible"
+        : "insuffisante";
+
+  return {
+    surahNum: Number(surahNum),
+    total: totalAyats,
+    learned: learnedAyats,
+    remaining,
+    dailyTarget: target,
+    targetDays,
+    targetDate,
+    observedNewAyats: firstEvents.length,
+    observedStudyDays: activeDays.size,
+    observedRatePerDay: hasUsableSample ? Number(observedRate.toFixed(2)) : null,
+    observedDays,
+    observedDate,
+    confidence,
+    sampleDays: observedSpanDays,
+  };
+}
+

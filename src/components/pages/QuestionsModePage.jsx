@@ -9,6 +9,7 @@ import { safeGetItem, safeSetItem, safeRemoveItem } from "../../utils/safeStorag
 import { quizActions, sel } from "../../store.js";
 import { buildQuizRoute } from "../../utils/routeManager.js";
 import { QUIZ_PRESETS, estimateQuizQuestionCount } from "../../utils/quizUtils.js";
+import { QUESTION_TYPES } from "../../utils/questionTypes.js";
 
 export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum, initialRangeFrom, initialRangeTo, initialQIdx, initialPreset }) {
   const Q_PAGE_KEY = 'quran_questions_page_session';
@@ -16,7 +17,7 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
   const saveSession = (d) => safeSetItem(Q_PAGE_KEY, d);
   const clearPageSession = () => safeRemoveItem(Q_PAGE_KEY);
 
-  const ALL_Q_TYPES = ["first_contact","first_word","last_word","missing_word","next_verse","previous_verse","verse_number","find_ayat","reconstruct","compare_verse","find_surah","unknown_word","unknown_pick","page_structure","revise_word","revise_part"];
+  const ALL_Q_TYPES = QUESTION_TYPES.map(type => type.id);
 
   const isFirstContactAyat = (v) => !v?.learned && ((v?.readCount || 0) > 0 || v?.firstContact || (v?.parts?.length || 0) > 0);
 
@@ -193,9 +194,11 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
     const TYPE_LABELS_SHORT = {
       first_word:"1er mot", last_word:"Dernier mot", missing_word:"Mot manquant",
       next_verse:"Verset suiv.", previous_verse:"Verset préc.",
-      verse_number:"N° verset", find_ayat:"Trouver verset", reconstruct:"Reconstituer",
+      verse_number:"N° verset", find_ayat:"Trouver verset", reconstruct:"Reconstituer ayat",
+      reconstruct_page:"Reconstituer page", match_ayat_number:"Lier ayat / numéro",
       compare_verse:"Comparer", find_surah:"Trouver sourate",
       unknown_word:"Mot inconnu", unknown_pick:"Mots inconnus", page_structure:"Structure page",
+      reconstruct_page:"Reconstituer page", match_ayat_number:"Lier ayat / numéro",
       revise_word:"🔖 Mot(s) à réviser", revise_part:"🔖 Partie à réviser",
     };
     const allTypesSelected = [...selectedQTypes].length === ALL_Q_TYPES.length;
@@ -203,6 +206,10 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
       <div style={{ display:"flex", flexDirection:"column", gap:16, padding:"28px 0" }}>
         <div style={{ textAlign:"center", display:"flex", flexDirection:"column", gap:6 }}>
           <div style={{ fontSize:8, letterSpacing:3, color:"var(--text3)" }}>SESSION PRÉCÉDENTE</div>
+          <button type="button" onClick={() => setStage("types")}
+            style={{ alignSelf:"center", padding:"6px 12px", borderRadius:20, border:"1px solid var(--teal)", background:"rgba(62,184,160,.08)", color:"var(--teal2)", fontSize:8, letterSpacing:1, cursor:"pointer" }}>
+            📚 BIBLIOTHÈQUE DES TYPES DE QUESTIONS
+          </button>
           {resumeLabel && (
             <div style={{ fontFamily:"'Cinzel',serif", fontSize:11, color:"var(--gold2)", letterSpacing:1 }}>{resumeLabel}</div>
           )}
@@ -406,7 +413,13 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
     return (
       <div style={{ display:"flex", flexDirection:"column", gap:12, padding:"20px 0" }}>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-          <div style={{ fontSize:9, letterSpacing:3, color:"var(--text3)" }}>CHOISIR UNE SOURATE</div>
+          <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+            <div style={{ fontSize:9, letterSpacing:3, color:"var(--text3)" }}>CHOISIR UNE SOURATE</div>
+            <button type="button" onClick={() => setStage("types")}
+              style={{ fontSize:8, letterSpacing:1, padding:"5px 10px", fontFamily:"'Cinzel',serif", background:"rgba(201,168,76,.08)", border:"1px solid var(--gold)", color:"var(--gold2)", borderRadius:20, cursor:"pointer" }}>
+              📚 TYPES
+            </button>
+          </div>
           <button onClick={() => { setMultiSns([]); setStage("multi"); }}
             style={{ fontSize:8, letterSpacing:1, padding:"5px 14px", fontFamily:"'Cinzel',serif",
               background:"rgba(62,184,160,.08)", border:"1px solid var(--teal)", color:"var(--teal)", borderRadius:20, cursor:"pointer" }}>
@@ -844,6 +857,7 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
         verse_number:"Numéro du verset", find_ayat:"Trouver le verset",
         reconstruct:"Reconstituer", compare_verse:"Comparer sourates",
         find_surah:"Trouver la sourate", page_structure:"Structure de la page",
+        reconstruct_page:"Reconstituer page", match_ayat_number:"Lier ayat / numéro",
         revise_word:"🔖 Mot(s) à réviser", revise_part:"🔖 Partie à réviser",
         unknown_word:"Mot inconnu manquant", unknown_pick:"Identifier les mots inconnus",
       };
@@ -1620,8 +1634,48 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
     );
   }
 
-  // ── Type picker (kept as no-op redirect for back-compat) ──
-  if (stage === "types") { setStage("range"); return null; }
+  // ── Reusable question type library (available without starting a quiz) ──
+  if (stage === "types") {
+    const categories = [...new Set(QUESTION_TYPES.map(type => type.category))];
+    return (
+      <div style={{ display:"flex", flexDirection:"column", gap:14, padding:"18px 0" }}>
+        <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+          <button type="button" onClick={() => setStage("surah")}
+            style={{ padding:"5px 11px", borderRadius:7, border:"1px solid var(--border2)", background:"transparent", color:"var(--text3)", cursor:"pointer" }}>←</button>
+          <div style={{ display:"flex", flexDirection:"column", gap:3 }}>
+            <div style={{ fontSize:10, letterSpacing:2, color:"var(--gold2)", fontFamily:"'Cinzel',serif" }}>BIBLIOTHÈQUE DES QUESTIONS</div>
+            <div style={{ fontSize:9, color:"var(--text3)" }}>Consulte les formats indépendamment d'une session de quiz.</div>
+          </div>
+        </div>
+        {categories.map(category => (
+          <section key={category} style={{ display:"flex", flexDirection:"column", gap:8 }}>
+            <div style={{ fontSize:8, letterSpacing:2, color:"var(--teal2)", fontFamily:"'Cinzel',serif" }}>{category.toUpperCase()}</div>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))", gap:8 }}>
+              {QUESTION_TYPES.filter(type => type.category === category).map(type => (
+                <div key={type.id} style={{ display:"flex", flexDirection:"column", gap:7, padding:11, borderRadius:9, background:"var(--surface2)", border:"1px solid var(--border)" }}>
+                  <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                    <span style={{ fontSize:18 }}>{type.icon}</span>
+                    <strong style={{ fontSize:10, color:"var(--text1)" }}>{type.label}</strong>
+                  </div>
+                  <div style={{ fontSize:9, color:"var(--text3)", lineHeight:1.5 }}>{type.description}</div>
+                  <div style={{ fontSize:8, color:"var(--teal2)" }}>Réponse : {type.answerKind}</div>
+                  <button type="button" onClick={() => {
+                    setSelectedQTypes(new Set([type.id]));
+                    setMultiSns([]);
+                    setOnlyRevise(false);
+                    setOnlyFirstContact(false);
+                    setStage(selectedSn ? "range" : "surah");
+                  }} style={{ marginTop:"auto", padding:"7px 9px", borderRadius:7, border:"1px solid var(--teal)", background:"rgba(62,184,160,.08)", color:"var(--teal2)", fontSize:8, letterSpacing:1, cursor:"pointer" }}>
+                    PRATIQUER CE TYPE →
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    );
+  }
 
 
   // ── Active session ──

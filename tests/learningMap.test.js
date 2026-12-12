@@ -144,6 +144,25 @@ describe("surah progress history and forecasts", () => {
     expect(forecast.confidence).toBe("faible");
   });
 
+  it("reuses exact scores and dates from legacy writing-attempt records", () => {
+    const legacyLearnData = {
+      "4:2": {
+        writingAttempts: [
+          { date: "2026-03-01T09:00:00.000Z", score: 80 },
+          { date: "2026-03-02T09:00:00.000Z", score: 100 },
+        ],
+      },
+    };
+    const timeline = getSurahProgressTimeline(4, 10, {}, 90, legacyLearnData);
+    const history = getSurahReviewHistory(4, {}, 6, legacyLearnData);
+
+    expect(timeline).toHaveLength(2);
+    expect(timeline[0].masteryPct).toBe(8);
+    expect(timeline[1].masteryPct).toBe(10);
+    expect(history[0].scorePct).toBe(100);
+    expect(history[0].sourceLabel).toBe("Révision écrite");
+  });
+
   it("still calculates the target date when there is no review history", () => {
     const forecast = estimateSurahGoalForecast({
       surahNum: 1,

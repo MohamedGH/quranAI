@@ -422,7 +422,14 @@ export const QUIZ_PRESETS = Object.freeze([
     icon: "🧩",
     desc: "Reconstituer les versets dans le bon ordre",
     types: ["reconstruct", "missing_word"],
-  }export const generateMultipleChoiceOptions = ({
+  },
+]);
+
+/**
+ * Pure generator of smart multiple-choice options for a given quiz question.
+ * Returns an array of option objects: [{ id, text, isCorrect }]
+ */
+export const generateMultipleChoiceOptions = ({
   question,
   allAyatTexts = {},
   surahs = [],

@@ -184,6 +184,8 @@ describe("ayat-level spaced repetition and memorization journeys", () => {
     });
 
     const local = readTrainingState();
+    expect(local.reviewHistory).toHaveLength(1);
+    expect(local.reviewHistory[0].source).toBe("reconstruct");
     expect(local.ayatReviews["1:2"].lastReviewedAt).toBeNull();
     expect(local.ayatReviews["1:2"].lastQuality).toBeNull();
 
@@ -191,12 +193,15 @@ describe("ayat-level spaced repetition and memorization journeys", () => {
     expect(compact.format).toBe("compact-v1");
     expect(Array.isArray(compact.ayatReviews["1:1"])).toBe(true);
     expect(Array.isArray(compact.attempts.reconstruct[0])).toBe(true);
+    expect(Array.isArray(compact.reviewHistory[0])).toBe(true);
 
     const restored = mergeTrainingStates({ version: 2 }, compact);
     expect(restored.ayatReviews["1:2"].lastReviewedAt).toBeNull();
     expect(restored.ayatReviews["1:2"].lastQuality).toBeNull();
     expect(restored.attempts.reconstruct[0].questionId).toBe("1:1:reconstruct");
     expect(restored.ayatReviews["1:1"].lastQuality).toBe(4);
+    expect(restored.reviewHistory).toHaveLength(1);
+    expect(restored.reviewHistory[0].quality).toBe(4);
   });
 
   it("keeps the existing storage key contract and rejects invalid ayat ranges", () => {
@@ -205,3 +210,32 @@ describe("ayat-level spaced repetition and memorization journeys", () => {
     expect(createMemorizationPlan({ surahNum: 1, startAyat: 3, endAyat: 2 })).toBeNull();
   });
 });
+
+
+  it("records every per-ayat recall as a dated event", () => {
+    recordAyatReview({ surahNum: 2, ayatNum: 4, quality: 5, at: "2026-07-01T10:00:00.000Z" });
+    recordAyatReview({ surahNum: 2, ayatNum: 4, quality: 2, at: "2026-07-03T10:00:00.000Z" });
+    recordTrainingAttempt({
+      type: "reconstruct",
+      correct: true,
+      surahNum: 2,
+      ayatNum: 5,
+      questionId: "2:5:reconstruct",
+      at: "2026-07-03T11:00:00.000Z",
+    });
+
+    const state = readTrainingState();
+    expect(state.reviewHistory).toHaveLength(3);
+    expect(state.reviewHistory.map((event) => event.quality)).toEqual([5, 2, 4]);
+    expect(state.reviewHistory[2].source).toBe("reconstruct");
+  });
+
+  it("merges review events across devices without duplicating matching identifiers", () => {
+    const shared = { id: "shared-review", surahNum: 3, ayatNum: 1, quality: 4, at: "2026-07-04T10:00:00.000Z", source: "manual" };
+    const merged = mergeTrainingStates(
+      { version: 2, reviewHistory: [shared] },
+      { version: 2, reviewHistory: [shared, { ...shared, id: "remote-review", ayatNum: 2 }] }
+    );
+    expect(merged.reviewHistory).toHaveLength(2);
+    expect(merged.reviewHistory.map((event) => event.id)).toEqual(["shared-review", "remote-review"]);
+  });

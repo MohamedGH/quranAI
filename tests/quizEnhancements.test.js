@@ -219,6 +219,38 @@ describe("Quiz Enhancements & Pure Functions", () => {
       expect(options.every(o => Number(o.text) >= 1)).toBe(true);
     });
 
+    it("never mixes verse numbers with Arabic text or prose in numeric questions", () => {
+      for (const type of ["verse_number", "next_verse", "previous_verse", "find_ayat"]) {
+        const options = generateMultipleChoiceOptions({
+          question: { id: type, type, answer: "115", sn: 2, ayatNum: 115 },
+          allAyatTexts: {
+            "2:114": "فَإِنْ تَوَلَّوْا",
+            "2:115": "وَلِلَّهِ الْمَشْرِقُ وَالْمَغْرِبُ",
+            "2:116": "وَقَالُوا اتَّخَذَ اللَّهُ وَلَدًا",
+            "2:117": "بَدِيعُ السَّمَاوَاتِ وَالْأَرْضِ",
+          },
+          count: 4,
+        });
+        expect(options.length).toBeGreaterThanOrEqual(2);
+        expect(options.every(option => /^\\d+$/.test(option.text))).toBe(true);
+        expect(options.filter(option => option.isCorrect)).toHaveLength(1);
+      }
+    });
+
+    it("uses only single Arabic words for word-answer questions", () => {
+      const options = generateMultipleChoiceOptions({
+        question: { id: "word-q", type: "first_word", answer: "قُلْ" },
+        allAyatTexts: {
+          "112:1": "قُلْ هُوَ اللَّهُ أَحَدٌ",
+          "112:2": "اللَّهُ الصَّمَدُ",
+        },
+        count: 4,
+      });
+      expect(options).toHaveLength(4);
+      expect(options.every(option => /[\\u0600-\\u06FF]/.test(option.text))).toBe(true);
+      expect(options.every(option => option.text.trim().split(/\\s+/).length === 1)).toBe(true);
+    });
+
     it("handles missing or empty questions gracefully", () => {
       expect(generateMultipleChoiceOptions({ question: null })).toEqual([]);
       expect(generateMultipleChoiceOptions({ question: { answer: "" } })).toEqual([]);

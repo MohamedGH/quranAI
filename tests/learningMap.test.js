@@ -91,6 +91,7 @@ describe("surah progress history and forecasts", () => {
   it("returns recent revisions and de-duplicates matching exercise attempts", () => {
     const state = {
       ...trainingState,
+      reviewHistory: trainingState.reviewHistory.map((event) => event.id === "r1" ? { ...event, source: "reconstruct" } : event),
       attempts: {
         reconstruct: [
           { id: "same-event", correct: true, surahNum: 1, ayatNum: 1, at: "2026-01-01T10:00:00.000Z" },

@@ -61,6 +61,7 @@ import { ExportImport } from "./components/sync/ExportImport.jsx";
 import { CollectionModal } from "./components/collections/CollectionModal.jsx";
 import { CollectionsPage } from "./components/pages/CollectionsPage.jsx";
 import { DashboardPage } from "./components/pages/DashboardPage.jsx";
+import { TrainingPage } from "./components/pages/TrainingPage.jsx";
 import { RevisionPage } from "./components/pages/RevisionPage.jsx";
 import { LearningMapPage } from "./components/pages/LearningMapPage.jsx";
 import { QuestionsModePage } from "./components/pages/QuestionsModePage.jsx";
@@ -3325,6 +3326,7 @@ function AppInner({ currentUser, onSignOut }) {
                 onNavigate={(surahNum) => { navigate(`/quran/${surahNum}`); const s = surahs.find(x=>x.number===surahNum); if(s){setSelectedSurah(s);} }}
               /></AnimatedPage>
             } />
+            <Route path="/training" element={<AnimatedPage pageKey="training"><TrainingPage /></AnimatedPage>} />
             <Route path="/collections" element={
               <AnimatedPage pageKey="collections"><CollectionsPage
                 collections={collections}

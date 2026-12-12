@@ -9,6 +9,7 @@ export const VALID_PAGES = Object.freeze([
   "prononciation",
   "glossaire",
   "dashboard",
+  "training",
   "concordance",
   "collections",
   "revision",

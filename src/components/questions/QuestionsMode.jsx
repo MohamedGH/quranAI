@@ -48,6 +48,7 @@ import {
 } from "../../utils/quizUtils.js";
 import { getPlayableAudioUrl } from "../../utils/offlineManager.js";
 import { ERROR_CODES, createAppError } from "../../utils/errorManager.js";
+import { recordTrainingAttempt } from "../../utils/trainingEngine.js";
 
 export function QuestionsMode({
   selectedSn,
@@ -63,6 +64,8 @@ export function QuestionsMode({
   onDone,
   multiItems,
   skipCorrect,
+  trainingMode = false,
+  trainingType = null,
 }) {
   const dispatch = useDispatch();
 
@@ -115,6 +118,8 @@ export function QuestionsMode({
 
   // Session start timestamp for duration
   const [sessionStartTime] = React.useState(() => Date.now());
+  const questionStartedAtRef = useRef(Date.now());
+  React.useEffect(() => { questionStartedAtRef.current = Date.now(); }, [currentQId]);
   const [clueMode, setClueMode] = React.useState(null); // null | "word" | "full"
 
   const pageFetchesRef = React.useRef(new Set());
@@ -1012,6 +1017,9 @@ export function QuestionsMode({
     setLastAutoGrade(null);
 
     const r = { sn: q.sn ?? selectedSn, ayatNum: q.ayatNum, qId: q.id, correct, type: q.type };
+    if (trainingMode && (!trainingType || q.type === trainingType)) {
+      recordTrainingAttempt({ type: q.type, correct: Boolean(correct), surahNum: q.sn ?? selectedSn, ayatNum: q.ayatNum, questionId: q.id, durationMs: Math.max(0, Date.now() - questionStartedAtRef.current) });
+    }
     setResults((prev) => [...prev, r]);
 
     setLData(q.sn ?? selectedSn, q.ayatNum, (d) => {

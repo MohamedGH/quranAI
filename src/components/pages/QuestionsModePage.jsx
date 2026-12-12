@@ -12,7 +12,7 @@ import { buildQuizRoute } from "../../utils/routeManager.js";
 import { QUIZ_PRESETS, estimateQuizQuestionCount } from "../../utils/quizUtils.js";
 import { QUESTION_TYPES } from "../../utils/questionTypes.js";
 
-export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum, initialRangeFrom, initialRangeTo, initialQIdx, initialPreset }) {
+export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum, initialRangeFrom, initialRangeTo, initialQIdx, initialPreset, trainingType = null }) {
   const Q_PAGE_KEY = 'quran_questions_page_session';
   const loadSession = () => safeGetItem(Q_PAGE_KEY, {});
   const saveSession = (d) => safeSetItem(Q_PAGE_KEY, d);
@@ -29,6 +29,7 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
   const [rangeTo,        setRangeTo]        = React.useState(initialRangeTo ?? saved.rangeTo ?? "");
   const [onlyFirstContact, setOnlyFirstContact] = React.useState(initialPreset === 'first_contact' || (saved.onlyFirstContact ?? false));
   const [selectedQTypes, setSelectedQTypes] = React.useState(() => {
+    if (trainingType && QUESTION_TYPES.some(type => type.id === trainingType)) return new Set([trainingType]);
     if (initialPreset === 'first_contact') return new Set(["first_contact", "first_word", "missing_word", "reconstruct"]);
     if (saved.selectedQTypes) return new Set(saved.selectedQTypes);
     return new Set(ALL_Q_TYPES);
@@ -57,6 +58,7 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
 
   // stage: "surah" | "multi" | "range" | "types" | "session" | "resume"
   const [stage, setStage] = React.useState(() => {
+    if (trainingType && !initialSurahNum) return ["find_surah", "compare_verse"].includes(trainingType) ? "multi" : "surah";
     if (initialSurahNum && initialRangeFrom) return "session";
     if (initialSurahNum) return "range";
     // If we have a saved session config, go to resume screen
@@ -1615,7 +1617,10 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
                   timer: timerMode !== "off" ? timerMode : undefined,
                   mode: answerMode,
                 });
-            qNavigate(targetUrl);
+            const trainingUrl = trainingType && QUESTION_TYPES.some(type => type.id === trainingType)
+              ? `${targetUrl}${targetUrl.includes("?") ? "&" : "?"}training=1&trainingType=${encodeURIComponent(trainingType)}`
+              : targetUrl;
+            qNavigate(trainingUrl);
           }}
             style={{ padding:"12px", fontSize:10, letterSpacing:2, fontFamily:"'Cinzel',serif",
               background:"rgba(201,168,76,.12)", border:"1px solid var(--gold)", color:"var(--gold2)",
@@ -1670,9 +1675,11 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
         randomize={randomize}
         selectedQTypes={selectedQTypes}
         initialQIdx={initialQIdx || 0}
-        onQIdxChange={isMulti ? undefined : (qi) => qNavigate(`/revision/questions/${selectedSn}/${rangeFrom}/${rangeTo || maxAyat}/${qi}`, { replace: true })}
-        onDone={() => { setStarted(false); setStage("resume"); qNavigate("/revision/questions"); }}
+        onQIdxChange={isMulti ? undefined : (qi) => qNavigate(`/revision/questions/${selectedSn}/${rangeFrom}/${rangeTo || maxAyat}/${qi}${trainingType ? `?training=1&trainingType=${encodeURIComponent(trainingType)}` : ""}`, { replace: true })}
+        onDone={() => { setStarted(false); setStage("resume"); qNavigate(trainingType ? "/training" : "/revision/questions"); }}
         skipCorrect={skipCorrect}
+        trainingMode={Boolean(trainingType)}
+        trainingType={trainingType}
       />
     );
   }

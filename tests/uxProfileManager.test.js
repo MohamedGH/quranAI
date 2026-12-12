@@ -116,7 +116,7 @@ describe("uxProfileManager - Pure functional profiles & metadata", () => {
       const tabs = getNavigationTabs("child");
       expect(tabs).toHaveLength(3);
       const ids = tabs.map((t) => t.id);
-      expect(ids).toEqual(["quran", "prononciation", "revision"]);
+      expect(ids).toEqual(["quran", "prononciation", "training"]);
 
       const quranTab = tabs.find((t) => t.id === "quran");
       expect(quranTab.label).toBe("LECTURE");
@@ -133,7 +133,7 @@ describe("uxProfileManager - Pure functional profiles & metadata", () => {
       const tabs = getNavigationTabs("beginner");
       expect(tabs).toHaveLength(4);
       const tabIds = tabs.map((t) => t.id);
-      expect(tabIds).toEqual(["quran", "prononciation", "dashboard", "revision"]);
+      expect(tabIds).toEqual(["quran", "prononciation", "dashboard", "training"]);
 
       const prononTab = tabs.find((t) => t.id === "prononciation");
       expect(prononTab.label).toBe("PRONONCIATION");

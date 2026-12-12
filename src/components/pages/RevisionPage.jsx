@@ -1,6 +1,6 @@
 import { LearningMapPage } from "./LearningMapPage.jsx";
 import { QuestionsModePage } from "./QuestionsModePage.jsx";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { fetchSurahDefault } from "../../utils/reciterAudio.js";
 import React, { useState, useEffect, useMemo } from "react";
 import { useSelector } from "react-redux";
@@ -17,6 +17,8 @@ import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 export function RevisionPage({ learnData, surahs, setLData, activity = {}, goals = {}, surahTextCache = {}, onNavigate, initialFilter }) {
   const { surahNum: urlSn, rangeFrom: urlRf, rangeTo: urlRt, qIdx: urlQIdx } = useParams();
+  const [searchParams] = useSearchParams();
+  const trainingType = searchParams.get("trainingType");
   const [filter, setFilter]         = useState(initialFilter || "carte"); // "carte" | "exercices" | "toRevise" | "evolution" | "questions"
   const [openSurahs, setOpenSurahs] = useState({});    // surahNum → bool
   const [openAyat,   setOpenAyat]   = useState(null);  // "surahNum:ayatNum" | null
@@ -248,6 +250,7 @@ export function RevisionPage({ learnData, surahs, setLData, activity = {}, goals
           initialRangeFrom={urlRf || undefined}
           initialRangeTo={urlRt || undefined}
           initialQIdx={urlQIdx ? Number(urlQIdx) : 0}
+          trainingType={trainingType}
         />
       )}
 

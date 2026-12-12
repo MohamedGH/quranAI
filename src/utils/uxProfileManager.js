@@ -522,14 +522,14 @@ export const getNavigationTabs = (uxMode = UX_MODES.STANDARD, isQuranUnlocked = 
     if (!isQuranUnlocked) {
       return Object.freeze([
         { id: "prononciation", icon: "🌟", label: "LETTRES",      title: "Valide les 28 lettres pour débloquer le Coran !" },
-        { id: "revision",      icon: "⭐", label: "JEUX & QUIZ",  title: "Jeux, quiz et révision amusante" },
+        { id: "training",      icon: "⭐", label: "JEUX & QUIZ",  title: "Jeux, quiz et révision amusante" },
       ]);
     }
 
     return Object.freeze([
       { id: "quran",         icon: "📖", label: "LECTURE",      title: "Lire et écouter les belles sourates" },
       { id: "prononciation", icon: "🌟", label: "LETTRES",      title: "Apprendre à bien prononcer les lettres" },
-      { id: "revision",      icon: "⭐", label: "JEUX & QUIZ",  title: "Jeux, quiz et révision amusante" },
+      { id: "training",      icon: "⭐", label: "JEUX & QUIZ",  title: "Jeux, quiz et révision amusante" },
     ]);
   }
 
@@ -538,7 +538,7 @@ export const getNavigationTabs = (uxMode = UX_MODES.STANDARD, isQuranUnlocked = 
       { id: "quran",         icon: "📖", label: "CORAN",          title: "Lecture du Saint Coran" },
       { id: "prononciation", icon: "🔤", label: "PRONONCIATION",  title: "Guide de prononciation pas-à-pas" },
       { id: "dashboard",     icon: "📊", label: "PROGRESSION",    title: "Suivi de votre apprentissage" },
-      { id: "revision",      icon: "🔁", label: "RÉVISION",       title: "Réviser vos versets mémorisés" },
+      { id: "training",      icon: "🔁", label: "RÉVISION",       title: "Réviser vos versets mémorisés" },
     ]);
   }
 
@@ -548,7 +548,7 @@ export const getNavigationTabs = (uxMode = UX_MODES.STANDARD, isQuranUnlocked = 
       { id: "prononciation", icon: "🔤", label: "TAJWEED",   title: "Analyse acoustique et règles de Tajweed" },
       { id: "dashboard",     icon: "📊", label: "MÉTRIQUES", title: "Analytique détaillée de mémorisation" },
       { id: "collections",   icon: "🗂", label: "COLL.",     title: "Collections et concordances thématiques" },
-      { id: "revision",      icon: "⚡", label: "RÉVISION",  title: "Révision active avec silences paramétrables" },
+      { id: "training",      icon: "⚡", label: "RÉVISION",  title: "Révision active avec silences paramétrables" },
     ]);
   }
 
@@ -558,7 +558,7 @@ export const getNavigationTabs = (uxMode = UX_MODES.STANDARD, isQuranUnlocked = 
     { id: "prononciation", icon: "🔤", label: "PRONON.",   title: "Prononciation et Tajweed" },
     { id: "dashboard",     icon: "📊", label: "DASH",      title: "Tableau de bord" },
     { id: "collections",   icon: "🗂", label: "COLL.",     title: "Collections de versets" },
-    { id: "revision",      icon: "✏",  label: "RÉVISION",  title: "Révision et mémorisation" },
+    { id: "training",      icon: "✏",  label: "RÉVISION",  title: "Révision et mémorisation" },
   ]);
 };
 

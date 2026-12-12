@@ -1,3 +1,5 @@
+import { getQuestionType } from "./questionTypes.js";
+
 export const LEARNING_MAP_STATUS = Object.freeze({
   TO_REVISE: "toRevise",
   MASTERED: "mastered",
@@ -130,7 +132,7 @@ export function getSurahReviewHistory(surahNum, trainingState = {}, limit = 8) {
     .map((event) => ({
       ...event,
       successful: event.quality >= 3,
-      sourceLabel: event.source === "manual" ? "Révision" : event.source,
+      sourceLabel: event.source === "manual" ? "Révision manuelle" : (getQuestionType(event.source)?.label || event.source),
     }));
 }
 
@@ -208,7 +210,7 @@ export function estimateSurahGoalForecast({
   const observedSpanDays = firstAt === null ? 0 : Math.max(1, Math.ceil((safeNow.getTime() - firstAt) / DAY_MS) + 1);
   const observedRate = observedSpanDays ? firstEvents.length / observedSpanDays : 0;
   const hasUsableSample = firstEvents.length >= 3 && activeDays.size >= 2 && observedRate > 0;
-  const observedDays = hasUsableSample && remaining ? Math.ceil(remaining / observedRate) : null;
+  const observedDays = remaining === 0 ? 0 : hasUsableSample ? Math.ceil(remaining / observedRate) : null;
   const observedDate = observedDays !== null
     ? new Date(safeNow.getTime() + observedDays * DAY_MS).toISOString()
     : null;

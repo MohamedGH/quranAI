@@ -122,7 +122,7 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
             { label: "Ayats appris", value: totalLearned + "/" + totalAyat, color: "var(--teal2)" },
             { label: "Ayats à réviser", value: totalToRevise, color: totalToRevise ? "#ff7eb3" : "var(--text3)" },
             { label: "Sourates maîtrisées", value: statusCounts.mastered, color: "var(--green)" },
-            { label: "Sourates commencées", value: statusCounts.inProgress, color: "var(--gold2)" },
+            { label: "Sourates engagées", value: surahStats.length - statusCounts.notStarted, color: "var(--gold2)" },
             { label: "Ayats évalués", value: totalQuestion, color: "var(--text2)" },
           ].map((item) => (
             <div key={item.label} style={{ padding: "10px 11px", borderRadius: 10, background: "var(--surface2)", border: "1px solid var(--border)", minWidth: 0 }}>

@@ -171,6 +171,7 @@ export function SurahProgressInsights({
                 ? "Historique encore trop court"
                 : forecast.observedRatePerDay.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " versets distincts travaillés/jour · confiance " + forecast.confidence}
             </div>
+            {forecast.observedDate && <div style={{ color: "var(--text3)", fontSize: 9 }}>Fin estimée : {formatDate(forecast.observedDate, { day: "numeric", month: "short", year: "numeric" })}</div>}
           </div>
         </div>
         <p style={{ margin: "8px 0 0", color: "var(--text3)", fontSize: 9, lineHeight: 1.45 }}>

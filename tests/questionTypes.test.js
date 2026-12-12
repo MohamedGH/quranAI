@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { QUESTION_TYPES, getQuestionType, compareOrderedItems } from "../src/utils/questionTypes.js";
+import { QUESTION_TYPES, getQuestionType, compareOrderedItems, validateQuestionPayload } from "../src/utils/questionTypes.js";
 
 describe("Reusable question type registry", () => {
   it("exposes unique question type IDs with descriptions and answer kinds", () => {
@@ -10,6 +10,48 @@ describe("Reusable question type registry", () => {
     expect(getQuestionType("missing_word").answerKind).toBe("arabic_word");
     expect(getQuestionType("verse_number").answerKind).toBe("verse_number");
     expect(getQuestionType("does_not_exist")).toBeNull();
+  });
+});
+
+describe("Question payload type validation", () => {
+  it("accepts numeric answers only for verse-number questions", () => {
+    expect(validateQuestionPayload({ type: "next_verse", answer: "115" }).valid).toBe(true);
+    expect(validateQuestionPayload({ type: "next_verse", answer: "blabla" }).valid).toBe(false);
+    expect(validateQuestionPayload({ type: "find_ayat", answer: "115" }).valid).toBe(true);
+  });
+
+  it("requires numeric surah identifiers and numeric options", () => {
+    expect(validateQuestionPayload({
+      type: "find_surah",
+      answer: "2",
+      options: [1, 2, 3, 4],
+    }).valid).toBe(true);
+    expect(validateQuestionPayload({
+      type: "find_surah",
+      answer: "2",
+      options: [1, "blabla", 3],
+    }).valid).toBe(false);
+  });
+
+  it("requires structured entries for page and ayat matching questions", () => {
+    const entries = [
+      { id: "2:1", sn: 2, ayatNum: 1, text: "الم" },
+      { id: "2:2", sn: 2, ayatNum: 2, text: "ذَٰلِكَ الْكِتَابُ" },
+    ];
+    expect(validateQuestionPayload({ type: "reconstruct_page", entries }).valid).toBe(true);
+    expect(validateQuestionPayload({ type: "match_ayat_number", entries }).valid).toBe(true);
+    expect(validateQuestionPayload({ type: "match_ayat_number", entries: [{ id: "x", text: "" }] }).valid).toBe(false);
+  });
+
+  it("accepts cross-surah comparison entries without requiring verse IDs", () => {
+    expect(validateQuestionPayload({
+      type: "compare_verse",
+      answer: "1, 2",
+      entries: [
+        { sn: 1, text: "الْحَمْدُ لِلَّهِ", name: "Al-Fatiha" },
+        { sn: 2, text: "الم", name: "Al-Baqara" },
+      ],
+    }).valid).toBe(true);
   });
 });
 

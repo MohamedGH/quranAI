@@ -237,6 +237,23 @@ describe("Quiz Enhancements & Pure Functions", () => {
       }
     });
 
+    it("keeps numeric distractors inside the selected surah and surah choices numeric", () => {
+      const verseOptions = generateMultipleChoiceOptions({
+        question: { id: "short-surah", type: "verse_number", answer: "2", sn: 112 },
+        surahs: [{ number: 112, numberOfAyahs: 4 }],
+        count: 4,
+      });
+      expect(verseOptions).toHaveLength(4);
+      expect(verseOptions.every(option => /^[0-9]+$/.test(option.text) && Number(option.text) <= 4)).toBe(true);
+
+      const surahOptions = generateMultipleChoiceOptions({
+        question: { id: "surah-choice", type: "find_surah", answer: "2", sn: 2 },
+        count: 4,
+      });
+      expect(surahOptions).toHaveLength(4);
+      expect(surahOptions.every(option => /^[0-9]+$/.test(option.text) && Number(option.text) >= 1 && Number(option.text) <= 114)).toBe(true);
+    });
+
     it("uses only single Arabic words for word-answer questions", () => {
       const options = generateMultipleChoiceOptions({
         question: { id: "word-q", type: "first_word", answer: "قُلْ" },

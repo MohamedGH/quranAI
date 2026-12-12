@@ -8,6 +8,8 @@ export const TRAINING_HISTORY_LIMIT = 1000;
 export const MAX_MEMORIZATION_PLAN_AYATS = 286;
 export const MAX_ACTIVE_MEMORIZATION_PLANS = 12;
 const MAX_CLOUD_AYAT_REVIEWS = 3600;
+export const TRAINING_REVIEW_HISTORY_LIMIT = 5000;
+const MAX_CLOUD_REVIEW_HISTORY = 2000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const VALID_TYPES = new Set(QUESTION_TYPES.map((type) => type.id));
 const VALID_PROFILES = new Set(["beginner", "standard", "expert", "child"]);
@@ -18,6 +20,7 @@ const emptyState = () => ({
   attempts: {},
   schedules: {},
   ayatReviews: {},
+  reviewHistory: [],
   plans: {},
   updatedAt: null,
 });
@@ -97,6 +100,26 @@ function normalizeTrainingState(raw) {
     };
   });
 
+  const reviewHistoryById = new Map();
+  (Array.isArray(raw.reviewHistory) ? raw.reviewHistory : []).forEach((rawEvent) => {
+    const event = Array.isArray(rawEvent) ? {
+      id: rawEvent[0], surahNum: rawEvent[1], ayatNum: rawEvent[2],
+      quality: rawEvent[3], at: rawEvent[4], source: rawEvent[5],
+    } : rawEvent;
+    if (!event || typeof event !== "object") return;
+    const surahNum = Number(event.surahNum);
+    const ayatNum = Number(event.ayatNum);
+    const at = toIso(event.at);
+    const quality = Number(event.quality);
+    if (!validInt(surahNum, 1, 114) || !validInt(ayatNum, 1, 286) || !at || !Number.isInteger(quality) || quality < 0 || quality > 5) return;
+    const source = String(event.source || "manual").slice(0, 40);
+    const id = String(event.id || [surahNum, ayatNum, at, source].join(":")).slice(0, 220);
+    reviewHistoryById.set(id, { id, surahNum, ayatNum, quality, at, source });
+  });
+  const reviewHistory = [...reviewHistoryById.values()]
+    .sort((a, b) => a.at.localeCompare(b.at))
+    .slice(-TRAINING_REVIEW_HISTORY_LIMIT);
+
   const plans = {};
   Object.entries(raw.plans || {}).forEach(([id, plan]) => {
     if (!plan || typeof plan !== "object") return;
@@ -125,6 +148,7 @@ function normalizeTrainingState(raw) {
     attempts,
     schedules,
     ayatReviews,
+    reviewHistory,
     plans,
     updatedAt: toIso(raw.updatedAt),
   };
@@ -233,9 +257,19 @@ function applyAyatQuality(state, { surahNum, ayatNum, quality, at, source = "man
     lastSource: String(source || "manual").slice(0, 40),
   };
 
+  const reviewEvent = {
+    id: [Number(surahNum), Number(ayatNum), timestamp, source || "manual", Math.random().toString(36).slice(2, 8)].join(":"),
+    surahNum: Number(surahNum),
+    ayatNum: Number(ayatNum),
+    quality: safeQuality,
+    at: timestamp,
+    source: String(source || "manual").slice(0, 40),
+  };
+
   return {
     ...state,
     ayatReviews: { ...state.ayatReviews, [key]: nextReview },
+    reviewHistory: [...(state.reviewHistory || []), reviewEvent].slice(-TRAINING_REVIEW_HISTORY_LIMIT),
   };
 }
 
@@ -489,11 +523,20 @@ export function mergeTrainingStates(localState, remoteState) {
     if (!current || String(plan.updatedAt || "") >= String(current.updatedAt || "")) plans[id] = plan;
   });
 
+  const reviewEventsById = new Map();
+  [...(local.reviewHistory || []), ...(remote.reviewHistory || [])].forEach((event) => {
+    reviewEventsById.set(event.id || [event.surahNum, event.ayatNum, event.at, event.source].join(":"), event);
+  });
+  const reviewHistory = [...reviewEventsById.values()]
+    .sort((a, b) => String(a.at).localeCompare(String(b.at)))
+    .slice(-TRAINING_REVIEW_HISTORY_LIMIT);
+
   return {
     version: 2,
     attempts,
     schedules,
     ayatReviews,
+    reviewHistory,
     plans,
     updatedAt: [local.updatedAt, remote.updatedAt].filter(Boolean).sort().at(-1) || null,
   };
@@ -560,6 +603,14 @@ export function serializeTrainingStateForCloud() {
     attempts,
     schedules,
     ayatReviews: Object.fromEntries(ayatReviews),
+    reviewHistory: (state.reviewHistory || []).slice(-MAX_CLOUD_REVIEW_HISTORY).map((event) => [
+      event.id,
+      event.surahNum,
+      event.ayatNum,
+      event.quality,
+      event.at,
+      event.source,
+    ]),
     plans: state.plans,
     updatedAt: state.updatedAt,
   };

@@ -80,8 +80,8 @@ export function MemorizationPlanPanel() {
   const activePlans = plans.filter((plan) => plan.status === "active");
   const selectedPlan = selectedPlanId ? state.plans[selectedPlanId] : null;
   const dueReviews = useMemo(
-    () => getDueAyatReviews(state, new Date(), { planId: selectedPlanId || undefined, limit: config.reviewBatchSize }),
-    [state, selectedPlanId, config.reviewBatchSize]
+    () => getDueAyatReviews(state, new Date(), { planId: selectedPlanId || undefined, limit: Math.min(selectedPlan?.dailyTarget || config.reviewBatchSize, config.reviewBatchSize) }),
+    [state, selectedPlanId, selectedPlan?.dailyTarget, config.reviewBatchSize]
   );
   const currentReview = dueReviews.find((item) => item.key === selectedPlan?.currentReviewKey) || dueReviews[0] || null;
   const currentReviewKey = currentReview?.key || null;

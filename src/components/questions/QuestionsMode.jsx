@@ -101,6 +101,7 @@ export function QuestionsMode({
   const [globalNums, setGlobalNums] = React.useState({});
   const [timestamps, setTimestamps] = React.useState(null);
   const [pageAyatData, setPageAyatData] = React.useState({});
+  const [pageContents, setPageContents] = React.useState({});
   const [savedOrder, setSavedOrder] = React.useState(() => saved?.questionOrder ?? null);
   const [currentQId, setCurrentQId] = React.useState(() => saved?.currentQId ?? null);
 
@@ -153,6 +154,27 @@ export function QuestionsMode({
         .catch(() => {});
     });
   }, [selectedSn, multiItems?.length]);
+
+  // Fetch complete Mushaf pages (including cross-surah pages) once a selected
+  // ayat identifies the page. This is separate from the per-surah text cache.
+  React.useEffect(() => {
+    const pageNumbers = new Set();
+    _items.forEach(({ sn: itemSn, ayatNum }) => {
+      const effectiveSn = itemSn ?? selectedSn;
+      const pageInfo = pageAyatData[effectiveSn]?.find(item => item.numberInSurah === ayatNum);
+      if (pageInfo?.page) pageNumbers.add(Number(pageInfo.page));
+    });
+    pageNumbers.forEach(pageNumber => {
+      if (Object.prototype.hasOwnProperty.call(pageContents, pageNumber)) return;
+      fetchQuranPage(pageNumber).then(ayahs => {
+        setPageContents(previous => Object.prototype.hasOwnProperty.call(previous, pageNumber)
+          ? previous
+          : { ...previous, [pageNumber]: Array.isArray(ayahs) ? ayahs : [] });
+      }).catch(() => {
+        setPageContents(previous => ({ ...previous, [pageNumber]: [] }));
+      });
+    });
+  }, [_items, selectedSn, pageAyatData, pageContents]);
 
   React.useEffect(() => {
     setRevealed(false);
@@ -213,6 +235,28 @@ export function QuestionsMode({
           text,
           words,
           surahName: surahLabel,
+        });
+      }
+      // Identify the surah from the verse text. The dedicated renderer stores
+      // surah numbers (not names or verse text) as the answer/options.
+      if (text && surahs.length > 1) {
+        const surahChoices = [
+          effectiveSn,
+          ...surahs
+            .filter(surah => Number(surah.number) !== Number(effectiveSn))
+            .sort((a, b) => Math.abs(a.number - effectiveSn) - Math.abs(b.number - effectiveSn))
+            .slice(0, 3)
+            .map(surah => Number(surah.number)),
+        ].sort((a, b) => a - b);
+        qs.push({
+          id: `${effectiveSn}:${ayatNum}:find_surah`,
+          sn: effectiveSn,
+          type: "find_surah",
+          ayatNum,
+          question: "À quelle sourate appartient cet ayat ?",
+          questionData: text,
+          answer: String(effectiveSn),
+          options: surahChoices,
         });
       }
 
@@ -440,54 +484,120 @@ export function QuestionsMode({
       }
     });
 
-    // Page-level exercises use the canonical page metadata fetched for each
-    // selected surah. A selected ayat activates its whole Quran page.
-    const activePageKeys = new Set();
+    // Page-level questions are built from the complete Mushaf page response,
+    // so pages crossing a surah boundary are not silently truncated.
+    const activePages = new Set();
     _items.forEach(({ sn: itemSn, ayatNum }) => {
       const effectiveSn = itemSn ?? selectedSn;
       const pageInfo = pageAyatData[effectiveSn]?.find(item => item.numberInSurah === ayatNum);
-      if (pageInfo?.page) activePageKeys.add(`${effectiveSn}:${pageInfo.page}`);
+      if (pageInfo?.page) activePages.add(Number(pageInfo.page));
     });
 
-    activePageKeys.forEach(pageKey => {
-      const [pageSn, pageNumber] = pageKey.split(":").map(Number);
-      const pageEntries = (pageAyatData[pageSn] || [])
-        .filter(item => item.page === pageNumber)
-        .sort((a, b) => a.numberInSurah - b.numberInSurah)
-        .map(item => ({
-          id: `${pageSn}:${item.numberInSurah}`,
-          sn: pageSn,
-          ayatNum: item.numberInSurah,
-          text: ayatTexts[`${pageSn}:${item.numberInSurah}`] || "",
-        }))
-        .filter(item => item.text);
+    activePages.forEach(pageNumber => {
+      const pageEntries = (pageContents[pageNumber] || [])
+        .map(ayah => {
+          const sn = Number(ayah.surahNumber ?? ayah.surah?.number);
+          const ayatNum = Number(ayah.numberInSurah);
+          return {
+            id: `${sn}:${ayatNum}`,
+            sn,
+            ayatNum,
+            globalNumber: Number(ayah.number) || 0,
+            text: ayah.text || "",
+            surahName: surahs.find(surah => Number(surah.number) === sn)?.englishName || `S.${sn}`,
+            page: pageNumber,
+            hizbQuarter: ayah.hizbQuarter,
+            juz: ayah.juz,
+          };
+        })
+        .filter(entry => entry.sn > 0 && entry.ayatNum > 0 && entry.text)
+        .sort((a, b) => a.globalNumber - b.globalNumber);
 
       if (pageEntries.length < 2) return;
 
+      const firstEntry = pageEntries[0];
       qs.push({
-        id: `page:${pageSn}:${pageNumber}:reconstruct_page`,
-        sn: pageSn,
-        ayatNum: pageEntries[0].ayatNum,
+        id: `page:${pageNumber}:reconstruct_page`,
+        sn: firstEntry.sn,
+        ayatNum: firstEntry.ayatNum,
         pageNumber,
         type: "reconstruct_page",
-        question: `Reconstitue la page ${pageNumber} dans l'ordre des ayats`,
+        question: `Reconstitue la page ${pageNumber} dans l'ordre de lecture`,
         entries: pageEntries,
-        answer: pageEntries.map(item => item.ayatNum).join("|"),
+        answer: pageEntries.map(entry => entry.id).join("|"),
       });
 
-      // Keep matching sets short enough to remain usable on mobile.
-      for (let offset = 0; offset < pageEntries.length; offset += 4) {
-        const entries = pageEntries.slice(offset, offset + 4);
-        if (entries.length < 2) continue;
-        qs.push({
-          id: `page:${pageSn}:${pageNumber}:match_ayat_number:${offset}`,
-          sn: pageSn,
-          ayatNum: entries[0].ayatNum,
-          pageNumber,
-          type: "match_ayat_number",
-          question: `Associe chaque ayat de la page ${pageNumber} à son numéro`,
-          entries,
-          answer: entries.map(item => item.ayatNum).join("|"),
+      // Number matching is split by surah: verse numbers are not globally unique.
+      const bySurah = new Map();
+      pageEntries.forEach(entry => {
+        if (!bySurah.has(entry.sn)) bySurah.set(entry.sn, []);
+        bySurah.get(entry.sn).push(entry);
+      });
+      bySurah.forEach((surahEntries, surahNumber) => {
+        for (let offset = 0; offset < surahEntries.length; offset += 4) {
+          const entries = surahEntries.slice(offset, offset + 4);
+          if (entries.length < 2) continue;
+          qs.push({
+            id: `page:${pageNumber}:surah:${surahNumber}:match_ayat_number:${offset}`,
+            sn: surahNumber,
+            ayatNum: entries[0].ayatNum,
+            pageNumber,
+            type: "match_ayat_number",
+            question: `Associe les ayats de ${entries[0].surahName} à leurs numéros`,
+            entries,
+            answer: entries.map(entry => entry.ayatNum).join("|"),
+          });
+        }
+      });
+
+      // Page metadata questions are only emitted when the page belongs to a
+      // single surah, so first/last verse numbers and audio references stay valid.
+      const singleSurahPage = pageEntries.every(entry => entry.sn === firstEntry.sn);
+      if (singleSurahPage) {
+        const ayatNumbers = pageEntries.map(entry => entry.ayatNum);
+        const first = ayatNumbers[0];
+        const last = ayatNumbers[ayatNumbers.length - 1];
+        const multi10 = ayatNumbers.filter(number => number % 10 === 0);
+        const multi5 = ayatNumbers.filter(number => number % 5 === 0 && number % 10 !== 0);
+        const metadata = {
+          sn: firstEntry.sn,
+          page: pageNumber,
+          first,
+          last,
+          count: ayatNumbers.length,
+          hizb: firstEntry.hizbQuarter != null ? Math.ceil(firstEntry.hizbQuarter / 4) : null,
+          juz: firstEntry.juz ?? null,
+          multi10,
+          multi5,
+        };
+        const pageQuestions = [
+          { subtype: "first", question: `Quel est le premier numéro d'ayat de la page ${pageNumber} ?`, answer: String(first) },
+          { subtype: "last", question: `Quel est le dernier numéro d'ayat de la page ${pageNumber} ?`, answer: String(last) },
+          { subtype: "count", question: `Combien d'ayats de cette sourate figurent sur la page ${pageNumber} ?`, answer: String(ayatNumbers.length) },
+        ];
+        const findPageAyat = ayatNumbers[Math.floor(ayatNumbers.length / 2)];
+        pageQuestions.push({
+          subtype: "findpage",
+          question: `Sur quelle page se trouve le verset ${findPageAyat} ?`,
+          answer: String(pageNumber),
+          idSuffix: `findpage:${findPageAyat}`,
+        });
+        if (multi10.length) pageQuestions.push({ subtype: "multi10", question: `Quels numéros de verset de la page ${pageNumber} sont des multiples de 10 ?`, answer: multi10.join(", ") });
+        if (multi5.length) pageQuestions.push({ subtype: "multi5", question: `Quels numéros de verset de la page ${pageNumber} sont des multiples de 5 (hors multiples de 10) ?`, answer: multi5.join(", ") });
+
+        pageQuestions.forEach((item, index) => {
+          qs.push({
+            id: item.idSuffix
+              ? `page:${pageNumber}:page_structure:${item.idSuffix}`
+              : `page:${pageNumber}:page_structure:${item.subtype}`,
+            type: "page_structure",
+            sn: firstEntry.sn,
+            ayatNum: item.subtype === "last" ? last : first,
+            question: item.question,
+            answer: item.answer,
+            subtype: item.subtype,
+            ...metadata,
+          });
         });
       }
     });
@@ -592,7 +702,7 @@ export function QuestionsMode({
     }
 
     return qs;
-  }, [_items, selectedSn, ayatTexts, maxAyat, randomize, selectedQTypes, multiItems, surahs, learnData, pageAyatData]);
+  }, [_items, selectedSn, ayatTexts, maxAyat, randomize, selectedQTypes, multiItems, surahs, learnData, pageAyatData, pageContents]);
 
   // Persist session whenever qIdx or results change
   React.useEffect(() => {

@@ -5,7 +5,6 @@ import {
   getSurahReviewHistory,
 } from "../../utils/learningMap.js";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const TARGET_OPTIONS = [1, 3, 5, 10, 15, 20, 30];
 
 function formatDate(value, options = { day: "numeric", month: "long", year: "numeric" }) {

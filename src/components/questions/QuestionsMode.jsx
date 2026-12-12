@@ -160,18 +160,28 @@ export function QuestionsMode({
   // Fetch complete Mushaf pages (including cross-surah pages) once a selected
   // ayat identifies the page. This is separate from the per-surah text cache.
   React.useEffect(() => {
+    const pageTypes = ["reconstruct_page", "match_ayat_number", "page_structure"];
+    const needsPageQuestions = !selectedQTypes || pageTypes.some(type => selectedQTypes.has(type));
+    if (!needsPageQuestions) return;
+
     const pageNumbers = new Set();
     _items.forEach(({ sn: itemSn, ayatNum }) => {
       const effectiveSn = itemSn ?? selectedSn;
       const pageInfo = pageAyatData[effectiveSn]?.find(item => item.numberInSurah === ayatNum);
       if (pageInfo?.page) pageNumbers.add(Number(pageInfo.page));
     });
-    pageNumbers.forEach(pageNumber => {
-      if (
-        Object.prototype.hasOwnProperty.call(pageContents, pageNumber) ||
-        pageFetchesRef.current.has(pageNumber)
-      ) return;
-      pageFetchesRef.current.add(pageNumber);
+
+    const pendingPages = [...pageNumbers].filter(pageNumber =>
+      !Object.prototype.hasOwnProperty.call(pageContents, pageNumber) &&
+      !pageFetchesRef.current.has(pageNumber)
+    );
+    pendingPages.forEach(pageNumber => pageFetchesRef.current.add(pageNumber));
+
+    // Bound network concurrency when a large multi-surah range spans many pages.
+    let cursor = 0;
+    const fetchNext = () => {
+      if (cursor >= pendingPages.length) return;
+      const pageNumber = pendingPages[cursor++];
       fetchQuranPage(pageNumber).then(ayahs => {
         setPageContents(previous => Object.prototype.hasOwnProperty.call(previous, pageNumber)
           ? previous
@@ -180,9 +190,11 @@ export function QuestionsMode({
         setPageContents(previous => ({ ...previous, [pageNumber]: [] }));
       }).finally(() => {
         pageFetchesRef.current.delete(pageNumber);
+        fetchNext();
       });
-    });
-  }, [_items, selectedSn, pageAyatData, pageContents]);
+    };
+    for (let worker = 0; worker < Math.min(6, pendingPages.length); worker++) fetchNext();
+  }, [_items, selectedSn, selectedQTypes, pageAyatData, pageContents]);
 
   React.useEffect(() => {
     setRevealed(false);

@@ -471,6 +471,14 @@ export const QUIZ_PRESETS = Object.freeze([
       .sort((a, b) => Math.abs(a - targetNumber) - Math.abs(b - targetNumber))
       .slice(0, wantedCount - 1)
       .forEach(number => addDistractor(String(number)));
+  } else if (answerKind === "surah_number") {
+    const targetNumber = Number(normalizeDigits(targetAnswer));
+    if (!Number.isInteger(targetNumber) || targetNumber < 1 || targetNumber > 114) return [];
+    Array.from({ length: 114 }, (_, index) => index + 1)
+      .filter(number => number !== targetNumber)
+      .sort((a, b) => Math.abs(a - targetNumber) - Math.abs(b - targetNumber))
+      .slice(0, wantedCount - 1)
+      .forEach(number => addDistractor(String(number)));
   } else if (answerKind === "surah_name") {
     const targetIsArabic = /[\u0600-\u06FF]/.test(targetAnswer);
     (Array.isArray(surahs) ? surahs : []).forEach(surah => {
@@ -507,6 +515,7 @@ export const QUIZ_PRESETS = Object.freeze([
   const isValidOption = (option) => {
     if (option.answerKind !== answerKind || typeof option.text !== "string" || !option.text.trim()) return false;
     if (answerKind === "verse_number") return /^\d+$/.test(normalizeDigits(option.text));
+    if (answerKind === "surah_number") return /^\d+$/.test(normalizeDigits(option.text)) && Number(normalizeDigits(option.text)) >= 1 && Number(normalizeDigits(option.text)) <= 114;
     if (answerKind === "arabic_word") return /[\u0600-\u06FF]/.test(option.text) && arabicUtils.splitArabicWords(option.text).length === 1;
     if (answerKind === "surah_name") return !/^\d+$/.test(option.text);
     return false;

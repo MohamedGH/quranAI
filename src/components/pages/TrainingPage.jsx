@@ -4,7 +4,7 @@ import { useSelector } from "react-redux";
 import { sel } from "../../store.js";
 import { getUxProfile } from "../../utils/uxProfileManager.js";
 import { QUESTION_TYPES } from "../../utils/questionTypes.js";
-import { getTrainingOverview, getTrainingProfileConfig, readTrainingState } from "../../utils/trainingEngine.js";
+import { getTrainingOverview, getTrainingProfileConfig, getTrainingRecommendation, readTrainingState } from "../../utils/trainingEngine.js";
 
 const PROFILE_COPY = {
   beginner: { title: "Apprendre pas à pas", intro: "Choisissez un exercice : QuranAI vous accompagne progressivement.", primary: "Commencer" },
@@ -73,16 +73,23 @@ export function TrainingPage() {
             const stats = overview.types.find((item) => item.type === type.id);
             const level = stats.difficulty === "advanced" ? "Avancé" : stats.difficulty === "intermediate" ? "Intermédiaire" : "Débutant";
             const progressText = stats.attempts ? stats.accuracy + "% de réussite · " + stats.attempts + " tentatives" : "Pas encore commencé";
+            const recommendation = getTrainingRecommendation(type.id, state);
             return <button type="button" key={type.id} onClick={() => launch(type.id)} style={{ ...styles.card, borderColor: stats.isDue ? "var(--gold)" : profile.colorTheme?.cardBorder || "var(--border2)" }}>
               <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}><span style={{ fontSize: uxMode === "child" ? 29 : 23 }}>{type.icon}</span>{stats.isDue && <span style={{ fontSize: 11, color: "var(--gold2)", fontWeight: 800 }}>À RÉVISER</span>}{uxMode === "child" && <span aria-label="étoiles gagnées">{"⭐".repeat(Math.min(5, Math.floor(stats.accuracy / 20)))}</span>}</span>
               <strong style={{ fontSize: uxMode === "child" ? 17 : 15 }}>{type.label}</strong>
               <span style={styles.muted}>{type.description}</span>
               <span style={{ marginTop: "auto", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}><span style={{ fontSize: 12, color: "var(--text2)" }}>{config.showDetailedStats ? progressText : (stats.attempts ? "Progression : " + stats.accuracy + "%" : "À découvrir")}</span><span style={{ fontSize: 11, fontWeight: 800, color: profile.colorTheme?.accent || "var(--gold2)" }}>{copy.primary} →</span></span>
               {config.showDetailedStats && stats.attempts > 0 && <span style={{ ...styles.muted, fontSize: 11 }}>Niveau {level} · Série {stats.streak} · Révision {stats.intervalDays} j</span>}
+              {stats.attempts > 0 && <span style={{ ...styles.muted, fontSize: 11 }}>{recommendation.reason}</span>}
             </button>;
           })}
         </section>
       )}
+
+      <section style={{ ...styles.hero, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+        <div style={{ minWidth: 0, flex: "1 1 280px" }}><h2 style={{ margin: "0 0 5px", fontSize: 19 }}>Mémorisation et maîtrise des ayats</h2><p style={{ ...styles.muted, margin: 0 }}>Retrouvez la carte de maîtrise, les révisions classiques et les exercices d’écriture déjà présents dans QuranAI.</p></div>
+        <button type="button" onClick={() => navigate("/revision")} style={{ ...styles.button, borderColor: "var(--border2)", background: "transparent" }}>Ouvrir la révision</button>
+      </section>
 
       <section style={{ ...styles.hero, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
         <div style={{ minWidth: 0, flex: "1 1 280px" }}><h2 style={{ margin: "0 0 5px", fontSize: 19 }}>Quiz général</h2><p style={{ ...styles.muted, margin: 0 }}>Un mode d'évaluation distinct pour mesurer vos connaissances, sans mélanger ses résultats avec les historiques d'entraînement par exercice.</p></div>

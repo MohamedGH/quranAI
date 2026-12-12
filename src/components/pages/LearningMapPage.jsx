@@ -5,7 +5,7 @@ import { sel } from "../../store.js";
 import { getTrainingProfileConfig, readTrainingState } from "../../utils/trainingEngine.js";
 import { SurahProgressInsights } from "./SurahProgressInsights.jsx";
 import { computeMastery, masteryColor } from "../common/Mastery.jsx";
-import { filterAndSortLearningSurahs, getSurahLearningStatus, LEARNING_MAP_STATUS_META } from "../../utils/learningMap.js";
+import { filterAndSortLearningSurahs, getSurahLearningStatus, getSurahComparisonMetrics, LEARNING_MAP_STATUS_META } from "../../utils/learningMap.js";
 import { SurahAyatsMasteryRibbon } from "../common/SurahAyatsMasteryRibbon.jsx";
 import { REVISION_LEVEL_LEGEND } from "../../utils/ayatRevisionLevel.js";
 
@@ -15,7 +15,9 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
   const [filterMode, setFilterMode] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [sortMode, setSortMode] = useState("number");
-  const [viewMode, setViewMode] = useState("map"); // "map" | "list"
+  const [viewMode, setViewMode] = useState("map"); // "map" | "list" | "compare"
+  const [comparisonSns, setComparisonSns] = useState([]);
+  const [comparisonPeriod, setComparisonPeriod] = useState(30);
   const uxMode = useSelector(sel.uxMode);
   const profileConfig = useMemo(() => getTrainingProfileConfig(uxMode), [uxMode]);
   const [trainingState, setTrainingState] = useState(() => readTrainingState());
@@ -122,6 +124,26 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
     () => filterAndSortLearningSurahs(surahStats, { filterMode, searchQuery, sortMode }),
     [surahStats, filterMode, searchQuery, sortMode]
   );
+  const comparisonRows = useMemo(
+    () => getSurahComparisonMetrics(surahStats, trainingState, learnData, new Date(), comparisonPeriod),
+    [surahStats, trainingState, learnData, comparisonPeriod]
+  );
+  const comparisonItems = useMemo(
+    () => comparisonSns.map((sn) => comparisonRows.find((item) => item.sn === sn)).filter(Boolean),
+    [comparisonSns, comparisonRows]
+  );
+  const bestComparisonValues = useMemo(() => ({
+    masteryPct: Math.max(-1, ...comparisonItems.map((item) => item.masteryPct)),
+    regularityPct: Math.max(-1, ...comparisonItems.map((item) => item.regularityPct ?? -1)),
+    memorizationRatePerWeek: Math.max(-1, ...comparisonItems.map((item) => item.memorizationRatePerWeek ?? -1)),
+  }), [comparisonItems]);
+  const toggleComparisonSurah = (sn) => {
+    setComparisonSns((current) => {
+      if (current.includes(sn)) return current.filter((value) => value !== sn);
+      if (current.length >= 5) return current;
+      return [...current, sn];
+    });
+  };
 
   return (
     <div style={{ display:'flex', flexDirection:'column', gap:14, padding:'12px 0' }}>
@@ -234,7 +256,7 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
             <option value="revisionDesc">Plus à réviser</option>
           </select>
           <div role="group" aria-label="Mode d’affichage" style={{ display: "flex", gap: 3, padding: 3, borderRadius: 8, border: "1px solid var(--border2)", background: "var(--surface2)" }}>
-            {[{ id: "map", label: "▦ Carte" }, { id: "list", label: "☷ Liste" }].map(mode => (
+            {[{ id: "map", label: "▦ Carte" }, { id: "list", label: "☷ Liste" }, { id: "compare", label: "⇄ Comparer" }].map(mode => (
               <button key={mode.id} type="button" aria-pressed={viewMode === mode.id} onClick={() => setViewMode(mode.id)} style={{ padding: "6px 9px", border: 0, borderRadius: 6, background: viewMode === mode.id ? "rgba(62,184,160,.18)" : "transparent", color: viewMode === mode.id ? "var(--teal2)" : "var(--text3)", fontSize: 10, fontWeight: 700, cursor: "pointer" }}>{mode.label}</button>
             ))}
           </div>
@@ -262,6 +284,105 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
           </button>}
         </div>
       </div>
+
+      {viewMode === "compare" && (
+        <section aria-label="Comparateur de progression des sourates" style={{ display: "flex", flexDirection: "column", gap: 13, padding: "13px", border: "1px solid var(--border2)", borderRadius: 14, background: "var(--surface2)" }}>
+          <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: 16 }}>Comparer plusieurs sourates</h3>
+              <p style={{ margin: "4px 0 0", color: "var(--text3)", fontSize: 11, lineHeight: 1.5 }}>Choisissez de 2 à 5 sourates. La régularité et la vitesse utilisent la même période pour chaque sourate.</p>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <label htmlFor="surah-comparison-period" style={{ color: "var(--text2)", fontSize: 10 }}>Période</label>
+              <select id="surah-comparison-period" value={comparisonPeriod} onChange={(event) => setComparisonPeriod(Number(event.target.value))} style={{ border: "1px solid var(--border2)", borderRadius: 7, padding: "6px 8px", color: "var(--text1)", background: "var(--surface3)", fontSize: 10 }}>
+                <option value={30}>30 derniers jours</option>
+                <option value={60}>60 derniers jours</option>
+                <option value={90}>90 derniers jours</option>
+              </select>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+            <strong style={{ color: "var(--text1)", fontSize: 11 }}>Sélection des sourates · {comparisonSns.length}/5</strong>
+            <button type="button" onClick={() => setComparisonSns([])} disabled={comparisonSns.length === 0} style={{ border: "1px solid var(--border2)", borderRadius: 7, padding: "6px 9px", background: "transparent", color: "var(--text2)", cursor: comparisonSns.length ? "pointer" : "not-allowed", opacity: comparisonSns.length ? 1 : .45, fontSize: 10 }}>Effacer la sélection</button>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 185px), 1fr))", gap: 7 }}>
+            {displayedSurahs.map((surah) => {
+              const checked = comparisonSns.includes(surah.sn);
+              const limitReached = comparisonSns.length >= 5 && !checked;
+              const meta = LEARNING_MAP_STATUS_META[surah.status] || LEARNING_MAP_STATUS_META.notStarted;
+              return (
+                <label key={surah.sn} style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, padding: "9px 10px", borderRadius: 9, border: "1px solid " + (checked ? "var(--teal)" : "var(--border2)"), background: checked ? "rgba(62,184,160,.09)" : "var(--surface3)", opacity: limitReached ? .45 : 1, cursor: limitReached ? "not-allowed" : "pointer" }}>
+                  <input type="checkbox" checked={checked} disabled={limitReached} onChange={() => toggleComparisonSurah(surah.sn)} style={{ accentColor: "var(--teal)", flexShrink: 0 }} />
+                  <span style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1, gap: 2 }}>
+                    <strong style={{ color: "var(--text1)", fontSize: 10, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{surah.sn}. {surah.ename}</strong>
+                    <span style={{ color: "var(--text3)", fontSize: 9 }}>{surah.learned}/{surah.total} ayats appris</span>
+                  </span>
+                  <span style={{ color: meta.color, fontSize: 10, fontWeight: 800, flexShrink: 0 }}>{surah.masteryPct}%</span>
+                </label>
+              );
+            })}
+          </div>
+          {displayedSurahs.length === 0 && <p style={{ color: "var(--text3)", fontSize: 11, textAlign: "center" }}>Aucune sourate ne correspond aux filtres.</p>}
+
+          {comparisonItems.length < 2 ? (
+            <div style={{ padding: "20px 12px", border: "1px dashed var(--border2)", borderRadius: 10, textAlign: "center" }}>
+              <div style={{ fontSize: 22, marginBottom: 5 }}>⇄</div>
+              <strong style={{ color: "var(--text1)", fontSize: 12 }}>Sélectionnez au moins deux sourates</strong>
+              <p style={{ margin: "5px auto 0", maxWidth: 440, color: "var(--text3)", fontSize: 10, lineHeight: 1.5 }}>Vous pourrez alors comparer leur maîtrise actuelle, leurs jours de révision et les ayats nouvellement mémorisés par semaine.</p>
+            </div>
+          ) : (
+            <>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                <strong style={{ color: "var(--text1)", fontSize: 12 }}>Résultats comparés</strong>
+                <span style={{ color: "var(--text3)", fontSize: 9 }}>Période commune : {comparisonPeriod} jours · classement indépendant par indicateur</span>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 9 }}>
+                {comparisonItems.map((item) => {
+                  const isBest = (key, value) => value !== null && value !== undefined && value >= 0 && value === bestComparisonValues[key];
+                  const metric = (label, key, value, display, detail, scale = 100) => (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 5 }}>
+                        <span style={{ color: "var(--text3)", fontSize: 9 }}>{label}</span>
+                        <strong style={{ color: "var(--text1)", fontSize: 12, fontVariantNumeric: "tabular-nums" }}>{display}</strong>
+                      </div>
+                      <div style={{ height: 6, overflow: "hidden", borderRadius: 5, background: "var(--surface3)" }}>
+                        <div style={{ height: "100%", width: value === null || value === undefined ? "0%" : Math.max(0, Math.min(100, (value / Math.max(1, scale)) * 100)) + "%", borderRadius: 5, background: "var(--teal2)" }} />
+                      </div>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 5 }}>
+                        <span style={{ color: "var(--text3)", fontSize: 8 }}>{detail}</span>
+                        {isBest(key, value) && <span style={{ color: "var(--gold2)", fontSize: 8, fontWeight: 800 }}>MEILLEUR RÉSULTAT</span>}
+                      </div>
+                    </div>
+                  );
+                  const speedScale = Math.max(1, ...comparisonItems.map((entry) => entry.memorizationRatePerWeek || 0));
+                  return (
+                    <article key={item.sn} style={{ display: "flex", flexDirection: "column", gap: 11, padding: "12px", borderRadius: 11, border: "1px solid var(--border2)", background: "var(--surface3)", minWidth: 0 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ color: "var(--text3)", fontSize: 9 }}>Sourate {item.sn}</div>
+                          <strong style={{ color: "var(--text1)", fontSize: 14, display: "block", overflowWrap: "anywhere" }}>{item.ename}</strong>
+                          <span lang="ar" dir="rtl" style={{ color: "var(--gold2)", fontSize: 15, fontFamily: "'Amiri Quran',serif" }}>{item.name}</span>
+                        </div>
+                        <button type="button" aria-label={"Retirer " + item.ename + " de la comparaison"} onClick={() => toggleComparisonSurah(item.sn)} style={{ border: "1px solid var(--border2)", borderRadius: 6, padding: "4px 7px", background: "transparent", color: "var(--text3)", cursor: "pointer", flexShrink: 0 }}>✕</button>
+                      </div>
+                      {metric("Maîtrise actuelle", "masteryPct", item.masteryPct, item.masteryPct + "%", item.learned + " / " + item.total + " ayats appris")}
+                      {metric("Régularité des révisions", "regularityPct", item.regularityPct, item.regularityPct === null ? "Non disponible" : item.regularityPct + "%", item.regularityPct === null ? "Aucune trace datée" : item.reviewDays + " jour(s) de révision sur " + comparisonPeriod)}
+                      {metric("Vitesse de mémorisation", "memorizationRatePerWeek", item.memorizationRatePerWeek, item.memorizationRatePerWeek === null ? "Non disponible" : item.memorizationRatePerWeek.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " ayat/sem.", item.memorizationRatePerWeek === null ? "Dates de mémorisation absentes" : item.newlyLearned + " nouvel(le)(s) ayat(s) sur la période", speedScale)}
+                      <div style={{ paddingTop: 7, borderTop: "1px solid var(--border2)", color: "var(--text3)", fontSize: 9 }}>
+                        {item.reviewCount} révision(s) · {item.averageGapDays === null ? "intervalle non calculable" : "écart moyen : " + item.averageGapDays + " j entre jours révisés"}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+              <p style={{ margin: 0, color: "var(--text3)", fontSize: 9, lineHeight: 1.5 }}>
+                La vitesse se base sur les dates de première mémorisation enregistrées par QuranAI, pas sur le nombre de simples consultations. Les indicateurs sans historique daté restent indisponibles et ne sont pas assimilés à zéro.
+              </p>
+            </>
+          )}
+        </section>
+      )}
 
       {viewMode === "map" && (
         <section aria-label="Carte interactive des sourates" style={{ display: "flex", flexDirection: "column", gap: 10, padding: "12px", border: "1px solid var(--border2)", borderRadius: 14, background: "var(--surface2)" }}>

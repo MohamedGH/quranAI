@@ -6,19 +6,35 @@ import { compareOrderedItems } from "../../utils/questionTypes.js";
 
 export function ReconstructQuestion({ q, ayatTexts, selectedSn, onAnswer }) {
   const pool = React.useMemo(() => {
-    const real = [...q.words];
-    const impostorCandidates = [];
-    Object.entries(ayatTexts).forEach(([k, txt]) => {
-      if (!k.startsWith(selectedSn + ':')) return;
-      const num = parseInt(k.split(':')[1]);
-      if (num === q.ayatNum) return;
-      splitArabicWords(txt).forEach(w => {
-        if (!real.includes(w)) impostorCandidates.push(w);
+    const real = [...(q.words || [])];
+    const realKeys = new Set(real.map(normalizeArabic));
+    const impostorByKey = new Map();
+
+    Object.entries(ayatTexts || {}).forEach(([key, verseText]) => {
+      if (!key.startsWith(String(selectedSn) + ":")) return;
+      const verseNumber = parseInt(key.split(":")[1], 10);
+      if (verseNumber === q.ayatNum || typeof verseText !== "string") return;
+      splitArabicWords(verseText).forEach(word => {
+        const normalized = normalizeArabic(word);
+        if (normalized && !realKeys.has(normalized) && !impostorByKey.has(normalized)) {
+          impostorByKey.set(normalized, word);
+        }
       });
     });
+
+    const impostorCandidates = [...impostorByKey.values()];
     const impostorCount = Math.min(8, Math.max(2, Math.round(real.length * 0.4)));
-    const impostors = [...impostorCandidates].sort(() => Math.random() - 0.5).slice(0, impostorCount);
-    return [...real, ...impostors].sort(() => Math.random() - 0.5);
+    for (let i = impostorCandidates.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [impostorCandidates[i], impostorCandidates[j]] = [impostorCandidates[j], impostorCandidates[i]];
+    }
+
+    const combined = [...real, ...impostorCandidates.slice(0, impostorCount)];
+    for (let i = combined.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [combined[i], combined[j]] = [combined[j], combined[i]];
+    }
+    return combined;
   }, [q.ayatNum, q.words, ayatTexts, selectedSn]);
 
   // Classify each pool word and group by category

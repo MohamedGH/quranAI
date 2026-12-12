@@ -21,6 +21,7 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
       let toReviseCount = 0;
       let perfect = 0;
       let questioned = 0;
+      let started = 0;
       let sumAyatMastery = 0;
 
       for (let a = 1; a <= total; a++) {
@@ -32,7 +33,10 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
           if (ld.toRevise) toReviseCount++;
           const attempts = ld.writingAttempts || [];
           if (ld.learned && attempts.some(att => att.score === 100)) perfect++;
-          if (ld.questionScores && Object.keys(ld.questionScores).length > 0) questioned++;
+          const hasQuestionScores = Boolean(ld.questionScores && Object.keys(ld.questionScores).length > 0);
+          if (hasQuestionScores) questioned++;
+          const memorisation = ld.memorisationState || {};
+          if (ld.learned || ld.toRevise || (ld.parts || []).length > 0 || Object.keys(ld.wordsLearned || {}).length > 0 || (memorisation.learnedWordIndices || []).length > 0 || (memorisation.verifiedWordIndices || []).length > 0 || attempts.length > 0 || (ld.readCount || 0) > 0 || ld.firstContact || hasQuestionScores) started++;
         }
         sumAyatMastery += computeMastery(ld, text);
       }
@@ -49,6 +53,7 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
         toReviseCount,
         perfect,
         questioned,
+        started,
         masteryPct
       };
       return { ...stats, status: getSurahLearningStatus(stats) };
@@ -82,7 +87,6 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
   const totalLearned   = surahStats.reduce((a, s) => a + s.learned, 0);
   const totalAyat      = surahStats.reduce((a, s) => a + s.total, 0);
   const totalToRevise  = surahStats.reduce((a, s) => a + s.toReviseCount, 0);
-  const totalPerfect   = surahStats.reduce((a, s) => a + s.perfect, 0);
   const totalQuestion  = surahStats.reduce((a, s) => a + s.questioned, 0);
   const globalMastery  = totalAyat > 0
     ? Math.round(surahStats.reduce((a, s) => a + (s.masteryPct * s.total), 0) / totalAyat)
@@ -246,6 +250,12 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
               <p style={{ margin: "3px 0 0", color: "var(--text3)", fontSize: 11 }}>Chaque tuile représente une sourate. La couleur indique son état.</p>
             </div>
             <span style={{ fontSize: 10, color: "var(--text3)" }}>{displayedSurahs.length} / {surahs.length} sourates affichées</span>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 12px" }}>
+            {["mastered", "inProgress", "toRevise", "notStarted"].map(id => {
+              const meta = LEARNING_MAP_STATUS_META[id];
+              return <span key={id} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 10, color: "var(--text2)" }}><span style={{ width: 9, height: 9, borderRadius: 3, background: meta.color, border: "1px solid " + meta.border }} />{meta.label}</span>;
+            })}
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 88px), 1fr))", gap: 7 }}>
             {displayedSurahs.map((surah) => {

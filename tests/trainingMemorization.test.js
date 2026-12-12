@@ -165,6 +165,39 @@ describe("ayat-level spaced repetition and memorization journeys", () => {
     expect(getTrainingProfileConfig("child").allowCustomTargets).toBe(false);
   });
 
+  it("round-trips compact cloud state and preserves an unreviewed ayat as unreviewed", () => {
+    createMemorizationPlan({
+      id: "compact-roundtrip",
+      surahNum: 1,
+      startAyat: 1,
+      endAyat: 2,
+      at: "2026-06-10T00:00:00.000Z",
+    });
+    recordTrainingAttempt({
+      type: "reconstruct",
+      correct: true,
+      surahNum: 1,
+      ayatNum: 1,
+      questionId: "1:1:reconstruct",
+      at: "2026-06-10T12:00:00.000Z",
+    });
+
+    const local = readTrainingState();
+    expect(local.ayatReviews["1:2"].lastReviewedAt).toBeNull();
+    expect(local.ayatReviews["1:2"].lastQuality).toBeNull();
+
+    const compact = serializeTrainingStateForCloud();
+    expect(compact.format).toBe("compact-v1");
+    expect(Array.isArray(compact.ayatReviews["1:1"])).toBe(true);
+    expect(Array.isArray(compact.attempts.reconstruct[0])).toBe(true);
+
+    const restored = mergeTrainingStates({ version: 2 }, compact);
+    expect(restored.ayatReviews["1:2"].lastReviewedAt).toBeNull();
+    expect(restored.ayatReviews["1:2"].lastQuality).toBeNull();
+    expect(restored.attempts.reconstruct[0].questionId).toBe("1:1:reconstruct");
+    expect(restored.ayatReviews["1:1"].lastQuality).toBe(4);
+  });
+
   it("keeps the existing storage key contract and rejects invalid ayat ranges", () => {
     expect(TRAINING_STORAGE_KEY).toBe("quran_training_engine_v2");
     expect(createMemorizationPlan({ surahNum: 0, startAyat: 1, endAyat: 2 })).toBeNull();

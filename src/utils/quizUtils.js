@@ -458,6 +458,7 @@ export const QUIZ_PRESETS = Object.freeze([
     const targetNumber = Number(normalizeDigits(targetAnswer));
     if (!Number.isInteger(targetNumber) || targetNumber < 1) return [];
     const maxAyat = Number(surahs.find(surah => Number(surah.number) === Number(question.sn))?.numberOfAyahs) || 286;
+    if (targetNumber > maxAyat) return [];
     // Generate valid numbers for this surah only (never arbitrary text).
     Array.from({ length: maxAyat }, (_, index) => index + 1)
       .filter(number => number !== targetNumber)

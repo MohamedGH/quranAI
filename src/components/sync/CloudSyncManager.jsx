@@ -6,6 +6,7 @@ import { firebaseDb, isFirebaseConfigured } from "../../firebase.js";
 import { DATA_KEYS, getDeviceId } from "../../utils/syncUtils.js";
 import { safeGetItem } from "../../utils/safeStorage.js";
 import { PersistenceRepository } from "../../utils/persistenceRepository.js";
+import { activateTrainingStorageScope, deactivateTrainingStorageScope, mergeCloudTrainingState, serializeTrainingStateForCloud, TRAINING_CLOUD_FIELD } from "../../utils/trainingEngine.js";
 
 export function CloudSyncManager({ uid }) {
   const dispatch = useDispatch();
@@ -18,6 +19,16 @@ export function CloudSyncManager({ uid }) {
 
   const isSyncingRef  = useRef(false);
   const saveTimerRef  = useRef(null);
+  const cloudReadyRef = useRef(false);
+
+  useEffect(() => {
+    cloudReadyRef.current = false;
+    activateTrainingStorageScope(uid);
+    return () => {
+      cloudReadyRef.current = false;
+      deactivateTrainingStorageScope(uid);
+    };
+  }, [uid]);
 
   // Apply data fetched from Firestore to local storage + Redux
   const applyCloudData = useCallback((cloudData) => {
@@ -37,11 +48,14 @@ export function CloudSyncManager({ uid }) {
     if (mergedState.revision) {
       dispatch(revisionActions.restoreFromCloud(mergedState.revision));
     }
+    if (cloudData[TRAINING_CLOUD_FIELD]) {
+      mergeCloudTrainingState(cloudData[TRAINING_CLOUD_FIELD]);
+    }
   }, [dispatch]);
 
   // Save current local state to Firestore
   const pushToCloud = useCallback(async () => {
-    if (!uid || !firebaseDb || !isFirebaseConfigured || isSyncingRef.current) return;
+    if (!uid || !firebaseDb || !isFirebaseConfigured || !cloudReadyRef.current || isSyncingRef.current) return;
     isSyncingRef.current = true;
     try {
       const get = (k) => safeGetItem(k, null);
@@ -54,6 +68,7 @@ export function CloudSyncManager({ uid }) {
         [DATA_KEYS.GOALS]:       get(DATA_KEYS.GOALS),
         [DATA_KEYS.OPTIONS]:     get(DATA_KEYS.OPTIONS),
         [DATA_KEYS.REVISION]:    get(DATA_KEYS.REVISION),
+        [TRAINING_CLOUD_FIELD]: serializeTrainingStateForCloud(),
       };
       await setDoc(doc(firebaseDb, "users", uid), payload, { merge: true });
     } catch (e) {
@@ -75,11 +90,28 @@ export function CloudSyncManager({ uid }) {
         }
       } catch (e) {
         console.warn("[Sync] initial pull error:", e);
+      } finally {
+        if (!cancelled) {
+          cloudReadyRef.current = true;
+          await pushToCloud();
+        }
       }
     }
     pull();
     return () => { cancelled = true; };
   }, [uid, applyCloudData]);
+
+  // Training data is local-first and emits its own event because it is not Redux state.
+  useEffect(() => {
+    if (!uid || !isFirebaseConfigured || typeof window === "undefined") return;
+    const scheduleTrainingPush = () => {
+      if (!cloudReadyRef.current) return;
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(pushToCloud, 900);
+    };
+    window.addEventListener("quran:training-updated", scheduleTrainingPush);
+    return () => window.removeEventListener("quran:training-updated", scheduleTrainingPush);
+  }, [uid, pushToCloud]);
 
   // Debounced push on state changes
   useEffect(() => {

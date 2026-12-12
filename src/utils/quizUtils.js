@@ -1,5 +1,8 @@
 // ─── Pure Functional Quiz Utilities ───────────────────────────────────────────
 import { ERROR_CODES, createAppError, trySync } from "./errorManager.js";
+import { getQuestionType } from "./questionTypes.js";
+import { normalizeArabic } from "./recitationDiff.js";
+import * as arabicUtils from "./arabicUtils.js";
 
 /**
  * Calculates quiz points awarded for a correct answer with streak multipliers.
@@ -413,119 +416,89 @@ export const QUIZ_PRESETS = Object.freeze([
     icon: "🧩",
     desc: "Reconstituer les versets dans le bon ordre",
     types: ["reconstruct", "missing_word"],
-  },
-]);
-
-/**
- * Pure generator of smart multiple-choice options for a given quiz question.
- * Returns an array of option objects: [{ id, text, isCorrect }]
- */
-export const generateMultipleChoiceOptions = ({
+  }export const generateMultipleChoiceOptions = ({
   question,
   allAyatTexts = {},
   surahs = [],
   count = 4,
 } = {}) => {
-  if (!question || !question.answer) return [];
-
-  const rawAnswer = String(question.answer || "").trim();
+  if (!question || question.answer == null) return [];
+  const definition = getQuestionType(question.type);
+  const answerKind = definition?.answerKind;
+  const wantedCount = Math.max(2, Math.floor(Number(count) || 4));
+  const rawAnswer = String(question.answer).trim();
   if (!rawAnswer) return [];
 
-  const cleanText = (t) =>
-    String(t || "")
-      .replace(/[۝۩۞ۖ-ۜ]/g, "")
-      .trim();
-
-  const targetAnswer = cleanText(rawAnswer);
+  const cleanQuranText = (value) => String(value || "")
+    .replace(/[۝۩۞ۖ-ۜ]/g, "")
+    .replace(/[\u200B-\u200F\uFEFF]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const normalizeDigits = (value) => String(value || "")
+    .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)));
+  const targetAnswer = cleanQuranText(rawAnswer);
   const distractors = new Set();
-  const qType = question.type || "";
-  const sn = question.sn || 1;
-  const an = question.ayatNum || 1;
 
-  if (qType === "verse_number") {
-    const num = parseInt(targetAnswer, 10) || an;
-    const candidates = [num - 2, num - 1, num + 1, num + 2, num + 3, num - 3];
-    candidates
-      .filter((n) => n >= 1 && n !== num)
-      .slice(0, count - 1)
-      .forEach((n) => distractors.add(String(n)));
-  } else if (qType === "find_surah" && Array.isArray(surahs) && surahs.length > 0) {
-    const otherSurahs = surahs.filter((s) => s.englishName !== targetAnswer && s.name !== targetAnswer);
-    const shuffled = [...otherSurahs].sort(() => 0.5 - Math.random());
-    shuffled.slice(0, count - 1).forEach((s) => {
-      distractors.add(s.englishName || s.name);
+  if (answerKind === "verse_number") {
+    const targetNumber = Number(normalizeDigits(targetAnswer));
+    if (!Number.isInteger(targetNumber) || targetNumber < 1) return [];
+    // Numeric questions only receive numeric distractors.
+    [
+      targetNumber - 3, targetNumber - 2, targetNumber - 1,
+      targetNumber + 1, targetNumber + 2, targetNumber + 3,
+      targetNumber + 4, targetNumber + 5,
+    ].filter(number => number >= 1 && number <= 286 && number !== targetNumber)
+      .forEach(number => distractors.add(String(number)));
+  } else if (answerKind === "surah_name") {
+    const targetIsArabic = /[\u0600-\u06FF]/.test(targetAnswer);
+    (Array.isArray(surahs) ? surahs : []).forEach(surah => {
+      const label = targetIsArabic ? surah?.name : surah?.englishName;
+      if (label && label.trim() !== targetAnswer) distractors.add(label.trim());
+    });
+  } else if (answerKind === "arabic_word") {
+    const targetNormalized = normalizeArabic(targetAnswer);
+    Object.entries(allAyatTexts || {}).forEach(([key, text]) => {
+      if (key.startsWith("num:") || typeof text !== "string") return;
+      arabicUtils.splitArabicWords(text).forEach(word => {
+        const cleaned = cleanQuranText(word);
+        if (
+          cleaned &&
+          arabicUtils.splitArabicWords(cleaned).length === 1 &&
+          normalizeArabic(cleaned) !== targetNormalized
+        ) distractors.add(cleaned);
+      });
+    });
+    // Arabic-only fallback. Never mix numbers, prose or full ayat into word choices.
+    ["اللَّهِ", "الرَّحْمَٰنِ", "آمَنُوا", "الصَّالِحَاتِ", "الْجَنَّةِ", "الْأَرْضِ"].forEach(word => {
+      if (normalizeArabic(word) !== targetNormalized) distractors.add(word);
     });
   } else {
-    // For word-based and verse-based questions: first_word, last_word, missing_word, next_verse, previous_verse, find_ayat
-    const nearbyKeys = [
-      `${sn}:${an - 1}`,
-      `${sn}:${an}`,
-      `${sn}:${an + 1}`,
-      `${sn}:${an - 2}`,
-      `${sn}:${an + 2}`,
-      `${sn}:${Math.max(1, an - 3)}`,
-      `${sn}:${an + 3}`,
-    ];
-
-    const isFullVerse = qType === "next_verse" || qType === "previous_verse" || qType === "find_ayat";
-
-    if (isFullVerse) {
-      for (const k of nearbyKeys) {
-        const text = allAyatTexts[k];
-        if (text) {
-          const cleaned = cleanText(text);
-          if (cleaned && cleaned !== targetAnswer && !distractors.has(cleaned)) {
-            distractors.add(cleaned);
-            if (distractors.size >= count - 1) break;
-          }
-        }
-      }
-    } else {
-      // Word distractors
-      for (const k of nearbyKeys) {
-        const text = allAyatTexts[k];
-        if (text) {
-          const words = text
-            .split(/\s+/)
-            .map(cleanText)
-            .filter((w) => w.length >= 2 && w !== targetAnswer);
-          for (const w of words) {
-            if (!distractors.has(w)) {
-              distractors.add(w);
-              if (distractors.size >= count - 1) break;
-            }
-          }
-        }
-        if (distractors.size >= count - 1) break;
-      }
-    }
-  }
-
-  // Fallbacks if not enough distractors found
-  const defaultDistractors = ["اللَّهِ", "الرَّحْمَٰنِ", "آمَنُوا", "الصَّالِحَاتِ", "الْجَنَّةِ", "الْأَرْضِ"];
-  let fallbackIdx = 0;
-  while (distractors.size < count - 1 && fallbackIdx < defaultDistractors.length) {
-    const fb = defaultDistractors[fallbackIdx++];
-    if (fb !== targetAnswer) {
-      distractors.add(fb);
-    }
+    // Sequences, recitation, sets and page metadata require their own renderer.
+    return [];
   }
 
   const options = [
-    { id: "correct", text: targetAnswer, isCorrect: true },
+    { id: "correct", text: targetAnswer, isCorrect: true, answerKind },
     ...Array.from(distractors)
-      .slice(0, count - 1)
-      .map((txt, idx) => ({ id: `dist_${idx}`, text: txt, isCorrect: false })),
+      .filter(value => value !== targetAnswer)
+      .slice(0, wantedCount - 1)
+      .map((value, index) => ({ id: "dist_" + index, text: value, isCorrect: false, answerKind })),
   ];
 
-  // Deterministic pseudo-shuffle based on question ID so options don't jump around on re-renders
-  const seed = (question.id || "q").split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-  const shuffled = [...options].sort((a, b) => {
-    const valA = ((a.text.charCodeAt(0) || 0) * 17 + seed) % 100;
-    const valB = ((b.text.charCodeAt(0) || 0) * 17 + seed) % 100;
-    return valA - valB;
-  });
+  const isValidOption = (option) => {
+    if (option.answerKind !== answerKind || typeof option.text !== "string" || !option.text.trim()) return false;
+    if (answerKind === "verse_number") return /^\d+$/.test(normalizeDigits(option.text));
+    if (answerKind === "arabic_word") return /[\u0600-\u06FF]/.test(option.text) && arabicUtils.splitArabicWords(option.text).length === 1;
+    if (answerKind === "surah_name") return !/^\d+$/.test(option.text);
+    return false;
+  };
+  const validOptions = options.filter(isValidOption);
+  if (validOptions.length < 2 || !validOptions.some(option => option.isCorrect)) return [];
 
+  // Stable shuffle: choices do not jump around during React re-renders.
+  const seed = String(question.id || "q").split("").reduce((acc, char) => (acc * 31 + char.charCodeAt(0)) >>> 0, 7);
+  const hash = value => String(value).split("").reduce((acc, char) => (acc * 33 + char.charCodeAt(0)) >>> 0, seed);
+  const shuffled = [...validOptions].sort((a, b) => hash(a.text) - hash(b.text));
   return Object.freeze(shuffled);
 };
-

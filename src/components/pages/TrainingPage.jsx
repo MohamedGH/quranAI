@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { sel } from "../../store.js";
@@ -31,6 +31,19 @@ export function TrainingPage() {
   const copy = PROFILE_COPY[uxMode] || PROFILE_COPY.standard;
   const [dueOnly, setDueOnly] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  useEffect(() => {
+    const refresh = () => setRefreshKey((value) => value + 1);
+    if (typeof window !== "undefined") {
+      window.addEventListener("quran:training-updated", refresh);
+      window.addEventListener("storage", refresh);
+    }
+    return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("quran:training-updated", refresh);
+        window.removeEventListener("storage", refresh);
+      }
+    };
+  }, []);
   const state = useMemo(() => readTrainingState(), [refreshKey]);
   const overview = useMemo(() => getTrainingOverview(state), [state]);
   const launch = (type) => navigate("/revision/questions?trainingType=" + encodeURIComponent(type));

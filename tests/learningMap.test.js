@@ -3,6 +3,9 @@ import {
   LEARNING_MAP_STATUS,
   filterAndSortLearningSurahs,
   getSurahLearningStatus,
+  getSurahProgressTimeline,
+  getSurahReviewHistory,
+  estimateSurahGoalForecast,
 } from "../src/utils/learningMap.js";
 
 describe("surah learning map", () => {
@@ -62,5 +65,95 @@ describe("surah learning map", () => {
     const data = [{ sn: 2, masteryPct: 0 }, { sn: 1, masteryPct: 100 }];
     filterAndSortLearningSurahs(data, { sortMode: "masteryDesc" });
     expect(data.map(item => item.sn)).toEqual([2, 1]);
+  });
+});
+
+
+describe("surah progress history and forecasts", () => {
+  const trainingState = {
+    reviewHistory: [
+      { id: "r1", surahNum: 1, ayatNum: 1, quality: 5, at: "2026-01-01T10:00:00.000Z", source: "manual" },
+      { id: "r2", surahNum: 1, ayatNum: 2, quality: 3, at: "2026-01-02T10:00:00.000Z", source: "manual" },
+      { id: "r3", surahNum: 1, ayatNum: 1, quality: 2, at: "2026-01-03T10:00:00.000Z", source: "manual" },
+    ],
+    attempts: {},
+    ayatReviews: {},
+  };
+
+  it("reconstructs daily mastery and coverage from dated recall scores", () => {
+    const timeline = getSurahProgressTimeline(1, 10, trainingState);
+    expect(timeline).toHaveLength(3);
+    expect(timeline.map((point) => point.masteryPct)).toEqual([10, 16, 10]);
+    expect(timeline.map((point) => point.coveragePct)).toEqual([10, 20, 20]);
+    expect(timeline[1].newAyats).toBe(1);
+  });
+
+  it("returns recent revisions and de-duplicates matching exercise attempts", () => {
+    const state = {
+      ...trainingState,
+      attempts: {
+        reconstruct: [
+          { id: "same-event", correct: true, surahNum: 1, ayatNum: 1, at: "2026-01-01T10:00:00.000Z" },
+          { id: "attempt-2", correct: false, surahNum: 1, ayatNum: 3, at: "2026-01-04T10:00:00.000Z" },
+        ],
+      },
+    };
+    const history = getSurahReviewHistory(1, state, 10);
+    expect(history).toHaveLength(4);
+    expect(history[0].ayatNum).toBe(3);
+    expect(history.filter((event) => event.at === "2026-01-01T10:00:00.000Z")).toHaveLength(1);
+  });
+
+  it("projects completion from the daily goal and exposes an observed pace only with enough evidence", () => {
+    const forecast = estimateSurahGoalForecast({
+      surahNum: 1,
+      total: 10,
+      learned: 3,
+      trainingState,
+      dailyTarget: 5,
+      now: new Date("2026-01-05T00:00:00.000Z"),
+    });
+    expect(forecast.remaining).toBe(7);
+    expect(forecast.targetDays).toBe(2);
+    expect(forecast.targetDate).toBe("2026-01-07T00:00:00.000Z");
+    expect(forecast.observedNewAyats).toBe(2);
+    expect(forecast.observedDays).toBeNull();
+    expect(forecast.confidence).toBe("insuffisante");
+  });
+
+  it("requires multiple new ayats across multiple study days before forecasting an observed pace", () => {
+    const state = {
+      ...trainingState,
+      reviewHistory: [
+        ...trainingState.reviewHistory,
+        { id: "r4", surahNum: 1, ayatNum: 3, quality: 4, at: "2026-01-03T11:00:00.000Z", source: "manual" },
+      ],
+    };
+    const forecast = estimateSurahGoalForecast({
+      surahNum: 1,
+      total: 10,
+      learned: 3,
+      trainingState: state,
+      dailyTarget: 5,
+      now: new Date("2026-01-05T00:00:00.000Z"),
+    });
+    expect(forecast.observedNewAyats).toBe(3);
+    expect(forecast.observedRatePerDay).toBeGreaterThan(0);
+    expect(forecast.observedDays).toBeGreaterThan(0);
+    expect(forecast.confidence).toBe("faible");
+  });
+
+  it("still calculates the target date when there is no review history", () => {
+    const forecast = estimateSurahGoalForecast({
+      surahNum: 1,
+      total: 7,
+      learned: 2,
+      trainingState: {},
+      dailyTarget: 3,
+      now: new Date("2026-02-01T00:00:00.000Z"),
+    });
+    expect(forecast.targetDays).toBe(2);
+    expect(forecast.observedRatePerDay).toBeNull();
+    expect(forecast.observedDate).toBeNull();
   });
 });

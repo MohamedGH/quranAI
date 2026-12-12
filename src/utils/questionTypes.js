@@ -74,3 +74,72 @@ export function compareOrderedItems(expected = [], actual = [], equals = Object.
 
   return Object.freeze({ isCorrect, expectedMatched, actualStatuses, missingExpected, misplacedActual, matchedCount: expectedMatched.filter(Boolean).length });
 }
+/**
+ * Runtime shape guard for generated questions. Invalid payloads are discarded
+ * before rendering, rather than allowing a renderer to compare unlike values.
+ */
+export function validateQuestionPayload(question) {
+  if (!question || typeof question !== "object") {
+    return Object.freeze({ valid: false, reason: "Question absente ou invalide." });
+  }
+  const definition = getQuestionType(question.type);
+  if (!definition) {
+    return Object.freeze({ valid: false, reason: `Type inconnu : ${question.type || "sans type"}.` });
+  }
+
+  const answer = question.answer;
+  const nonEmptyAnswer = typeof answer === "string" && answer.trim().length > 0;
+  const isPositiveInteger = value => Number.isInteger(Number(value)) && Number(value) > 0;
+  const validEntries = (minimum = 1) =>
+    Array.isArray(question.entries) &&
+    question.entries.length >= minimum &&
+    question.entries.every(entry => entry && typeof entry.id === "string" && typeof entry.text === "string" && entry.text.trim());
+
+  let valid = false;
+  switch (definition.answerKind) {
+    case "verse_number": {
+      const normalized = String(answer ?? "").replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+      valid = /^\d+$/.test(normalized) && Number(normalized) >= 1 && Number(normalized) <= 286;
+      break;
+    }
+    case "surah_number":
+      valid = isPositiveInteger(answer) &&
+        Number(answer) <= 114 &&
+        Array.isArray(question.options) &&
+        question.options.length >= 2 &&
+        question.options.every(isPositiveInteger) &&
+        question.options.map(Number).includes(Number(answer));
+      break;
+    case "arabic_word":
+      valid = nonEmptyAnswer && !/\s/.test(answer) && /[ء-ي]/.test(answer);
+      break;
+    case "arabic_sequence":
+      valid = nonEmptyAnswer && Array.isArray(question.words) && question.words.length >= 2;
+      break;
+    case "ayat_sequence":
+      valid = validEntries(2);
+      break;
+    case "ayat_number_pairs":
+      valid = validEntries(2) && question.entries.every(entry => isPositiveInteger(entry.ayatNum));
+      break;
+    case "word_set":
+      valid = nonEmptyAnswer;
+      break;
+    case "surah_pairs":
+      valid = validEntries(2) && question.entries.every(entry => isPositiveInteger(entry.sn));
+      break;
+    case "page_metadata":
+      valid = nonEmptyAnswer && isPositiveInteger(question.page) && Number(question.page) <= 604;
+      break;
+    case "recitation":
+      valid = nonEmptyAnswer;
+      break;
+    default:
+      valid = false;
+  }
+
+  return Object.freeze({
+    valid,
+    reason: valid ? null : `Réponse incompatible avec le type « ${question.type} ».`,
+  });
+}

@@ -90,11 +90,13 @@ export function SurahProgressInsights({
   );
 
   const latestPoint = timeline[timeline.length - 1];
-  const nextReviewAt = Object.values(trainingState.ayatReviews || {})
+  const reviewDueDates = Object.values(trainingState.ayatReviews || {})
     .filter((review) => Number(review.surahNum) === Number(surahNum) && review.dueAt)
     .map((review) => new Date(review.dueAt))
-    .filter((date) => !Number.isNaN(date.getTime()))
-    .sort((a, b) => a - b)[0];
+    .filter((date) => !Number.isNaN(date.getTime()));
+  const now = new Date();
+  const overdueReviews = reviewDueDates.filter((date) => date < now).length;
+  const nextReviewAt = reviewDueDates.filter((date) => date >= now).sort((a, b) => a - b)[0];
 
   return (
     <section aria-label={"Chronologie de progression de la sourate " + surahName} style={{ display: "flex", flexDirection: "column", gap: 12, padding: "13px", borderRadius: 12, border: "1px solid var(--border2)", background: "var(--surface2)" }}>
@@ -120,7 +122,7 @@ export function SurahProgressInsights({
           <div style={{ color: "var(--text3)", fontSize: 9 }}>Révisions récentes</div>
         </div>
         <div style={{ padding: "9px 10px", borderRadius: 9, background: "var(--surface3)" }}>
-          <div style={{ color: "var(--text1)", fontSize: 12, fontWeight: 800 }}>{formatDate(nextReviewAt, { day: "numeric", month: "short" })}</div>
+          <div style={{ color: overdueReviews ? "#ff7eb3" : "var(--text1)", fontSize: 12, fontWeight: 800 }}>{nextReviewAt ? formatDate(nextReviewAt, { day: "numeric", month: "short" }) : overdueReviews ? overdueReviews + " en retard" : "Aucune"}</div>
           <div style={{ color: "var(--text3)", fontSize: 9 }}>Prochaine échéance</div>
         </div>
       </div>

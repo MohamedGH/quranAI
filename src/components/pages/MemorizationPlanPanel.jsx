@@ -71,16 +71,18 @@ export function MemorizationPlanPanel() {
   );
   const currentReview = dueReviews.find((item) => item.key === selectedPlan?.currentReviewKey) || dueReviews[0] || null;
   const currentReviewKey = currentReview?.key || null;
+  const currentSurahNum = currentReview?.surahNum || null;
+  const currentAyatNum = currentReview?.ayatNum || null;
 
   useEffect(() => {
     let cancelled = false;
     setAyatText("");
     setRevealed(false);
-    if (!currentReview) return () => { cancelled = true; };
+    if (!currentSurahNum || !currentAyatNum) return () => { cancelled = true; };
     setLoadingText(true);
-    fetchSurahDefault(currentReview.surahNum).then((ayahs) => {
+    fetchSurahDefault(currentSurahNum).then((ayahs) => {
       if (cancelled) return;
-      const match = (ayahs || []).find((ayah) => Number(ayah.numberInSurah) === Number(currentReview.ayatNum));
+      const match = (ayahs || []).find((ayah) => Number(ayah.numberInSurah) === Number(currentAyatNum));
       setAyatText(match?.text || "");
     }).catch(() => {
       if (!cancelled) setAyatText("");
@@ -88,7 +90,7 @@ export function MemorizationPlanPanel() {
       if (!cancelled) setLoadingText(false);
     });
     return () => { cancelled = true; };
-  }, [currentReviewKey]);
+  }, [currentReviewKey, currentSurahNum, currentAyatNum]);
 
   const refresh = () => setState(readTrainingState());
   const handleCreatePlan = (event) => {
@@ -164,17 +166,17 @@ export function MemorizationPlanPanel() {
           </label>
           <label style={{ display: "flex", flexDirection: "column", gap: 5, ...muted }}>
             <span>Sourate</span>
-            <select value={surahNum} onChange={(event) => { setSurahNum(Number(event.target.value)); setStartAyat(1); setEndAyat(7); }} style={{ width: "100%", boxSizing: "border-box", padding: 9, borderRadius: 8, border: "1px solid var(--border2)", background: "var(--surface3)", color: "var(--text1)" }}>
+            <select value={surahNum} onChange={(event) => { const nextSurah = Number(event.target.value); const nextInfo = surahs.find((item) => Number(item.number) === nextSurah); setSurahNum(nextSurah); setStartAyat(1); setEndAyat(Math.min(7, Number(nextInfo?.numberOfAyahs) || 286)); }} style={{ width: "100%", boxSizing: "border-box", padding: 9, borderRadius: 8, border: "1px solid var(--border2)", background: "var(--surface3)", color: "var(--text1)" }}>
               {surahs.map((surah) => <option key={surah.number} value={surah.number}>{surah.number}. {surah.englishName || surah.name}</option>)}
             </select>
           </label>
           <label style={{ display: "flex", flexDirection: "column", gap: 5, ...muted }}>
             <span>Du ayat</span>
-            <input type="number" min="1" max={selectedSurah?.numberOfAyahs || 286} value={startAyat} onChange={(event) => { const next = Math.max(1, Number(event.target.value) || 1); setStartAyat(next); if (endAyat < next) setEndAyat(next); }} style={{ width: "100%", boxSizing: "border-box", padding: 9, borderRadius: 8, border: "1px solid var(--border2)", background: "var(--surface3)", color: "var(--text1)" }} />
+            <input type="number" min="1" max={selectedSurah?.numberOfAyahs || 286} value={startAyat} onChange={(event) => { const maximum = Number(selectedSurah?.numberOfAyahs) || 286; const next = Math.min(maximum, Math.max(1, Number(event.target.value) || 1)); setStartAyat(next); if (endAyat < next) setEndAyat(next); }} style={{ width: "100%", boxSizing: "border-box", padding: 9, borderRadius: 8, border: "1px solid var(--border2)", background: "var(--surface3)", color: "var(--text1)" }} />
           </label>
           <label style={{ display: "flex", flexDirection: "column", gap: 5, ...muted }}>
             <span>Au ayat</span>
-            <input type="number" min={startAyat} max={selectedSurah?.numberOfAyahs || 286} value={endAyat} onChange={(event) => setEndAyat(Math.max(startAyat, Number(event.target.value) || startAyat))} style={{ width: "100%", boxSizing: "border-box", padding: 9, borderRadius: 8, border: "1px solid var(--border2)", background: "var(--surface3)", color: "var(--text1)" }} />
+            <input type="number" min={startAyat} max={selectedSurah?.numberOfAyahs || 286} value={endAyat} onChange={(event) => setEndAyat(Math.min(Number(selectedSurah?.numberOfAyahs) || 286, Math.max(startAyat, Number(event.target.value) || startAyat)))} style={{ width: "100%", boxSizing: "border-box", padding: 9, borderRadius: 8, border: "1px solid var(--border2)", background: "var(--surface3)", color: "var(--text1)" }} />
           </label>
           {config.allowCustomTargets && (
             <label style={{ display: "flex", flexDirection: "column", gap: 5, ...muted }}>

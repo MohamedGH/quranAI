@@ -9,6 +9,7 @@ describe("Reusable question type registry", () => {
     expect(getQuestionType("match_ayat_number").renderer).toBe("matching");
     expect(getQuestionType("missing_word").answerKind).toBe("arabic_word");
     expect(getQuestionType("verse_number").answerKind).toBe("verse_number");
+    expect(getQuestionType("find_surah").answerKind).toBe("surah_number");
     expect(getQuestionType("does_not_exist")).toBeNull();
   });
 });

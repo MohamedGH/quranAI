@@ -24,6 +24,7 @@ const emptyState = () => ({
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const validInt = (value, min, max) => Number.isInteger(Number(value)) && Number(value) >= min && Number(value) <= max;
 const toIso = (value) => {
+  if (value === null || value === undefined || value === "") return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 };
@@ -36,7 +37,11 @@ function normalizeTrainingState(raw) {
   const attempts = {};
   Object.entries(raw.attempts || {}).forEach(([type, list]) => {
     if (!VALID_TYPES.has(type) || !Array.isArray(list)) return;
-    attempts[type] = list
+    const expanded = list.map((entry) => Array.isArray(entry) ? ({
+      id: entry[0], correct: entry[1], surahNum: entry[2], ayatNum: entry[3],
+      questionId: entry[4], durationMs: entry[5], at: entry[6],
+    }) : entry);
+    attempts[type] = expanded
       .filter((entry) => entry && typeof entry.correct === "boolean")
       .map((entry) => ({
         ...entry,
@@ -49,8 +54,11 @@ function normalizeTrainingState(raw) {
   });
 
   const schedules = {};
-  Object.entries(raw.schedules || {}).forEach(([type, schedule]) => {
-    if (!VALID_TYPES.has(type) || !schedule || typeof schedule !== "object") return;
+  Object.entries(raw.schedules || {}).forEach(([type, rawSchedule]) => {
+    if (!VALID_TYPES.has(type) || !rawSchedule || typeof rawSchedule !== "object") return;
+    const schedule = Array.isArray(rawSchedule) ? {
+      streak: rawSchedule[0], intervalDays: rawSchedule[1], ease: rawSchedule[2], dueAt: rawSchedule[3], updatedAt: rawSchedule[4],
+    } : rawSchedule;
     schedules[type] = {
       streak: clamp(Number(schedule.streak) || 0, 0, 10000),
       intervalDays: clamp(Number(schedule.intervalDays) || 0, 0, 3650),
@@ -61,15 +69,19 @@ function normalizeTrainingState(raw) {
   });
 
   const ayatReviews = {};
-  Object.entries(raw.ayatReviews || {}).forEach(([key, review]) => {
+  Object.entries(raw.ayatReviews || {}).forEach(([key, rawReview]) => {
     const match = /^(\d{1,3}):(\d{1,3})$/.exec(key);
-    if (!match || !review || typeof review !== "object") return;
+    if (!match || !rawReview || typeof rawReview !== "object") return;
+    const review = Array.isArray(rawReview) ? {
+      repetition: rawReview[0], intervalDays: rawReview[1], easeFactor: rawReview[2], dueAt: rawReview[3],
+      lastReviewedAt: rawReview[4], lastQuality: rawReview[5], attemptCount: rawReview[6], lapses: rawReview[7], updatedAt: rawReview[8],
+    } : rawReview;
     const surahNum = Number(review.surahNum ?? match[1]);
     const ayatNum = Number(review.ayatNum ?? match[2]);
     if (!validInt(surahNum, 1, 114) || !validInt(ayatNum, 1, 286)) return;
     const dueAt = toIso(review.dueAt);
     if (!dueAt) return;
-    const quality = Number(review.lastQuality);
+    const quality = review.lastQuality == null ? null : Number(review.lastQuality);
     ayatReviews[ayatKey(surahNum, ayatNum)] = {
       surahNum,
       ayatNum,
@@ -499,20 +511,54 @@ export function serializeTrainingStateForCloud() {
       plannedKeys.add(ayatKey(plan.surahNum, ayatNum));
     }
   });
+
+  // Compact tuples keep the existing single-user Firestore document comfortably
+  // below its 1 MiB ceiling while preserving the newest activity and active plans.
   const ayatReviews = Object.entries(state.ayatReviews)
     .sort((a, b) => {
       const aPlanned = plannedKeys.has(a[0]) ? 1 : 0;
       const bPlanned = plannedKeys.has(b[0]) ? 1 : 0;
       return bPlanned - aPlanned || String(b[1].updatedAt || "").localeCompare(String(a[1].updatedAt || ""));
     })
-    .slice(0, MAX_CLOUD_AYAT_REVIEWS);
+    .slice(0, MAX_CLOUD_AYAT_REVIEWS)
+    .map(([key, review]) => [key, [
+      review.repetition,
+      review.intervalDays,
+      review.easeFactor,
+      review.dueAt,
+      review.lastReviewedAt,
+      review.lastQuality,
+      review.attemptCount,
+      review.lapses,
+      review.updatedAt,
+    ]]);
+
   const attempts = Object.fromEntries(
-    Object.entries(state.attempts).map(([type, history]) => [type, history.slice(-120)])
+    Object.entries(state.attempts).map(([type, history]) => [
+      type,
+      history.slice(-60).map((attempt) => [
+        attempt.id,
+        attempt.correct,
+        attempt.surahNum,
+        attempt.ayatNum,
+        attempt.questionId,
+        attempt.durationMs,
+        attempt.at,
+      ]),
+    ])
   );
+  const schedules = Object.fromEntries(
+    Object.entries(state.schedules).map(([type, schedule]) => [
+      type,
+      [schedule.streak, schedule.intervalDays, schedule.ease, schedule.dueAt, schedule.updatedAt],
+    ])
+  );
+
   return {
     version: 2,
+    format: "compact-v1",
     attempts,
-    schedules: state.schedules,
+    schedules,
     ayatReviews: Object.fromEntries(ayatReviews),
     plans: state.plans,
     updatedAt: state.updatedAt,

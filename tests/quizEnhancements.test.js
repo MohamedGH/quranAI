@@ -232,7 +232,7 @@ describe("Quiz Enhancements & Pure Functions", () => {
           count: 4,
         });
         expect(options.length).toBeGreaterThanOrEqual(2);
-        expect(options.every(option => /^\\d+$/.test(option.text))).toBe(true);
+        expect(options.every(option => /^[0-9]+$/.test(option.text))).toBe(true);
         expect(options.filter(option => option.isCorrect)).toHaveLength(1);
       }
     });
@@ -247,8 +247,8 @@ describe("Quiz Enhancements & Pure Functions", () => {
         count: 4,
       });
       expect(options).toHaveLength(4);
-      expect(options.every(option => /[\\u0600-\\u06FF]/.test(option.text))).toBe(true);
-      expect(options.every(option => option.text.trim().split(/\\s+/).length === 1)).toBe(true);
+      expect(options.every(option => /[ء-ي]/.test(option.text))).toBe(true);
+      expect(options.every(option => option.text.trim().split(" ").length === 1)).toBe(true);
     });
 
     it("handles missing or empty questions gracefully", () => {

@@ -98,7 +98,9 @@ export function validateQuestionPayload(question) {
   let valid = false;
   switch (definition.answerKind) {
     case "verse_number": {
-      const normalized = String(answer ?? "").replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+      const normalized = String(answer ?? "")
+        .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+        .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)));
       valid = /^\d+$/.test(normalized) && Number(normalized) >= 1 && Number(normalized) <= 286;
       break;
     }
@@ -126,7 +128,9 @@ export function validateQuestionPayload(question) {
       valid = nonEmptyAnswer;
       break;
     case "surah_pairs":
-      valid = validEntries(2) && question.entries.every(entry => isPositiveInteger(entry.sn));
+      valid = Array.isArray(question.entries) &&
+        question.entries.length >= 2 &&
+        question.entries.every(entry => entry && isPositiveInteger(entry.sn) && typeof entry.text === "string" && entry.text.trim());
       break;
     case "page_metadata":
       valid = nonEmptyAnswer && isPositiveInteger(question.page) && Number(question.page) <= 604;

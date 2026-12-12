@@ -365,6 +365,7 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
                   learned={surah.learned}
                   masteryPct={surah.masteryPct}
                   trainingState={trainingState}
+                  learnData={learnData}
                   defaultDailyTarget={profileConfig.dailyTarget}
                   allowCustomTargets={profileConfig.allowCustomTargets}
                 />
@@ -576,6 +577,7 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
                     learned={learned}
                     masteryPct={surahStats.find((item) => item.sn === sn)?.masteryPct || 0}
                     trainingState={trainingState}
+                    learnData={learnData}
                     defaultDailyTarget={profileConfig.dailyTarget}
                     allowCustomTargets={profileConfig.allowCustomTargets}
                   />

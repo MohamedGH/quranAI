@@ -5,6 +5,20 @@ import { QUESTION_TYPES } from "../../utils/questionTypes.js";
  * Reusable catalogue of question formats.
  * It can be embedded in revision, memorisation or any future learning screen.
  */
+const ANSWER_KIND_LABELS = {
+  recitation: "Récitation / texte",
+  arabic_word: "Un mot arabe",
+  word_set: "Un ou plusieurs mots",
+  verse_number: "Numéro de verset",
+  surah_number: "Numéro de sourate",
+  surah_name: "Nom de sourate",
+  arabic_sequence: "Ordre des mots",
+  ayat_sequence: "Ordre des ayats",
+  ayat_number_pairs: "Association ayat / numéro",
+  surah_pairs: "Association texte / sourate",
+  page_metadata: "Repères de page",
+};
+
 export function QuestionTypeLibrary({ onPractice, onBack }) {
   const categories = [...new Set(QUESTION_TYPES.map(type => type.category))];
 
@@ -29,7 +43,7 @@ export function QuestionTypeLibrary({ onPractice, onBack }) {
                   <strong style={{ fontSize:10, color:"var(--text1)" }}>{type.label}</strong>
                 </div>
                 <div style={{ fontSize:9, color:"var(--text3)", lineHeight:1.5 }}>{type.description}</div>
-                <div style={{ fontSize:8, color:"var(--teal2)" }}>Format de réponse : {type.answerKind}</div>
+                <div style={{ fontSize:8, color:"var(--teal2)" }}>Format de réponse : {ANSWER_KIND_LABELS[type.answerKind] || type.answerKind}</div>
                 <button type="button" onClick={() => onPractice(type)}
                   style={{ marginTop:"auto", padding:"7px 9px", borderRadius:7, border:"1px solid var(--teal)", background:"rgba(62,184,160,.08)", color:"var(--teal2)", fontSize:8, letterSpacing:1, cursor:"pointer" }}>
                   PRATIQUER CE TYPE →

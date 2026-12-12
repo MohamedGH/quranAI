@@ -1,5 +1,9 @@
 import { fetchSurahDefault } from "../../utils/reciterAudio.js";
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useEffect } from "react";
+import { useSelector } from "react-redux";
+import { sel } from "../../store.js";
+import { getTrainingProfileConfig, readTrainingState } from "../../utils/trainingEngine.js";
+import { SurahProgressInsights } from "./SurahProgressInsights.jsx";
 import { computeMastery, masteryColor } from "../common/Mastery.jsx";
 import { filterAndSortLearningSurahs, getSurahLearningStatus, LEARNING_MAP_STATUS_META } from "../../utils/learningMap.js";
 import { SurahAyatsMasteryRibbon } from "../common/SurahAyatsMasteryRibbon.jsx";
@@ -12,6 +16,23 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
   const [searchQuery, setSearchQuery] = useState("");
   const [sortMode, setSortMode] = useState("number");
   const [viewMode, setViewMode] = useState("map"); // "map" | "list"
+  const uxMode = useSelector(sel.uxMode);
+  const profileConfig = useMemo(() => getTrainingProfileConfig(uxMode), [uxMode]);
+  const [trainingState, setTrainingState] = useState(() => readTrainingState());
+
+  useEffect(() => {
+    const refreshTraining = () => setTrainingState(readTrainingState());
+    if (typeof window !== "undefined") {
+      window.addEventListener("quran:training-updated", refreshTraining);
+      window.addEventListener("storage", refreshTraining);
+    }
+    return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("quran:training-updated", refreshTraining);
+        window.removeEventListener("storage", refreshTraining);
+      }
+    };
+  }, []);
 
   // Compute per-surah stats with mastery and toRevise breakdown
   const surahStats = useMemo(() => {
@@ -337,6 +358,16 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
                   onNavigate={onNavigate}
                   setLData={setLData}
                 />
+                <SurahProgressInsights
+                  surahNum={surah.sn}
+                  surahName={surah.ename}
+                  total={surah.total}
+                  learned={surah.learned}
+                  masteryPct={surah.masteryPct}
+                  trainingState={trainingState}
+                  defaultDailyTarget={profileConfig.dailyTarget}
+                  allowCustomTargets={profileConfig.allowCustomTargets}
+                />
                 {onNavigate && <div style={{ display: "flex", justifyContent: "flex-end" }}>
                   <button type="button" onClick={() => onNavigate(surah.sn, 1)} style={{ border: "1px solid var(--teal)", background: "rgba(62,184,160,.12)", color: "var(--teal2)", borderRadius: 8, padding: "8px 11px", fontWeight: 700, fontSize: 11, cursor: "pointer" }}>Ouvrir la sourate dans le Coran →</button>
                 </div>}
@@ -537,6 +568,16 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
                     compact={false}
                     onNavigate={onNavigate}
                     setLData={setLData}
+                  />
+                  <SurahProgressInsights
+                    surahNum={sn}
+                    surahName={ename}
+                    total={total}
+                    learned={learned}
+                    masteryPct={surahStats.find((item) => item.sn === sn)?.masteryPct || 0}
+                    trainingState={trainingState}
+                    defaultDailyTarget={profileConfig.dailyTarget}
+                    allowCustomTargets={profileConfig.allowCustomTargets}
                   />
                 </div>
               )}

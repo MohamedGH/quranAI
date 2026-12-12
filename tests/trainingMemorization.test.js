@@ -212,6 +212,7 @@ describe("ayat-level spaced repetition and memorization journeys", () => {
 });
 
 
+describe("per-ayat review timeline storage", () => {
   it("records every per-ayat recall as a dated event", () => {
     recordAyatReview({ surahNum: 2, ayatNum: 4, quality: 5, at: "2026-07-01T10:00:00.000Z" });
     recordAyatReview({ surahNum: 2, ayatNum: 4, quality: 2, at: "2026-07-03T10:00:00.000Z" });
@@ -239,3 +240,4 @@ describe("ayat-level spaced repetition and memorization journeys", () => {
     expect(merged.reviewHistory).toHaveLength(2);
     expect(merged.reviewHistory.map((event) => event.id)).toEqual(["shared-review", "remote-review"]);
   });
+});

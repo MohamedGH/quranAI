@@ -117,6 +117,7 @@ export function QuestionsMode({
   const [sessionStartTime] = React.useState(() => Date.now());
   const [clueMode, setClueMode] = React.useState(null); // null | "word" | "full"
 
+  const pageFetchesRef = React.useRef(new Set());
   const audioRef = React.useRef(null);
   const timerIntervalRef = useRef(null);
   const clueTimeoutRef = useRef(null);
@@ -154,7 +155,7 @@ export function QuestionsMode({
         })
         .catch(() => {});
     });
-  }, [selectedSn, multiItems?.length]);
+  }, [selectedSn, multiItems]);
 
   // Fetch complete Mushaf pages (including cross-surah pages) once a selected
   // ayat identifies the page. This is separate from the per-surah text cache.
@@ -166,13 +167,19 @@ export function QuestionsMode({
       if (pageInfo?.page) pageNumbers.add(Number(pageInfo.page));
     });
     pageNumbers.forEach(pageNumber => {
-      if (Object.prototype.hasOwnProperty.call(pageContents, pageNumber)) return;
+      if (
+        Object.prototype.hasOwnProperty.call(pageContents, pageNumber) ||
+        pageFetchesRef.current.has(pageNumber)
+      ) return;
+      pageFetchesRef.current.add(pageNumber);
       fetchQuranPage(pageNumber).then(ayahs => {
         setPageContents(previous => Object.prototype.hasOwnProperty.call(previous, pageNumber)
           ? previous
           : { ...previous, [pageNumber]: Array.isArray(ayahs) ? ayahs : [] });
       }).catch(() => {
         setPageContents(previous => ({ ...previous, [pageNumber]: [] }));
+      }).finally(() => {
+        pageFetchesRef.current.delete(pageNumber);
       });
     });
   }, [_items, selectedSn, pageAyatData, pageContents]);

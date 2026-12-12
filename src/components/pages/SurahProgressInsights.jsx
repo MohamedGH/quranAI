@@ -70,6 +70,7 @@ export function SurahProgressInsights({
   learned,
   masteryPct,
   trainingState,
+  learnData = {},
   defaultDailyTarget = 5,
   allowCustomTargets = true,
 }) {
@@ -77,17 +78,17 @@ export function SurahProgressInsights({
   useEffect(() => setDailyTarget(defaultDailyTarget), [defaultDailyTarget]);
 
   const timeline = useMemo(
-    () => getSurahProgressTimeline(surahNum, total, trainingState, 90),
-    [surahNum, total, trainingState]
+    () => getSurahProgressTimeline(surahNum, total, trainingState, 90, learnData),
+    [surahNum, total, trainingState, learnData]
   );
   const allHistory = useMemo(
-    () => getSurahReviewHistory(surahNum, trainingState, 5000),
-    [surahNum, trainingState]
+    () => getSurahReviewHistory(surahNum, trainingState, 5000, learnData),
+    [surahNum, trainingState, learnData]
   );
   const history = allHistory.slice(0, 6);
   const forecast = useMemo(
-    () => estimateSurahGoalForecast({ surahNum, total, learned, trainingState, dailyTarget }),
-    [surahNum, total, learned, trainingState, dailyTarget]
+    () => estimateSurahGoalForecast({ surahNum, total, learned, trainingState, dailyTarget, learnData }),
+    [surahNum, total, learned, trainingState, dailyTarget, learnData]
   );
 
   const latestPoint = timeline[timeline.length - 1];
@@ -188,7 +189,7 @@ export function SurahProgressInsights({
                   <span style={{ color: "var(--text3)", fontSize: 9 }}> · {event.sourceLabel}</span>
                   <div style={{ color: "var(--text3)", fontSize: 9 }}>{formatDate(event.at, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</div>
                 </div>
-                <span style={{ flexShrink: 0, color: event.successful ? "var(--green)" : "#ff7eb3", fontSize: 10, fontWeight: 800 }}>{event.quality}/5</span>
+                <span style={{ flexShrink: 0, color: event.successful ? "var(--green)" : "#ff7eb3", fontSize: 10, fontWeight: 800 }}>{event.scorePct === null ? event.quality + "/5" : Math.round(event.scorePct) + "%"}</span>
               </div>
             ))}
           </div>

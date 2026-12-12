@@ -259,3 +259,75 @@ export function estimateSurahGoalForecast({
   };
 }
 
+/**
+ * Comparable per-surah learning indicators over a shared observation window.
+ * Review regularity uses calendar days with at least one dated review event.
+ * Memorization speed uses first-learned milestones recorded by the learn store;
+ * it is intentionally unavailable when those timestamps do not exist.
+ */
+export function getSurahComparisonMetrics(
+  surahStats = [],
+  trainingState = {},
+  learnData = {},
+  now = new Date(),
+  periodDays = 30
+) {
+  const currentDate = now instanceof Date ? now : new Date(now);
+  const safeNow = Number.isNaN(currentDate.getTime()) ? new Date() : currentDate;
+  const days = Math.min(365, Math.max(7, Math.round(Number(periodDays) || 30)));
+  const endTime = safeNow.getTime();
+  const startTime = endTime - days * DAY_MS;
+  const result = (Array.isArray(surahStats) ? surahStats : []).map((surah) => {
+    const sn = Number(surah.sn);
+    const allReviewEvents = getTrainingEventsForSurah(sn, trainingState, learnData);
+    const recentReviewEvents = allReviewEvents.filter((event) => {
+      const time = new Date(event.at).getTime();
+      return time >= startTime && time <= endTime;
+    });
+    const reviewDays = new Set(recentReviewEvents.map((event) => event.at.slice(0, 10))).size;
+    const reviewDayDates = [...new Set(recentReviewEvents.map((event) => event.at.slice(0, 10)))]
+      .sort((a, b) => a.localeCompare(b));
+    const gaps = reviewDayDates.slice(1).map((day, index) =>
+      Math.max(0, Math.round((new Date(day + "T12:00:00Z").getTime() - new Date(reviewDayDates[index] + "T12:00:00Z").getTime()) / DAY_MS))
+    );
+    const avgGapDays = gaps.length
+      ? Number((gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length).toFixed(1))
+      : null;
+
+    let datedLearningMilestones = 0;
+    let newlyLearned = 0;
+    const learningDays = new Set();
+    Object.entries(learnData || {}).forEach(([key, data]) => {
+      const [entrySurah] = key.split(":").map(Number);
+      if (entrySurah !== sn || !data || typeof data !== "object") return;
+      const timestamp = data.firstLearnedAt || data.learnedAt;
+      if (!timestamp) return;
+      const time = new Date(timestamp).getTime();
+      if (!Number.isFinite(time)) return;
+      datedLearningMilestones++;
+      if (time >= startTime && time <= endTime) {
+        newlyLearned++;
+        learningDays.add(new Date(time).toISOString().slice(0, 10));
+      }
+    });
+
+    return {
+      ...surah,
+      periodDays: days,
+      reviewCount: recentReviewEvents.length,
+      reviewDays,
+      regularityPct: allReviewEvents.length ? Math.round((reviewDays / days) * 100) : null,
+      averageGapDays: avgGapDays,
+      lastReviewAt: allReviewEvents.length ? allReviewEvents[allReviewEvents.length - 1].at : null,
+      newlyLearned,
+      learningDays: learningDays.size,
+      memorizationRatePerWeek: datedLearningMilestones
+        ? Number(((newlyLearned / days) * 7).toFixed(2))
+        : null,
+      hasLearningHistory: datedLearningMilestones > 0,
+    };
+  });
+
+  return result;
+}
+

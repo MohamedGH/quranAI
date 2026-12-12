@@ -69,7 +69,10 @@ export function SequenceReconstructionQuestion({ q, onAnswer }) {
                   style={{ border: "1px solid var(--border2)", borderRadius: 5, background: "var(--surface2)", color: "var(--text1)", padding: "2px 7px", cursor: checked || index === ordered.length - 1 ? "default" : "pointer", opacity: index === ordered.length - 1 ? .35 : 1 }}>↓</button>
               </div>
               <span style={{ minWidth: 22, color: "var(--text3)", fontSize: 10, direction: "ltr" }}>{index + 1}</span>
-              <div style={{ flex: 1, fontFamily: "'Amiri Quran',serif", fontSize: 19, lineHeight: 2, color: "var(--text1)" }}>{entry.text}</div>
+              <div style={{ flex: 1, display:"flex", flexDirection:"column", gap:2 }}>
+                {entry.surahName && <span style={{ fontSize:8, color:"var(--text3)", direction:"ltr", textAlign:"left" }}>{entry.surahName}</span>}
+                <div style={{ fontFamily: "'Amiri Quran',serif", fontSize: 19, lineHeight: 2, color: "var(--text1)" }}>{entry.text}</div>
+              </div>
               {checked && <span style={{ color: status === "correct" ? "var(--green)" : "var(--red)", fontWeight: 700 }}>{status === "correct" ? "✓" : "✗"}</span>}
             </div>
           );

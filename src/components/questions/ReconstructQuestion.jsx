@@ -2,6 +2,7 @@ import { splitArabicWords } from "../../utils/arabicUtils.js";
 import React, { useState } from "react";
 import { normalizeArabic } from "../../utils/recitationDiff.js";
 import { ARABIC_WORD_CATS, Q_CAT_LABELS } from "../../utils/tajweedRules.js";
+import { compareOrderedItems } from "../../utils/questionTypes.js";
 
 export function ReconstructQuestion({ q, ayatTexts, selectedSn, onAnswer }) {
   const pool = React.useMemo(() => {
@@ -18,7 +19,7 @@ export function ReconstructQuestion({ q, ayatTexts, selectedSn, onAnswer }) {
     const impostorCount = Math.min(8, Math.max(2, Math.round(real.length * 0.4)));
     const impostors = [...impostorCandidates].sort(() => Math.random() - 0.5).slice(0, impostorCount);
     return [...real, ...impostors].sort(() => Math.random() - 0.5);
-  }, [q.ayatNum]);
+  }, [q.ayatNum, q.words, ayatTexts, selectedSn]);
 
   // Classify each pool word and group by category
   const poolByCategory = React.useMemo(() => {
@@ -40,24 +41,24 @@ export function ReconstructQuestion({ q, ayatTexts, selectedSn, onAnswer }) {
   // Cursor = insertion position (0 = before first word, picked.length = after last)
   const [cursor, setCursor] = React.useState(0);
 
-  // Per-position status after grading
-  const wordStatuses = React.useMemo(() => {
-    if (graded === null) return null;
-    return picked.map((poolIdx, pos) => {
-      if (pos >= q.words.length) return 'extra';
-      return normalizeArabic(pool[poolIdx]) === normalizeArabic(q.words[pos]) ? 'correct' : 'wrong';
-    });
-  }, [graded, picked, pool]);
+  // Align the user's sequence with the expected sequence. LCS prevents one
+  // missing/moved word from turning every following word red.
+  const alignment = React.useMemo(() => compareOrderedItems(
+    q.words.map(normalizeArabic),
+    picked.map(poolIdx => normalizeArabic(pool[poolIdx]))
+  ), [q.words, picked, pool]);
+
+  const wordStatuses = graded === null ? null : alignment.actualStatuses;
 
   // Per-pool-index status after grading
   const poolStatuses = React.useMemo(() => {
     if (graded === null) return {};
-    const m = {};
+    const statuses = {};
     picked.forEach((poolIdx, pos) => {
-      m[poolIdx] = pos < q.words.length && normalizeArabic(pool[poolIdx]) === normalizeArabic(q.words[pos]) ? 'correct' : 'wrong';
+      statuses[poolIdx] = alignment.actualStatuses[pos] || "wrong";
     });
-    return m;
-  }, [graded, picked]);
+    return statuses;
+  }, [graded, picked, alignment]);
 
   // Insert word at cursor position
   const pickWord = (idx) => {
@@ -78,8 +79,7 @@ export function ReconstructQuestion({ q, ayatTexts, selectedSn, onAnswer }) {
   };
   const submit = () => {
     if (graded !== null) return;
-    const composed = picked.map(i => pool[i]).join(' ').trim();
-    const correct = normalizeArabic(composed) === normalizeArabic(q.answer.trim());
+    const correct = alignment.isCorrect;
     setGraded(correct);
     if (!correct) { setShake(true); setTimeout(() => setShake(false), 600); }
   };
@@ -273,8 +273,7 @@ export function ReconstructQuestion({ q, ayatTexts, selectedSn, onAnswer }) {
             direction:'ltr', marginBottom:6 }}>ORDRE CORRECT</div>
           <div style={{ display:'flex', flexWrap:'wrap', gap:4 }}>
             {q.words.map((w, i) => {
-              const userWord = picked[i] !== undefined ? pool[picked[i]] : null;
-              const ok = userWord != null && normalizeArabic(userWord) === normalizeArabic(w);
+              const ok = alignment.expectedMatched[i];
               return (
                 <span key={i} style={{ fontFamily:"'Amiri Quran',serif", fontSize:17,
                   padding:'3px 10px', borderRadius:7,

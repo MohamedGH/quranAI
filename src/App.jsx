@@ -6546,10 +6546,10 @@ export default function App() {
     return unsub;
   }, []);
 
-  const handleLoggedIn = (u) => {
+  const handleLoggedIn = useCallback((u) => {
     if (u) saveSessionUser(u);
     setUser(u);
-  };
+  }, []);
 
   const handleSignOut = () => {
     clearSessionUser();

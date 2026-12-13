@@ -15,7 +15,27 @@ const PROFILE_COPY = {
 };
 
 const styles = {
-  page: { maxWidth: 1120, margin: "0 auto", padding: "clamp(12px, 3vw, 28px)", color: "var(--text1)", display: "flex", flexDirection: "column", gap: 18 },
+  // The route host deliberately clips overflow. This page must therefore own
+  // its scroll area and be allowed to shrink inside the flex column.
+  page: {
+    flex: "1 1 auto",
+    minHeight: 0,
+    width: "100%",
+    maxWidth: 1120,
+    margin: "0 auto",
+    padding: "clamp(12px, 3vw, 28px)",
+    paddingBottom: "max(clamp(12px, 3vw, 28px), env(safe-area-inset-bottom, 0px))",
+    color: "var(--text1)",
+    display: "flex",
+    flexDirection: "column",
+    gap: 18,
+    overflowY: "auto",
+    overflowX: "hidden",
+    WebkitOverflowScrolling: "touch",
+    overscrollBehaviorY: "contain",
+    touchAction: "pan-y",
+    boxSizing: "border-box",
+  },
   hero: { border: "1px solid var(--border2)", borderRadius: 18, padding: "clamp(18px, 3vw, 28px)", background: "linear-gradient(135deg, rgba(201,168,76,.12), rgba(20,24,33,.5))" },
   grid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 245px), 1fr))", gap: 12 },
   card: { textAlign: "left", border: "1px solid var(--border2)", borderRadius: 14, padding: 16, background: "var(--surface2)", color: "var(--text1)", cursor: "pointer", minHeight: 170, display: "flex", flexDirection: "column", gap: 9, transition: "border-color .15s, transform .15s" },

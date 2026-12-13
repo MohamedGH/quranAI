@@ -24,6 +24,7 @@ import {
 import { store, sel, quizActions, collectionsActions } from "../src/store.js";
 import { buildQuizRoute, parseQuizRoute } from "../src/utils/routeManager.js";
 import { ERROR_CODES, createAppError } from "../src/utils/errorManager.js";
+import { getProgressiveQuizHints, getQuizCorrection, formatQuizExpectedAnswer } from "../src/utils/quizFeedback.js";
 
 describe("Quiz Enhancements & Pure Functions", () => {
   describe("quizUtils - calculateQuizPoints", () => {
@@ -629,6 +630,64 @@ describe("Quiz session identity and type-level performance", () => {
   it("returns no performance rows for an empty or invalid result list", () => {
     expect(computeQuestionTypePerformance()).toEqual([]);
     expect(computeQuestionTypePerformance([{ type: "first_word", correct: "yes" }])).toEqual([]);
+  });
+});
+
+describe("Progressive hints and staged quiz corrections", () => {
+  it("provides progressive hints without copying legacy hints or expected answers", () => {
+    const question = {
+      type: "next_verse",
+      answer: "17",
+      hint: "وَلَا تَقْرَبُوا الصَّلَاةَ",
+      question: "Quel verset suit le verset 16 ?",
+    };
+    const hints = getProgressiveQuizHints(question);
+    expect(hints).toHaveLength(2);
+    expect(hints.join(" ")).not.toContain("17");
+    expect(hints.join(" ")).not.toContain("وَلَا تَقْرَبُوا");
+    expect(hints[1]).not.toBe(hints[0]);
+  });
+
+  it("keeps the answer out of missing-word hints and the first correction stage", () => {
+    const question = {
+      type: "missing_word",
+      answer: "الرَّحْمَٰنِ",
+      questionData: "بِسْمِ اللَّهِ □ الرَّحِيمِ",
+      hint: "الرَّحْمَٰنِ",
+    };
+    const hints = getProgressiveQuizHints(question);
+    const correction = getQuizCorrection(question);
+    expect(hints).toHaveLength(2);
+    expect(hints.join(" ")).not.toContain(question.answer);
+    expect(correction.focus).not.toContain(question.answer);
+    expect(correction.method).not.toContain(question.answer);
+    expect(correction.expectedAnswer).toBe(question.answer);
+  });
+
+  it("explains page-structure counts without revealing the expected number initially", () => {
+    const question = { type: "page_structure", subtype: "count", answer: "6", first: 1, last: 6 };
+    const hints = getProgressiveQuizHints(question);
+    const correction = getQuizCorrection(question);
+    expect(hints.join(" ")).not.toContain("6");
+    expect(correction.focus).not.toContain("6");
+    expect(correction.expectedAnswer).toBe("6");
+  });
+
+  it("formats structured corrections as meaningful references rather than internal IDs", () => {
+    expect(formatQuizExpectedAnswer({
+      type: "reconstruct_page",
+      answer: "entry-1|entry-2",
+      entries: [
+        { id: "entry-1", sn: 1, ayatNum: 1, surahName: "Al-Fatiha" },
+        { id: "entry-2", sn: 1, ayatNum: 2, surahName: "Al-Fatiha" },
+      ],
+    })).toBe("1. S.1 · ayat 1 · Al-Fatiha\n2. S.1 · ayat 2 · Al-Fatiha");
+    expect(formatQuizExpectedAnswer({ type: "unknown_pick", answer: "كلمة|لفظ" })).toBe("كلمة · لفظ");
+  });
+
+  it("uses safe generic guidance for a future question type", () => {
+    expect(getProgressiveQuizHints({ type: "future_type", answer: "SECRET" }).join(" ")).not.toContain("SECRET");
+    expect(getQuizCorrection({ type: "future_type", answer: "SECRET" }).expectedAnswer).toBe("SECRET");
   });
 });
 

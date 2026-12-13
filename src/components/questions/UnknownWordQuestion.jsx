@@ -1,12 +1,11 @@
 import React, { useState } from "react";
 import { normalizeArabic } from "../../utils/recitationDiff.js";
 
-export function UnknownWordQuestion({ q, onAnswer }) {
+export function UnknownWordQuestion({ q, onAnswer, onHint }) {
   const answerWords = React.useMemo(() => (q.answer || '').split('|').filter(Boolean), [q.answer]);
   const isMulti = answerWords.length > 1;
   const [vals,      setVals]     = React.useState(() => answerWords.map(() => ''));
   const [shaken,    setShaken]   = React.useState(false);
-  const [revealed,  setRevealed] = React.useState(false);
   const [checked,   setChecked]  = React.useState(false);
   const [correctArr,setCorrectArr] = React.useState([]); // per-word correctness
 
@@ -24,9 +23,7 @@ export function UnknownWordQuestion({ q, onAnswer }) {
     setChecked(true);
   };
 
-  const reveal = () => { setRevealed(true); setChecked(true); setCorrectArr(answerWords.map(() => false)); };
-
-  const proceed = (removeRevise) => onAnswer(correct, removeRevise);
+  const proceed = (removeRevise) => onAnswer(correct, removeRevise, vals.filter(Boolean).join(" · "));
 
   return (
     <div style={{ width:'100%', display:'flex', flexDirection:'column', gap:12, alignItems:'center' }}>
@@ -58,11 +55,11 @@ export function UnknownWordQuestion({ q, onAnswer }) {
               style={{ padding:'8px 22px', background:'var(--teal)', border:'none',
                 borderRadius:7, color:'#fff', fontSize:9, letterSpacing:2,
                 fontFamily:"'Cinzel',serif", cursor:'pointer' }}>VALIDER</button>
-            <button onClick={reveal}
+            <button onClick={onHint}
               style={{ padding:'8px 16px', background:'transparent',
                 border:'1px solid var(--border2)', borderRadius:7,
                 color:'var(--text3)', fontSize:9, letterSpacing:1,
-                fontFamily:"'Cinzel',serif", cursor:'pointer' }}>{isMulti ? 'VOIR LES MOTS' : 'VOIR LE MOT'}</button>
+                fontFamily:"'Cinzel',serif", cursor:'pointer' }}>💡 INDICE</button>
           </div>
         </>
       ) : (
@@ -70,17 +67,17 @@ export function UnknownWordQuestion({ q, onAnswer }) {
           {/* Feedback */}
           <div style={{ fontSize:13, fontFamily:"'Cinzel',serif", letterSpacing:1,
             color: correct ? 'var(--green)' : 'var(--red)' }}>
-            {correct ? '✓ EXACT !' : revealed ? (isMulti ? '📖 RÉPONSES :' : '📖 RÉPONSE :') : (isMulti ? '✗ Réponses :' : '✗ Réponse :')}
+            {correct ? '✓ EXACT !' : (isMulti ? '✗ UNE OU PLUSIEURS RÉPONSES À REVOIR' : '✗ RÉPONSE À REVOIR')}
           </div>
           <div style={{ display:'flex', flexWrap:'wrap', gap:8, justifyContent:'center' }}>
-            {answerWords.map((w, i) => (
-              <div key={i} style={{ fontFamily:"'Amiri Quran',serif", fontSize:24, direction:'rtl', textAlign:'center',
-                padding:'10px 18px', borderRadius:8,
-                background: correctArr[i] ? 'rgba(76,175,129,.08)' : 'rgba(201,168,76,.07)',
-                border: `1px solid ${correctArr[i] ? 'var(--green)' : 'var(--gold)'}`,
-                color: correctArr[i] ? 'var(--green)' : 'var(--gold2)' }}>
-                {w}
-                {isMulti && <span style={{fontSize:11,marginRight:6}}>{correctArr[i] ? ' ✓' : (revealed ? '' : ' ✗')}</span>}
+            {vals.map((value, i) => (
+              <div key={i} style={{ fontFamily:"'Amiri Quran',serif", fontSize:21, direction:'rtl', textAlign:'center',
+                padding:'8px 14px', borderRadius:8,
+                background: correctArr[i] ? 'rgba(76,175,129,.08)' : 'rgba(224,90,90,.08)',
+                border: `1px solid ${correctArr[i] ? 'var(--green)' : 'var(--red)'}`,
+                color: correctArr[i] ? 'var(--green)' : 'var(--red)' }}>
+                {value || "—"}
+                {isMulti && <span style={{fontSize:11,marginRight:6}}>{correctArr[i] ? ' ✓' : ' ✗'}</span>}
               </div>
             ))}
           </div>
@@ -92,7 +89,7 @@ export function UnknownWordQuestion({ q, onAnswer }) {
                 🔖 RETIRER DE LA LISTE À RÉVISER ?
               </div>
               <div style={{ display:'flex', gap:8 }}>
-                <button onClick={() => proceed(true)}
+                <button disabled={!correct} onClick={() => proceed(true)}
                   style={{ padding:'7px 16px', background:'rgba(76,175,129,.1)',
                     border:'1px solid var(--green)', borderRadius:7, color:'var(--green)',
                     fontSize:9, letterSpacing:1, fontFamily:"'Cinzel',serif", cursor:'pointer' }}>
@@ -109,14 +106,14 @@ export function UnknownWordQuestion({ q, onAnswer }) {
           ) : (
             <div style={{ display:'flex', gap:10 }}>
               {!correct && (
-                <button onClick={() => onAnswer(false)}
+                <button onClick={() => onAnswer(false, false, vals.filter(Boolean).join(" · "))}
                   style={{ padding:'7px 18px', background:'rgba(255,80,80,.12)',
                     border:'1px solid var(--red)', borderRadius:7, color:'var(--red)',
                     fontSize:9, letterSpacing:1, fontFamily:"'Cinzel',serif", cursor:'pointer' }}>
                   ✗ À REVOIR
                 </button>
               )}
-              <button onClick={() => onAnswer(correct)}
+              <button onClick={() => onAnswer(correct, false, vals.filter(Boolean).join(" · "))}
                 style={{ padding:'7px 18px', background: correct ? 'rgba(76,175,129,.12)' : 'rgba(255,255,255,.05)',
                   border:`1px solid ${correct ? 'var(--green)' : 'var(--border2)'}`,
                   borderRadius:7, color: correct ? 'var(--green)' : 'var(--text3)',

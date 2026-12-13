@@ -122,11 +122,11 @@ export function PageStructureQuestion({ q, onAnswer, ayatTexts, globalNums, time
         <div style={{ display:'flex', flexDirection:'column', gap:10, alignItems:'center', width:'100%' }}>
           <div style={{ fontSize:13, letterSpacing:1, fontFamily:"'Cinzel',serif",
             color: correct ? 'var(--green)' : 'var(--red)' }}>
-            {correct ? '✓ EXACT !' : `✗ Réponse : ${q.answer}`}
+            {correct ? '✓ EXACT !' : "✗ CE REPÈRE EST À REVOIR"}
           </div>
-          <Summary />
-          {/* Show relevant ayats */}
-          {relevantAyatNums.length > 0 && (
+          {correct && <Summary />}
+          {/* Show reference ayats only after a correct response. */}
+          {correct && relevantAyatNums.length > 0 && (
             <div style={{ width:'100%', display:'flex', flexDirection:'column', gap:8, marginTop:4 }}>
               <div style={{ fontSize:8, letterSpacing:2, color:'var(--text3)', textAlign:'center' }}>VERSETS</div>
               {relevantAyatNums.map(n => <AyatCard key={n} ayatNum={n} />)}
@@ -141,7 +141,7 @@ export function PageStructureQuestion({ q, onAnswer, ayatTexts, globalNums, time
                 ↺ RÉESSAYER
               </button>
             )}
-            <button onClick={() => onAnswer(correct)}
+            <button onClick={() => onAnswer(correct, false, input)}
               style={{ padding:'9px 24px', background: correct ? 'rgba(76,175,129,.18)' : 'rgba(224,90,90,.12)',
                 border:'1px solid ' + (correct ? 'var(--green)' : 'var(--red)'), borderRadius:7,
                 color: correct ? 'var(--green)' : 'var(--red)',

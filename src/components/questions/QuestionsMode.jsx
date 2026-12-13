@@ -51,6 +51,8 @@ import {
 import { getPlayableAudioUrl } from "../../utils/offlineManager.js";
 import { ERROR_CODES, createAppError } from "../../utils/errorManager.js";
 import { recordTrainingAttempt } from "../../utils/trainingEngine.js";
+import { getProgressiveQuizHints } from "../../utils/quizFeedback.js";
+import { ProgressiveQuizHint, QuizCorrectionPanel } from "./QuizLearningFeedback.jsx";
 
 export function QuestionsMode({
   selectedSn,
@@ -106,6 +108,10 @@ export function QuestionsMode({
   const [lastAutoGrade, setLastAutoGrade] = React.useState(null);
   const [selectedChoiceId, setSelectedChoiceId] = React.useState(null);
   const [choiceEvaluation, setChoiceEvaluation] = React.useState(null);
+  const [hintLevel, setHintLevel] = React.useState(0);
+  const [correctionLevel, setCorrectionLevel] = React.useState(0);
+  const [pendingCorrection, setPendingCorrection] = React.useState(null);
+  const [retryRevision, setRetryRevision] = React.useState(0);
   const [done, setDone] = React.useState(false);
   const [isPlaying, setIsPlaying] = React.useState(false);
   const [emptyTimeout, setEmptyTimeout] = React.useState(false);
@@ -214,6 +220,11 @@ export function QuestionsMode({
   React.useEffect(() => {
     setRevealed(false);
     setLastAutoGrade(null);
+    setHintLevel(0);
+    setCorrectionLevel(0);
+    setPendingCorrection(null);
+    answerLockRef.current = null;
+    choicePendingRef.current = null;
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
@@ -781,6 +792,7 @@ export function QuestionsMode({
   }, [activeQuestions, currentQId]);
 
   const q = activeQuestions[qIdx] ?? null;
+  const progressiveHints = React.useMemo(() => getProgressiveQuizHints(q), [q?.id]);
 
   // Audio Playback & Active Question Meta (initialized before hooks/callbacks to avoid TDZ)
   const qSn = q?.sn ?? selectedSn;
@@ -888,8 +900,8 @@ export function QuestionsMode({
       maxVerticalRatio: 1.4,
     });
     if (dir === "left") {
-      if (!revealed) {
-        setRevealed(true);
+      if (!revealed && (!pendingCorrection || correctionLevel === 0)) {
+        setHintLevel(level => Math.min(level + 1, progressiveHints.length));
         triggerQuizHaptic("success", hapticFeedback);
       }
     } else if (dir === "right") {
@@ -929,7 +941,8 @@ export function QuestionsMode({
     setSelectedChoiceId(opt.id);
     const isCorrect = Boolean(opt.isCorrect);
     setChoiceEvaluation({ isCorrect });
-    triggerQuizHaptic(isCorrect ? "success" : "error", hapticFeedback);
+    // The answer handler emits one sound and one haptic response after the
+    // short visual selection window; this component only renders the choice.
 
     // Keep the visual feedback window, but cancel it on navigation/unmount.
     // The answer handler owns the single sound and the single score update.
@@ -951,9 +964,9 @@ export function QuestionsMode({
         else if (e.key === "2" && multipleChoiceOptions[1]) handleSelectChoice(multipleChoiceOptions[1]);
         else if (e.key === "3" && multipleChoiceOptions[2]) handleSelectChoice(multipleChoiceOptions[2]);
         else if (e.key === "4" && multipleChoiceOptions[3]) handleSelectChoice(multipleChoiceOptions[3]);
-      } else if (e.code === "Space" && !revealed) {
+      } else if (e.code === "Space" && !revealed && (!pendingCorrection || correctionLevel === 0)) {
         e.preventDefault();
-        setRevealed(true);
+        setHintLevel(level => Math.min(level + 1, progressiveHints.length));
       } else if (e.key === "r" || e.key === "R") {
         e.preventDefault();
         playWordClueAudio();
@@ -964,12 +977,12 @@ export function QuestionsMode({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [answerMode, multipleChoiceOptions, selectedChoiceId, revealed, isPlaying, rawAudioUrl, clueMode]);
+  }, [answerMode, multipleChoiceOptions, selectedChoiceId, revealed, isPlaying, rawAudioUrl, clueMode, pendingCorrection, correctionLevel, progressiveHints.length]);
 
   // ── Timer Countdown Logic ───────────────────────────────────────────────────
   useEffect(() => {
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
-    if (timerMode === "off" || revealed || done || !q) {
+    if (timerMode === "off" || revealed || done || !q || correctionLevel > 0) {
       return;
     }
 
@@ -982,9 +995,18 @@ export function QuestionsMode({
       if (curRemaining <= 1) {
         clearInterval(timerIntervalRef.current);
         dispatch(quizActions.setTimeRemaining(0));
+        triggerQuizHaptic("error", hapticFeedback);
         playQuizSound("incorrect", soundEffects);
-        setRevealed(true);
-        setLastAutoGrade(false);
+        answerLockRef.current = `pending:${q.id}`;
+        setPendingCorrection(previous => ({
+          qId: q.id,
+          attempts: previous?.qId === q.id ? previous.attempts + 1 : 1,
+          userAnswer: "Temps écoulé",
+          removeRevise: false,
+        }));
+        setCorrectionLevel(1);
+        setRevealed(false);
+        setLastAutoGrade(null);
       } else {
         dispatch(quizActions.decrementTimeRemaining());
       }
@@ -993,19 +1015,46 @@ export function QuestionsMode({
     return () => {
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     };
-  }, [currentQId, timerMode, revealed, done]);
+  }, [currentQId, timerMode, revealed, done, correctionLevel]);
 
   // ── Answer Handler ──────────────────────────────────────────────────────────
-  const answer = (correct, removeRevise = false, userAnswer = "") => {
+  const answer = (correct, removeRevise = false, userAnswer = "", commitCorrection = false) => {
     if (!q || answerLockRef.current === q.id) return;
-    answerLockRef.current = q.id;
+    if (!commitCorrection && answerLockRef.current === `pending:${q.id}`) return;
 
+    const existingCorrection = pendingCorrection?.qId === q.id ? pendingCorrection : null;
     if (choiceAdvanceTimeoutRef.current) clearTimeout(choiceAdvanceTimeoutRef.current);
     choiceAdvanceTimeoutRef.current = null;
     choicePendingRef.current = null;
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
 
-    const resolvedUserAnswer = String(userAnswer || (lastAutoGrade === true ? q.answer : "")).trim();
+    const resolvedUserAnswer = String(
+      userAnswer || (correct ? q.answer : existingCorrection?.userAnswer || "")
+    ).trim();
+
+    // Do not score or advance on the first wrong response. Give the learner
+    // a diagnostic, a second clue and the choice to retry before revealing.
+    if (!correct && !commitCorrection) {
+      answerLockRef.current = `pending:${q.id}`;
+      setPendingCorrection({
+        qId: q.id,
+        attempts: (existingCorrection?.attempts || 0) + 1,
+        userAnswer: resolvedUserAnswer || existingCorrection?.userAnswer || "Réponse incorrecte",
+        removeRevise: Boolean(removeRevise || existingCorrection?.removeRevise),
+      });
+      setCorrectionLevel(1);
+      setRevealed(false);
+      setLastAutoGrade(null);
+      triggerQuizHaptic("error", hapticFeedback);
+      playQuizSound("incorrect", soundEffects);
+      return;
+    }
+
+    answerLockRef.current = q.id;
+    const finalRemoveRevise = Boolean(removeRevise || existingCorrection?.removeRevise);
+    const attemptCount = commitCorrection
+      ? Math.max(1, existingCorrection?.attempts || 1)
+      : (existingCorrection ? existingCorrection.attempts + 1 : 1);
     const timeBonus = timerMode !== "off" && timeRemaining > 0 ? timeRemaining * 4 : 0;
 
     // Record into Redux store
@@ -1023,18 +1072,36 @@ export function QuestionsMode({
       })
     );
 
-    // Audio feedback
-    if (correct) {
-      const isStreakBonus = streak + 1 >= 3;
-      playQuizSound(isStreakBonus ? "streak" : "correct", soundEffects);
-    } else {
-      playQuizSound("incorrect", soundEffects);
+    // The failed answer already triggered its feedback before the correction
+    // panel. Do not replay it when the learner simply commits that correction.
+    if (!commitCorrection) {
+      if (correct) {
+        triggerQuizHaptic("success", hapticFeedback);
+        const isStreakBonus = streak + 1 >= 3;
+        playQuizSound(isStreakBonus ? "streak" : "correct", soundEffects);
+      } else {
+        triggerQuizHaptic("error", hapticFeedback);
+        playQuizSound("incorrect", soundEffects);
+      }
     }
 
     setRevealed(false);
     setLastAutoGrade(null);
+    setPendingCorrection(null);
+    setCorrectionLevel(0);
+    setHintLevel(0);
 
-    const r = { sn: q.sn ?? selectedSn, ayatNum: q.ayatNum, qId: q.id, correct, type: q.type, userAnswer: resolvedUserAnswer };
+    const r = {
+      sn: q.sn ?? selectedSn,
+      ayatNum: q.ayatNum,
+      qId: q.id,
+      correct,
+      type: q.type,
+      userAnswer: resolvedUserAnswer,
+      attempts: Math.max(1, attemptCount),
+      recovered: Boolean(correct && existingCorrection?.attempts),
+      hintsUsed: hintLevel,
+    };
     if (trainingMode && (!trainingType || q.type === trainingType)) {
       recordTrainingAttempt({ type: q.type, correct: Boolean(correct), surahNum: q.sn ?? selectedSn, ayatNum: q.ayatNum, questionId: q.id, durationMs: Math.max(0, Date.now() - questionStartedAtRef.current) });
     }
@@ -1053,7 +1120,7 @@ export function QuestionsMode({
           patch.readCount = 1;
         }
       }
-      if (removeRevise) {
+      if (finalRemoveRevise) {
         patch.toRevise = false;
         const hist = [...(d.reviseHistory || [])];
         const openIdx = hist.findIndex((e) => !e.endDate);
@@ -1097,6 +1164,26 @@ export function QuestionsMode({
     setRevealed(false);
     setShowDetailedReview(false);
     setCurrentQId(failedList[0].qId);
+  };
+
+  const handleRetryAfterCorrection = () => {
+    if (!q || pendingCorrection?.qId !== q.id) return;
+    if (choiceAdvanceTimeoutRef.current) clearTimeout(choiceAdvanceTimeoutRef.current);
+    choiceAdvanceTimeoutRef.current = null;
+    answerLockRef.current = null;
+    choicePendingRef.current = null;
+    setCorrectionLevel(0);
+    setRevealed(false);
+    setLastAutoGrade(null);
+    setSelectedChoiceId(null);
+    setChoiceEvaluation(null);
+    setRetryRevision(revision => revision + 1);
+    questionStartedAtRef.current = Date.now();
+  };
+
+  const handleCommitCorrection = () => {
+    if (!pendingCorrection || pendingCorrection.qId !== q?.id) return;
+    answer(false, pendingCorrection.removeRevise, pendingCorrection.userAnswer, true);
   };
 
   // Delay showing empty state to allow async text loading
@@ -2102,10 +2189,29 @@ export function QuestionsMode({
           </div>
         )}
 
+        {(!pendingCorrection || correctionLevel === 0) && (
+          <ProgressiveQuizHint
+            question={q}
+            level={hintLevel}
+            onRevealNext={() => setHintLevel(level => Math.min(level + 1, progressiveHints.length))}
+          />
+        )}
+
         {/* Specific Question Type Renderers */}
-        {q.type === "first_contact" ? (
+        {pendingCorrection?.qId === q.id && correctionLevel > 0 ? (
+          <QuizCorrectionPanel
+            question={q}
+            level={correctionLevel}
+            attempts={pendingCorrection.attempts}
+            userAnswer={pendingCorrection.userAnswer}
+            onRevealMore={() => setCorrectionLevel(level => Math.min(level + 1, 2))}
+            onShowAnswer={() => setCorrectionLevel(3)}
+            onRetry={handleRetryAfterCorrection}
+            onCommit={handleCommitCorrection}
+          />
+        ) : q.type === "first_contact" ? (
           <FirstContactQuestion
-            key={q.id}
+            key={`${q.id}:${retryRevision}`}
             q={q}
             onAnswer={answer}
             globalNums={globalNums}
@@ -2113,22 +2219,22 @@ export function QuestionsMode({
             ayatTexts={ayatTexts}
           />
         ) : q.type === "compare_verse" ? (
-          <CompareVerseQuestion q={q} onAnswer={answer} globalNums={globalNums} />
+          <CompareVerseQuestion key={`${q.id}:${retryRevision}`} q={q} onAnswer={answer} globalNums={globalNums} />
         ) : q.type === "find_surah" ? (
-          <FindSurahQuestion q={q} surahs={surahs} onAnswer={answer} />
+          <FindSurahQuestion key={`${q.id}:${retryRevision}`} q={q} surahs={surahs} onAnswer={answer} />
         ) : q.type === "reconstruct" ? (
-          <ReconstructQuestion q={q} ayatTexts={ayatTexts} selectedSn={qSn} onAnswer={answer} />
+          <ReconstructQuestion key={`${q.id}:${retryRevision}`} q={q} ayatTexts={ayatTexts} selectedSn={qSn} onAnswer={answer} />
         ) : q.type === "reconstruct_page" ? (
-          <SequenceReconstructionQuestion key={q.id} q={q} onAnswer={answer} />
+          <SequenceReconstructionQuestion key={`${q.id}:${retryRevision}`} q={q} onAnswer={answer} />
         ) : q.type === "match_ayat_number" ? (
-          <MatchAyatNumberQuestion key={q.id} q={q} onAnswer={answer} />
+          <MatchAyatNumberQuestion key={`${q.id}:${retryRevision}`} q={q} onAnswer={answer} />
         ) : q.type === "unknown_word" || q.type === "revise_word" ? (
-          <UnknownWordQuestion key={q.id} q={q} onAnswer={answer} />
+          <UnknownWordQuestion key={`${q.id}:${retryRevision}`} q={q} onAnswer={answer} onHint={() => setHintLevel(level => Math.min(level + 1, progressiveHints.length))} />
         ) : q.type === "unknown_pick" ? (
-          <UnknownPickQuestion key={q.id} q={q} onAnswer={answer} />
+          <UnknownPickQuestion key={`${q.id}:${retryRevision}`} q={q} onAnswer={answer} />
         ) : q.type === "revise_part" ? (
           <RevisePartQuestion
-            key={q.id}
+            key={`${q.id}:${retryRevision}`}
             q={q}
             onAnswer={answer}
             ayatTexts={ayatTexts}
@@ -2138,7 +2244,7 @@ export function QuestionsMode({
           />
         ) : q.type === "page_structure" ? (
           <PageStructureQuestion
-            key={q.id}
+            key={`${q.id}:${retryRevision}`}
             q={q}
             onAnswer={answer}
             ayatTexts={ayatTexts}
@@ -2180,14 +2286,11 @@ export function QuestionsMode({
                   let color = "var(--text1)";
 
                   if (showResult) {
-                    if (opt.isCorrect) {
-                      bg = "rgba(46, 204, 113, 0.18)";
-                      border = "1px solid var(--green)";
-                      color = "var(--green)";
-                    } else if (isSelected && !opt.isCorrect) {
-                      bg = "rgba(231, 76, 60, 0.18)";
-                      border = "1px solid var(--red)";
-                      color = "var(--red)";
+                    if (isSelected) {
+                      const selectedCorrect = Boolean(choiceEvaluation?.isCorrect);
+                      bg = selectedCorrect ? "rgba(46, 204, 113, 0.18)" : "rgba(231, 76, 60, 0.18)";
+                      border = selectedCorrect ? "1px solid var(--green)" : "1px solid var(--red)";
+                      color = selectedCorrect ? "var(--green)" : "var(--red)";
                     } else {
                       bg = "var(--surface3)";
                       border = "1px solid var(--border)";
@@ -2275,9 +2378,9 @@ export function QuestionsMode({
                           )}
                         </span>
 
-                        {showResult && (
+                        {showResult && isSelected && (
                           <span style={{ fontSize: 16, flexShrink: 0, fontWeight: 700 }}>
-                            {opt.isCorrect ? "✓" : isSelected ? "✗" : ""}
+                            {choiceEvaluation?.isCorrect ? "✓" : "✗"}
                           </span>
                         )}
                       </div>
@@ -2290,10 +2393,7 @@ export function QuestionsMode({
               <div style={{ display: "flex", justifyContent: "center", marginTop: 4 }}>
                 <button
                   type="button"
-                  onClick={() => {
-                    setRevealed(true);
-                    setLastAutoGrade(null);
-                  }}
+                  onClick={() => setHintLevel(level => Math.min(level + 1, progressiveHints.length))}
                   style={{
                     background: "transparent",
                     border: "none",
@@ -2304,7 +2404,7 @@ export function QuestionsMode({
                     letterSpacing: 1,
                   }}
                 >
-                  💡 Voir la réponse (ou appuyer sur Espace)
+                  💡 Afficher un indice (ou appuyer sur Espace)
                 </button>
               </div>
             </div>
@@ -2331,17 +2431,21 @@ export function QuestionsMode({
                 </div>
               )}
               <TextAnswerInput
+                key={`${q.id}:${retryRevision}`}
                 q={q}
-                onInspect={(grade) => {
-                  setLastAutoGrade(grade);
-                  setRevealed(true);
-                }}
-                onReveal={(autoCorrect) => {
-                  if (autoCorrect !== null) {
-                    answer(autoCorrect);
+                onInspect={(grade, submittedValue) => {
+                  if (grade === false) {
+                    answer(false, false, submittedValue);
                   } else {
-                    setLastAutoGrade(null);
+                    setLastAutoGrade(true);
                     setRevealed(true);
+                  }
+                }}
+                onReveal={(autoCorrect, submittedValue) => {
+                  if (autoCorrect !== null) {
+                    answer(autoCorrect, false, submittedValue);
+                  } else {
+                    setHintLevel(level => Math.min(level + 1, progressiveHints.length));
                   }
                 }}
               />
@@ -2374,11 +2478,7 @@ export function QuestionsMode({
               <div style={{ fontFamily: "'Amiri Quran', serif", fontSize: 20, color: "var(--gold2)", direction: "rtl", lineHeight: 1.8 }}>
                 {q.answer}
               </div>
-              {q.hint && (
-                <div style={{ fontSize: 9, color: "var(--text3)", marginTop: 6, direction: "rtl", fontFamily: "'Amiri Quran', serif" }}>
-                  {q.hint}
-                </div>
-              )}
+
             </div>
 
             {/* Post-reveal grade buttons */}

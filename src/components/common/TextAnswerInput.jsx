@@ -54,9 +54,11 @@ export function TextAnswerInput({ q, onReveal, onInspect }) {
     if (!correct && !isNumeric) {
       const userWords = value.trim().split(/\s+/);
       const corrWords = String(q.answer).trim().split(/\s+/);
-      const diff = corrWords.map((w, i) => ({
-        word: w,
-        correct: i < userWords.length && normalizeAnswer(userWords[i]) === normalizeAnswer(w),
+      const diffLength = Math.max(userWords.length, corrWords.length);
+      const diff = Array.from({ length: diffLength }, (_, index) => ({
+        word: userWords[index] || "Mot manquant",
+        correct: Boolean(userWords[index]) && index < corrWords.length &&
+          normalizeAnswer(userWords[index]) === normalizeAnswer(corrWords[index]),
       }));
       setDiffWords(diff);
     }
@@ -137,7 +139,7 @@ export function TextAnswerInput({ q, onReveal, onInspect }) {
         <div style={{ padding:'10px 14px', background:'rgba(224,90,90,.06)',
           border:'1px solid var(--red)', borderRadius:8, direction:'rtl' }}>
           <div style={{ fontSize:8, letterSpacing:2, color:'var(--text3)',
-            direction:'ltr', marginBottom:6, fontFamily:"'Cinzel',serif" }}>COMPARAISON MOT PAR MOT</div>
+            direction:'ltr', marginBottom:6, fontFamily:"'Cinzel',serif" }}>ANALYSE DE TA PROPOSITION</div>
           <div style={{ display:'flex', flexWrap:'wrap', gap:6 }}>
             {diffWords.map((d, i) => (
               <span key={i} style={{
@@ -155,11 +157,11 @@ export function TextAnswerInput({ q, onReveal, onInspect }) {
       {/* Action buttons */}
       {graded === null ? (
         <div style={{ display:'flex', gap:8 }}>
-          <button onClick={() => onReveal(null)}
+          <button onClick={() => onReveal(null, value)}
             style={{ padding:'8px 16px', fontSize:9, letterSpacing:2, fontFamily:"'Cinzel',serif",
               background:'transparent', border:'1px solid var(--border2)', color:'var(--text3)',
               borderRadius:8, cursor:'pointer', whiteSpace:'nowrap' }}>
-            👁 VOIR
+            💡 INDICE
           </button>
           <button onClick={submit} disabled={!value.trim()}
             style={{ flex:1, padding:'10px', fontSize:10, letterSpacing:2, fontFamily:"'Cinzel',serif",
@@ -192,14 +194,14 @@ export function TextAnswerInput({ q, onReveal, onInspect }) {
               </button>
             )}
 
-            <button onClick={() => onInspect ? onInspect(graded) : onReveal(null)}
+            <button onClick={() => onInspect ? onInspect(graded, value) : onReveal(null, value)}
               style={{ flex:1, minWidth:120, padding:'9px 14px', fontSize:9, letterSpacing:1.5, fontFamily:"'Cinzel',serif",
                 background:'rgba(201,168,76,.08)', border:'1px solid var(--gold)', color:'var(--gold2)',
                 borderRadius:8, cursor:'pointer' }}>
-              👁 VOIR VERSET & AUDIO
+              {graded ? 'VOIR LE VERSET & AUDIO' : 'COMPRENDRE MON ERREUR'}
             </button>
 
-            <button onClick={() => onReveal(graded)}
+            <button onClick={() => onReveal(graded, value)}
               style={{ flex:1, minWidth:120, padding:'9px 18px', fontSize:10, letterSpacing:2, fontFamily:"'Cinzel',serif",
                 background: graded ? 'rgba(76,175,129,.18)' : 'rgba(224,90,90,.12)',
                 border:'1px solid ' + (graded ? 'var(--green)' : 'var(--red)'),

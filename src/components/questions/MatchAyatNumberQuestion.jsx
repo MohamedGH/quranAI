@@ -51,17 +51,17 @@ export function MatchAyatNumberQuestion({ q, onAnswer }) {
               <option value="">Choisir un numéro…</option>
               {options.map(number => <option key={number} value={number}>{number}</option>)}
             </select>
-            {checked && !isCorrect && <div style={{ color: "var(--gold2)", fontSize: 10 }}>Réponse : verset {entry.ayatNum}</div>}
+
           </div>
         );
       })}
       {!checked ? (
         <button type="button" disabled={!allAnswered} onClick={() => setChecked(true)}
-          style={{ padding: 10, borderRadius: 8, border: "1px solid var(--gold)", background: "rgba(201,168,76,.12)", color: "var(--gold2)", cursor: allAnswered ? "pointer" : "default", opacity: allAnswered ? 1 : .45 }}>VÉRIFIER LES ASSOCIATIONS ({correctCount}/{entries.length})</button>
+          style={{ padding: 10, borderRadius: 8, border: "1px solid var(--gold)", background: "rgba(201,168,76,.12)", color: "var(--gold2)", cursor: allAnswered ? "pointer" : "default", opacity: allAnswered ? 1 : .45 }}>VÉRIFIER LES ASSOCIATIONS</button>
       ) : (
         <div style={{ display: "flex", gap: 8 }}>
           {!allCorrect && <button type="button" onClick={() => { setAnswers({}); setChecked(false); }} style={{ flex: 1, padding: 9, borderRadius: 8, border: "1px solid var(--teal)", background: "transparent", color: "var(--teal2)", cursor: "pointer" }}>RÉESSAYER</button>}
-          <button type="button" onClick={() => onAnswer(allCorrect)} style={{ flex: 1, padding: 9, borderRadius: 8, border: "1px solid " + (allCorrect ? "var(--green)" : "var(--red)"), background: "transparent", color: allCorrect ? "var(--green)" : "var(--red)", cursor: "pointer" }}>CONTINUER →</button>
+          <button type="button" onClick={() => onAnswer(allCorrect, false, entries.map(entry => `${entry.ayatNum} → ${answers[entry.id] || "?"}`).join(" · "))} style={{ flex: 1, padding: 9, borderRadius: 8, border: "1px solid " + (allCorrect ? "var(--green)" : "var(--red)"), background: "transparent", color: allCorrect ? "var(--green)" : "var(--red)", cursor: "pointer" }}>CONTINUER →</button>
         </div>
       )}
     </div>

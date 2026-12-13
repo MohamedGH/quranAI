@@ -10,7 +10,6 @@ export function FindSurahQuestion({ q, surahs, onAnswer }) {
   };
 
   const isCorrect = chosen === correct;
-  const correctSurah = surahs.find(x => String(x.number) === correct);
   const chosenSurah = surahs.find(x => String(x.number) === chosen);
 
   return (
@@ -27,9 +26,10 @@ export function FindSurahQuestion({ q, surahs, onAnswer }) {
           const isThisCorrect = String(sn) === correct;
           const isThisChosen  = String(sn) === chosen;
           let bg = 'transparent', border = 'var(--border2)', color = 'var(--text2)';
-          if (chosen !== null) {
-            if (isThisCorrect)     { bg='rgba(76,175,129,.18)'; border='var(--green)'; color='var(--green)'; }
-            else if (isThisChosen) { bg='rgba(224,90,90,.16)';  border='var(--red)';   color='var(--red)'; }
+          if (chosen !== null && isThisChosen) {
+            bg = isCorrect ? 'rgba(76,175,129,.18)' : 'rgba(224,90,90,.16)';
+            border = isCorrect ? 'var(--green)' : 'var(--red)';
+            color = isCorrect ? 'var(--green)' : 'var(--red)';
           }
           return (
             <button key={sn} onClick={() => pick(sn)}
@@ -53,7 +53,7 @@ export function FindSurahQuestion({ q, surahs, onAnswer }) {
             background: isCorrect ? 'rgba(76,175,129,.1)' : 'rgba(224,90,90,.1)',
             border:'1px solid ' + (isCorrect ? 'var(--green)' : 'var(--red)')
           }}>
-            {isCorrect ? '✓ EXACT ! C\'EST BIEN CETTE SOURATE' : `✗ RÉPONSE ATTENDUE : ${correctSurah?.englishName.toUpperCase() ?? correct}`}
+            {isCorrect ? '✓ EXACT ! C\'EST BIEN CETTE SOURATE' : "✗ CE CHOIX NE CORRESPOND PAS À L'EXTRAIT"}
           </div>
 
           <div style={{ display:'flex', gap:8 }}>
@@ -65,7 +65,7 @@ export function FindSurahQuestion({ q, surahs, onAnswer }) {
                 ↺ RÉESSAYER
               </button>
             )}
-            <button onClick={() => onAnswer(isCorrect)}
+            <button onClick={() => onAnswer(isCorrect, false, chosenSurah?.englishName || chosen || "")}
               style={{ padding:'9px 24px', fontSize:10, letterSpacing:2, fontFamily:"'Cinzel',serif",
                 background: isCorrect ? 'rgba(76,175,129,.2)' : 'rgba(224,90,90,.15)',
                 border:'1px solid ' + (isCorrect ? 'var(--green)' : 'var(--red)'),

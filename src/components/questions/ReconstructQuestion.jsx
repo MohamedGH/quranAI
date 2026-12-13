@@ -202,24 +202,22 @@ export function ReconstructQuestion({ q, ayatTexts, selectedSn, onAnswer }) {
                 {meta.label}
               </div>
               <div style={{ display:'flex', flexWrap:'wrap', gap:4, direction:'rtl' }}>
-                {visibleItems.map(({ word, idx, isReal }) => {
-                  const used      = picked.includes(idx);
-                  const status    = graded !== null ? poolStatuses[idx] : null;
-                  const isMissing = graded === false && !used && isReal;
-                  // Before grading: uniform teal style. After: coloured by status.
-                  const bg   = graded === null
+                {visibleItems.map(({ word, idx }) => {
+                  const used = picked.includes(idx);
+                  const status = graded !== null ? poolStatuses[idx] : null;
+                  // Only the learner's placed words receive correctness feedback;
+                  // unused target words remain visually neutral until the full correction is requested.
+                  const bg = graded === null
                     ? (used ? 'var(--surface3)' : meta.color)
                     : status === 'correct' ? 'rgba(76,175,129,.18)'
-                    : status === 'wrong'   ? 'rgba(224,90,90,.15)'
-                    : isMissing            ? 'rgba(201,168,76,.15)'
-                    : used                 ? 'var(--surface3)'
+                    : status === 'wrong' ? 'rgba(224,90,90,.15)'
+                    : used ? 'var(--surface3)'
                     : meta.color;
                   const bord = graded === null
                     ? (used ? 'var(--border2)' : meta.border)
                     : status === 'correct' ? 'var(--green)'
-                    : status === 'wrong'   ? 'var(--red)'
-                    : isMissing            ? 'var(--gold)'
-                    : used                 ? 'var(--border2)'
+                    : status === 'wrong' ? 'var(--red)'
+                    : used ? 'var(--border2)'
                     : meta.border;
                   return (
                     <button key={idx}
@@ -231,9 +229,8 @@ export function ReconstructQuestion({ q, ayatTexts, selectedSn, onAnswer }) {
                         opacity: used && graded === null ? 0.3 : used && !status ? 0.3 : 1,
                         cursor: used || graded !== null ? 'default' : 'pointer',
                         direction:'rtl', transition:'all .2s',
-                        boxShadow: isMissing ? '0 0 0 2px rgba(201,168,76,.3)' : 'none' }}>
+                        boxShadow: 'none' }}>
                       {word}
-                      {isMissing && <sup style={{ fontSize:9, color:'var(--gold)', marginRight:2 }}> ✕</sup>}
                     </button>
                   );
                 })}
@@ -281,26 +278,10 @@ export function ReconstructQuestion({ q, ayatTexts, selectedSn, onAnswer }) {
         })()}
       </div>
 
-      {/* Correct order — shown only on wrong answer */}
       {graded === false && (
         <div style={{ padding:'8px 12px', background:'rgba(201,168,76,.07)',
-          border:'1px solid var(--gold)', borderRadius:8, direction:'rtl' }}>
-          <div style={{ fontSize:8, letterSpacing:2, color:'var(--text3)',
-            direction:'ltr', marginBottom:6 }}>ORDRE CORRECT</div>
-          <div style={{ display:'flex', flexWrap:'wrap', gap:4 }}>
-            {q.words.map((w, i) => {
-              const ok = alignment.expectedMatched[i];
-              return (
-                <span key={i} style={{ fontFamily:"'Amiri Quran',serif", fontSize:17,
-                  padding:'3px 10px', borderRadius:7,
-                  background: ok ? 'rgba(76,175,129,.15)' : 'rgba(201,168,76,.18)',
-                  border:'1px solid ' + (ok ? 'var(--green)' : 'var(--gold)'),
-                  color:'var(--text)' }}>
-                  {w}
-                </span>
-              );
-            })}
-          </div>
+          border:'1px solid var(--gold)', borderRadius:8, color:'var(--text2)', fontSize:9 }}>
+          La séquence doit être vérifiée dans son ensemble. Repère les mots qui rompent la continuité avant de réessayer.
         </div>
       )}
 
@@ -332,7 +313,7 @@ export function ReconstructQuestion({ q, ayatTexts, selectedSn, onAnswer }) {
               ↺ RÉESSAYER
             </button>
           )}
-          <button onClick={() => onAnswer(graded)}
+          <button onClick={() => onAnswer(graded, false, picked.map(poolIdx => pool[poolIdx]).join(" "))}
             style={{ flex:1, padding:'9px', fontSize:9, letterSpacing:2, fontFamily:"'Cinzel',serif",
               background: graded ? 'rgba(76,175,129,.12)' : 'rgba(224,90,90,.08)',
               border:'1px solid ' + (graded ? 'var(--green)' : 'var(--red)'),

@@ -76,13 +76,13 @@ export function RevisePartQuestion({ q, onAnswer, globalNums, sn }) {
             PARTIE {q.partIdx + 1} · {partWords.length} MOTS
           </div>
           <div style={{ fontSize:9, color:'var(--text3)', textAlign:'center', lineHeight:1.6 }}>
-            Réciter cette partie de mémoire, puis révéler pour vérifier
+            Récite d'abord de mémoire ; affiche le texte uniquement lorsque tu souhaites vérifier.
           </div>
           <button onClick={() => setRevealed(true)}
             style={{ padding:'9px 32px', background:'rgba(200,120,255,.15)',
               border:'1px solid #c878ff', borderRadius:8, color:'#c878ff',
               fontSize:10, letterSpacing:2, fontFamily:"'Cinzel',serif", cursor:'pointer' }}>
-            RÉVÉLER
+            AFFICHER LE TEXTE
           </button>
         </>
       ) : (

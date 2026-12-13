@@ -80,7 +80,7 @@ export function SequenceReconstructionQuestion({ q, onAnswer }) {
       </div>
       {checked && !alignment.isCorrect && (
         <div style={{ padding: 10, border: "1px solid var(--gold)", borderRadius: 8, background: "rgba(201,168,76,.08)", color: "var(--text1)", fontSize: 10 }}>
-          Ordre attendu : {q.entries.map(entry => entry.ayatNum).join(" → ")}
+          Certains blocs sont mal positionnés. Vérifie la continuité de lecture avant de valider.
         </div>
       )}
       {!checked ? (
@@ -88,7 +88,7 @@ export function SequenceReconstructionQuestion({ q, onAnswer }) {
       ) : (
         <div style={{ display: "flex", gap: 8 }}>
           {!alignment.isCorrect && <button type="button" onClick={retry} style={{ flex: 1, padding: 9, borderRadius: 8, border: "1px solid var(--teal)", background: "transparent", color: "var(--teal2)", cursor: "pointer" }}>RÉESSAYER</button>}
-          <button type="button" onClick={() => onAnswer(alignment.isCorrect)} style={{ flex: 1, padding: 9, borderRadius: 8, border: "1px solid " + (alignment.isCorrect ? "var(--green)" : "var(--red)"), background: "transparent", color: alignment.isCorrect ? "var(--green)" : "var(--red)", cursor: "pointer" }}>CONTINUER →</button>
+          <button type="button" onClick={() => onAnswer(alignment.isCorrect, false, ordered.map(entry => `S.${entry.sn}:${entry.ayatNum}`).join(" → "))} style={{ flex: 1, padding: 9, borderRadius: 8, border: "1px solid " + (alignment.isCorrect ? "var(--green)" : "var(--red)"), background: "transparent", color: alignment.isCorrect ? "var(--green)" : "var(--red)", cursor: "pointer" }}>CONTINUER →</button>
         </div>
       )}
     </div>

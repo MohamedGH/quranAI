@@ -1,12 +1,16 @@
 import React, { useState, useEffect } from "react";
 import {
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  signInWithCredential,
+  GoogleAuthProvider,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   updateProfile,
 } from "firebase/auth";
-import { IS_ANDROID } from "../../utils/audioRecorder.js";
-import { firebaseAuth, googleProvider } from "../../firebase.js";
+import { Capacitor } from "@capacitor/core";
+import { firebaseAuth, googleProvider, isFirebaseConfigured } from "../../firebase.js";
 import {
   isIframeEnvironment,
   parseAuthError,
@@ -17,6 +21,7 @@ import {
   openAppInNewTab,
   DEFAULT_GOOGLE_USER,
   isDemoLoginAllowed,
+  shouldUseGoogleRedirectFallback,
 } from "../../utils/authManager.js";
 
 export function LoginScreen({ onLoggedIn }) {
@@ -37,6 +42,27 @@ export function LoginScreen({ onLoggedIn }) {
   useEffect(() => {
     setIsIframe(isIframeEnvironment());
   }, []);
+
+  // Complete OAuth flows that returned through Firebase's full-page redirect.
+  useEffect(() => {
+    if (!isFirebaseConfigured) return undefined;
+    let active = true;
+    getRedirectResult(firebaseAuth)
+      .then((result) => {
+        if (active && result?.user) {
+          saveSessionUser(result.user);
+          onLoggedIn(result.user);
+        }
+      })
+      .catch((redirectError) => {
+        if (!active) return;
+        const parsed = parseAuthError(redirectError);
+        if (!parsed.isUserCancelled) {
+          setError(parsed.userFriendlyMessage || "La connexion Google n'a pas pu être finalisée.");
+        }
+      });
+    return () => { active = false; };
+  }, [onLoggedIn]);
 
   const handleSuccessfulLogin = (user) => {
     saveSessionUser(user);
@@ -89,43 +115,52 @@ export function LoginScreen({ onLoggedIn }) {
   const handleGoogle = async () => {
     setError(null);
     setLoading(true);
-
     try {
-      if (IS_ANDROID) {
+      if (!isFirebaseConfigured) {
+        setError("La connexion Google n'est pas configurée pour cette version. Renseignez les variables VITE_FIREBASE_API_KEY, VITE_FIREBASE_PROJECT_ID et VITE_FIREBASE_APP_ID, puis reconstruisez l'application.");
+        return;
+      }
+
+      if (Capacitor.isNativePlatform()) {
         const { FirebaseAuthentication } = await import("@capacitor-firebase/authentication");
-        const result = await FirebaseAuthentication.signInWithGoogle();
-        const { GoogleAuthProvider: GAP, signInWithCredential } = await import("firebase/auth");
-        const credential = GAP.credential(result.credential.idToken);
-        const cred = await signInWithCredential(firebaseAuth, credential);
-        handleSuccessfulLogin(cred.user);
-      } else {
-        // In sandboxed cross-origin iframes, the browser blocks window.opener,
-        // causing Google's auth handler to immediately close the popup before rendering.
-        // If we know we are in an iframe, or if the popup throws/closes, show the fallback prompt.
-        try {
-          const cred = await signInWithPopup(firebaseAuth, googleProvider);
-          if (cred?.user) {
-            handleSuccessfulLogin(cred.user);
-            return;
-          }
-        } catch (popupErr) {
-          const parsed = parseAuthError(popupErr);
-          if (parsed.isPopupClosure || isIframe) {
-            setShowIframeModal(true);
-            setError(parsed.userFriendlyMessage);
-            return;
-          }
-          throw popupErr;
+        const nativeResult = await FirebaseAuthentication.signInWithGoogle();
+        const idToken = nativeResult?.credential?.idToken;
+        if (!idToken) {
+          const missingTokenError = new Error("Google n'a pas renvoyé de jeton d'identité.");
+          missingTokenError.code = "auth/missing-google-id-token";
+          throw missingTokenError;
         }
+        const credential = GoogleAuthProvider.credential(idToken);
+        const result = await signInWithCredential(firebaseAuth, credential);
+        if (!result?.user) throw new Error("Firebase n'a pas retourné d'utilisateur après la connexion Google.");
+        handleSuccessfulLogin(result.user);
+        return;
+      }
+
+      if (isIframe) {
+        setShowIframeModal(true);
+        setError("La connexion Google est bloquée dans l'aperçu intégré. Ouvrez QuranAI dans un nouvel onglet avec « Ouvrir plein écran ».");
+        return;
+      }
+
+      try {
+        const cred = await signInWithPopup(firebaseAuth, googleProvider);
+        if (cred?.user) {
+          handleSuccessfulLogin(cred.user);
+          return;
+        }
+      } catch (popupError) {
+        if (shouldUseGoogleRedirectFallback(popupError)) {
+          await signInWithRedirect(firebaseAuth, googleProvider);
+          return;
+        }
+        throw popupError;
       }
     } catch (e) {
       const parsed = parseAuthError(e);
-      // Annulation volontaire du sélecteur de compte natif : ce n'est pas une erreur.
       if (parsed.isUserCancelled) return;
-      if (parsed.isPopupClosure || isIframe) {
-        setShowIframeModal(true);
-      }
-      setError(parsed.userFriendlyMessage);
+      if (parsed.isPopupClosure || isIframe) setShowIframeModal(true);
+      setError(parsed.userFriendlyMessage || "La connexion Google a échoué. Vérifiez la configuration Firebase et réessayez.");
     } finally {
       setLoading(false);
     }

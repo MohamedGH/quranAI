@@ -18,11 +18,15 @@ import {
   isDemoLoginAllowed,
   shouldUseGoogleRedirectFallback,
   getGoogleWebAuthRecovery,
+  GOOGLE_REDIRECT_ROUTE_STORAGE_KEY,
+  saveGoogleRedirectRoute,
+  consumeGoogleRedirectRoute,
 } from "../src/utils/authManager.js";
 
 describe("authManager functionality & error management", () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     vi.restoreAllMocks();
   });
 
@@ -104,6 +108,30 @@ describe("authManager functionality & error management", () => {
       const parsed = parseAuthError({ code: "CREDENTIAL_NOT_AVAILABLE" });
       expect(parsed.isGoogleCredentialUnavailable).toBe(true);
       expect(parsed.userFriendlyMessage).toMatch(/compte Google/i);
+    });
+  });
+
+  describe("Google redirect route preservation", () => {
+    it("stores the current HashRouter route before leaving for Google", () => {
+      window.history.replaceState({}, "", "/#/training");
+      saveGoogleRedirectRoute();
+      expect(sessionStorage.getItem(GOOGLE_REDIRECT_ROUTE_STORAGE_KEY)).toBe("#/training");
+    });
+
+    it("restores and consumes the saved route after returning from Google", () => {
+      window.history.replaceState({}, "", "/");
+      sessionStorage.setItem(GOOGLE_REDIRECT_ROUTE_STORAGE_KEY, "#/training");
+      expect(consumeGoogleRedirectRoute()).toBe(true);
+      expect(window.location.hash).toBe("#/training");
+      expect(sessionStorage.getItem(GOOGLE_REDIRECT_ROUTE_STORAGE_KEY)).toBeNull();
+    });
+
+    it("does not overwrite a route already present after the redirect", () => {
+      window.history.replaceState({}, "", "/#/revision");
+      sessionStorage.setItem(GOOGLE_REDIRECT_ROUTE_STORAGE_KEY, "#/training");
+      expect(consumeGoogleRedirectRoute()).toBe(false);
+      expect(window.location.hash).toBe("#/revision");
+      expect(sessionStorage.getItem(GOOGLE_REDIRECT_ROUTE_STORAGE_KEY)).toBeNull();
     });
   });
 

@@ -30,3 +30,13 @@ Do not hardcode default_web_client_id in strings.xml: the Google Services Gradle
 - No provider dependencies found: check rgcfaIncludeGoogle = true, run npx cap update and rebuild.
 - No credentials available: add a Google account to the Android device/emulator and update Google Play services.
 - Google sign-in fails after changing SHA fingerprints or enabling the provider: download and install a fresh google-services.json.
+
+
+## Firebase Hosting on `web.app`
+
+When the app is deployed to the default Firebase Hosting `<project>.web.app` domain, the web SDK automatically uses that exact hostname as `authDomain`. This keeps the app and Firebase Auth redirect helper on the same origin and avoids third-party storage restrictions.
+
+For Google OAuth, keep the existing Firebase callback URI and add this URI to the Google OAuth web client:
+`https://quran-learn26.web.app/__/auth/handler`
+
+The `quran-learn26.web.app` host must also remain in Firebase Authentication's Authorized domains list. After changing the app code, run `npm run build` and `npx firebase-tools deploy --only hosting --project quran-learn26`.

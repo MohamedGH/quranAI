@@ -1,8 +1,11 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
 import {
   getAuth,
+  initializeAuth,
+  indexedDBLocalPersistence,
   GoogleAuthProvider,
 } from "firebase/auth";
+import { Capacitor } from "@capacitor/core";
 import {
   initializeFirestore,
   setLogLevel,
@@ -13,12 +16,15 @@ import { getStorage } from "firebase/storage";
 // ─── Firebase config ─────────────────────────────────────────────────────────
 const envApiKey = import.meta.env.VITE_FIREBASE_API_KEY;
 const envProjectId = import.meta.env.VITE_FIREBASE_PROJECT_ID;
+const envAppId = import.meta.env.VITE_FIREBASE_APP_ID;
 
 export const isFirebaseConfigured = Boolean(
   envApiKey &&
   envProjectId &&
+  envAppId &&
   !String(envApiKey).includes("Dummy") &&
-  !String(envProjectId).includes("demo")
+  !String(envProjectId).includes("demo") &&
+  !String(envAppId).includes("demo")
 );
 
 export const firebaseConfig = {
@@ -30,11 +36,20 @@ export const firebaseConfig = {
   projectId: envProjectId || "quran-app-demo",
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "quran-app-demo.appspot.com",
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "1234567890",
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || "1:1234567890:web:demo",
+  appId: envAppId || "1:1234567890:web:demo",
 };
 
 export const firebaseApp = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-export const firebaseAuth = getAuth(firebaseApp);
+// Keep the Firebase JavaScript session durable inside Capacitor WebViews.
+export const firebaseAuth = (() => {
+  if (!Capacitor.isNativePlatform()) return getAuth(firebaseApp);
+  try {
+    return initializeAuth(firebaseApp, { persistence: indexedDBLocalPersistence });
+  } catch (error) {
+    if (error?.code === "auth/already-initialized") return getAuth(firebaseApp);
+    throw error;
+  }
+})();
 
 // Initialize Firestore with long-polling to prevent WebChannel streaming dropouts in proxies & containers
 export const firebaseDb = initializeFirestore(firebaseApp, {

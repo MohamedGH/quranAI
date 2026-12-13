@@ -5,7 +5,7 @@ import { masteryColor } from "./components/common/Mastery.jsx";
 import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense, lazy } from "react";
 import { Provider, useSelector, useDispatch, shallowEqual } from "react-redux";
 import { HashRouter, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
-import { onAuthStateChanged, signOut } from "firebase/auth";
+import { getRedirectResult, onAuthStateChanged, signOut } from "firebase/auth";
 
 import { store, sel, act, uiActions, quranActions, playerActions, learnActions, collectionsActions, voiceActions, goalsActions, revisionActions, errorActions, offlineActions, setLDataThunk } from "./store.js";
 import { firebaseAuth } from "./firebase.js";
@@ -49,7 +49,7 @@ import { UiEditToolbar } from "./components/common/UiEditToolbar.jsx";
 import { isElementVisible } from "./utils/uiVisibilityManager.js";
 import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
 import { safeGetItem, safeSetItem, safeRemoveItem } from "./utils/safeStorage.js";
-import { getSavedSessionUser, saveSessionUser, clearSessionUser, shouldRestoreSavedSession, isCloudSyncEligible } from "./utils/authManager.js";
+import { getSavedSessionUser, saveSessionUser, clearSessionUser, shouldRestoreSavedSession, isCloudSyncEligible, consumeGoogleRedirectRoute } from "./utils/authManager.js";
 import { nativeSignOut } from "./utils/nativeAuth.js";
 
 import { LoginScreen } from "./components/sync/LoginScreen.jsx";
@@ -6522,28 +6522,77 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(firebaseAuth, (u) => {
-      if (u) {
-        setUser(u);
-        saveSessionUser(u);
+    let active = true;
+    let unsubscribe = null;
+    let redirectUser = null;
+    let firstAuthEvent = true;
+
+    const restoreNonFirebaseSession = () => {
+      const saved = getSavedSessionUser();
+      if (shouldRestoreSavedSession(saved)) {
+        // Profil local / invité / démo : pas de session Firebase attendue.
+        setUser(saved);
       } else {
-        // Relu À CHAQUE appel : l'ancienne version capturait la session au
-        // montage (fermeture périmée), donc après une déconnexion le
-        // listener « Firebase = personne » ré-ouvrait l'ancienne session.
-        const saved = getSavedSessionUser();
-        if (shouldRestoreSavedSession(saved)) {
-          // Profil local / invité / démo : pas de session Firebase attendue.
-          setUser(saved);
-        } else {
-          // Session Firebase périmée (révoquée, supprimée, persistance
-          // vidée) ou démo interdite en production : ne pas rester « connecté ».
-          if (saved) clearSessionUser();
-          setUser(null);
-        }
+        // Session Firebase périmée ou démo interdite en production.
+        if (saved) clearSessionUser();
+        setUser(null);
       }
-      setAuthReady(true);
-    });
-    return unsub;
+    };
+
+    const subscribeToAuthState = () => {
+      if (!active) return;
+
+      unsubscribe = onAuthStateChanged(
+        firebaseAuth,
+        (firebaseUser) => {
+          if (!active) return;
+
+          // Firebase's initial auth observer waits for getRedirectResult().
+          // Keep the redirect credential as a fallback for its first callback.
+          const resolvedUser = firebaseUser || (firstAuthEvent ? redirectUser : null);
+          firstAuthEvent = false;
+          redirectUser = null;
+
+          if (resolvedUser) {
+            setUser(resolvedUser);
+            saveSessionUser(resolvedUser);
+          } else {
+            restoreNonFirebaseSession();
+          }
+          setAuthReady(true);
+        },
+        (authError) => {
+          console.error("[QuranAI] Firebase auth-state listener failed:", authError);
+          if (!active) return;
+          restoreNonFirebaseSession();
+          setAuthReady(true);
+        }
+      );
+    };
+
+    const initializeAuthentication = async () => {
+      // IMPORTANT: consume the redirect BEFORE registering onAuthStateChanged.
+      // Firebase delays its first auth-state callback until this promise settles.
+      try {
+        const redirectResult = await getRedirectResult(firebaseAuth);
+        if (redirectResult?.user) {
+          redirectUser = redirectResult.user;
+          saveSessionUser(redirectUser);
+          consumeGoogleRedirectRoute();
+        }
+      } catch (redirectError) {
+        console.error("[QuranAI] Google redirect sign-in could not be completed:", redirectError);
+      }
+
+      if (active) subscribeToAuthState();
+    };
+
+    initializeAuthentication();
+
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
   }, []);
 
   const handleLoggedIn = useCallback((u) => {

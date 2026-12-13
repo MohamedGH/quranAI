@@ -12,6 +12,7 @@ import {
   disableNetwork,
 } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
+import { resolveFirebaseAuthDomain } from "./utils/firebaseConfig.js";
 
 // ─── Firebase config ─────────────────────────────────────────────────────────
 const envApiKey = import.meta.env.VITE_FIREBASE_API_KEY;
@@ -32,7 +33,11 @@ export const firebaseConfig = {
   // Par défaut, dérivé du projet configuré : l'ancien repli fixe
   // "quran-app-demo.firebaseapp.com" ne correspondait pas au vrai projet dès
   // que VITE_FIREBASE_AUTH_DOMAIN manquait, cassant les flux popup/redirect.
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || `${envProjectId || "quran-app-demo"}.firebaseapp.com`,
+  authDomain: resolveFirebaseAuthDomain({
+    hostname: typeof window !== "undefined" ? window.location.hostname : "",
+    projectId: envProjectId,
+    configuredAuthDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  }),
   projectId: envProjectId || "quran-app-demo",
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "quran-app-demo.appspot.com",
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "1234567890",

@@ -1,0 +1,30 @@
+# Google authentication setup
+
+QuranAI supports Google sign-in on the Web/PWA and in the Capacitor Android app. The repository contains the client code and Android plugin wiring; credentials and provider enablement must be configured in Firebase.
+
+## Web and PWA
+
+1. Enable Google in Firebase Console → Authentication → Sign-in method.
+2. Set VITE_FIREBASE_API_KEY, VITE_FIREBASE_PROJECT_ID and VITE_FIREBASE_APP_ID in the build environment. VITE_FIREBASE_AUTH_DOMAIN is optional and defaults to the project auth domain.
+3. Add the deployed hostname to Firebase Console → Authentication → Settings → Authorized domains.
+4. Rebuild and redeploy after changing Vite variables; they are embedded into the client bundle at build time.
+
+The Web flow uses a popup first and switches to signInWithRedirect only when the browser blocks or does not support popups. Redirect auth also depends on the Firebase auth helper domain and authorized-domain configuration.
+
+## Android / Capacitor
+
+1. Register an Android app in the same Firebase project with package name com.quranpath.app.
+2. Add SHA-1 fingerprints for the debug build and every release signing certificate. When distributing through Google Play, also add the Play App Signing certificate.
+3. Enable Google in Firebase Authentication, then download a fresh google-services.json. It must include the OAuth Web client entry (client type 3).
+4. Place that file at android/app/google-services.json. It is intentionally ignored by Git and must not be committed.
+5. Keep google.com in the FirebaseAuthentication.providers list. android/variables.gradle must include rgcfaIncludeGoogle = true.
+6. After changing native plugin configuration, run npx cap update and rebuild/reinstall the Android application.
+
+Do not hardcode default_web_client_id in strings.xml: the Google Services Gradle plugin generates the correct OAuth Web client ID from google-services.json. A Firebase Android App ID (the value beginning with 1:) is not an OAuth client ID.
+
+## Common failures
+
+- Domain not authorized / invalid API key: check the Web Vite config and Firebase Authorized domains.
+- No provider dependencies found: check rgcfaIncludeGoogle = true, run npx cap update and rebuild.
+- No credentials available: add a Google account to the Android device/emulator and update Google Play services.
+- Google sign-in fails after changing SHA fingerprints or enabling the provider: download and install a fresh google-services.json.

@@ -6538,6 +6538,16 @@ export default function App() {
     let redirectUser = null;
     let firstAuthEvent = true;
 
+    // Never leave the whole application behind an infinite auth splash if
+    // a browser extension, storage partitioning, or an unreachable OAuth
+    // helper prevents Firebase redirect initialization from settling.
+    const authBootstrapTimer = setTimeout(() => {
+      if (!active) return;
+      console.warn("[QuranAI] Firebase auth initialization timed out; showing the login screen.");
+      restoreNonFirebaseSession();
+      setAuthReady(true);
+    }, 12000);
+
     const restoreNonFirebaseSession = () => {
       const saved = getSavedSessionUser();
       if (shouldRestoreSavedSession(saved)) {
@@ -6595,13 +6605,17 @@ export default function App() {
         console.error("[QuranAI] Google redirect sign-in could not be completed:", redirectError);
       }
 
-      if (active) subscribeToAuthState();
+      if (active) {
+        clearTimeout(authBootstrapTimer);
+        subscribeToAuthState();
+      }
     };
 
     initializeAuthentication();
 
     return () => {
       active = false;
+      clearTimeout(authBootstrapTimer);
       unsubscribe?.();
     };
   }, []);

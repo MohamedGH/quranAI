@@ -10,7 +10,7 @@ import { safeGetItem, safeSetItem, safeRemoveItem } from "../../utils/safeStorag
 import { quizActions, sel } from "../../store.js";
 import { buildQuizRoute } from "../../utils/routeManager.js";
 import { QUIZ_PRESETS, estimateQuizQuestionCount } from "../../utils/quizUtils.js";
-import { QUESTION_TYPES } from "../../utils/questionTypes.js";
+import { QUESTION_TYPES, isQuestionTypeId } from "../../utils/questionTypes.js";
 
 export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum, initialRangeFrom, initialRangeTo, initialQIdx, initialPreset, trainingType = null }) {
   const Q_PAGE_KEY = 'quran_questions_page_session';
@@ -19,6 +19,9 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
   const clearPageSession = () => safeRemoveItem(Q_PAGE_KEY);
 
   const ALL_Q_TYPES = QUESTION_TYPES.map(type => type.id);
+  // A launch from Apprendre fixes one exercise type; its type selectors must
+  // not be offered again while choosing surahs or ayat ranges.
+  const isTrainingTypeLocked = isQuestionTypeId(trainingType);
 
   const isFirstContactAyat = (v) => !v?.learned && ((v?.readCount || 0) > 0 || v?.firstContact || (v?.parts?.length || 0) > 0);
 
@@ -29,7 +32,7 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
   const [rangeTo,        setRangeTo]        = React.useState(initialRangeTo ?? saved.rangeTo ?? "");
   const [onlyFirstContact, setOnlyFirstContact] = React.useState(initialPreset === 'first_contact' || (saved.onlyFirstContact ?? false));
   const [selectedQTypes, setSelectedQTypes] = React.useState(() => {
-    if (trainingType && QUESTION_TYPES.some(type => type.id === trainingType)) return new Set([trainingType]);
+    if (isTrainingTypeLocked) return new Set([trainingType]);
     if (initialPreset === 'first_contact') return new Set(["first_contact", "first_word", "missing_word", "reconstruct"]);
     if (saved.selectedQTypes) return new Set(saved.selectedQTypes);
     return new Set(ALL_Q_TYPES);
@@ -287,10 +290,12 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
         {savedMistakesPanel}
         <div style={{ textAlign:"center", display:"flex", flexDirection:"column", gap:6 }}>
           <div style={{ fontSize:8, letterSpacing:3, color:"var(--text3)" }}>SESSION PRÉCÉDENTE</div>
-          <button type="button" onClick={() => setStage("types")}
-            style={{ alignSelf:"center", padding:"6px 12px", borderRadius:20, border:"1px solid var(--teal)", background:"rgba(62,184,160,.08)", color:"var(--teal2)", fontSize:8, letterSpacing:1, cursor:"pointer" }}>
-            📚 BIBLIOTHÈQUE DES TYPES DE QUESTIONS
-          </button>
+          {!isTrainingTypeLocked && (
+            <button type="button" onClick={() => setStage("types")}
+              style={{ alignSelf:"center", padding:"6px 12px", borderRadius:20, border:"1px solid var(--teal)", background:"rgba(62,184,160,.08)", color:"var(--teal2)", fontSize:8, letterSpacing:1, cursor:"pointer" }}>
+              📚 BIBLIOTHÈQUE DES TYPES DE QUESTIONS
+            </button>
+          )}
           {resumeLabel && (
             <div style={{ fontFamily:"'Cinzel',serif", fontSize:11, color:"var(--gold2)", letterSpacing:1 }}>{resumeLabel}</div>
           )}
@@ -305,23 +310,27 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
               })}
             </div>
           )}
-          {/* Question types */}
-          <div style={{ marginTop:4, display:"flex", flexDirection:"column", gap:4, alignItems:"center" }}>
-            <div style={{ fontSize:8, letterSpacing:2, color:"var(--text3)" }}>TYPES DE QUESTIONS</div>
-            {allTypesSelected ? (
-              <div style={{ fontSize:8, color:"var(--teal)", letterSpacing:1, fontFamily:"'Cinzel',serif" }}>TOUS ({ALL_Q_TYPES.length})</div>
-            ) : (
-              <div style={{ display:"flex", gap:4, flexWrap:"wrap", justifyContent:"center" }}>
-                {[...selectedQTypes].map(t => (
-                  <span key={t} style={{ fontSize:7, letterSpacing:1, padding:"2px 7px",
-                    background:"rgba(62,184,160,.08)", border:"1px solid var(--teal)",
-                    color:"var(--teal2)", borderRadius:10, fontFamily:"'Cinzel',serif" }}>
-                    {TYPE_LABELS_SHORT[t] ?? t}
-                  </span>
-                ))}
+          {!isTrainingTypeLocked && (
+            <>
+              {/* Question types */}
+              <div style={{ marginTop:4, display:"flex", flexDirection:"column", gap:4, alignItems:"center" }}>
+                <div style={{ fontSize:8, letterSpacing:2, color:"var(--text3)" }}>TYPES DE QUESTIONS</div>
+                {allTypesSelected ? (
+                  <div style={{ fontSize:8, color:"var(--teal)", letterSpacing:1, fontFamily:"'Cinzel',serif" }}>TOUS ({ALL_Q_TYPES.length})</div>
+                ) : (
+                  <div style={{ display:"flex", gap:4, flexWrap:"wrap", justifyContent:"center" }}>
+                    {[...selectedQTypes].map(t => (
+                      <span key={t} style={{ fontSize:7, letterSpacing:1, padding:"2px 7px",
+                        background:"rgba(62,184,160,.08)", border:"1px solid var(--teal)",
+                        color:"var(--teal2)", borderRadius:10, fontFamily:"'Cinzel',serif" }}>
+                        {TYPE_LABELS_SHORT[t] ?? t}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            </>
+          )}
           <div style={{ fontSize:8, color:"var(--text3)", letterSpacing:1, marginTop:2 }}>
             {randomize ? "ORDRE ALÉATOIRE" : "ORDRE SÉQUENTIEL"} · {skipCorrect ? "IGNORER CORRECTES" : "TOUTES LES QUESTIONS"}{onlyRevise ? " · 🔖 RÉVISION" : ""}
           </div>
@@ -498,10 +507,12 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
           <div style={{ display:"flex", alignItems:"center", gap:8 }}>
             <div style={{ fontSize:9, letterSpacing:3, color:"var(--text3)" }}>CHOISIR UNE SOURATE</div>
-            <button type="button" onClick={() => setStage("types")}
-              style={{ fontSize:8, letterSpacing:1, padding:"5px 10px", fontFamily:"'Cinzel',serif", background:"rgba(201,168,76,.08)", border:"1px solid var(--gold)", color:"var(--gold2)", borderRadius:20, cursor:"pointer" }}>
-              📚 TYPES
-            </button>
+            {!isTrainingTypeLocked && (
+              <button type="button" onClick={() => setStage("types")}
+                style={{ fontSize:8, letterSpacing:1, padding:"5px 10px", fontFamily:"'Cinzel',serif", background:"rgba(201,168,76,.08)", border:"1px solid var(--gold)", color:"var(--gold2)", borderRadius:20, cursor:"pointer" }}>
+                📚 TYPES
+              </button>
+            )}
           </div>
           <button onClick={() => { setMultiSns([]); setStage("multi"); }}
             style={{ fontSize:8, letterSpacing:1, padding:"5px 14px", fontFamily:"'Cinzel',serif",
@@ -600,6 +611,8 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
           </button>
         </div>
 
+        {!isTrainingTypeLocked && (
+          <>
         {/* Quiz Presets Bar */}
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={{ fontSize: 8, letterSpacing: 2, color: "var(--text3)", fontFamily: "'Cinzel',serif" }}>PARCOURS DE RÉVISION RECOMMANDÉS</div>
@@ -648,7 +661,11 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
             })}
           </div>
         </div>
+          </>
+        )}
 
+        {!isTrainingTypeLocked && (
+          <>
         {/* Premier Contact Quick Launch Banner */}
         <button onClick={() => {
           if (firstContactSurahs.length > 0) {
@@ -681,6 +698,8 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
           </div>
           <span style={{ fontSize:18 }}>→</span>
         </button>
+          </>
+        )}
 
         {toReviseSns.length > 0 && (
           <button onClick={() => {
@@ -1104,6 +1123,8 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
             </div>
           </div>
 
+          {!isTrainingTypeLocked && (
+            <>
           {/* Types */}
           <div style={{ background:"var(--surface2)", border:"1px solid var(--border)", borderRadius:10, padding:"12px 14px", display:"flex", flexDirection:"column", gap:6 }}>
             <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:2 }}>
@@ -1138,6 +1159,8 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
               })}
             </div>
           </div>
+            </>
+          )}
 
           {/* Options + Launch */}
           <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
@@ -1521,6 +1544,8 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
             )}
           </div>
 
+          {!isTrainingTypeLocked && (
+            <>
           {/* Types */}
           <div style={{ flex:1, background:"var(--surface2)", border:"1px solid var(--border)", borderRadius:10, padding:"16px", display:"flex", flexDirection:"column", gap:8 }}>
             <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
@@ -1566,6 +1591,8 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
               );
             })}
           </div>
+            </>
+          )}
         </div>
 
         {/* Options + Launch */}

@@ -31,6 +31,9 @@ export const QUESTION_TYPE_BY_ID = Object.freeze(
 
 export const getQuestionType = (type) => QUESTION_TYPE_BY_ID[type] || null;
 
+export const isQuestionTypeId = (type) =>
+  typeof type === "string" && Object.prototype.hasOwnProperty.call(QUESTION_TYPE_BY_ID, type);
+
 /**
  * Aligns two ordered sequences with the Longest Common Subsequence algorithm.
  * Correct items remain green even when a neighbouring item is missing or moved.

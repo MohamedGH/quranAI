@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { QUESTION_TYPES, getQuestionType, compareOrderedItems, validateQuestionPayload } from "../src/utils/questionTypes.js";
+import { QUESTION_TYPES, getQuestionType, isQuestionTypeId, compareOrderedItems, validateQuestionPayload } from "../src/utils/questionTypes.js";
 
 describe("Reusable question type registry", () => {
   it("exposes unique question type IDs with descriptions and answer kinds", () => {
@@ -11,6 +11,9 @@ describe("Reusable question type registry", () => {
     expect(getQuestionType("verse_number").answerKind).toBe("verse_number");
     expect(getQuestionType("find_surah").answerKind).toBe("surah_number");
     expect(getQuestionType("does_not_exist")).toBeNull();
+    expect(isQuestionTypeId("missing_word")).toBe(true);
+    expect(isQuestionTypeId("not-a-real-exercise")).toBe(false);
+    expect(isQuestionTypeId(null)).toBe(false);
   });
 });
 

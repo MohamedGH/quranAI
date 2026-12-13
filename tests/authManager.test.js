@@ -17,6 +17,7 @@ import {
   shouldRestoreSavedSession,
   isDemoLoginAllowed,
   shouldUseGoogleRedirectFallback,
+  getGoogleWebAuthRecovery,
 } from "../src/utils/authManager.js";
 
 describe("authManager functionality & error management", () => {
@@ -84,6 +85,13 @@ describe("authManager functionality & error management", () => {
     it("does not redirect when the user closes the popup or Firebase rejects the domain", () => {
       expect(shouldUseGoogleRedirectFallback({ code: "auth/popup-closed-by-user" })).toBe(false);
       expect(shouldUseGoogleRedirectFallback({ code: "auth/unauthorized-domain" })).toBe(false);
+    });
+
+    it("uses a redirect in a normal browser but opens a new tab when a preview iframe blocks popups", () => {
+      const blocked = { code: "auth/popup-blocked" };
+      expect(getGoogleWebAuthRecovery(blocked, false)).toBe("redirect");
+      expect(getGoogleWebAuthRecovery(blocked, true)).toBe("open-in-new-tab");
+      expect(getGoogleWebAuthRecovery({ code: "auth/unauthorized-domain" }, true)).toBe("none");
     });
 
     it("explains missing Android Google Credential Manager dependencies", () => {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   signInWithPopup,
   signInWithRedirect,
@@ -22,6 +22,7 @@ import {
   DEFAULT_GOOGLE_USER,
   isDemoLoginAllowed,
   shouldUseGoogleRedirectFallback,
+  getGoogleWebAuthRecovery,
 } from "../../utils/authManager.js";
 
 export function LoginScreen({ onLoggedIn }) {
@@ -38,30 +39,33 @@ export function LoginScreen({ onLoggedIn }) {
   const [customGoogleEmail, setCustomGoogleEmail] = useState(DEFAULT_GOOGLE_USER.email);
   const [customGoogleName, setCustomGoogleName]   = useState(DEFAULT_GOOGLE_USER.displayName);
   const [isIframe, setIsIframe]         = useState(false);
+  const redirectResultStarted = useRef(false);
+  const onLoggedInRef = useRef(onLoggedIn);
 
   useEffect(() => {
     setIsIframe(isIframeEnvironment());
   }, []);
 
-  // Complete OAuth flows that returned through Firebase's full-page redirect.
+  // A redirect result is consumable only once. The parent callback can change
+  // identity during its initial auth-state update, so keep the latest callback
+  // in a ref instead of restarting getRedirectResult on every render.
   useEffect(() => {
-    if (!isFirebaseConfigured) return undefined;
-    let active = true;
+    onLoggedInRef.current = onLoggedIn;
+    if (!isFirebaseConfigured || redirectResultStarted.current) return;
+    redirectResultStarted.current = true;
     getRedirectResult(firebaseAuth)
       .then((result) => {
-        if (active && result?.user) {
+        if (result?.user) {
           saveSessionUser(result.user);
-          onLoggedIn(result.user);
+          onLoggedInRef.current?.(result.user);
         }
       })
       .catch((redirectError) => {
-        if (!active) return;
         const parsed = parseAuthError(redirectError);
         if (!parsed.isUserCancelled) {
           setError(parsed.userFriendlyMessage || "La connexion Google n'a pas pu être finalisée.");
         }
       });
-    return () => { active = false; };
   }, [onLoggedIn]);
 
   const handleSuccessfulLogin = (user) => {
@@ -113,6 +117,7 @@ export function LoginScreen({ onLoggedIn }) {
   };
 
   const handleGoogle = async () => {
+    const runningInIframe = isIframeEnvironment();
     setError(null);
     setLoading(true);
     try {
@@ -137,12 +142,9 @@ export function LoginScreen({ onLoggedIn }) {
         return;
       }
 
-      if (isIframe) {
-        setShowIframeModal(true);
-        setError("La connexion Google est bloquée dans l'aperçu intégré. Ouvrez QuranAI dans un nouvel onglet avec « Ouvrir plein écran ».");
-        return;
-      }
-
+      // Try the popup even in a preview frame: some hosts explicitly allow
+      // popups. If the sandbox blocks it, guide the user to open the app in a
+      // top-level tab instead of attempting a redirect from the iframe.
       try {
         const cred = await signInWithPopup(firebaseAuth, googleProvider);
         if (cred?.user) {
@@ -150,16 +152,20 @@ export function LoginScreen({ onLoggedIn }) {
           return;
         }
       } catch (popupError) {
-        if (shouldUseGoogleRedirectFallback(popupError)) {
+        const recovery = getGoogleWebAuthRecovery(popupError, runningInIframe);
+        if (recovery === "redirect") {
           await signInWithRedirect(firebaseAuth, googleProvider);
           return;
         }
+        if (recovery === "open-in-new-tab") setShowIframeModal(true);
         throw popupError;
       }
     } catch (e) {
       const parsed = parseAuthError(e);
       if (parsed.isUserCancelled) return;
-      if (parsed.isPopupClosure || isIframe) setShowIframeModal(true);
+      if (parsed.isPopupClosure || getGoogleWebAuthRecovery(e, runningInIframe) === "open-in-new-tab") {
+        setShowIframeModal(true);
+      }
       setError(parsed.userFriendlyMessage || "La connexion Google a échoué. Vérifiez la configuration Firebase et réessayez.");
     } finally {
       setLoading(false);
@@ -311,12 +317,12 @@ export function LoginScreen({ onLoggedIn }) {
             animation: "fadeIn .2s ease-in-out",
           }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: "var(--gold2)", marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}>
-              <span>🛡️</span> Sécurité Navigateur (Iframe)
+              <span>🛡️</span> Connexion Google dans l'aperçu
             </div>
             <p style={{ fontSize: 10.5, color: "var(--text2)", lineHeight: 1.5, marginBottom: 12 }}>
               {demoAllowed
-                ? "Le navigateur ferme automatiquement les popups Google depuis cette prévisualisation. Vous pouvez continuer immédiatement :"
-                : "Le navigateur a fermé ou bloqué la fenêtre Google. Ouvrez l'application dans un nouvel onglet pour vous connecter :"}
+                ? "La prévisualisation peut bloquer les fenêtres Google. Pour utiliser votre vrai compte, ouvrez QuranAI dans un onglet autonome :"
+                : "Le navigateur intégré bloque la fenêtre Google. Ouvrez QuranAI dans un onglet autonome, puis relancez la connexion :"}
             </p>
 
             {demoAllowed && (

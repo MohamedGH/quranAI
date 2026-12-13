@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import {
+  signInWithPopup,
   signInWithRedirect,
   signInWithCredential,
   GoogleAuthProvider,
@@ -19,6 +20,7 @@ import {
   openAppInNewTab,
   DEFAULT_GOOGLE_USER,
   isDemoLoginAllowed,
+  getGoogleWebAuthRecovery,
   saveGoogleRedirectRoute,
 } from "../../utils/authManager.js";
 
@@ -114,18 +116,30 @@ export function LoginScreen({ onLoggedIn }) {
         return;
       }
 
-      // Use a full-page OAuth redirect in every top-level browser.
-      // This avoids Firebase's popup polling (window.closed), which can be
-      // blocked by Cross-Origin-Opener-Policy and strand the login flow.
-      // Redirects must not be started from sandboxed preview iframes.
+      // Prefer popup OAuth for apps running outside Firebase Hosting.
+      // Vite sends COOP: same-origin-allow-popups so Firebase can retain the
+      // popup reference while the Google page is open.
       if (runningInIframe) {
         setShowIframeModal(true);
         return;
       }
 
-      saveGoogleRedirectRoute();
-      await signInWithRedirect(firebaseAuth, googleProvider);
-      return;
+      try {
+        const credential = await signInWithPopup(firebaseAuth, googleProvider);
+        if (credential?.user) {
+          handleSuccessfulLogin(credential.user);
+          return;
+        }
+      } catch (popupError) {
+        const recovery = getGoogleWebAuthRecovery(popupError, runningInIframe);
+        if (recovery === "redirect") {
+          saveGoogleRedirectRoute();
+          await signInWithRedirect(firebaseAuth, googleProvider);
+          return;
+        }
+        if (recovery === "open-in-new-tab") setShowIframeModal(true);
+        throw popupError;
+      }
     } catch (e) {
       const parsed = parseAuthError(e);
       if (parsed.isUserCancelled) return;

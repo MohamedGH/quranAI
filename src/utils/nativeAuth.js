@@ -1,4 +1,4 @@
-import { IS_ANDROID } from "./audioRecorder.js";
+import { Capacitor } from "@capacitor/core";
 
 /**
  * Déconnecte aussi la session NATIVE du plugin Capacitor sur Android.
@@ -8,7 +8,7 @@ import { IS_ANDROID } from "./audioRecorder.js";
  * silencieusement le même compte (impossible d'en changer).
  */
 export async function nativeSignOut() {
-  if (!IS_ANDROID) return;
+  if (!Capacitor.isNativePlatform()) return;
   try {
     const { FirebaseAuthentication } = await import("@capacitor-firebase/authentication");
     await FirebaseAuthentication.signOut();

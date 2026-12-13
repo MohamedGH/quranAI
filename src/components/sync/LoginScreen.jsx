@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
 import {
-  signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
   signInWithCredential,
@@ -21,7 +20,6 @@ import {
   openAppInNewTab,
   DEFAULT_GOOGLE_USER,
   isDemoLoginAllowed,
-  getGoogleWebAuthRecovery,
 } from "../../utils/authManager.js";
 
 export function LoginScreen({ onLoggedIn }) {
@@ -141,30 +139,21 @@ export function LoginScreen({ onLoggedIn }) {
         return;
       }
 
-      // Try the popup even in a preview frame: some hosts explicitly allow
-      // popups. If the sandbox blocks it, guide the user to open the app in a
-      // top-level tab instead of attempting a redirect from the iframe.
-      try {
-        const cred = await signInWithPopup(firebaseAuth, googleProvider);
-        if (cred?.user) {
-          handleSuccessfulLogin(cred.user);
-          return;
-        }
-      } catch (popupError) {
-        const recovery = getGoogleWebAuthRecovery(popupError, runningInIframe);
-        if (recovery === "redirect") {
-          await signInWithRedirect(firebaseAuth, googleProvider);
-          return;
-        }
-        if (recovery === "open-in-new-tab") setShowIframeModal(true);
-        throw popupError;
+      // Use a full-page OAuth redirect in every top-level browser.
+      // This avoids Firebase's popup polling (window.closed), which can be
+      // blocked by Cross-Origin-Opener-Policy and strand the login flow.
+      // Redirects must not be started from sandboxed preview iframes.
+      if (runningInIframe) {
+        setShowIframeModal(true);
+        return;
       }
+
+      await signInWithRedirect(firebaseAuth, googleProvider);
+      return;
     } catch (e) {
       const parsed = parseAuthError(e);
       if (parsed.isUserCancelled) return;
-      if (parsed.isPopupClosure || getGoogleWebAuthRecovery(e, runningInIframe) === "open-in-new-tab") {
-        setShowIframeModal(true);
-      }
+      if (parsed.isPopupClosure && runningInIframe) setShowIframeModal(true);
       setError(parsed.userFriendlyMessage || "La connexion Google a échoué. Vérifiez la configuration Firebase et réessayez.");
     } finally {
       setLoading(false);

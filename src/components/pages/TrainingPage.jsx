@@ -14,13 +14,22 @@ const PROFILE_COPY = {
   child: { title: "Mon espace d'apprentissage", intro: "Choisis un petit défi et gagne des étoiles en progressant !", primary: "Jouer" },
 };
 
+export const TRAINING_PAGE_SCROLL_STYLE = Object.freeze({
+  flex: "1 1 auto",
+  minHeight: 0,
+  minWidth: 0,
+  width: "100%",
+  overflowY: "auto",
+  overflowX: "hidden",
+  WebkitOverflowScrolling: "touch",
+  overscrollBehaviorY: "contain",
+  touchAction: "pan-y",
+  boxSizing: "border-box",
+});
+
 const styles = {
-  // The route host deliberately clips overflow. This page must therefore own
-  // its scroll area and be allowed to shrink inside the flex column.
   page: {
-    flex: "1 1 auto",
-    minHeight: 0,
-    width: "100%",
+    ...TRAINING_PAGE_SCROLL_STYLE,
     maxWidth: 1120,
     margin: "0 auto",
     padding: "clamp(12px, 3vw, 28px)",
@@ -29,12 +38,6 @@ const styles = {
     display: "flex",
     flexDirection: "column",
     gap: 18,
-    overflowY: "auto",
-    overflowX: "hidden",
-    WebkitOverflowScrolling: "touch",
-    overscrollBehaviorY: "contain",
-    touchAction: "pan-y",
-    boxSizing: "border-box",
   },
   hero: { border: "1px solid var(--border2)", borderRadius: 18, padding: "clamp(18px, 3vw, 28px)", background: "linear-gradient(135deg, rgba(201,168,76,.12), rgba(20,24,33,.5))" },
   grid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 245px), 1fr))", gap: 12 },

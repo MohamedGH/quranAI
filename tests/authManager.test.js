@@ -16,6 +16,7 @@ import {
   isCloudSyncEligible,
   shouldRestoreSavedSession,
   isDemoLoginAllowed,
+  shouldUseGoogleRedirectFallback,
 } from "../src/utils/authManager.js";
 
 describe("authManager functionality & error management", () => {
@@ -71,6 +72,30 @@ describe("authManager functionality & error management", () => {
       const err = { code: "auth/wrong-password", message: "Wrong password" };
       const parsed = parseAuthError(err);
       expect(parsed.userFriendlyMessage).toBe("Mot de passe incorrect.");
+    });
+  });
+
+  describe("Google popup fallback and native diagnostics", () => {
+    it("uses a redirect when the browser blocks or cannot support a popup", () => {
+      expect(shouldUseGoogleRedirectFallback({ code: "auth/popup-blocked" })).toBe(true);
+      expect(shouldUseGoogleRedirectFallback({ code: "auth/operation-not-supported-in-this-environment" })).toBe(true);
+    });
+
+    it("does not redirect when the user closes the popup or Firebase rejects the domain", () => {
+      expect(shouldUseGoogleRedirectFallback({ code: "auth/popup-closed-by-user" })).toBe(false);
+      expect(shouldUseGoogleRedirectFallback({ code: "auth/unauthorized-domain" })).toBe(false);
+    });
+
+    it("explains missing Android Google Credential Manager dependencies", () => {
+      const parsed = parseAuthError(new Error("getCredentialAsync: no provider dependencies found"));
+      expect(parsed.isMissingNativeGoogleDependency).toBe(true);
+      expect(parsed.userFriendlyMessage).toMatch(/rgcfaIncludeGoogle/);
+    });
+
+    it("explains when Android has no Google credentials available", () => {
+      const parsed = parseAuthError({ code: "CREDENTIAL_NOT_AVAILABLE" });
+      expect(parsed.isGoogleCredentialUnavailable).toBe(true);
+      expect(parsed.userFriendlyMessage).toMatch(/compte Google/i);
     });
   });
 

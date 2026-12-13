@@ -81,101 +81,10 @@ if (typeof window !== "undefined" && window.Response && Response.prototype && Re
   }
 }
 
-// Global guard for Google API / Firebase Auth gapi.iframes.getContext()
-if (typeof window !== "undefined") {
-  const createMockIframe = () => ({
-    send: function (type, data, cb) {
-      if (typeof cb === "function") {
-        setTimeout(() => {
-          try {
-            cb([{ [type]: true, webStorageSupport: true }]);
-          } catch {}
-        }, 0);
-      }
-    },
-    register: function () {
-      return { status: "ACK" };
-    },
-    unregister: function () {},
-    restyle: function () {
-      return Promise.resolve();
-    },
-    close: function () {},
-    ping: function (cb) {
-      if (typeof cb === "function") {
-        setTimeout(() => {
-          try {
-            cb();
-          } catch {}
-        }, 0);
-      }
-      return Promise.resolve();
-    },
-    getIframe: function () {
-      return null;
-    },
-  });
-
-  const ensureGapiIframes = (obj) => {
-    if (!obj || typeof obj !== "object") return obj;
-    try {
-      if (!obj.iframes || typeof obj.iframes !== "object") {
-        obj.iframes = {};
-      }
-      if (typeof obj.iframes.getContext !== "function") {
-        obj.iframes.getContext = function () {
-          return {
-            open: function (opts, cb) {
-              const mockIframe = createMockIframe();
-              if (typeof cb === "function") {
-                try {
-                  const res = cb(mockIframe);
-                  if (res && typeof res.then === "function") {
-                    return res;
-                  }
-                } catch {}
-              }
-              return Promise.resolve(mockIframe);
-            },
-          };
-        };
-      }
-      if (!obj.iframes.Iframe) {
-        obj.iframes.Iframe = function () {};
-      }
-      if (!obj.iframes.CROSS_ORIGIN_IFRAMES_FILTER) {
-        obj.iframes.CROSS_ORIGIN_IFRAMES_FILTER = function () { return true; };
-      }
-      if (!obj.iframes.SAME_ORIGIN_IFRAMES_FILTER) {
-        obj.iframes.SAME_ORIGIN_IFRAMES_FILTER = function () { return true; };
-      }
-      if (!obj.iframes.FILTER_ALL) {
-        obj.iframes.FILTER_ALL = function () { return true; };
-      }
-    } catch {}
-    return obj;
-  };
-
-  try {
-    let currentGapi = window.gapi || {};
-    ensureGapiIframes(currentGapi);
-
-    Object.defineProperty(window, "gapi", {
-      configurable: true,
-      enumerable: true,
-      get() {
-        return ensureGapiIframes(currentGapi);
-      },
-      set(val) {
-        currentGapi = val || {};
-        ensureGapiIframes(currentGapi);
-      },
-    });
-  } catch (e) {
-    console.warn("Could not define window.gapi descriptor:", e);
-  }
-}
-
+// Do not stub window.gapi or gapi.iframes here. Firebase Auth's browser
+// redirect resolver needs the real Google iframe transport to exchange auth
+// events with /__/auth/iframe. A fake implementation can leave getRedirectResult
+// pending indefinitely.
 // Global guard on HTMLCanvasElement.prototype.getContext
 if (typeof window !== "undefined" && typeof HTMLCanvasElement !== "undefined" && HTMLCanvasElement.prototype) {
   try {
@@ -199,10 +108,6 @@ if (typeof window !== "undefined") {
     if (!msg || typeof msg !== "string") return false;
     return (
       msg.includes('"undefined" is not valid JSON') ||
-      msg.includes("reading 'getContext'") ||
-      msg.includes("getContext") ||
-      msg.includes("iframe.send") ||
-      msg.includes("send is not a function") ||
       msg.includes("Script error.") ||
       msg === "Script error" ||
       msg.includes("interrupted by a new load request") ||

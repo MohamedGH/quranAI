@@ -16,6 +16,46 @@ export const calculateQuizPoints = (streak = 0, base = 100, timeBonus = 0) => {
 };
 
 /**
+ * Creates a deterministic storage key from the actual quiz content.
+ * This avoids collisions between multi-surah sessions that happen to contain
+ * the same number of ayats, or use different exercise types.
+ */
+export const createQuizSessionKey = ({
+  items = [],
+  selectedTypes = [],
+  trainingMode = false,
+  trainingType = null,
+} = {}) => {
+  const normalizedItems = (Array.isArray(items) ? items : [])
+    .map(item => [Number(item?.sn), Number(item?.ayatNum)])
+    .filter(([sn, ayatNum]) =>
+      Number.isInteger(sn) && sn >= 1 && sn <= 114 &&
+      Number.isInteger(ayatNum) && ayatNum >= 1 && ayatNum <= 286
+    )
+    .map(([sn, ayatNum]) => [sn, ayatNum]);
+  const normalizedTypes = [...new Set(
+    (Array.isArray(selectedTypes) ? selectedTypes : [])
+      .filter(type => typeof type === "string" && type.length > 0)
+  )].sort();
+  const signature = JSON.stringify({
+    items: normalizedItems,
+    selectedTypes: normalizedTypes,
+    trainingMode: Boolean(trainingMode),
+    trainingType: typeof trainingType === "string" ? trainingType : null,
+  });
+
+  // Two independent 32-bit hashes keep the local-storage key compact.
+  let hashA = 0x811c9dc5;
+  let hashB = 0x9e3779b9;
+  for (let index = 0; index < signature.length; index += 1) {
+    const code = signature.charCodeAt(index);
+    hashA = Math.imul(hashA ^ code, 0x01000193);
+    hashB = Math.imul(hashB ^ code, 0x5bd1e995);
+  }
+  return `quran_questions_v2_${normalizedItems.length}_${(hashA >>> 0).toString(36)}${(hashB >>> 0).toString(36)}`;
+};
+
+/**
  * Returns streak milestone message and multiplier.
  */
 export const getStreakCelebration = (streak = 0) => {
@@ -129,6 +169,42 @@ export const computeMistakesSummaryByCategory = (mistakes = []) => {
       count: counts[type],
     }))
     .sort((a, b) => b.count - a.count);
+};
+
+/**
+ * Computes accuracy by question type. Weakest types are listed first so the
+ * completion screen can guide the next revision session.
+ */
+export const computeQuestionTypePerformance = (results = []) => {
+  if (!Array.isArray(results) || results.length === 0) return [];
+
+  const buckets = new Map();
+  results.forEach(result => {
+    if (!result || typeof result.type !== "string" || typeof result.correct !== "boolean") return;
+    const type = result.type;
+    const bucket = buckets.get(type) || { type, total: 0, correctCount: 0, incorrectCount: 0 };
+    bucket.total += 1;
+    if (result.correct) bucket.correctCount += 1;
+    else bucket.incorrectCount += 1;
+    buckets.set(type, bucket);
+  });
+
+  return [...buckets.values()]
+    .map(bucket => {
+      const definition = getQuestionType(bucket.type);
+      return {
+        ...bucket,
+        label: definition?.label || bucket.type,
+        category: definition?.category || "Autre",
+        accuracyPct: Math.round((bucket.correctCount / bucket.total) * 100),
+      };
+    })
+    .sort((a, b) =>
+      a.accuracyPct - b.accuracyPct ||
+      b.incorrectCount - a.incorrectCount ||
+      b.total - a.total ||
+      a.label.localeCompare(b.label, "fr")
+    );
 };
 
 /**

@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import {
   calculateQuizPoints,
+  createQuizSessionKey,
+  computeQuestionTypePerformance,
   getStreakCelebration,
   formatQuizTimer,
   computeSessionSummary,
@@ -559,6 +561,74 @@ describe("Quiz UI/UX Utilities - Tajweed, Font Sizing & Multipliers", () => {
         { sn: 112, ayatNum: 3 },
       ]);
     });
+  });
+});
+
+describe("Quiz session identity and type-level performance", () => {
+  it("creates stable multi-surah session keys from the exact selected ayats and question types", () => {
+    const base = {
+      items: [{ sn: 1, ayatNum: 1 }, { sn: 2, ayatNum: 1 }],
+      selectedTypes: ["first_word", "reconstruct"],
+      trainingMode: true,
+    };
+    expect(createQuizSessionKey(base)).toBe(createQuizSessionKey({
+      ...base,
+      selectedTypes: ["reconstruct", "first_word", "first_word"],
+    }));
+    expect(createQuizSessionKey(base)).not.toBe(createQuizSessionKey({
+      ...base,
+      items: [{ sn: 1, ayatNum: 2 }, { sn: 2, ayatNum: 1 }],
+    }));
+    expect(createQuizSessionKey(base)).not.toBe(createQuizSessionKey({
+      ...base,
+      selectedTypes: ["first_word"],
+    }));
+    expect(createQuizSessionKey(base)).not.toBe(createQuizSessionKey({
+      ...base,
+      trainingMode: false,
+    }));
+  });
+
+  it("computes per-type accuracy and orders the weakest exercises first", () => {
+    const metrics = computeQuestionTypePerformance([
+      { type: "first_word", correct: true },
+      { type: "first_word", correct: false },
+      { type: "first_word", correct: true },
+      { type: "reconstruct", correct: false },
+      { type: "reconstruct", correct: false },
+      { type: "reconstruct", correct: false },
+      { type: "unknown_type", correct: true },
+      { type: "ignored", correct: null },
+    ]);
+
+    expect(metrics).toHaveLength(3);
+    expect(metrics[0]).toMatchObject({
+      type: "reconstruct",
+      label: "Reconstituer un ayat",
+      category: "Reconstitution",
+      total: 3,
+      correctCount: 0,
+      incorrectCount: 3,
+      accuracyPct: 0,
+    });
+    expect(metrics[1]).toMatchObject({
+      type: "first_word",
+      total: 3,
+      correctCount: 2,
+      incorrectCount: 1,
+      accuracyPct: 67,
+    });
+    expect(metrics[2]).toMatchObject({
+      type: "unknown_type",
+      label: "unknown_type",
+      category: "Autre",
+      accuracyPct: 100,
+    });
+  });
+
+  it("returns no performance rows for an empty or invalid result list", () => {
+    expect(computeQuestionTypePerformance()).toEqual([]);
+    expect(computeQuestionTypePerformance([{ type: "first_word", correct: "yes" }])).toEqual([]);
   });
 });
 

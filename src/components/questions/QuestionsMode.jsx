@@ -41,6 +41,8 @@ import {
   getTajweedToggleLabel,
   formatStreakMultiplier,
   computeMistakesSummaryByCategory,
+  computeQuestionTypePerformance,
+  createQuizSessionKey,
   createMistakesCollectionPayload,
   calculateAudioClueDuration,
   detectSwipeDirection,
@@ -85,7 +87,12 @@ export function QuestionsMode({
   // ── Session persistence ──────────────────────────────────────────────────────
   const _items = multiItems || (ayatList || []).map((n) => ({ sn: selectedSn, ayatNum: n }));
   const Q_KEY = multiItems
-    ? `quran_questions_multi_${_items.length}`
+    ? createQuizSessionKey({
+        items: _items,
+        selectedTypes: selectedQTypes ? [...selectedQTypes] : [],
+        trainingMode,
+        trainingType,
+      })
     : `quran_questions_${selectedSn}_${ayatList[0]}_${ayatList[ayatList.length - 1]}`;
 
   const loadQSession = () => safeGetItem(Q_KEY, null);
@@ -126,6 +133,9 @@ export function QuestionsMode({
   const audioRef = React.useRef(null);
   const timerIntervalRef = useRef(null);
   const clueTimeoutRef = useRef(null);
+  const choiceAdvanceTimeoutRef = useRef(null);
+  const answerLockRef = useRef(null);
+  const choicePendingRef = useRef(null);
   const touchStartRef = useRef(null);
 
   // Load global ayat numbers + timestamps once
@@ -217,6 +227,7 @@ export function QuestionsMode({
       audioRef.current?.pause();
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
       if (clueTimeoutRef.current) clearTimeout(clueTimeoutRef.current);
+      if (choiceAdvanceTimeoutRef.current) clearTimeout(choiceAdvanceTimeoutRef.current);
     },
     []
   );
@@ -901,29 +912,31 @@ export function QuestionsMode({
     });
   }, [q?.id, answerMode, ayatTexts, surahs]);
 
-  // Reset choice selection when question changes
+  // Reset transient interaction state and unlock exactly one answer per question.
   React.useEffect(() => {
+    if (choiceAdvanceTimeoutRef.current) clearTimeout(choiceAdvanceTimeoutRef.current);
+    choiceAdvanceTimeoutRef.current = null;
+    answerLockRef.current = null;
+    choicePendingRef.current = null;
     setSelectedChoiceId(null);
     setChoiceEvaluation(null);
   }, [currentQId]);
 
   const handleSelectChoice = (opt) => {
-    if (selectedChoiceId || revealed || !q) return;
+    if (!q || selectedChoiceId || revealed || answerLockRef.current === q.id || choicePendingRef.current === q.id) return;
+    choicePendingRef.current = q.id;
+    if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     setSelectedChoiceId(opt.id);
     const isCorrect = Boolean(opt.isCorrect);
     setChoiceEvaluation({ isCorrect });
     triggerQuizHaptic(isCorrect ? "success" : "error", hapticFeedback);
 
-    if (isCorrect) {
-      const isStreakBonus = streak + 1 >= 3;
-      playQuizSound(isStreakBonus ? "streak" : "correct", soundEffects);
-    } else {
-      playQuizSound("incorrect", soundEffects);
-    }
-
-    // Auto-advance after 650ms for satisfying game-like rhythm
-    setTimeout(() => {
-      answer(isCorrect);
+    // Keep the visual feedback window, but cancel it on navigation/unmount.
+    // The answer handler owns the single sound and the single score update.
+    if (choiceAdvanceTimeoutRef.current) clearTimeout(choiceAdvanceTimeoutRef.current);
+    choiceAdvanceTimeoutRef.current = setTimeout(() => {
+      choiceAdvanceTimeoutRef.current = null;
+      answer(isCorrect, false, String(opt.text ?? ""));
       setSelectedChoiceId(null);
       setChoiceEvaluation(null);
     }, 650);
@@ -983,11 +996,16 @@ export function QuestionsMode({
   }, [currentQId, timerMode, revealed, done]);
 
   // ── Answer Handler ──────────────────────────────────────────────────────────
-  const answer = (correct, removeRevise = false) => {
-    if (!q) return;
+  const answer = (correct, removeRevise = false, userAnswer = "") => {
+    if (!q || answerLockRef.current === q.id) return;
+    answerLockRef.current = q.id;
 
+    if (choiceAdvanceTimeoutRef.current) clearTimeout(choiceAdvanceTimeoutRef.current);
+    choiceAdvanceTimeoutRef.current = null;
+    choicePendingRef.current = null;
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
 
+    const resolvedUserAnswer = String(userAnswer || (lastAutoGrade === true ? q.answer : "")).trim();
     const timeBonus = timerMode !== "off" && timeRemaining > 0 ? timeRemaining * 4 : 0;
 
     // Record into Redux store
@@ -1000,7 +1018,7 @@ export function QuestionsMode({
         type: q.type,
         question: q.question,
         answer: q.answer,
-        userAnswer: lastAutoGrade ? q.answer : "",
+        userAnswer: resolvedUserAnswer,
         timeBonus,
       })
     );
@@ -1016,7 +1034,7 @@ export function QuestionsMode({
     setRevealed(false);
     setLastAutoGrade(null);
 
-    const r = { sn: q.sn ?? selectedSn, ayatNum: q.ayatNum, qId: q.id, correct, type: q.type };
+    const r = { sn: q.sn ?? selectedSn, ayatNum: q.ayatNum, qId: q.id, correct, type: q.type, userAnswer: resolvedUserAnswer };
     if (trainingMode && (!trainingType || q.type === trainingType)) {
       recordTrainingAttempt({ type: q.type, correct: Boolean(correct), surahNum: q.sn ?? selectedSn, ayatNum: q.ayatNum, questionId: q.id, durationMs: Math.max(0, Date.now() - questionStartedAtRef.current) });
     }
@@ -1064,14 +1082,20 @@ export function QuestionsMode({
   };
 
   // Launch Mistakes Review Mode
-  const handleLaunchMistakesReview = () => {
-    const failedList = results.filter((r) => !r.correct);
+  const handleLaunchMistakesReview = (typeFilter = null) => {
+    const failedList = results.filter((r) => !r.correct && (!typeFilter || r.type === typeFilter));
     if (failedList.length === 0) return;
+    if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+    if (choiceAdvanceTimeoutRef.current) clearTimeout(choiceAdvanceTimeoutRef.current);
+    choiceAdvanceTimeoutRef.current = null;
+    answerLockRef.current = null;
+    choicePendingRef.current = null;
     setMistakesQueue(failedList);
     setReviewMistakesMode(true);
     setResults([]);
     setDone(false);
     setRevealed(false);
+    setShowDetailedReview(false);
     setCurrentQId(failedList[0].qId);
   };
 
@@ -1243,6 +1267,7 @@ export function QuestionsMode({
     const pct = results.length > 0 ? Math.round((correctCount / results.length) * 100) : 0;
     const elapsedSec = Math.round((Date.now() - sessionStartTime) / 1000);
     const summary = computeSessionSummary(results, elapsedSec, bestStreak, score);
+    const typePerformance = computeQuestionTypePerformance(results);
 
     return (
       <div
@@ -1406,6 +1431,38 @@ export function QuestionsMode({
           </div>
         )}
 
+        {/* Per-question-type performance and focused retry */}
+        {typePerformance.length > 0 && (
+          <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 9, marginTop: 4 }}>
+            <div style={{ fontSize: 8, letterSpacing: 1.5, color: "var(--text3)", textAlign: "center", fontFamily: "'Cinzel', serif" }}>
+              MAÎTRISE PAR TYPE D'EXERCICE
+            </div>
+            {typePerformance.map((item) => (
+              <div key={item.type} style={{ padding: "10px 12px", borderRadius: 8, background: "var(--surface2)", border: "1px solid var(--border)", display: "flex", flexDirection: "column", gap: 6 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+                    <strong style={{ fontSize: 9, color: "var(--text1)" }}>{item.label}</strong>
+                    <span style={{ fontSize: 8, color: "var(--text3)" }}>{item.category}</span>
+                  </div>
+                  <div style={{ flexShrink: 0, fontSize: 10, fontFamily: "'Cinzel', serif", color: item.accuracyPct >= 80 ? "var(--green)" : item.accuracyPct >= 50 ? "var(--gold2)" : "var(--red)" }}>
+                    {item.correctCount}/{item.total} · {item.accuracyPct}%
+                  </div>
+                </div>
+                <div role="progressbar" aria-label={`Précision ${item.label}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={item.accuracyPct}
+                  style={{ height: 6, width: "100%", borderRadius: 99, background: "var(--surface3)", overflow: "hidden" }}>
+                  <div style={{ height: "100%", width: `${item.accuracyPct}%`, borderRadius: 99, background: item.accuracyPct >= 80 ? "var(--green)" : item.accuracyPct >= 50 ? "var(--gold)" : "var(--red)" }} />
+                </div>
+                {item.incorrectCount > 0 && (
+                  <button type="button" onClick={() => handleLaunchMistakesReview(item.type)}
+                    style={{ alignSelf: "flex-start", marginTop: 1, padding: "5px 8px", borderRadius: 6, border: "1px solid var(--teal)", background: "rgba(62,184,160,.08)", color: "var(--teal2)", fontSize: 8, cursor: "pointer" }}>
+                    Réviser uniquement les {item.incorrectCount} erreur{item.incorrectCount > 1 ? "s" : ""}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* Collection creation feedback banner */}
         {collectionCreatedNotice && (
           <div
@@ -1535,7 +1592,12 @@ export function QuestionsMode({
                       </span>
                       {qObj.answer && (
                         <span style={{ fontSize: 9.5, color: "var(--gold2)", direction: "rtl", fontFamily: "'Amiri Quran', serif" }}>
-                          Réponse : {qObj.answer}
+                          Réponse attendue : {qObj.answer}
+                        </span>
+                      )}
+                      {!r.correct && r.userAnswer && (
+                        <span style={{ fontSize: 9, color: "var(--red)", direction: "rtl", fontFamily: "'Amiri Quran', serif" }}>
+                          Votre réponse : {r.userAnswer}
                         </span>
                       )}
                     </div>
@@ -1571,6 +1633,10 @@ export function QuestionsMode({
             <button
               onClick={() => {
                 clearQSession();
+                if (choiceAdvanceTimeoutRef.current) clearTimeout(choiceAdvanceTimeoutRef.current);
+                choiceAdvanceTimeoutRef.current = null;
+                answerLockRef.current = null;
+                choicePendingRef.current = null;
                 setSavedOrder(null);
                 setResults([]);
                 setRevealed(false);

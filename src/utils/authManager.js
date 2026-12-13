@@ -162,6 +162,14 @@ const CONFIG_CODES = new Set([
   "auth/internal-error",
 ]);
 
+const REDIRECT_FALLBACK_CODES = new Set([
+  "auth/popup-blocked",
+  "auth/operation-not-supported-in-this-environment",
+]);
+
+export const shouldUseGoogleRedirectFallback = (error) =>
+  REDIRECT_FALLBACK_CODES.has(String(error?.code || ""));
+
 /**
  * Parse any Firebase or browser error into a clear, user-friendly outcome.
  * Pure functional error manager.
@@ -199,6 +207,10 @@ export const parseAuthError = (error) => {
       /\bcancel+ed\b/i.test(rawMsg));
 
   const isConfigError = CONFIG_CODES.has(code);
+  const isGoogleCredentialUnavailable =
+    code === "CREDENTIAL_NOT_AVAILABLE" || /no credentials available/i.test(rawMsg);
+  const isMissingNativeGoogleDependency =
+    /no provider dependencies found|getcredentialproviderconfigurationexception/i.test(rawMsg);
 
   let userFriendlyMessage = "";
 
@@ -208,6 +220,15 @@ export const parseAuthError = (error) => {
       : "La fenêtre de connexion Google a été fermée ou bloquée par le navigateur.";
   } else if (isUserCancelled) {
     userFriendlyMessage = "";
+  } else if (isGoogleCredentialUnavailable) {
+    userFriendlyMessage =
+      "Aucun compte Google utilisable n'a été trouvé sur cet appareil. Ajoutez un compte Google et vérifiez que les services Google Play sont à jour.";
+  } else if (isMissingNativeGoogleDependency) {
+    userFriendlyMessage =
+      "Le module Google natif n'est pas intégré à cette version Android. Vérifiez rgcfaIncludeGoogle = true dans android/variables.gradle, puis exécutez npx cap update et reconstruisez l'application.";
+  } else if (code === "auth/missing-google-id-token") {
+    userFriendlyMessage =
+      "Google n'a pas renvoyé de jeton d'identité. Vérifiez la configuration OAuth Android et le fichier google-services.json.";
   } else if (code === "auth/unauthorized-domain") {
     userFriendlyMessage =
       "Ce domaine n'est pas autorisé pour la connexion Google. Ajoutez-le dans la console Firebase (Authentication → Paramètres → Domaines autorisés).";
@@ -219,7 +240,7 @@ export const parseAuthError = (error) => {
       "Erreur interne du service d'authentification. Réessayez ; si elle persiste, vérifiez la configuration Firebase (domaines autorisés, clé API).";
   } else if (code === "auth/operation-not-allowed") {
     userFriendlyMessage =
-      "Ce mode de connexion n'est pas activé sur le serveur distant. Un profil local a été créé : il n'est pas protégé par mot de passe et n'est pas synchronisé.";
+      "Le fournisseur Google n'est pas activé dans Firebase Authentication. Activez Google dans Authentication → Sign-in method, puis réessayez.";
   } else if (code === "auth/network-request-failed") {
     userFriendlyMessage = "Connexion réseau indisponible. Vérifiez votre connexion et réessayez.";
   } else if (code === "auth/too-many-requests") {
@@ -246,6 +267,8 @@ export const parseAuthError = (error) => {
     isPopupClosure,
     isUserCancelled,
     isConfigError,
+    isGoogleCredentialUnavailable,
+    isMissingNativeGoogleDependency,
     isIframeBlock: inIframe && isPopupClosure,
     userFriendlyMessage,
   };

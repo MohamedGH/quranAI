@@ -860,7 +860,6 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
         reconstruct:"Reconstituer un ayat", reconstruct_page:"Reconstituer une page",
         match_ayat_number:"Lier ayat / numéro", compare_verse:"Comparer sourates",
         find_surah:"Trouver la sourate", page_structure:"Structure de la page",
-        reconstruct_page:"Reconstituer page", match_ayat_number:"Lier ayat / numéro",
         revise_word:"🔖 Mot(s) à réviser", revise_part:"🔖 Partie à réviser",
         unknown_word:"Mot inconnu manquant", unknown_pick:"Identifier les mots inconnus",
       };

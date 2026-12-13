@@ -315,6 +315,42 @@ export const clearSessionUser = () => {
 };
 
 /**
+ * Preserve the HashRouter destination while Google OAuth performs a full-page redirect.
+ */
+export const GOOGLE_REDIRECT_ROUTE_STORAGE_KEY = "quran_google_redirect_hash";
+
+export const saveGoogleRedirectRoute = () => {
+  if (typeof window === "undefined") return;
+  try {
+    const hash = window.location.hash;
+    if (hash && hash !== "#/") {
+      window.sessionStorage.setItem(GOOGLE_REDIRECT_ROUTE_STORAGE_KEY, hash);
+    }
+  } catch {
+    // Storage can be unavailable in private or embedded browser contexts.
+  }
+};
+
+export const consumeGoogleRedirectRoute = () => {
+  if (typeof window === "undefined") return false;
+  try {
+    const targetHash = window.sessionStorage.getItem(GOOGLE_REDIRECT_ROUTE_STORAGE_KEY);
+    window.sessionStorage.removeItem(GOOGLE_REDIRECT_ROUTE_STORAGE_KEY);
+    if (!targetHash || !targetHash.startsWith("#/")) return false;
+
+    // Firebase/Auth handlers may return to "/" without retaining the fragment.
+    // Restore only when no meaningful route is already present.
+    if (!window.location.hash || window.location.hash === "#/") {
+      window.location.hash = targetHash;
+      return true;
+    }
+  } catch {
+    // Never block authentication because route restoration storage failed.
+  }
+  return false;
+};
+
+/**
  * Safely open the app in a new browser tab where standard popups and cookies are unrestricted.
  */
 export const openAppInNewTab = () => {

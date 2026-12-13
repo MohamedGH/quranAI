@@ -1,0 +1,173 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { startFirebaseAuthBootstrap } from "../src/utils/authBootstrap.js";
+
+const deferred = () => {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+};
+
+describe("Firebase auth bootstrap", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("subscribes to auth state before awaiting the redirect result", async () => {
+    const redirect = deferred();
+    const auth = { name: "auth" };
+    const calls = [];
+    let emitAuthState;
+    const onAuthStateChanged = vi.fn((_auth, callback) => {
+      calls.push("observer");
+      emitAuthState = callback;
+      return vi.fn();
+    });
+    const getRedirectResult = vi.fn(() => {
+      calls.push("redirect");
+      return redirect.promise;
+    });
+    const onReady = vi.fn();
+    const onSignedOut = vi.fn();
+
+    const stop = startFirebaseAuthBootstrap({
+      auth,
+      getRedirectResult,
+      onAuthStateChanged,
+      onReady,
+      onSignedOut,
+      timeoutMs: 5000,
+    });
+
+    expect(calls).toEqual(["observer", "redirect"]);
+    expect(onAuthStateChanged).toHaveBeenCalledWith(auth, expect.any(Function), expect.any(Function));
+    expect(onReady).not.toHaveBeenCalled();
+
+    redirect.resolve(null);
+    await Promise.resolve();
+    emitAuthState(null);
+
+    expect(onSignedOut).toHaveBeenCalledWith({ confirmed: true });
+    expect(onReady).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it("keeps the observer active after timeout and accepts a late Firebase user", async () => {
+    vi.useFakeTimers();
+    const authUser = { uid: "firebase-user-123", email: "user@example.com" };
+    let emitAuthState;
+    const onAuthenticated = vi.fn();
+    const onTimeout = vi.fn();
+    const onReady = vi.fn();
+    const stopObserver = vi.fn();
+
+    const stop = startFirebaseAuthBootstrap({
+      auth: {},
+      getRedirectResult: () => new Promise(() => {}),
+      onAuthStateChanged: (_auth, callback) => {
+        emitAuthState = callback;
+        return stopObserver;
+      },
+      onAuthenticated,
+      onTimeout,
+      onReady,
+      timeoutMs: 12000,
+    });
+
+    await vi.advanceTimersByTimeAsync(12000);
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+    expect(onReady).toHaveBeenCalledTimes(1);
+
+    emitAuthState(authUser);
+    expect(onAuthenticated).toHaveBeenCalledWith(authUser, { source: "observer" });
+
+    stop();
+    expect(stopObserver).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the redirect user if the initial observer callback has not seen it yet", async () => {
+    const authUser = { uid: "redirect-user-456", email: "redirect@example.com" };
+    const redirect = deferred();
+    let emitAuthState;
+    const onAuthenticated = vi.fn();
+    const onReady = vi.fn();
+
+    const stop = startFirebaseAuthBootstrap({
+      auth: {},
+      getRedirectResult: () => redirect.promise,
+      onAuthStateChanged: (_auth, callback) => {
+        emitAuthState = callback;
+        return vi.fn();
+      },
+      onAuthenticated,
+      onReady,
+      timeoutMs: 5000,
+    });
+
+    redirect.resolve({ user: authUser });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(onAuthenticated).toHaveBeenCalledWith(authUser, { source: "redirect" });
+    expect(onReady).toHaveBeenCalledTimes(1);
+
+    emitAuthState(null);
+    expect(onAuthenticated).toHaveBeenLastCalledWith(authUser, { source: "observer" });
+    stop();
+  });
+
+  it("does not let a rejected redirect result suppress the auth observer", async () => {
+    const error = new Error("redirect resolver unavailable");
+    let emitAuthState;
+    const onRedirectError = vi.fn();
+    const onAuthenticated = vi.fn();
+    const authUser = { uid: "restored-user" };
+
+    const stop = startFirebaseAuthBootstrap({
+      auth: {},
+      getRedirectResult: () => Promise.reject(error),
+      onAuthStateChanged: (_auth, callback) => {
+        emitAuthState = callback;
+        return vi.fn();
+      },
+      onRedirectError,
+      onAuthenticated,
+      timeoutMs: 5000,
+    });
+
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(onRedirectError).toHaveBeenCalledWith(error);
+
+    emitAuthState(authUser);
+    expect(onAuthenticated).toHaveBeenCalledWith(authUser, { source: "observer" });
+    stop();
+  });
+
+  it("ignores callbacks after the bootstrap has been disposed", async () => {
+    let emitAuthState;
+    const onAuthenticated = vi.fn();
+    const stopObserver = vi.fn();
+
+    const stop = startFirebaseAuthBootstrap({
+      auth: {},
+      getRedirectResult: () => new Promise(() => {}),
+      onAuthStateChanged: (_auth, callback) => {
+        emitAuthState = callback;
+        return stopObserver;
+      },
+      onAuthenticated,
+      timeoutMs: 5000,
+    });
+
+    stop();
+    emitAuthState({ uid: "must-not-be-used" });
+
+    expect(onAuthenticated).not.toHaveBeenCalled();
+    expect(stopObserver).toHaveBeenCalledTimes(1);
+  });
+});

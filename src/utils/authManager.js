@@ -171,6 +171,16 @@ export const shouldUseGoogleRedirectFallback = (error) =>
   REDIRECT_FALLBACK_CODES.has(String(error?.code || ""));
 
 /**
+ * Choisit une récupération compatible avec le contexte du navigateur.
+ * Une redirection complète ne doit jamais être lancée depuis une iframe :
+ * le navigateur peut interdire la navigation de premier niveau depuis un frame.
+ */
+export const getGoogleWebAuthRecovery = (error, inIframe = false) => {
+  if (!shouldUseGoogleRedirectFallback(error)) return "none";
+  return inIframe ? "open-in-new-tab" : "redirect";
+};
+
+/**
  * Parse any Firebase or browser error into a clear, user-friendly outcome.
  * Pure functional error manager.
  */
@@ -229,6 +239,13 @@ export const parseAuthError = (error) => {
   } else if (code === "auth/missing-google-id-token") {
     userFriendlyMessage =
       "Google n'a pas renvoyé de jeton d'identité. Vérifiez la configuration OAuth Android et le fichier google-services.json.";
+  } else if (
+    code === "auth/operation-not-supported-in-this-environment" ||
+    code === "auth/web-storage-unsupported"
+  ) {
+    userFriendlyMessage = inIframe
+      ? "Cette prévisualisation intégrée bloque la connexion Google. Ouvrez QuranAI dans un onglet normal, puis relancez la connexion."
+      : "Ce navigateur ne permet pas cette méthode de connexion Google. Réessayez dans un onglet normal ou dans un navigateur à jour.";
   } else if (code === "auth/unauthorized-domain") {
     userFriendlyMessage =
       "Ce domaine n'est pas autorisé pour la connexion Google. Ajoutez-le dans la console Firebase (Authentication → Paramètres → Domaines autorisés).";

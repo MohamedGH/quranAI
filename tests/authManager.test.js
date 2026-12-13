@@ -200,7 +200,7 @@ describe("authManager functionality & error management", () => {
     it("ne prétend plus que le profil local est « sécurisé »", () => {
       const msg = parseAuthError({ code: "auth/operation-not-allowed" }).userFriendlyMessage;
       expect(msg).not.toMatch(/sécuris/i);
-      expect(msg).toMatch(/local/i);
+      expect(msg).toMatch(/fournisseur Google/i);
     });
   });
 

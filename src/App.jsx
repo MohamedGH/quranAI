@@ -6517,6 +6517,17 @@ function AppInner({ currentUser, onSignOut }) {
   );
 }
 
+// React StrictMode replays mount effects in development. Share one redirect
+// result promise so the one-time OAuth response is consumed only once.
+let googleRedirectResultPromise = null;
+
+const getInitialGoogleRedirectResult = () => {
+  if (!googleRedirectResultPromise) {
+    googleRedirectResultPromise = getRedirectResult(firebaseAuth);
+  }
+  return googleRedirectResultPromise;
+};
+
 export default function App() {
   const [user, setUser]         = useState(undefined); // undefined = checking
   const [authReady, setAuthReady] = useState(false);
@@ -6574,7 +6585,7 @@ export default function App() {
       // IMPORTANT: consume the redirect BEFORE registering onAuthStateChanged.
       // Firebase delays its first auth-state callback until this promise settles.
       try {
-        const redirectResult = await getRedirectResult(firebaseAuth);
+        const redirectResult = await getInitialGoogleRedirectResult();
         if (redirectResult?.user) {
           redirectUser = redirectResult.user;
           saveSessionUser(redirectUser);

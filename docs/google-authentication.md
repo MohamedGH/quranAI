@@ -11,6 +11,8 @@ QuranAI supports Google sign-in on the Web/PWA and in the Capacitor Android app.
 
 The Web flow uses a popup first and switches to signInWithRedirect only when the browser blocks or does not support popups. Redirect auth also depends on the Firebase auth helper domain and authorized-domain configuration.
 
+The app also attempts the popup from an embedded preview instead of refusing Google sign-in up front. If the preview sandbox blocks popups, it shows an action to open the same app URL in a normal browser tab. It deliberately does not start a full-page redirect from inside an iframe, because embedded browsers can block top-level navigation. Once opened as a top-level page, a blocked popup falls back to redirect. The redirect result is consumed once so React re-renders cannot consume it twice.
+
 ## Android / Capacitor
 
 1. Register an Android app in the same Firebase project with package name com.quranpath.app.

@@ -8,6 +8,9 @@ export default defineConfig({
     include: ["three", "three/examples/jsm/environments/RoomEnvironment.js"],
   },
   server: {
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+    },
     host: '0.0.0.0',
     port: 3000,
     strictPort: true,
@@ -22,6 +25,11 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: path => path.replace(/^\/audio-proxy/, ''),
       },
+    },
+  },
+  preview: {
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
     },
   },
 });

@@ -84,6 +84,7 @@ describe("Firebase auth bootstrap", () => {
 
     emitAuthState(authUser);
     expect(onAuthenticated).toHaveBeenCalledWith(authUser, { source: "observer" });
+    expect(onReady).toHaveBeenCalledTimes(1);
 
     stop();
     expect(stopObserver).toHaveBeenCalledTimes(1);

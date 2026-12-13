@@ -1,7 +1,6 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import {
   signInWithRedirect,
-  getRedirectResult,
   signInWithCredential,
   GoogleAuthProvider,
   signInWithEmailAndPassword,
@@ -20,6 +19,7 @@ import {
   openAppInNewTab,
   DEFAULT_GOOGLE_USER,
   isDemoLoginAllowed,
+  saveGoogleRedirectRoute,
 } from "../../utils/authManager.js";
 
 export function LoginScreen({ onLoggedIn }) {
@@ -36,34 +36,9 @@ export function LoginScreen({ onLoggedIn }) {
   const [customGoogleEmail, setCustomGoogleEmail] = useState(DEFAULT_GOOGLE_USER.email);
   const [customGoogleName, setCustomGoogleName]   = useState(DEFAULT_GOOGLE_USER.displayName);
   const [isIframe, setIsIframe]         = useState(false);
-  const redirectResultStarted = useRef(false);
-  const onLoggedInRef = useRef(onLoggedIn);
-
   useEffect(() => {
     setIsIframe(isIframeEnvironment());
   }, []);
-
-  // A redirect result is consumable only once. The parent callback can change
-  // identity during its initial auth-state update, so keep the latest callback
-  // in a ref instead of restarting getRedirectResult on every render.
-  useEffect(() => {
-    onLoggedInRef.current = onLoggedIn;
-    if (!isFirebaseConfigured || redirectResultStarted.current) return;
-    redirectResultStarted.current = true;
-    getRedirectResult(firebaseAuth)
-      .then((result) => {
-        if (result?.user) {
-          saveSessionUser(result.user);
-          onLoggedInRef.current?.(result.user);
-        }
-      })
-      .catch((redirectError) => {
-        const parsed = parseAuthError(redirectError);
-        if (!parsed.isUserCancelled) {
-          setError(parsed.userFriendlyMessage || "La connexion Google n'a pas pu être finalisée.");
-        }
-      });
-  }, [onLoggedIn]);
 
   const handleSuccessfulLogin = (user) => {
     saveSessionUser(user);
@@ -148,6 +123,7 @@ export function LoginScreen({ onLoggedIn }) {
         return;
       }
 
+      saveGoogleRedirectRoute();
       await signInWithRedirect(firebaseAuth, googleProvider);
       return;
     } catch (e) {

@@ -21,7 +21,6 @@ import {
   openAppInNewTab,
   DEFAULT_GOOGLE_USER,
   isDemoLoginAllowed,
-  shouldUseGoogleRedirectFallback,
   getGoogleWebAuthRecovery,
 } from "../../utils/authManager.js";
 

@@ -70,6 +70,7 @@ export function QuestionsMode({
   skipCorrect,
   trainingMode = false,
   trainingType = null,
+  mistakesToReview = null,
 }) {
   const dispatch = useDispatch();
 
@@ -120,11 +121,11 @@ export function QuestionsMode({
   const [pageAyatData, setPageAyatData] = React.useState({});
   const [pageContents, setPageContents] = React.useState({});
   const [savedOrder, setSavedOrder] = React.useState(() => saved?.questionOrder ?? null);
-  const [currentQId, setCurrentQId] = React.useState(() => saved?.currentQId ?? null);
+  const [currentQId, setCurrentQId] = React.useState(() => mistakesToReview?.[0]?.qId ?? saved?.currentQId ?? null);
 
   // Review-only mode for mistakes
-  const [reviewMistakesMode, setReviewMistakesMode] = React.useState(false);
-  const [mistakesQueue, setMistakesQueue] = React.useState([]);
+  const [reviewMistakesMode, setReviewMistakesMode] = React.useState(() => Array.isArray(mistakesToReview) && mistakesToReview.length > 0);
+  const [mistakesQueue, setMistakesQueue] = React.useState(() => Array.isArray(mistakesToReview) ? mistakesToReview : []);
   const [collectionCreatedNotice, setCollectionCreatedNotice] = React.useState(null);
   const [showDetailedReview, setShowDetailedReview] = React.useState(false);
   const [reviewAudioPlayingAyat, setReviewAudioPlayingAyat] = React.useState(null);
@@ -766,8 +767,14 @@ export function QuestionsMode({
   // Apply skipCorrect filter or reviewMistakesMode
   const activeQuestions = React.useMemo(() => {
     if (reviewMistakesMode && mistakesQueue.length > 0) {
-      const qIds = new Set(mistakesQueue.map((m) => m.qId));
-      return questions.filter((q) => qIds.has(q.id));
+      const byId = new Map(questions.map(question => [question.id, question]));
+      const unique = new Map();
+      mistakesQueue.forEach(mistake => {
+        const questionId = mistake.qId || mistake.id;
+        const question = mistake.questionSnapshot || byId.get(questionId);
+        if (question?.id && !unique.has(question.id)) unique.set(question.id, question);
+      });
+      return [...unique.values()];
     }
     if (!skipCorrect) return questions;
     return questions.filter((q) => {
@@ -935,24 +942,22 @@ export function QuestionsMode({
   }, [currentQId]);
 
   const handleSelectChoice = (opt) => {
-    if (!q || selectedChoiceId || revealed || answerLockRef.current === q.id || choicePendingRef.current === q.id) return;
+    if (!q || selectedChoiceId || revealed || pendingCorrection || answerLockRef.current === q.id || choicePendingRef.current === q.id) return;
+    // Selecting an option only records the local choice. The learner must
+    // explicitly confirm it before it can be scored or advance the question.
     choicePendingRef.current = q.id;
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     setSelectedChoiceId(opt.id);
-    const isCorrect = Boolean(opt.isCorrect);
-    setChoiceEvaluation({ isCorrect });
-    // The answer handler emits one sound and one haptic response after the
-    // short visual selection window; this component only renders the choice.
+    setChoiceEvaluation({ isCorrect: Boolean(opt.isCorrect) });
+  };
 
-    // Keep the visual feedback window, but cancel it on navigation/unmount.
-    // The answer handler owns the single sound and the single score update.
-    if (choiceAdvanceTimeoutRef.current) clearTimeout(choiceAdvanceTimeoutRef.current);
-    choiceAdvanceTimeoutRef.current = setTimeout(() => {
-      choiceAdvanceTimeoutRef.current = null;
-      answer(isCorrect, false, String(opt.text ?? ""));
-      setSelectedChoiceId(null);
-      setChoiceEvaluation(null);
-    }, 650);
+  const handleConfirmChoice = () => {
+    if (!selectedChoiceId || !choiceEvaluation) return;
+    const selectedOption = multipleChoiceOptions.find(option => option.id === selectedChoiceId);
+    if (!selectedOption) return;
+    answer(Boolean(choiceEvaluation.isCorrect), false, String(selectedOption.text ?? ""));
+    setSelectedChoiceId(null);
+    setChoiceEvaluation(null);
   };
 
   // Keyboard accessibility: 1, 2, 3, 4 for choices; Space to reveal
@@ -964,7 +969,7 @@ export function QuestionsMode({
         else if (e.key === "2" && multipleChoiceOptions[1]) handleSelectChoice(multipleChoiceOptions[1]);
         else if (e.key === "3" && multipleChoiceOptions[2]) handleSelectChoice(multipleChoiceOptions[2]);
         else if (e.key === "4" && multipleChoiceOptions[3]) handleSelectChoice(multipleChoiceOptions[3]);
-      } else if (e.code === "Space" && !revealed && (!pendingCorrection || correctionLevel === 0)) {
+      } else if (e.code === "Space" && !revealed && !selectedChoiceId && (!pendingCorrection || correctionLevel === 0)) {
         e.preventDefault();
         setHintLevel(level => Math.min(level + 1, progressiveHints.length));
       } else if (e.key === "r" || e.key === "R") {
@@ -1068,9 +1073,28 @@ export function QuestionsMode({
         question: q.question,
         answer: q.answer,
         userAnswer: resolvedUserAnswer,
+        attempts: Math.max(1, attemptCount),
+        items: Array.isArray(q.entries) && q.entries.length
+          ? q.entries.map(entry => ({
+              sn: Number(entry.sn ?? q.sn ?? selectedSn),
+              ayatNum: Number(entry.ayatNum ?? q.ayatNum),
+            })).filter(entry => entry.sn > 0 && entry.ayatNum > 0)
+          : [{ sn: Number(q.sn ?? selectedSn), ayatNum: Number(q.ayatNum) }]
+              .filter(entry => entry.sn > 0 && entry.ayatNum > 0),
+        multiSns: q.type === "find_surah"
+          ? [Number(q.sn ?? selectedSn)].filter(Boolean)
+          : (Array.isArray(q.multiSns) ? q.multiSns : []),
         timeBonus,
       })
     );
+
+    if (correct && reviewMistakesMode) {
+      dispatch(quizActions.resolveQuizMistake({
+        sn: q.sn ?? selectedSn,
+        ayatNum: q.ayatNum,
+        qId: q.id,
+      }));
+    }
 
     // The failed answer already triggered its feedback before the correction
     // panel. Do not replay it when the learner simply commits that correction.
@@ -1150,8 +1174,15 @@ export function QuestionsMode({
 
   // Launch Mistakes Review Mode
   const handleLaunchMistakesReview = (typeFilter = null) => {
-    const failedList = results.filter((r) => !r.correct && (!typeFilter || r.type === typeFilter));
+    const failedList = results
+      .filter((result) => !result.correct && (!typeFilter || result.type === typeFilter))
+      .map(result => ({
+        ...result,
+        questionSnapshot: questions.find(question => question.id === result.qId) || null,
+      }))
+      .filter(result => result.questionSnapshot);
     if (failedList.length === 0) return;
+    dispatch(quizActions.resetQuizSession());
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     if (choiceAdvanceTimeoutRef.current) clearTimeout(choiceAdvanceTimeoutRef.current);
     choiceAdvanceTimeoutRef.current = null;
@@ -1164,6 +1195,11 @@ export function QuestionsMode({
     setRevealed(false);
     setShowDetailedReview(false);
     setCurrentQId(failedList[0].qId);
+    setPendingCorrection(null);
+    setCorrectionLevel(0);
+    setHintLevel(0);
+    setSelectedChoiceId(null);
+    setChoiceEvaluation(null);
   };
 
   const handleRetryAfterCorrection = () => {
@@ -2389,24 +2425,49 @@ export function QuestionsMode({
                 })}
               </div>
 
-              {/* Reveal answer button in QCM if learner is stuck */}
-              <div style={{ display: "flex", justifyContent: "center", marginTop: 4 }}>
-                <button
-                  type="button"
-                  onClick={() => setHintLevel(level => Math.min(level + 1, progressiveHints.length))}
-                  style={{
-                    background: "transparent",
-                    border: "none",
-                    color: "var(--text3)",
-                    fontSize: 8,
-                    cursor: "pointer",
-                    fontFamily: "'Cinzel', serif",
-                    letterSpacing: 1,
-                  }}
-                >
-                  💡 Afficher un indice (ou appuyer sur Espace)
-                </button>
-              </div>
+              {selectedChoiceId ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: 9, marginTop: 4 }}>
+                  <div style={{
+                    padding: "8px 10px",
+                    borderRadius: 8,
+                    background: choiceEvaluation?.isCorrect ? "rgba(76,175,129,.08)" : "rgba(224,90,90,.08)",
+                    border: "1px solid " + (choiceEvaluation?.isCorrect ? "var(--green)" : "var(--red)"),
+                    color: choiceEvaluation?.isCorrect ? "var(--green)" : "var(--red)",
+                    fontSize: 9,
+                    textAlign: "center",
+                  }}>
+                    {choiceEvaluation?.isCorrect ? "Choix sélectionné. Confirme pour enregistrer ta réponse." : "Ce choix semble incorrect. Confirme pour comprendre ton erreur."}
+                  </div>
+                  <button type="button" onClick={handleConfirmChoice} style={{
+                    width: "100%", padding: "11px 12px", borderRadius: 8,
+                    border: "1px solid " + (choiceEvaluation?.isCorrect ? "var(--green)" : "var(--gold)"),
+                    background: choiceEvaluation?.isCorrect ? "rgba(76,175,129,.12)" : "rgba(201,168,76,.10)",
+                    color: choiceEvaluation?.isCorrect ? "var(--green)" : "var(--gold2)",
+                    fontFamily: "'Cinzel',serif", fontSize: 9, letterSpacing: 1.1,
+                    fontWeight: 700, cursor: "pointer",
+                  }}>
+                    {choiceEvaluation?.isCorrect ? "VALIDER ET CONTINUER →" : "COMPRENDRE L'ERREUR →"}
+                  </button>
+                </div>
+              ) : (
+                <div style={{ display: "flex", justifyContent: "center", marginTop: 4 }}>
+                  <button
+                    type="button"
+                    onClick={() => setHintLevel(level => Math.min(level + 1, progressiveHints.length))}
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "var(--text3)",
+                      fontSize: 8,
+                      cursor: "pointer",
+                      fontFamily: "'Cinzel', serif",
+                      letterSpacing: 1,
+                    }}
+                  >
+                    💡 Afficher un indice (ou appuyer sur Espace)
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 8, width: "100%" }}>

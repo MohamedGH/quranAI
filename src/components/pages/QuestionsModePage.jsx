@@ -48,6 +48,7 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
   const [surahTab,       setSurahTab]       = React.useState(initialPreset === 'first_contact' ? "first_contact" : "auto"); // "auto" | "learned" | "first_contact" | "all"
   const [surahSearch,    setSurahSearch]    = React.useState("");
   const [avancementMode, setAvancementMode] = React.useState("ribbon"); // "ribbon" | "grid"
+  const [savedMistakesToReview, setSavedMistakesToReview] = React.useState(null);
 
   const ensureQPageData = React.useCallback((sn) => {
     if (!sn || qPageData[sn]) return;
@@ -74,6 +75,7 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
   const answerMode = useSelector(sel.quizAnswerMode);
   const hapticFeedback = useSelector(sel.quizHapticFeedback);
   const selectedPreset = useSelector(sel.quizSelectedPreset);
+  const quizMistakes = useSelector(sel.quizMistakes);
 
   const learnedSurahs = React.useMemo(() =>
     surahs.filter(s => Object.keys(learnData).some(k => k.startsWith(s.number + ":") && learnData[k].learned))
@@ -185,6 +187,82 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
     saveSession({ selectedSn, rangeFrom, rangeTo, multiSns, multiRanges, selectedQTypes: [...selectedQTypes], randomize, skipCorrect, onlyRevise });
   }, [selectedSn, rangeFrom, rangeTo, multiSns, selectedQTypes, randomize, skipCorrect, onlyRevise]);
 
+  const supportedSavedMistakes = React.useMemo(() => {
+    const seen = new Set();
+    return (quizMistakes || []).filter(mistake => {
+      if (!mistake?.qId || !ALL_Q_TYPES.includes(mistake.type)) return false;
+      const key = String(mistake.qId);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [quizMistakes]);
+
+  const handleReviewSavedMistakes = () => {
+    if (supportedSavedMistakes.length === 0) return;
+    const queue = [...supportedSavedMistakes].sort((a, b) =>
+      String(a.timestamp || "").localeCompare(String(b.timestamp || ""))
+    );
+    const itemsByKey = new Map();
+    queue.forEach(mistake => {
+      const candidates = Array.isArray(mistake.items) && mistake.items.length
+        ? mistake.items
+        : [{ sn: mistake.sn, ayatNum: mistake.ayatNum }];
+      candidates.forEach(item => {
+        const sn = Number(item?.sn ?? mistake.sn);
+        const ayatNum = Number(item?.ayatNum ?? mistake.ayatNum);
+        if (sn > 0 && ayatNum > 0) itemsByKey.set(`${sn}:${ayatNum}`, { sn, ayatNum });
+      });
+    });
+    const exactItems = [...itemsByKey.values()];
+    if (exactItems.length === 0) return;
+
+    const sns = [...new Set([
+      ...queue.flatMap(mistake => Array.isArray(mistake.multiSns) ? mistake.multiSns : []),
+      ...exactItems.map(item => item.sn),
+    ].map(Number).filter(Boolean))].sort((a, b) => a - b);
+    const ranges = {};
+    sns.forEach(sn => {
+      const ayats = exactItems.filter(item => item.sn === sn).map(item => item.ayatNum);
+      if (ayats.length) ranges[sn] = { from: String(Math.min(...ayats)), to: String(Math.max(...ayats)) };
+    });
+
+    setSelectedSn(sns[0] ?? null);
+    setRangeFrom(ranges[sns[0]]?.from || "1");
+    setRangeTo(ranges[sns[0]]?.to || "");
+    setMultiSns(sns);
+    setMultiRanges(ranges);
+    setSelectedQTypes(new Set(queue.map(mistake => mistake.type)));
+    setOnlyRevise(false);
+    setOnlyFirstContact(false);
+    setSavedMistakesToReview(queue);
+    dispatch(quizActions.resetQuizSession());
+    setStarted(true);
+    setStage("session");
+    qNavigate("/revision/questions");
+  };
+
+  const savedMistakesPanel = supportedSavedMistakes.length > 0 ? (
+    <section style={{
+      display: "flex", flexDirection: "column", gap: 7, padding: "12px 14px",
+      borderRadius: 10, border: "1px solid rgba(201,168,76,.35)", background: "rgba(201,168,76,.06)",
+    }}>
+      <div style={{ color: "var(--gold2)", fontSize: 9, fontWeight: 700, letterSpacing: 1.2 }}>
+        📌 ERREURS ENREGISTRÉES · {supportedSavedMistakes.length}
+      </div>
+      <div style={{ color: "var(--text2)", fontSize: 9, lineHeight: 1.6 }}>
+        Les réponses incorrectes sont conservées entre les sessions. Relance ces questions pour les retravailler : une réponse correcte retire automatiquement l'erreur de cette liste ; une nouvelle erreur la conserve.
+      </div>
+      <button type="button" onClick={handleReviewSavedMistakes} style={{
+        width: "100%", padding: "10px 12px", borderRadius: 8, cursor: "pointer",
+        border: "1px solid var(--gold)", background: "rgba(201,168,76,.12)", color: "var(--gold2)",
+        fontFamily: "'Cinzel',serif", fontSize: 9, letterSpacing: 1, fontWeight: 700,
+      }}>
+        ↻ REVOIR MES ERREURS ENREGISTRÉES ({supportedSavedMistakes.length})
+      </button>
+    </section>
+  ) : null;
+
   // ── Resume screen ──
   if (stage === "resume") {
     const isMulti = multiSns.length > 0;
@@ -205,7 +283,8 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
     };
     const allTypesSelected = [...selectedQTypes].length === ALL_Q_TYPES.length;
     return (
-      <div style={{ display:"flex", flexDirection:"column", gap:16, padding:"28px 0" }}>
+      <div style={{ display:"flex", flexDirection:"column", gap:16, padding:"20px 0" }}>
+        {savedMistakesPanel}
         <div style={{ textAlign:"center", display:"flex", flexDirection:"column", gap:6 }}>
           <div style={{ fontSize:8, letterSpacing:3, color:"var(--text3)" }}>SESSION PRÉCÉDENTE</div>
           <button type="button" onClick={() => setStage("types")}
@@ -370,6 +449,7 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
             if (cleaned.size === 0) cleaned.add('first_word'); // always keep at least one
             if (cleaned.size !== selectedQTypes.size) setSelectedQTypes(cleaned);
           }
+          dispatch(quizActions.resetQuizSession());
           setStarted(true); setStage("session");
           const targetUrl = !isMulti
             ? buildQuizRoute({
@@ -413,7 +493,8 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
         .filter(sn => !isNaN(sn))
     )];
     return (
-      <div style={{ display:"flex", flexDirection:"column", gap:12, padding:"20px 0" }}>
+      <div style={{ display:"flex", flexDirection:"column", gap:12, padding:"12px 0 24px" }}>
+        {savedMistakesPanel}
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
           <div style={{ display:"flex", alignItems:"center", gap:8 }}>
             <div style={{ fontSize:9, letterSpacing:3, color:"var(--text3)" }}>CHOISIR UNE SOURATE</div>
@@ -637,7 +718,7 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
           </div>
         )}
 
-        <div style={{ display:"flex", flexDirection:"column", gap:6, maxHeight:"65vh", overflowY:"auto", paddingRight:2 }}>
+        <div style={{ display:"flex", flexDirection:"column", gap:6, maxHeight:"none", overflowY:"visible", paddingRight:2 }}>
           {displayedSurahs.map(s => {
             const learned = Object.keys(learnData).filter(k => k.startsWith(s.number + ":") && learnData[k].learned).length;
             const revCount = Object.keys(learnData).filter(k => k.startsWith(s.number + ":") && learnData[k].toRevise).length;
@@ -1176,6 +1257,7 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
             </div>
 
             <button onClick={() => {
+              dispatch(quizActions.resetQuizSession());
               setStarted(true);
               setStage("session");
               qNavigate(buildQuizRoute({ timer: timerMode !== "off" ? timerMode : undefined, mode: answerMode }));
@@ -1604,6 +1686,7 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
           </div>
 
           <button onClick={() => {
+            dispatch(quizActions.resetQuizSession());
             setStarted(true);
             setStage("session");
             const targetUrl = multiSns.length > 0
@@ -1666,7 +1749,18 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
       <QuestionsMode
         selectedSn={isMulti ? null : selectedSn}
         ayatList={isMulti ? [] : (filteredAyatList.length ? filteredAyatList : ayatList)}
-        multiItems={isMulti ? (filteredMultiItems?.length ? filteredMultiItems : multiItems) : undefined}
+        multiItems={savedMistakesToReview
+          ? savedMistakesToReview.flatMap(mistake => {
+              const candidates = Array.isArray(mistake.items) && mistake.items.length
+                ? mistake.items
+                : [{ sn: mistake.sn, ayatNum: mistake.ayatNum }];
+              return candidates.map(item => ({
+                sn: Number(item.sn ?? mistake.sn),
+                ayatNum: Number(item.ayatNum ?? mistake.ayatNum),
+              })).filter(item => item.sn > 0 && item.ayatNum > 0);
+            }).filter((item, index, list) => list.findIndex(other => other.sn === item.sn && other.ayatNum === item.ayatNum) === index)
+          : (isMulti ? (filteredMultiItems?.length ? filteredMultiItems : multiItems) : undefined)}
+        mistakesToReview={savedMistakesToReview || undefined}
         surahs={surahs}
         learnData={learnData}
         setLData={setLData}
@@ -1675,7 +1769,12 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
         selectedQTypes={selectedQTypes}
         initialQIdx={initialQIdx || 0}
         onQIdxChange={isMulti ? undefined : (qi) => qNavigate(`/revision/questions/${selectedSn}/${rangeFrom}/${rangeTo || maxAyat}/${qi}${trainingType ? `?training=1&trainingType=${encodeURIComponent(trainingType)}` : ""}`, { replace: true })}
-        onDone={() => { setStarted(false); setStage("resume"); qNavigate(trainingType ? "/training" : "/revision/questions"); }}
+        onDone={() => {
+          setStarted(false);
+          setStage("resume");
+          setSavedMistakesToReview(null);
+          qNavigate(trainingType ? "/training" : "/revision/questions");
+        }}
         skipCorrect={skipCorrect}
         trainingMode={Boolean(trainingType)}
         trainingType={trainingType}

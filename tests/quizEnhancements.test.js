@@ -356,6 +356,38 @@ describe("Quiz Redux State Manager (quizSlice)", () => {
     expect(mistakes[0].userAnswer).toBe("قُلْ");
   });
 
+  it("keeps saved mistakes between quiz sessions and removes an entry when it is mastered", () => {
+    store.dispatch(quizActions.recordQuizAnswer({
+      isCorrect: false,
+      sn: 112,
+      ayatNum: 2,
+      qId: "saved:112:2:first_word",
+      type: "first_word",
+      question: "Quel est le premier mot du verset 2 ?",
+      answer: "اللَّهُ",
+      userAnswer: "قُلْ",
+      attempts: 2,
+      items: [{ sn: 112, ayatNum: 2 }],
+      multiSns: [],
+    }));
+
+    store.dispatch(quizActions.resetQuizSession());
+    expect(sel.quizStreak(store.getState())).toBe(0);
+    expect(sel.quizMistakes(store.getState())).toHaveLength(1);
+    expect(sel.quizMistakes(store.getState())[0]).toMatchObject({
+      qId: "saved:112:2:first_word",
+      attempts: 2,
+      items: [{ sn: 112, ayatNum: 2 }],
+    });
+
+    store.dispatch(quizActions.resolveQuizMistake({
+      sn: 112,
+      ayatNum: 2,
+      qId: "saved:112:2:first_word",
+    }));
+    expect(sel.quizMistakes(store.getState())).toEqual([]);
+  });
+
   it("manages answerMode, haptics, and presets", () => {
     store.dispatch(quizActions.setQuizAnswerMode("free"));
     expect(sel.quizAnswerMode(store.getState())).toBe("free");

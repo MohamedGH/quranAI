@@ -1773,7 +1773,7 @@ export const CSS = `
   .recit-debug-table td{padding:4px 8px;border-bottom:1px solid var(--border);vertical-align:top;}
 
   /* ── REVISION PAGE ───────────────────────────────────────────────── */
-  .rev-page{flex:1;overflow-y:auto;padding:24px 28px 80px;display:flex;flex-direction:column;gap:20px;}
+  .rev-page{flex:1;min-height:0;max-height:100%;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y;padding:24px 28px 80px;display:flex;flex-direction:column;gap:20px;}
   .rev-header-block{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;}
   .rev-title{font-size:18px;letter-spacing:3px;color:var(--gold2);font-weight:700;}
   .rev-subtitle{font-size:9px;letter-spacing:2px;color:var(--text3);margin-top:4px;}

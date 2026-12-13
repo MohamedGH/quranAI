@@ -23,6 +23,8 @@ import {
 // ─── Helpers localStorage ────────────────────────────────────────────────────
 const load = (key, fallback) => safeGetItem(key, fallback);
 const save = (key, value) => safeSetItem(key, value);
+const QUIZ_MISTAKES_STORAGE_KEY = "quran_quiz_saved_mistakes_v1";
+const storedQuizMistakes = load(QUIZ_MISTAKES_STORAGE_KEY, []);
 
 const initUxMode = load("quran_uxMode", "standard");
 const initValidatedLetters = load("quran_validatedLetters", []);
@@ -1203,13 +1205,18 @@ const quizSlice = createSlice({
     arabicFontSize: load("quran_quiz_arabicFontSize", "md"), // "sm" | "md" | "lg" | "xl"
     showTajweedInQuiz: load("quran_quiz_showTajweed", true),
     selectedPreset: "all",
-    mistakes: [], // [{ sn, ayatNum, qId, type, question, answer, userAnswer, timestamp }]
+    mistakes: Array.isArray(storedQuizMistakes)
+      ? storedQuizMistakes.filter(entry => entry && typeof entry === "object")
+      : [], // Saved review queue survives quiz sessions and reloads.
     sessionCount: 0,
     lastSummary: null,
   },
   reducers: {
     recordQuizAnswer: (state, action) => {
-      const { isCorrect, sn, ayatNum, qId, type, question, answer, userAnswer, timeBonus = 0 } = action.payload || {};
+      const {
+        isCorrect, sn, ayatNum, qId, type, question, answer, userAnswer,
+        items = [], multiSns = [], attempts = 1, timeBonus = 0,
+      } = action.payload || {};
       state.sessionCount += 1;
       if (isCorrect) {
         state.streak += 1;
@@ -1220,7 +1227,9 @@ const quizSlice = createSlice({
         state.score += (100 + streakBonus + Number(timeBonus || 0));
       } else {
         state.streak = 0;
-        state.mistakes.push({
+        const now = new Date().toISOString();
+        const key = entry => `${entry.sn ?? ""}:${entry.ayatNum ?? ""}:${entry.qId ?? entry.question ?? ""}`;
+        const nextMistake = {
           sn,
           ayatNum,
           qId,
@@ -1228,16 +1237,41 @@ const quizSlice = createSlice({
           question,
           answer,
           userAnswer: userAnswer || "",
-          timestamp: new Date().toISOString(),
-        });
+          items: Array.isArray(items) ? items : [],
+          multiSns: Array.isArray(multiSns) ? multiSns : [],
+          attempts: Math.max(1, Number(attempts) || 1),
+          timestamp: now,
+        };
+        const existingIndex = state.mistakes.findIndex(entry => key(entry) === key(nextMistake));
+        if (existingIndex >= 0) {
+          const previous = state.mistakes[existingIndex];
+          state.mistakes[existingIndex] = {
+            ...previous,
+            ...nextMistake,
+            attempts: Math.max((Number(previous.attempts) || 1) + 1, nextMistake.attempts),
+          };
+        } else {
+          state.mistakes.push(nextMistake);
+        }
+        // Keep the most recent saved mistakes while preventing unbounded storage growth.
+        state.mistakes = state.mistakes.slice(-500);
+        save(QUIZ_MISTAKES_STORAGE_KEY, state.mistakes);
       }
     },
     resetQuizSession: (state) => {
+      // A new quiz resets its live streak and score, not the saved review queue.
       state.streak = 0;
       state.score = 0;
       state.sessionCount = 0;
-      state.mistakes = [];
+      state.timeRemaining = 0;
       state.isTimerRunning = false;
+    },
+    resolveQuizMistake: (state, action) => {
+      const { sn, ayatNum, qId } = action.payload || {};
+      state.mistakes = state.mistakes.filter(entry =>
+        !(entry.qId === qId && (sn == null || entry.sn === sn) && (ayatNum == null || entry.ayatNum === ayatNum))
+      );
+      save(QUIZ_MISTAKES_STORAGE_KEY, state.mistakes);
     },
     setQuizTimerMode: (state, action) => {
       state.timerMode = action.payload || "off";
@@ -1285,6 +1319,7 @@ const quizSlice = createSlice({
     },
     clearQuizMistakes: (state) => {
       state.mistakes = [];
+      save(QUIZ_MISTAKES_STORAGE_KEY, state.mistakes);
     },
   },
 });

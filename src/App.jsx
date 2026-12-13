@@ -50,6 +50,7 @@ import { isElementVisible } from "./utils/uiVisibilityManager.js";
 import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
 import { safeGetItem, safeSetItem, safeRemoveItem } from "./utils/safeStorage.js";
 import { getSavedSessionUser, saveSessionUser, clearSessionUser, shouldRestoreSavedSession, isCloudSyncEligible, consumeGoogleRedirectRoute } from "./utils/authManager.js";
+import { startFirebaseAuthBootstrap, AUTH_BOOTSTRAP_TIMEOUT_MS } from "./utils/authBootstrap.js";
 import { nativeSignOut } from "./utils/nativeAuth.js";
 
 import { LoginScreen } from "./components/sync/LoginScreen.jsx";
@@ -6529,95 +6530,58 @@ const getInitialGoogleRedirectResult = () => {
 };
 
 export default function App() {
-  const [user, setUser]         = useState(undefined); // undefined = checking
+  const [user, setUser] = useState(undefined); // undefined = checking
   const [authReady, setAuthReady] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    let unsubscribe = null;
-    let redirectUser = null;
-    let firstAuthEvent = true;
-
-    // Never leave the whole application behind an infinite auth splash if
-    // a browser extension, storage partitioning, or an unreachable OAuth
-    // helper prevents Firebase redirect initialization from settling.
-    const authBootstrapTimer = setTimeout(() => {
-      if (!active) return;
-      console.warn("[QuranAI] Firebase auth initialization timed out; showing the login screen.");
-      restoreNonFirebaseSession();
-      setAuthReady(true);
-    }, 12000);
-
-    const restoreNonFirebaseSession = () => {
+    const restoreNonFirebaseSession = ({ clearStaleFirebase = true } = {}) => {
       const saved = getSavedSessionUser();
       if (shouldRestoreSavedSession(saved)) {
         // Profil local / invité / démo : pas de session Firebase attendue.
         setUser(saved);
       } else {
-        // Session Firebase périmée ou démo interdite en production.
-        if (saved) clearSessionUser();
+        // A timeout is not proof that Firebase signed the user out. Preserve
+        // a cached Firebase identity until the observer confirms a null user.
+        if (saved && (clearStaleFirebase || !isCloudSyncEligible(saved))) {
+          clearSessionUser();
+        }
         setUser(null);
       }
     };
 
-    const subscribeToAuthState = () => {
-      if (!active) return;
+    return startFirebaseAuthBootstrap({
+      auth: firebaseAuth,
+      getRedirectResult: () => getInitialGoogleRedirectResult(),
+      onAuthStateChanged,
+      timeoutMs: AUTH_BOOTSTRAP_TIMEOUT_MS,
 
-      unsubscribe = onAuthStateChanged(
-        firebaseAuth,
-        (firebaseUser) => {
-          if (!active) return;
+      onAuthenticated: (firebaseUser) => {
+        setUser(firebaseUser);
+        saveSessionUser(firebaseUser);
+        // Restore the HashRouter destination saved before the full-page
+        // Google redirect, including when the observer wins the race.
+        consumeGoogleRedirectRoute();
+      },
 
-          // Firebase's initial auth observer waits for getRedirectResult().
-          // Keep the redirect credential as a fallback for its first callback.
-          const resolvedUser = firebaseUser || (firstAuthEvent ? redirectUser : null);
-          firstAuthEvent = false;
-          redirectUser = null;
+      onSignedOut: ({ confirmed } = {}) => {
+        restoreNonFirebaseSession({ clearStaleFirebase: confirmed === true });
+      },
 
-          if (resolvedUser) {
-            setUser(resolvedUser);
-            saveSessionUser(resolvedUser);
-          } else {
-            restoreNonFirebaseSession();
-          }
-          setAuthReady(true);
-        },
-        (authError) => {
-          console.error("[QuranAI] Firebase auth-state listener failed:", authError);
-          if (!active) return;
-          restoreNonFirebaseSession();
-          setAuthReady(true);
-        }
-      );
-    };
+      onRedirectError: (redirectError) => {
+        console.error("[QuranAI] Google redirect result could not be completed:", redirectError);
+      },
 
-    const initializeAuthentication = async () => {
-      // IMPORTANT: consume the redirect BEFORE registering onAuthStateChanged.
-      // Firebase delays its first auth-state callback until this promise settles.
-      try {
-        const redirectResult = await getInitialGoogleRedirectResult();
-        if (redirectResult?.user) {
-          redirectUser = redirectResult.user;
-          saveSessionUser(redirectUser);
-          consumeGoogleRedirectRoute();
-        }
-      } catch (redirectError) {
-        console.error("[QuranAI] Google redirect sign-in could not be completed:", redirectError);
-      }
+      onAuthError: (authError, stage) => {
+        console.error(`[QuranAI] Firebase auth ${stage} initialization failed:`, authError);
+      },
 
-      if (active) {
-        clearTimeout(authBootstrapTimer);
-        subscribeToAuthState();
-      }
-    };
+      onTimeout: () => {
+        console.warn("[QuranAI] Firebase Auth is still initializing; showing the app while keeping auth recovery active.");
+        restoreNonFirebaseSession({ clearStaleFirebase: false });
+      },
 
-    initializeAuthentication();
-
-    return () => {
-      active = false;
-      clearTimeout(authBootstrapTimer);
-      unsubscribe?.();
-    };
+      onReady: () => setAuthReady(true),
+    });
   }, []);
 
   const handleLoggedIn = useCallback((u) => {

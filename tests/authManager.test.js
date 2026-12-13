@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { resolveFirebaseAuthDomain } from "../src/utils/firebaseConfig.js";
 import {
   isIframeEnvironment,
   parseAuthError,
@@ -28,6 +29,31 @@ describe("authManager functionality & error management", () => {
     localStorage.clear();
     sessionStorage.clear();
     vi.restoreAllMocks();
+  });
+
+  describe("Firebase Hosting auth-domain resolution", () => {
+    it("uses the deployed web.app host for same-origin redirect auth", () => {
+      expect(resolveFirebaseAuthDomain({
+        hostname: "quran-learn26.web.app",
+        projectId: "quran-learn26",
+        configuredAuthDomain: "quran-learn26.firebaseapp.com",
+      })).toBe("quran-learn26.web.app");
+    });
+
+    it("preserves the configured Firebase auth domain on localhost", () => {
+      expect(resolveFirebaseAuthDomain({
+        hostname: "localhost",
+        projectId: "quran-learn26",
+        configuredAuthDomain: "quran-learn26.firebaseapp.com",
+      })).toBe("quran-learn26.firebaseapp.com");
+    });
+
+    it("derives the standard Firebase domain when no auth domain is configured", () => {
+      expect(resolveFirebaseAuthDomain({
+        hostname: "localhost",
+        projectId: "quran-learn26",
+      })).toBe("quran-learn26.firebaseapp.com");
+    });
   });
 
   describe("Environment Detection", () => {

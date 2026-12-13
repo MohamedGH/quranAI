@@ -62,6 +62,7 @@ describe("Firebase auth bootstrap", () => {
     let emitAuthState;
     const onAuthenticated = vi.fn();
     const onTimeout = vi.fn();
+    const onSignedOut = vi.fn();
     const onReady = vi.fn();
     const stopObserver = vi.fn();
 
@@ -74,12 +75,14 @@ describe("Firebase auth bootstrap", () => {
       },
       onAuthenticated,
       onTimeout,
+      onSignedOut,
       onReady,
       timeoutMs: 12000,
     });
 
     await vi.advanceTimersByTimeAsync(12000);
     expect(onTimeout).toHaveBeenCalledTimes(1);
+    expect(onSignedOut).not.toHaveBeenCalled();
     expect(onReady).toHaveBeenCalledTimes(1);
 
     emitAuthState(authUser);

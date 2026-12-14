@@ -8,7 +8,7 @@ import {
   updateProfile,
 } from "firebase/auth";
 import { Capacitor } from "@capacitor/core";
-import { firebaseAuth, googleProvider, isFirebaseConfigured } from "../../firebase.js";
+import { firebaseAuth, googleProvider, browserPopupRedirectResolver, isFirebaseConfigured } from "../../firebase.js";
 import {
   isIframeEnvironment,
   parseAuthError,
@@ -123,7 +123,7 @@ export function LoginScreen({ onLoggedIn }) {
       }
 
       saveGoogleRedirectRoute();
-      await signInWithRedirect(firebaseAuth, googleProvider);
+      await signInWithRedirect(firebaseAuth, googleProvider, browserPopupRedirectResolver);
       return;
     } catch (e) {
       const parsed = parseAuthError(e);

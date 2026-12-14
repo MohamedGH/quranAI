@@ -292,13 +292,30 @@ export function ConcordancePage({ surahs: surahList, onNavigate, collections, on
         const batchGroups = await Promise.all(batch.map(async (sn) => {
           try {
             const ayats = await fetchSurahText(sn);
-            const count = ayats.filter(a => {
-              const t = normalizeAr(a.text);
-              return matchText(t, normQ);
-            }).length;
+            // Keep the matching ayats, not only their count: the result
+            // component needs the actual verses to render the search results.
+            const matchingAyats = ayats
+              .filter(a => matchText(normalizeAr(a.text || ""), normQ))
+              .map(a => ({
+                ...a,
+                numberInSurah: a.numberInSurah || a.num,
+                text: a.text || "",
+              }))
+              .filter(a => a.numberInSurah);
+            const count = matchingAyats.length;
             if (count > 0) {
               const info = SURAH_INFO.find(s => s.n === sn);
-              return { surahNum: sn, surahEn: info?.en||`Sourate ${sn}`, surahAr: info?.ar||"", count, fuzzy, wordMode, startMode, endMode };
+              return {
+                surahNum: sn,
+                surahEn: info?.en || `Sourate ${sn}`,
+                surahAr: info?.ar || "",
+                count,
+                ayats: matchingAyats,
+                fuzzy,
+                wordMode,
+                startMode,
+                endMode,
+              };
             }
           } catch {}
           return null;

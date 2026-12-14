@@ -403,12 +403,16 @@ export function AyatMemorisationWorkflow({
       {/* ── Arabic Text Preview ── */}
       <div
         style={{
-          padding: "14px 18px",
+          boxSizing: "border-box",
+          width: "100%",
+          minWidth: 0,
+          padding: "14px 12px",
           background: "var(--surface2)",
           border: "1px solid var(--border)",
           borderRadius: 10,
           direction: "rtl",
           textAlign: "right",
+          overflowWrap: "anywhere",
           position: "relative",
         }}
       >
@@ -418,6 +422,8 @@ export function AyatMemorisationWorkflow({
             fontSize: 22,
             lineHeight: 2.2,
             color: "var(--text)",
+            overflowWrap: "anywhere",
+            wordBreak: "normal",
           }}
         >
           {ayat?.text}
@@ -1209,12 +1215,16 @@ export function AyatMemorisationWorkflow({
 
                     <div
                       style={{
-                        padding: "14px 18px",
+                        boxSizing: "border-box",
+                        width: "100%",
+                        minWidth: 0,
+                        padding: "14px 12px",
                         background: "var(--surface3)",
                         borderRadius: 8,
                         border: "1px solid var(--border2)",
                         direction: "rtl",
                         textAlign: "right",
+                        overflowWrap: "anywhere",
                         fontFamily: "'Amiri Quran', serif",
                         fontSize: 22,
                         lineHeight: 2.2,

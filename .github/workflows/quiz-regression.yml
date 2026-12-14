@@ -6,6 +6,13 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: quranai-production-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   quiz-regressions:
     runs-on: ubuntu-latest

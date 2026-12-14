@@ -169,10 +169,12 @@ export const ArabicHighlighted = React.memo(React.forwardRef(function ArabicHigh
   let storePalette = "classic";
   let storeCustomColors = {};
   let storeShowShadda = true;
+  let storeTajweedColorsEnabled = true;
   try {
     storePalette = useSelector(sel.tajweedPalette) || "classic";
     storeCustomColors = useSelector(sel.tajweedCustomColors) || {};
     storeShowShadda = useSelector(sel.showShadda);
+    storeTajweedColorsEnabled = useSelector(sel.tajweedColorsEnabled) !== false;
   } catch {
     // Fallback if rendered outside Provider
   }
@@ -182,7 +184,7 @@ export const ArabicHighlighted = React.memo(React.forwardRef(function ArabicHigh
   const activeCustom = customColors || storeCustomColors;
   const activeColors = colors || getActiveTajweedColors(activePalette, activeCustom);
 
-  const hasTajweed = showQalqala || showMadd || showIzhar || showIdgham || showIkhfa || showIqlab || showGhunnah || effectiveShowShadda || showTajweedTone;
+  const hasTajweed = storeTajweedColorsEnabled && (showQalqala || showMadd || showIzhar || showIdgham || showIkhfa || showIqlab || showGhunnah || effectiveShowShadda || showTajweedTone);
 
   // Pre-compute tajweed styles and fixed chars once per text/timestamps+tajweed change
   // We reconstruct the full sequence across all words so cross-word rules (Idgham, Madd Munfasil) are accurately detected.

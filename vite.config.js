@@ -1,7 +1,19 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+const packageJson = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+const buildInfo = {
+  version: packageJson.version,
+  commit: (process.env.VITE_BUILD_COMMIT || 'local').slice(0, 7),
+  run: process.env.VITE_BUILD_NUMBER || 'dev',
+  builtAt: process.env.VITE_BUILD_DATE || new Date().toISOString(),
+};
+
 export default defineConfig({
+  define: {
+    __APP_BUILD_INFO__: JSON.stringify(buildInfo),
+  },
   plugins: [react()],
   optimizeDeps: {
     entries: ['index.html'],

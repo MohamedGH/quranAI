@@ -171,6 +171,7 @@ export function SurahAllOptionsModal({
           display: "flex",
           flexDirection: "column",
           maxHeight: "calc(92dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))",
+          minWidth: 0,
           boxSizing: "border-box",
         }}
       >
@@ -246,8 +247,13 @@ export function SurahAllOptionsModal({
         <div
           style={{
             display: "flex",
-            padding: "8px 14px",
+            padding: "8px 10px",
             gap: 6,
+            minWidth: 0,
+            overflowX: "auto",
+            overflowY: "hidden",
+            flexWrap: "nowrap",
+            WebkitOverflowScrolling: "touch",
             borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
             background: "rgba(255, 255, 255, 0.02)",
             flexWrap: "wrap",
@@ -266,7 +272,7 @@ export function SurahAllOptionsModal({
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 style={{
-                  flex: "1 1 auto",
+                  flex: "0 0 auto",
                   padding: "7px 10px",
                   fontFamily: "'Cinzel', serif",
                   fontSize: 9.5,
@@ -293,7 +299,7 @@ export function SurahAllOptionsModal({
         </div>
 
         {/* ── Modal Body Content ────────────────────────────────────────── */}
-        <div style={{ padding: "16px 20px", overflowY: "auto", display: "flex", flexDirection: "column", gap: 14 }}>
+        <div style={{ padding: "16px 14px", minWidth: 0, minHeight: 0, width: "100%", boxSizing: "border-box", overflowY: "auto", overflowX: "hidden", WebkitOverflowScrolling: "touch", flex: "1 1 auto", display: "flex", flexDirection: "column", gap: 14 }}>
           {/* TAB 1: TAJWEED */}
           {activeTab === "tajweed" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>

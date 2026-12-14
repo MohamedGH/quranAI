@@ -30,7 +30,7 @@ jobs:
       - name: Run question and quiz regression tests
         run: npx vitest run tests/questionTypes.test.js tests/quizEnhancements.test.js tests/trainingEngine.test.js tests/trainingPageScroll.test.jsx tests/trainingMemorization.test.js tests/learningMap.test.js tests/uxProfileManager.test.js tests/authManager.test.js tests/authBootstrap.test.js tests/googleAuthentication.test.jsx
       - name: Validate production Firebase configuration
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_QURAN_LEARN26 }}
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
@@ -60,7 +60,7 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
       - name: Deploy production site to Firebase Hosting
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_QURAN_LEARN26 }}

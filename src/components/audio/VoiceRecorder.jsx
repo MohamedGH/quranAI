@@ -229,7 +229,7 @@ export function VoiceRecorder({ ayat, surahNum, originalAudioUrl, localAudioRef 
   };
 
   return (
-    <div className="rec-wrap" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <div className="rec-wrap" style={{ display: "flex", flexDirection: "column", gap: 12, width: "100%", minWidth: 0, maxWidth: "100%", boxSizing: "border-box", overflowX: "hidden" }}>
       {localError && (
         <div
           role="alert"
@@ -361,7 +361,7 @@ export function VoiceRecorder({ ayat, surahNum, originalAudioUrl, localAudioRef 
 
       {/* Recordings list */}
       {recordings.length > 0 && (
-        <div className="rec-list">
+        <div className="rec-list" style={{ width: "100%", minWidth: 0, maxWidth: "100%", boxSizing: "border-box", overflowX: "hidden" }}>
           <div style={{ fontSize: 9, letterSpacing: 2, color: "var(--text3, #6e6659)" }}>
             {recordings.length} ENREGISTREMENT{recordings.length > 1 ? "S" : ""}
           </div>
@@ -374,7 +374,7 @@ export function VoiceRecorder({ ayat, surahNum, originalAudioUrl, localAudioRef 
             const sizeLabel = rec.sizeBytes ? formatFileSize(rec.sizeBytes) : "";
 
             return (
-              <div key={rec.id} className="rec-item">
+              <div key={rec.id} className="rec-item" style={{ width: "100%", minWidth: 0, maxWidth: "100%", boxSizing: "border-box", overflowX: "hidden" }}>
                 <div className="rec-item-header" style={{ flexWrap: "wrap" }}>
                   <div className="rec-item-icon">🎙</div>
                   <div className="rec-item-info">

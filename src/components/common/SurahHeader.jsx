@@ -110,6 +110,7 @@ export function SurahHeader({
   const tajweedCustomColors = useSelector(sel.tajweedCustomColors) || {};
   const activeTjColors = getActiveTajweedColors(tajweedPalette, tajweedCustomColors);
   const isCoachEnabled = useSelector(sel.tajweedCoachEnabled);
+  const tajweedColorsEnabled = useSelector(sel.tajweedColorsEnabled) !== false;
   const cachedSurahsMap = useSelector(sel.cachedSurahsMap);
   const uxMode = useSelector(sel.uxMode);
   const compactMode = useSelector(sel.compactMode);
@@ -1224,6 +1225,29 @@ export function SurahHeader({
             </div>
             <button className="m-drawer-close" onClick={() => setShowTajweedDrawer(false)}>✕</button>
           </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={tajweedColorsEnabled}
+            aria-label="Afficher les couleurs Tajwid"
+            onClick={() => dispatch(uiActions.setTajweedColorsEnabled(!tajweedColorsEnabled))}
+            className={`m-tajweed-rule-row ${tajweedColorsEnabled ? 'active' : ''}`}
+            style={{
+              margin: "8px 0 10px",
+              background: tajweedColorsEnabled ? "rgba(62,184,160,.14)" : "rgba(255,255,255,.03)",
+              borderColor: tajweedColorsEnabled ? "var(--teal)" : "rgba(255,255,255,.1)",
+            }}
+          >
+            <div className="m-tajweed-rule-left">
+              <span className="m-tajweed-rule-dot" style={{ background: tajweedColorsEnabled ? "var(--teal)" : "var(--text3)" }} />
+              <span className="m-tajweed-rule-arabic">Couleurs Tajwid</span>
+              <span className="m-tajweed-rule-sub">{tajweedColorsEnabled ? "Affichées" : "Masquées"}</span>
+            </div>
+            <div className={`m-toggle-switch ${tajweedColorsEnabled ? "on" : ""}`}>
+              <div className="m-toggle-knob" />
+            </div>
+          </button>
 
           <div className="m-tajweed-rules-list">
             {[

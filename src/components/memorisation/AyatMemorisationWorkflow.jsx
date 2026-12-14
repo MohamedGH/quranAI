@@ -1515,12 +1515,16 @@ export function AyatMemorisationWorkflow({
             {quizState.maskedVerse && (
               <div
                 style={{
+                  boxSizing: "border-box",
+                  width: "100%",
+                  minWidth: 0,
                   fontFamily: "'Amiri Quran', serif",
                   fontSize: 22,
                   lineHeight: 2.2,
                   direction: "rtl",
                   textAlign: "right",
-                  padding: "10px 14px",
+                  overflowWrap: "anywhere",
+                  padding: "10px 12px",
                   background: "var(--surface2)",
                   borderRadius: 8,
                   border: "1px solid var(--border2)",
@@ -1534,7 +1538,7 @@ export function AyatMemorisationWorkflow({
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: quizState.options.some(o => o.length > 25) ? "1fr" : "1fr 1fr",
+                gridTemplateColumns: quizState.options.some(o => o.length > 25) ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))",
                 gap: 8,
               }}
             >

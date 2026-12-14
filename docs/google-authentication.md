@@ -40,3 +40,24 @@ For Google OAuth, keep the existing Firebase callback URI and add this URI to th
 `https://quran-learn26.web.app/__/auth/handler`
 
 The `quran-learn26.web.app` host must also remain in Firebase Authentication's Authorized domains list. After changing the app code, run `npm run build` and `npx firebase-tools deploy --only hosting --project quran-learn26`.
+
+
+## Automatic production deployment on every push to `main`
+
+The GitHub Actions workflow `.github/workflows/quiz-regression.yml` runs the regression suite and builds the Vite app on every push. For pushes to `main`, it then deploys the generated `dist/` directory to the Firebase Hosting live channel for `quran-learn26`. Pull requests run tests and build only; they do not publish to production.
+
+Before the first automatic deployment, configure these encrypted GitHub Actions repository secrets under **Settings → Secrets and variables → Actions**:
+
+- `FIREBASE_SERVICE_ACCOUNT_QURAN_LEARN26`: the JSON key of a Google Cloud service account authorized to deploy to Firebase Hosting.
+- `VITE_FIREBASE_API_KEY`
+- `VITE_FIREBASE_AUTH_DOMAIN`
+- `VITE_FIREBASE_PROJECT_ID`
+- `VITE_FIREBASE_STORAGE_BUCKET`
+- `VITE_FIREBASE_MESSAGING_SENDER_ID`
+- `VITE_FIREBASE_APP_ID`
+
+Copy the six `VITE_FIREBASE_*` values from the local `.env` file. Use the service-account setup documented by the Firebase Hosting GitHub Action; grant only the deployment roles required by the project. The workflow validates all seven secrets before building/deploying so it cannot silently publish a bundle with dummy Firebase configuration.
+
+After these secrets are configured, every successful push to `main` automatically deploys the site to:
+
+`https://quran-learn26.web.app`

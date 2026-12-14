@@ -116,13 +116,16 @@ export function getGoogleAuthErrorDetails(error) {
 
 export function logGoogleAuthDiagnostic(event, details = {}) {
   try {
-    console.info(LOG_PREFIX, {
+    const payload = {
       event,
       at: new Date().toISOString(),
       build: BUILD_INFO,
       ...details,
       snapshot: getGoogleAuthSnapshot(),
-    });
+    };
+    if (/error|rejected|threw|violation/i.test(event)) console.error(LOG_PREFIX, payload);
+    else if (/timeout/i.test(event)) console.warn(LOG_PREFIX, payload);
+    else console.info(LOG_PREFIX, payload);
   } catch {
     // Diagnostics must never interrupt authentication.
   }

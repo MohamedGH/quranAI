@@ -2,6 +2,8 @@ import "./utils/safeStorage.js";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App.jsx";
+import { BuildVersionBadge } from "./components/common/BuildVersionBadge.jsx";
+import { installGoogleAuthDiagnostics } from "./utils/googleAuthDiagnostics.js";
 
 // Clean up any stale service workers and old caches so updates load immediately
 if (typeof window !== "undefined" && "serviceWorker" in navigator) {
@@ -32,8 +34,13 @@ if (typeof window !== "undefined" && "serviceWorker" in navigator) {
   }
 }
 
+installGoogleAuthDiagnostics();
+
 ReactDOM.createRoot(document.getElementById("root")).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
+  <>
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>
+    <BuildVersionBadge />
+  </>
 );

@@ -9,6 +9,7 @@ import {
 } from "firebase/auth";
 import { Capacitor } from "@capacitor/core";
 import { firebaseAuth, googleProvider, browserPopupRedirectResolver, isFirebaseConfigured } from "../../firebase.js";
+import { logGoogleAuthDiagnostic, getGoogleAuthErrorDetails } from "../../utils/googleAuthDiagnostics.js";
 import {
   isIframeEnvironment,
   parseAuthError,
@@ -81,6 +82,9 @@ export function LoginScreen({ onLoggedIn }) {
         }
       }
     } catch (e) {
+      logGoogleAuthDiagnostic("signInWithRedirect-error", {
+        error: getGoogleAuthErrorDetails(e),
+      });
       const parsed = parseAuthError(e);
       setError(parsed.userFriendlyMessage);
     } finally {
@@ -92,6 +96,11 @@ export function LoginScreen({ onLoggedIn }) {
     const runningInIframe = isIframeEnvironment();
     setError(null);
     setLoading(true);
+    logGoogleAuthDiagnostic("google-signin-requested", {
+      runningInIframe,
+      firebaseConfigured: isFirebaseConfigured,
+      platform: Capacitor.isNativePlatform() ? "native" : "web",
+    });
     try {
       if (!isFirebaseConfigured) {
         setError("La connexion Google n'est pas configurée pour cette version. Renseignez les variables VITE_FIREBASE_API_KEY, VITE_FIREBASE_PROJECT_ID et VITE_FIREBASE_APP_ID, puis reconstruisez l'application.");
@@ -123,7 +132,12 @@ export function LoginScreen({ onLoggedIn }) {
       }
 
       saveGoogleRedirectRoute();
+      logGoogleAuthDiagnostic("signInWithRedirect-start", {
+        authDomain: firebaseAuth.app?.options?.authDomain,
+        resolver: "browserPopupRedirectResolver",
+      });
       await signInWithRedirect(firebaseAuth, googleProvider, browserPopupRedirectResolver);
+      logGoogleAuthDiagnostic("signInWithRedirect-resolved");
       return;
     } catch (e) {
       const parsed = parseAuthError(e);

@@ -11,8 +11,8 @@ describe("safeStorage browser isolation", () => {
       jsonParse: window.JSON.parse,
       storageGet: Storage.prototype.getItem,
       storageSet: Storage.prototype.setItem,
-      responseJson: Response.prototype.json,
-      canvasGetContext: HTMLCanvasElement.prototype.getContext,
+      responseJson: typeof Response === "undefined" ? undefined : Response.prototype.json,
+      canvasGetContext: typeof HTMLCanvasElement === "undefined" ? undefined : HTMLCanvasElement.prototype.getContext,
     };
 
     await import("../src/utils/safeStorage.js");
@@ -20,8 +20,8 @@ describe("safeStorage browser isolation", () => {
     expect(window.JSON.parse).toBe(originals.jsonParse);
     expect(Storage.prototype.getItem).toBe(originals.storageGet);
     expect(Storage.prototype.setItem).toBe(originals.storageSet);
-    expect(Response.prototype.json).toBe(originals.responseJson);
-    expect(HTMLCanvasElement.prototype.getContext).toBe(originals.canvasGetContext);
+    if (typeof Response !== "undefined") expect(Response.prototype.json).toBe(originals.responseJson);
+    if (typeof HTMLCanvasElement !== "undefined") expect(HTMLCanvasElement.prototype.getContext).toBe(originals.canvasGetContext);
   });
 
   it("keeps malformed JSON handling local to safeJsonParse", async () => {

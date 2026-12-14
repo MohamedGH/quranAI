@@ -182,7 +182,7 @@ export function DecouverteMode({ ayat, surahNum, ld, setLData, audioUrl, timesta
     : null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '14px 16px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '14px 16px', paddingBottom: hasToRevise ? 104 : 14 }}>
       <audio
         ref={(el) => {
           audioRef.current = el;
@@ -872,6 +872,52 @@ export function DecouverteMode({ ayat, surahNum, ld, setLData, audioUrl, timesta
           </div>
         )}
       </div>
+
+      {/* Fixed marking-mode control: stays reachable while scrolling the word list. */}
+      {hasToRevise && (
+        <button
+          type="button"
+          aria-pressed={markMode}
+          aria-label={markMode ? "Désactiver le marquage des mots et lettres" : "Activer le marquage des mots et lettres"}
+          onClick={() => {
+            setMarkMode(value => {
+              if (value) setExpandedWord(null);
+              return !value;
+            });
+          }}
+          style={{
+            position: 'fixed',
+            left: '50%',
+            bottom: 'calc(env(safe-area-inset-bottom, 0px) + 86px)',
+            transform: 'translateX(-50%)',
+            zIndex: 195,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 9,
+            width: 'max-content',
+            maxWidth: 'calc(100vw - 28px)',
+            minHeight: 44,
+            padding: '9px 16px',
+            borderRadius: 999,
+            border: `1px solid ${markMode ? '#5bc8f5' : 'rgba(255,255,255,.22)'}`,
+            background: markMode ? 'rgba(12, 35, 49, .96)' : 'rgba(18, 22, 32, .96)',
+            color: markMode ? '#5bc8f5' : 'var(--text1)',
+            boxShadow: '0 6px 22px rgba(0,0,0,.42)',
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
+            fontSize: 11,
+            fontWeight: 800,
+            letterSpacing: .35,
+            cursor: 'pointer',
+            whiteSpace: 'nowrap'
+          }}
+        >
+          <span aria-hidden="true">{markMode ? '✓' : '✏'}</span>
+          <span>{markMode ? 'MARQUAGE MOTS / LETTRES ACTIVÉ' : 'ACTIVER MARQUAGE MOTS / LETTRES'}</span>
+          <span aria-hidden="true">{markMode ? 'ON' : 'OFF'}</span>
+        </button>
+      )}
     </div>
   );
 }

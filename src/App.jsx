@@ -51,6 +51,7 @@ import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
 import { safeGetItem, safeSetItem, safeRemoveItem } from "./utils/safeStorage.js";
 import { getSavedSessionUser, saveSessionUser, clearSessionUser, shouldRestoreSavedSession, isCloudSyncEligible, consumeGoogleRedirectRoute } from "./utils/authManager.js";
 import { startFirebaseAuthBootstrap, AUTH_BOOTSTRAP_TIMEOUT_MS } from "./utils/authBootstrap.js";
+import { logGoogleAuthDiagnostic, getGoogleAuthErrorDetails } from "./utils/googleAuthDiagnostics.js";
 import { nativeSignOut } from "./utils/nativeAuth.js";
 
 import { LoginScreen } from "./components/sync/LoginScreen.jsx";
@@ -6524,7 +6525,33 @@ let googleRedirectResultPromise = null;
 
 const getInitialGoogleRedirectResult = () => {
   if (!googleRedirectResultPromise) {
-    googleRedirectResultPromise = getRedirectResult(firebaseAuth, browserPopupRedirectResolver);
+    logGoogleAuthDiagnostic("firebase-getRedirectResult-start", {
+      projectId: firebaseAuth.app?.options?.projectId,
+      authDomain: firebaseAuth.app?.options?.authDomain,
+      resolver: "browserPopupRedirectResolver",
+    });
+    try {
+      googleRedirectResultPromise = Promise.resolve(
+        getRedirectResult(firebaseAuth, browserPopupRedirectResolver)
+      ).then((result) => {
+        logGoogleAuthDiagnostic("firebase-getRedirectResult-resolved", {
+          hasResult: Boolean(result),
+          hasUser: Boolean(result?.user),
+          providerId: result?.providerId || null,
+        });
+        return result;
+      }).catch((error) => {
+        logGoogleAuthDiagnostic("firebase-getRedirectResult-rejected", {
+          error: getGoogleAuthErrorDetails(error),
+        });
+        throw error;
+      });
+    } catch (error) {
+      logGoogleAuthDiagnostic("firebase-getRedirectResult-threw", {
+        error: getGoogleAuthErrorDetails(error),
+      });
+      googleRedirectResultPromise = Promise.reject(error);
+    }
   }
   return googleRedirectResultPromise;
 };
@@ -6549,13 +6576,19 @@ export default function App() {
       }
     };
 
+    logGoogleAuthDiagnostic("firebase-auth-bootstrap-start");
     return startFirebaseAuthBootstrap({
       auth: firebaseAuth,
       getRedirectResult: () => getInitialGoogleRedirectResult(),
       onAuthStateChanged,
       timeoutMs: AUTH_BOOTSTRAP_TIMEOUT_MS,
 
-      onAuthenticated: (firebaseUser) => {
+      onAuthenticated: (firebaseUser, metadata) => {
+        logGoogleAuthDiagnostic("firebase-authenticated", {
+          source: metadata?.source || "observer",
+          hasUid: Boolean(firebaseUser?.uid),
+          providerIds: (firebaseUser?.providerData || []).map((provider) => provider.providerId),
+        });
         setUser(firebaseUser);
         saveSessionUser(firebaseUser);
         // Restore the HashRouter destination saved before the full-page
@@ -6564,23 +6597,34 @@ export default function App() {
       },
 
       onSignedOut: ({ confirmed } = {}) => {
+        logGoogleAuthDiagnostic("firebase-auth-signed-out", { confirmed: confirmed === true });
         restoreNonFirebaseSession({ clearStaleFirebase: confirmed === true });
       },
 
       onRedirectError: (redirectError) => {
-        console.error("[QuranAI] Google redirect result could not be completed:", redirectError);
+        logGoogleAuthDiagnostic("firebase-redirect-error-handler", {
+          error: getGoogleAuthErrorDetails(redirectError),
+        });
       },
 
       onAuthError: (authError, stage) => {
-        console.error(`[QuranAI] Firebase auth ${stage} initialization failed:`, authError);
+        logGoogleAuthDiagnostic("firebase-auth-error", {
+          stage,
+          error: getGoogleAuthErrorDetails(authError),
+        });
       },
 
       onTimeout: () => {
-        console.warn("[QuranAI] Firebase Auth is still initializing; showing the app while keeping auth recovery active.");
+        logGoogleAuthDiagnostic("firebase-auth-timeout", {
+          timeoutMs: AUTH_BOOTSTRAP_TIMEOUT_MS,
+        });
         restoreNonFirebaseSession({ clearStaleFirebase: false });
       },
 
-      onReady: () => setAuthReady(true),
+      onReady: () => {
+        logGoogleAuthDiagnostic("firebase-auth-ready");
+        setAuthReady(true);
+      },
     });
   }, []);
 

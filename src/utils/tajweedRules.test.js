@@ -19,3 +19,37 @@ describe('getMaddType word boundaries', () => {
     expect(getMaddType(chars, alifIndex)).toBe('madd_lazim');
   });
 });
+
+
+describe('Madd classification around Hamzat al-wasl and silent alif', () => {
+  it('does not classify a madd letter before Hamzat al-wasl as Madd Munfasil', () => {
+    const ayah = 'قَالُوا ٱلْحَقَّ';
+    const chars = [...ayah];
+    const wawIndex = chars.indexOf('و');
+
+    expect(getMaddType(chars, wawIndex)).toBe('normal');
+    expect(scanAyatTajweed(ayah).some((item) =>
+      item.idx === wawIndex && ['madd_lazim', 'madd_munfasil', 'madd_muttasil'].includes(item.ruleId)
+    )).toBe(false);
+  });
+
+  it('does not treat Hamzat al-wasl as a hamza that creates Madd Muttasil', () => {
+    const word = 'قَاٱلْحَقُّ';
+    const chars = [...word];
+    const alifIndex = chars.indexOf('ا');
+
+    expect(getMaddType(chars, alifIndex)).not.toBe('madd_muttasil');
+    expect(getMaddType(chars, alifIndex)).not.toBe('madd_lazim');
+  });
+
+  it('keeps genuine Madd Lazim caused by an original sukun or shaddah', () => {
+    const words = ['الضَّالِّينَ', 'الْحَاقَّةُ'];
+    for (const word of words) {
+      const chars = [...word];
+      const carrierIndex = chars.findIndex((ch, index) =>
+        ['ا', 'و', 'ي'].includes(ch) && getMaddType(chars, index) === 'madd_lazim'
+      );
+      expect(carrierIndex).toBeGreaterThanOrEqual(0);
+    }
+  });
+});

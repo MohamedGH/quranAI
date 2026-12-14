@@ -42,6 +42,14 @@ describe('Madd classification around Hamzat al-wasl and silent alif', () => {
     expect(getMaddType(chars, alifIndex)).not.toBe('madd_lazim');
   });
 
+  it('does not treat the silent plural alif after waw as a madd carrier', () => {
+    const word = 'قَالُوا';
+    const chars = [...word];
+    const silentAlifIndex = chars.lastIndexOf('ا');
+
+    expect(getMaddType(chars, silentAlifIndex)).toBeNull();
+  });
+
   it('keeps genuine Madd Lazim caused by an original sukun or shaddah', () => {
     const words = ['الضَّالِّينَ', 'الْحَاقَّةُ'];
     for (const word of words) {

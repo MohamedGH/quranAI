@@ -82,9 +82,6 @@ export function LoginScreen({ onLoggedIn }) {
         }
       }
     } catch (e) {
-      logGoogleAuthDiagnostic("signInWithRedirect-error", {
-        error: getGoogleAuthErrorDetails(e),
-      });
       const parsed = parseAuthError(e);
       setError(parsed.userFriendlyMessage);
     } finally {
@@ -140,6 +137,9 @@ export function LoginScreen({ onLoggedIn }) {
       logGoogleAuthDiagnostic("signInWithRedirect-resolved");
       return;
     } catch (e) {
+      logGoogleAuthDiagnostic("signInWithRedirect-error", {
+        error: getGoogleAuthErrorDetails(e),
+      });
       const parsed = parseAuthError(e);
       if (parsed.isUserCancelled) return;
       if (parsed.isPopupClosure && runningInIframe) setShowIframeModal(true);

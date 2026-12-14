@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
+import { env } from 'node:process';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const packageJson = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 const buildInfo = {
   version: packageJson.version,
-  commit: (process.env.VITE_BUILD_COMMIT || 'local').slice(0, 7),
-  run: process.env.VITE_BUILD_NUMBER || 'dev',
-  builtAt: process.env.VITE_BUILD_DATE || new Date().toISOString(),
+  commit: (env.VITE_BUILD_COMMIT || 'local').slice(0, 7),
+  run: env.VITE_BUILD_NUMBER || 'dev',
+  builtAt: env.VITE_BUILD_DATE || new Date().toISOString(),
 };
 
 export default defineConfig({

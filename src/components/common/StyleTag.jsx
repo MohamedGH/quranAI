@@ -1246,6 +1246,8 @@ export const CSS = `
   }
   .ayat-row{border-bottom:1px solid rgba(42,47,64,.4);transition:background var(--transition);content-visibility:auto;contain-intrinsic-size:0 80px;}
   .ayat-row.page-start,.ayat-row.hizb-start,.ayat-row.quarter-start,.ayat-row.juz-start,.ayat-row.page-end,.ayat-row.hizb-end,.ayat-row.quarter-end,.ayat-row.juz-end{content-visibility:visible;scroll-margin-top:36px;}
+  .ayat-row.verse-even:not(.playing):not(.learned){background:rgba(86,212,188,.035);}
+  .ayat-row.verse-multiple-ten:not(.playing):not(.learned){background:rgba(201,168,76,.095);box-shadow:inset 3px 0 0 rgba(201,168,76,.42);}
   .ayat-row.playing{background:var(--highlight);}
   .ayat-row.playing .ayat-main{background:var(--highlight);}
   .ayat-row.current .ayat-number-badge{border-color:var(--gold);color:var(--gold);}
@@ -1401,13 +1403,12 @@ export const CSS = `
     display: flex;
     align-items: center;
     justify-content: center;
-    flex-wrap: nowrap;
-    gap: 5px;
+    flex-wrap: wrap;
+    gap: 3px;
     flex: 1 1 0%;
     min-width: 0;
-    overflow-x: auto;
+    overflow-x: hidden;
     scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
   }
   .page-nav-meta-group::-webkit-scrollbar {
     display: none;
@@ -1423,7 +1424,14 @@ export const CSS = `
   .page-nav-badge {
     white-space: nowrap;
     flex-shrink: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 6.5px !important;
+    letter-spacing: .35px !important;
+    padding: 2px 4px !important;
   }
+  .page-nav-badge-sub { font-size: 6px !important; }
   @media (max-width: 1023px) {
     .page-navigator-bar, .part-navigator-bar {
       flex-wrap: wrap;
@@ -3780,6 +3788,9 @@ export const CSS = `
   }
   .app.is-ui-edit-mode .ayat-main {
     margin-top: 4px;
+  }
+  .app.is-ui-edit-mode .main-player {
+    z-index: 180;
   }
   .app.is-ui-edit-mode .player-row {
     flex-wrap: wrap;

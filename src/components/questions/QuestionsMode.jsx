@@ -359,9 +359,9 @@ export function QuestionsMode({
             sn: effectiveSn,
             type: "next_verse",
             ayatNum,
-            question: `Quel verset suit le ${vLabel} ?`,
+            question: `Quel est le numéro du verset qui suit le ${vLabel} ?`,
             answer: String(ayatNum + 1),
-            hint: nextWords.slice(0, 5).join(" ") + (nextWords.length > 5 ? "..." : ""),
+            hint: "Le numéro recherché est celui du verset immédiatement suivant dans la même sourate.",
           });
         }
       }
@@ -376,9 +376,9 @@ export function QuestionsMode({
             sn: effectiveSn,
             type: "previous_verse",
             ayatNum,
-            question: `Quel verset précède le ${vLabel} ?`,
+            question: `Quel est le numéro du verset qui précède le ${vLabel} ?`,
             answer: String(ayatNum - 1),
-            hint: prevWords.slice(0, 5).join(" ") + (prevWords.length > 5 ? "..." : ""),
+            hint: "Le numéro recherché est celui du verset immédiatement précédent dans la même sourate.",
           });
         }
       }

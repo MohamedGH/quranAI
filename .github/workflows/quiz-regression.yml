@@ -29,36 +29,21 @@ jobs:
         run: npm install --no-audit --no-fund --package-lock=false --legacy-peer-deps
       - name: Run question and quiz regression tests
         run: npx vitest run tests/questionTypes.test.js tests/quizEnhancements.test.js tests/trainingEngine.test.js tests/trainingPageScroll.test.jsx tests/trainingMemorization.test.js tests/learningMap.test.js tests/uxProfileManager.test.js tests/authManager.test.js tests/authBootstrap.test.js tests/googleAuthentication.test.jsx
-      - name: Validate production Firebase configuration
+      - name: Validate Firebase deploy credential
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_QURAN_LEARN26 }}
-          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
-          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
-          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
         run: |
-          missing=0
-          for name in FIREBASE_SERVICE_ACCOUNT VITE_FIREBASE_API_KEY VITE_FIREBASE_AUTH_DOMAIN VITE_FIREBASE_PROJECT_ID VITE_FIREBASE_STORAGE_BUCKET VITE_FIREBASE_MESSAGING_SENDER_ID VITE_FIREBASE_APP_ID; do
-            if [ -z "${!name}" ]; then
-              echo "::error::GitHub Actions secret ${name} is missing. Configure it in Settings > Secrets and variables > Actions."
-              missing=1
-            fi
-          done
-          if [ "$missing" -ne 0 ]; then
-            exit 1
-          fi
+          node -e 'const raw = process.env.FIREBASE_SERVICE_ACCOUNT; if (!raw) { console.error("Missing GitHub repository secret FIREBASE_SERVICE_ACCOUNT_QURAN_LEARN26."); process.exit(1); } let account; try { account = JSON.parse(raw); } catch { console.error("FIREBASE_SERVICE_ACCOUNT_QURAN_LEARN26 is not valid JSON."); process.exit(1); } if (account.project_id !== "quran-learn26" || !account.client_email || !account.private_key) { console.error("The service-account JSON is missing required fields or belongs to another project."); process.exit(1); } console.log("Firebase service-account credential is present and valid for quran-learn26.");'
       - name: Build application
         run: npm run build
         env:
-          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
-          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
-          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          VITE_FIREBASE_API_KEY: "AIzaSyCxB-g6sZ4cxVxyERFcu-zqHgITp5YB_sQ"
+          VITE_FIREBASE_AUTH_DOMAIN: "quran-learn26.firebaseapp.com"
+          VITE_FIREBASE_PROJECT_ID: "quran-learn26"
+          VITE_FIREBASE_STORAGE_BUCKET: "quran-learn26.firebasestorage.app"
+          VITE_FIREBASE_MESSAGING_SENDER_ID: "744155115870"
+          VITE_FIREBASE_APP_ID: "1:744155115870:web:f8842cd8bf2f58b59c1fcf"
       - name: Deploy production site to Firebase Hosting
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: FirebaseExtended/action-hosting-deploy@v0

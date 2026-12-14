@@ -46,17 +46,11 @@ The `quran-learn26.web.app` host must also remain in Firebase Authentication's A
 
 The GitHub Actions workflow `.github/workflows/quiz-regression.yml` runs the regression suite and builds the Vite app on every push. For pushes to `main`, it then deploys the generated `dist/` directory to the Firebase Hosting live channel for `quran-learn26`. Pull requests run tests and build only; they do not publish to production.
 
-Before the first automatic deployment, configure these encrypted GitHub Actions repository secrets under **Settings → Secrets and variables → Actions**:
+Before the first automatic deployment, configure this encrypted GitHub Actions **repository secret** under **Settings → Secrets and variables → Actions**:
 
-- `FIREBASE_SERVICE_ACCOUNT_QURAN_LEARN26`: the JSON key of a Google Cloud service account authorized to deploy to Firebase Hosting.
-- `VITE_FIREBASE_API_KEY`
-- `VITE_FIREBASE_AUTH_DOMAIN`
-- `VITE_FIREBASE_PROJECT_ID`
-- `VITE_FIREBASE_STORAGE_BUCKET`
-- `VITE_FIREBASE_MESSAGING_SENDER_ID`
-- `VITE_FIREBASE_APP_ID`
+- `FIREBASE_SERVICE_ACCOUNT_QURAN_LEARN26`: the complete JSON key for a Google Cloud service account authorized to deploy to Firebase Hosting.
 
-Copy the six `VITE_FIREBASE_*` values from the local `.env` file. Create a dedicated Google Cloud service account and grant it **Firebase Hosting Admin** (`roles/firebasehosting.admin`) and **API Keys Viewer** (`roles/serviceusage.apiKeysViewer`) for this CLI-based deployment. Store its complete JSON key as the GitHub secret; never commit the JSON key. The workflow validates all seven secrets before building/deploying so it cannot silently publish a bundle with dummy Firebase configuration.
+The six `VITE_FIREBASE_*` values are public Firebase client configuration (they are already embedded in the browser bundle), so the workflow supplies the values for project `quran-learn26` directly during the Vite build; they do not need to be duplicated as GitHub secrets. Create a dedicated Google Cloud service account and grant it **Firebase Hosting Admin** (`roles/firebasehosting.admin`) and **API Keys Viewer** (`roles/serviceusage.apiKeysViewer`). Store its complete JSON key as the GitHub repository secret; never commit the JSON key or add it as an environment-only secret. The workflow validates that the JSON is valid and belongs to project `quran-learn26` before building/deploying.
 
 After these secrets are configured, every successful push to `main` automatically deploys the site to:
 

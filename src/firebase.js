@@ -3,6 +3,9 @@ import {
   getAuth,
   initializeAuth,
   indexedDBLocalPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+  browserPopupRedirectResolver,
   GoogleAuthProvider,
 } from "firebase/auth";
 import { Capacitor } from "@capacitor/core";
@@ -45,16 +48,24 @@ export const firebaseConfig = {
 };
 
 export const firebaseApp = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-// Keep the Firebase JavaScript session durable inside Capacitor WebViews.
+// Do not install Firebase's browser popup/redirect resolver at startup.
+// It eagerly loads Google's gapi.iframes module on some browsers. We pass the
+// real browser resolver only when starting/consuming a Google redirect.
+// Persistence remains durable on both web and Capacitor.
 export const firebaseAuth = (() => {
-  if (!Capacitor.isNativePlatform()) return getAuth(firebaseApp);
+  const persistence = Capacitor.isNativePlatform()
+    ? [indexedDBLocalPersistence]
+    : [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence];
+
   try {
-    return initializeAuth(firebaseApp, { persistence: indexedDBLocalPersistence });
+    return initializeAuth(firebaseApp, { persistence });
   } catch (error) {
     if (error?.code === "auth/already-initialized") return getAuth(firebaseApp);
     throw error;
   }
 })();
+
+export { browserPopupRedirectResolver };
 
 // Initialize Firestore with long-polling to prevent WebChannel streaming dropouts in proxies & containers
 export const firebaseDb = initializeFirestore(firebaseApp, {

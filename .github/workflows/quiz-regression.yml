@@ -28,7 +28,7 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund --package-lock=false --legacy-peer-deps
       - name: Run question and quiz regression tests
-        run: npx vitest run tests/questionTypes.test.js tests/quizEnhancements.test.js tests/trainingEngine.test.js tests/trainingPageScroll.test.jsx tests/trainingMemorization.test.js tests/learningMap.test.js tests/uxProfileManager.test.js tests/authManager.test.js tests/authBootstrap.test.js tests/googleAuthentication.test.jsx tests/safeStorageIsolation.test.js
+        run: npx vitest run tests/questionTypes.test.js tests/quizEnhancements.test.js tests/trainingEngine.test.js tests/trainingPageScroll.test.jsx tests/trainingMemorization.test.js tests/learningMap.test.js tests/uxProfileManager.test.js tests/authManager.test.js tests/authBootstrap.test.js tests/googleAuthentication.test.jsx tests/safeStorageIsolation.test.js tests/googleAuthDiagnostics.test.js
       - name: Validate Firebase deploy credential
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
@@ -39,6 +39,9 @@ jobs:
         run: npm run build
         env:
           VITE_FIREBASE_API_KEY: "AIzaSyCxB-g6sZ4cxVxyERFcu-zqHgITp5YB_sQ"
+          VITE_BUILD_COMMIT: ${{ github.sha }}
+          VITE_BUILD_NUMBER: ${{ github.run_number }}
+          VITE_BUILD_DATE: ${{ github.run_started_at }}
           VITE_FIREBASE_AUTH_DOMAIN: "quran-learn26.firebaseapp.com"
           VITE_FIREBASE_PROJECT_ID: "quran-learn26"
           VITE_FIREBASE_STORAGE_BUCKET: "quran-learn26.firebasestorage.app"

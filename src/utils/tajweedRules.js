@@ -333,7 +333,13 @@ export function getMaddType(arr, i) {
     const nc = arr[j];
     if (nc === ' ') { hitSpace = true; continue; }
     if (isArabicLetter(nc)) {
-      const isHamza = HAMZA_SET.has(nc);
+      // Hamzat al-wasl (ٱ) is not a pronounced hamza during connected
+      // recitation, so it must never create Madd Muttasil/Munfasil.
+      // Stop at it: the sukun on the following lam belongs to the article
+      // and is not a permanent sukun after the preceding madd letter.
+      if (nc === 'ٱ') break;
+
+      const isHamza = HAMZA_SET.has(nc) && nc !== 'ٱ';
       if (isHamza) {
         if (hitSpace) hasHamzaNextWord = true;
         else hasHamzaSameWord = true;

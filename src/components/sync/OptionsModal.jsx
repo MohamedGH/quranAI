@@ -61,7 +61,7 @@ export function OptionsModal({ onClose, onOpenReminders }) {
     }}>
       <div onClick={e => e.stopPropagation()} style={{
         background:"var(--surface)", borderRadius:"18px 18px 0 0",
-        width:"100%", maxHeight:"calc(85dvh - env(safe-area-inset-bottom, 0px))", overflowY:"auto",
+        width:"100%", maxWidth:"100vw", minWidth:0, boxSizing:"border-box", maxHeight:"calc(85dvh - env(safe-area-inset-bottom, 0px))", overflowY:"auto", overflowX:"hidden", WebkitOverflowScrolling:"touch",
         boxShadow:"0 -4px 32px rgba(0,0,0,.5)",
       }}>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between",
@@ -74,8 +74,15 @@ export function OptionsModal({ onClose, onOpenReminders }) {
         {/* ── Modal Tabs Bar ────────────────────────────────────────────── */}
         <div style={{
           display: "flex",
-          padding: "8px 20px 0",
+          width: "100%",
+          minWidth: 0,
+          boxSizing: "border-box",
+          padding: "8px 14px 0",
           gap: 8,
+          overflowX: "auto",
+          overflowY: "hidden",
+          flexWrap: "nowrap",
+          WebkitOverflowScrolling: "touch",
           borderBottom: "1px solid var(--border)",
           background: "var(--surface)",
         }}>
@@ -92,6 +99,8 @@ export function OptionsModal({ onClose, onOpenReminders }) {
                 onClick={() => setActiveTab(tab.id)}
                 style={{
                   padding: "8px 14px",
+                  flex: "0 0 auto",
+                  whiteSpace: "nowrap",
                   fontFamily: "'Cinzel', serif",
                   fontSize: 10,
                   fontWeight: isActive ? 700 : 500,
@@ -115,7 +124,7 @@ export function OptionsModal({ onClose, onOpenReminders }) {
           })}
         </div>
 
-        <div style={{ padding:"0 20px calc(32px + env(safe-area-inset-bottom, 0px))" }}>
+        <div style={{ width:"100%", minWidth:0, boxSizing:"border-box", overflowX:"hidden", padding:"0 16px calc(32px + env(safe-area-inset-bottom, 0px))" }}>
           {activeTab === "ux" && (
             <>
               <Section title="CHOISIR LE MODE D'INTERFACE" />

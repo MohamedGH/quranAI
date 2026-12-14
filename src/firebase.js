@@ -16,7 +16,7 @@ import {
 } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import { resolveFirebaseAuthDomain } from "./utils/firebaseConfig.js";
-import { logGoogleAuthDiagnostic } from "./utils/googleAuthDiagnostics.js";
+import { logGoogleAuthDiagnostic, getGoogleAuthErrorDetails } from "./utils/googleAuthDiagnostics.js";
 
 // ─── Firebase config ─────────────────────────────────────────────────────────
 const envApiKey = import.meta.env.VITE_FIREBASE_API_KEY;
@@ -61,7 +61,15 @@ export const firebaseAuth = (() => {
   try {
     return initializeAuth(firebaseApp, { persistence });
   } catch (error) {
-    if (error?.code === "auth/already-initialized") return getAuth(firebaseApp);
+    if (error?.code === "auth/already-initialized") {
+      logGoogleAuthDiagnostic("firebase-auth-already-initialized", {
+        action: "reuse-existing-auth-instance",
+      });
+      return getAuth(firebaseApp);
+    }
+    logGoogleAuthDiagnostic("firebase-auth-initialize-error", {
+      error: getGoogleAuthErrorDetails(error),
+    });
     throw error;
   }
 })();

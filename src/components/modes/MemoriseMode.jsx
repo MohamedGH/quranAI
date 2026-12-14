@@ -351,8 +351,8 @@ export function MemoriseMode({ surahs, learnData, setLData, initialSurahNum, ini
                       </button>
                     )}
                     {showVerset && mText && (
-                      <div style={{ direction:"rtl", fontFamily:"'Amiri Quran',serif", fontSize:20, lineHeight:2,
-                        padding:"10px 14px", background:"rgba(201,168,76,.06)", borderRadius:8, border:"1px solid rgba(201,168,76,.2)" }}>
+                      <div style={{ boxSizing:"border-box", width:"100%", minWidth:0, direction:"rtl", fontFamily:"'Amiri Quran',serif", fontSize:20, lineHeight:2,
+                        padding:"10px 12px", overflowWrap:"anywhere", background:"rgba(201,168,76,.06)", borderRadius:8, border:"1px solid rgba(201,168,76,.2)" }}>
                         {mText}
                         <span style={{ fontSize:14, color:"var(--gold)", marginRight:6 }}>﴿{item.ayatNum}﴾</span>
                       </div>
@@ -625,7 +625,7 @@ export function MemoriseMode({ surahs, learnData, setLData, initialSurahNum, ini
           </div>
         )}
         {showVerset && (
-          <div style={{ width:"100%", padding:"12px 16px", background:"var(--surface3)", borderRadius:8, border:"1px solid var(--border2)", direction:"rtl", textAlign:"right" }}>
+          <div style={{ boxSizing:"border-box", width:"100%", minWidth:0, padding:"12px 12px", background:"var(--surface3)", borderRadius:8, border:"1px solid var(--border2)", direction:"rtl", textAlign:"right", overflowWrap:"anywhere" }}>
             {ayatText
               ? <span style={{ fontFamily:"'Amiri Quran',serif", fontSize:22, color:"var(--text)", lineHeight:2 }}>{ayatText}</span>
               : <span style={{ fontSize:9, color:"var(--text3)" }}>Chargement…</span>}

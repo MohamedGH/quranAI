@@ -8,7 +8,7 @@ import { HashRouter, Routes, Route, Navigate, useNavigate, useLocation } from "r
 import { getRedirectResult, onAuthStateChanged, signOut } from "firebase/auth";
 
 import { store, sel, act, uiActions, quranActions, playerActions, learnActions, collectionsActions, voiceActions, goalsActions, revisionActions, errorActions, offlineActions, setLDataThunk } from "./store.js";
-import { firebaseAuth } from "./firebase.js";
+import { firebaseAuth, browserPopupRedirectResolver } from "./firebase.js";
 import { StyleTag } from "./components/common/StyleTag.jsx";
 import { ArabicKeyboard, ArabicKeyboardContext, useArabicKeyboard } from "./components/common/ArabicKeyboard.jsx";
 import { AnimatedPage, AnimatedSubmenu } from "./components/common/AnimatedWrappers.jsx";
@@ -6524,7 +6524,7 @@ let googleRedirectResultPromise = null;
 
 const getInitialGoogleRedirectResult = () => {
   if (!googleRedirectResultPromise) {
-    googleRedirectResultPromise = getRedirectResult(firebaseAuth);
+    googleRedirectResultPromise = getRedirectResult(firebaseAuth, browserPopupRedirectResolver);
   }
   return googleRedirectResultPromise;
 };

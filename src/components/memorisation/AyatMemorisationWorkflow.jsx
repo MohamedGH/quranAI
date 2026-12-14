@@ -47,6 +47,7 @@ export function AyatMemorisationWorkflow({
   const [scramblePicks, setScramblePicks] = useState([]);
   const [scrambleRound, setScrambleRound] = useState(0);
   const [revealIndex, setRevealIndex] = useState(0);
+  const revealTextRef = useRef(null);
   const [missingIndex, setMissingIndex] = useState(null);
   const [missingPickedOption, setMissingPickedOption] = useState(null);
 
@@ -1309,8 +1310,21 @@ export function AyatMemorisationWorkflow({
                     </div>
 
                     <div
+                      ref={revealTextRef}
+                      role="region"
+                      aria-label="Verset masqué progressivement"
+                      tabIndex={0}
                       style={{
-                        padding: "14px 18px",
+                        boxSizing: "border-box",
+                        width: "100%",
+                        maxWidth: "100%",
+                        maxHeight: "42vh",
+                        overflowY: "auto",
+                        overflowX: "hidden",
+                        overscrollBehavior: "contain",
+                        WebkitOverflowScrolling: "touch",
+                        scrollbarWidth: "thin",
+                        padding: "14px 12px",
                         background: "var(--surface3)",
                         borderRadius: 8,
                         border: "1px solid var(--border2)",
@@ -1321,25 +1335,54 @@ export function AyatMemorisationWorkflow({
                         lineHeight: 2.2,
                       }}
                     >
-                      {verseWords.map((w, i) => {
-                        const isRevealed = i < revealIndex;
-                        return (
-                          <span
-                            key={i}
-                            style={{
-                              margin: "0 4px",
-                              color: isRevealed ? "var(--text)" : "transparent",
-                              background: isRevealed ? "transparent" : "var(--surface2)",
-                              borderRadius: 4,
-                              padding: "2px 6px",
-                              borderBottom: isRevealed ? "none" : "2px solid var(--border2)",
-                              userSelect: "none",
-                            }}
-                          >
-                            {isRevealed ? w : "••••••"}
-                          </span>
-                        );
-                      })}
+                      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-start", gap: "4px 8px", direction: "rtl", width: "100%" }}>
+                        {verseWords.map((w, i) => {
+                          const isRevealed = i < revealIndex;
+                          return (
+                            <span
+                              key={i}
+                              style={{
+                                display: "inline-block",
+                                flex: "0 0 auto",
+                                maxWidth: "100%",
+                                whiteSpace: "nowrap",
+                                color: isRevealed ? "var(--text)" : "transparent",
+                                background: isRevealed ? "transparent" : "var(--surface2)",
+                                borderRadius: 4,
+                                padding: "2px 6px",
+                                borderBottom: isRevealed ? "none" : "2px solid var(--border2)",
+                                userSelect: "none",
+                              }}
+                            >
+                              {isRevealed ? w : "••••••"}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", position: "sticky", bottom: 0, zIndex: 2, padding: "8px 0", background: "var(--surface2)" }}>
+                      <span style={{ fontSize: 9, color: "var(--text3)" }} aria-live="polite">
+                        {revealIndex} / {verseWords.length} mots dévoilés
+                      </span>
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        <button
+                          type="button"
+                          onClick={() => revealTextRef.current?.scrollBy({ top: -220, behavior: "smooth" })}
+                          style={{ padding: "7px 10px", fontSize: 10, borderRadius: 6, background: "var(--surface3)", border: "1px solid var(--border2)", color: "var(--text)", cursor: "pointer" }}
+                          aria-label="Faire défiler le texte vers le haut"
+                        >
+                          ↑ Défiler
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => revealTextRef.current?.scrollBy({ top: 220, behavior: "smooth" })}
+                          style={{ padding: "7px 10px", fontSize: 10, borderRadius: 6, background: "var(--surface3)", border: "1px solid var(--border2)", color: "var(--text)", cursor: "pointer" }}
+                          aria-label="Faire défiler le texte vers le bas"
+                        >
+                          ↓ Défiler
+                        </button>
+                      </div>
                     </div>
 
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -1356,7 +1399,7 @@ export function AyatMemorisationWorkflow({
                           cursor: "pointer",
                         }}
                       >
-                        👁 DÉVOILER LE MOT SUIVANT ({revealIndex}/{verseWords.length})
+                        👁 DÉVOILER LE MOT SUIVANT
                       </button>
                       <button
                         onClick={() => setRevealIndex(verseWords.length)}

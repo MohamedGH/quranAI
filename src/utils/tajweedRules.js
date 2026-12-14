@@ -310,6 +310,9 @@ export function getMaddType(arr, i) {
   if (!hasMaddMark && i > 0) {
     let prevVowel = null;
     for (let k = i - 1; k >= 0 && k >= i - 3; k--) {
+      // A long-vowel candidate must be preceded by its matching short vowel
+      // in the same word. Never borrow a kasra/damma/fatha from the previous word.
+      if (arr[k] === ' ') break;
       if (SHORT_VOWELS.has(arr[k])) { prevVowel = arr[k]; break; }
       if (isArabicLetter(arr[k])) break;
     }

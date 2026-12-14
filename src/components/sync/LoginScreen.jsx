@@ -124,6 +124,9 @@ export function LoginScreen({ onLoggedIn }) {
       // navigation (COOP window.closed warnings). Use the full-page redirect
       // flow instead; App.jsx consumes getRedirectResult before observing auth.
       if (runningInIframe) {
+        logGoogleAuthDiagnostic("google-signin-blocked-in-iframe", {
+          reason: "Firebase redirect flow requires a top-level browsing context",
+        });
         setShowIframeModal(true);
         return;
       }

@@ -16,6 +16,7 @@ import {
 } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import { resolveFirebaseAuthDomain } from "./utils/firebaseConfig.js";
+import { logGoogleAuthDiagnostic } from "./utils/googleAuthDiagnostics.js";
 
 // ─── Firebase config ─────────────────────────────────────────────────────────
 const envApiKey = import.meta.env.VITE_FIREBASE_API_KEY;
@@ -66,6 +67,14 @@ export const firebaseAuth = (() => {
 })();
 
 export { browserPopupRedirectResolver };
+
+logGoogleAuthDiagnostic("firebase-auth-initialized", {
+  platform: Capacitor.isNativePlatform() ? "native" : "web",
+  projectId: firebaseConfig.projectId,
+  authDomain: firebaseConfig.authDomain,
+  persistence: Capacitor.isNativePlatform() ? ["indexedDB"] : ["indexedDB", "localStorage", "sessionStorage"],
+  redirectResolver: typeof browserPopupRedirectResolver,
+});
 
 // Initialize Firestore with long-polling to prevent WebChannel streaming dropouts in proxies & containers
 export const firebaseDb = initializeFirestore(firebaseApp, {

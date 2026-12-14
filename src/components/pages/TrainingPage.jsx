@@ -71,6 +71,7 @@ export function TrainingPage() {
   const overview = useMemo(() => getTrainingOverview(state), [state]);
   const launch = (type) => navigate("/revision/questions?trainingType=" + encodeURIComponent(type));
   const visibleTypes = QUESTION_TYPES.filter((type) => !dueOnly || overview.types.find((item) => item.type === type.id)?.isDue);
+  const visibleGroups = [...new Set(visibleTypes.map((type) => type.category))];
 
   return (
     <main style={styles.page} className={"training-page ux-training-" + (uxMode || "standard")}>
@@ -105,8 +106,12 @@ export function TrainingPage() {
       </section>
 
       {visibleTypes.length === 0 ? <div style={{ ...styles.hero, textAlign: "center" }}><div style={{ fontSize: 28 }}>🌱</div><strong>Aucun exercice à réviser pour le moment.</strong><p style={styles.muted}>Continuez votre entraînement : les prochaines révisions apparaîtront ici automatiquement.</p></div> : (
-        <section style={styles.grid} aria-label="Types d'exercices">
-          {visibleTypes.map((type) => {
+        <div style={{ display: "flex", flexDirection: "column", gap: 22 }} aria-label="Activités indépendantes">
+          {visibleGroups.map((category) => (
+            <section key={category} aria-label={category} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <h3 style={{ margin: 0, fontSize: 15, color: "var(--gold2)", letterSpacing: .4 }}>{category}</h3>
+              <div style={styles.grid}>
+                {visibleTypes.filter((type) => type.category === category).map((type) => {
             const stats = overview.types.find((item) => item.type === type.id);
             const level = stats.difficulty === "advanced" ? "Avancé" : stats.difficulty === "intermediate" ? "Intermédiaire" : "Débutant";
             const progressText = stats.attempts ? stats.accuracy + "% de réussite · " + stats.attempts + " tentatives" : "Pas encore commencé";
@@ -119,8 +124,11 @@ export function TrainingPage() {
               {config.showDetailedStats && stats.attempts > 0 && <span style={{ ...styles.muted, fontSize: 11 }}>Niveau {level} · Série {stats.streak} · Révision {stats.intervalDays} j</span>}
               {stats.attempts > 0 && <span style={{ ...styles.muted, fontSize: 11 }}>{recommendation.reason}</span>}
             </button>;
-          })}
-        </section>
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
       )}
 
       <MemorizationPlanPanel />

@@ -56,7 +56,7 @@ Before the first automatic deployment, configure these encrypted GitHub Actions 
 - `VITE_FIREBASE_MESSAGING_SENDER_ID`
 - `VITE_FIREBASE_APP_ID`
 
-Copy the six `VITE_FIREBASE_*` values from the local `.env` file. Use the service-account setup documented by the Firebase Hosting GitHub Action; grant only the deployment roles required by the project. The workflow validates all seven secrets before building/deploying so it cannot silently publish a bundle with dummy Firebase configuration.
+Copy the six `VITE_FIREBASE_*` values from the local `.env` file. Create a dedicated Google Cloud service account and grant it **Firebase Hosting Admin** (`roles/firebasehosting.admin`) and **API Keys Viewer** (`roles/serviceusage.apiKeysViewer`) for this CLI-based deployment. Store its complete JSON key as the GitHub secret; never commit the JSON key. The workflow validates all seven secrets before building/deploying so it cannot silently publish a bundle with dummy Firebase configuration.
 
 After these secrets are configured, every successful push to `main` automatically deploys the site to:
 

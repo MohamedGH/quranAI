@@ -55,6 +55,7 @@ const uiSlice = createSlice({
     showGhunnah:   load("quran_showGhunnah", false),
     showShadda:    load("quran_showShadda", true) !== false,
     showTajweedTone: load("quran_showTajweedTone", false),
+    tajweedColorsEnabled: load("quran_tajweedColorsEnabled", true) !== false,
     tajweedPalette:  load("quran_tajweedPalette", "classic"), // "classic" | "vibrant" | "pastel" | "gemstone" | "golden"
     tajweedCustomColors: load("quran_tajweedCustomColors", {}), // { [ruleId]: hexColor }
     announceNum:   load("quran_announceNum", false),
@@ -132,6 +133,7 @@ const uiSlice = createSlice({
     setShowShadda:      (s, a) => { s.showShadda = !!a.payload; save("quran_showShadda", s.showShadda); },
     toggleTajweedTone:  (s)  => { s.showTajweedTone = !s.showTajweedTone; save("quran_showTajweedTone", s.showTajweedTone); },
     setShowTajweedTone: (s, a) => { s.showTajweedTone = !!a.payload; save("quran_showTajweedTone", s.showTajweedTone); },
+    setTajweedColorsEnabled: (s, a) => { s.tajweedColorsEnabled = !!a.payload; save("quran_tajweedColorsEnabled", s.tajweedColorsEnabled); },
     setTajweedPalette:  (s, a) => { s.tajweedPalette = a.payload; save("quran_tajweedPalette", s.tajweedPalette); },
     setTajweedCustomColor: (s, a) => {
       // a.payload = { ruleId: string, color: string }
@@ -1417,6 +1419,7 @@ const rawSel = {
   showGhunnah:     (s) => s.ui.showGhunnah,
   showShadda:      (s) => s.ui.showShadda,
   showTajweedTone: (s) => s.ui.showTajweedTone,
+  tajweedColorsEnabled: (s) => s.ui.tajweedColorsEnabled !== false,
   tajweedPalette:  (s) => s.ui.tajweedPalette || 'classic',
   tajweedCustomColors: (s) => s.ui.tajweedCustomColors || {},
   announceNum:     (s) => s.ui.announceNum,

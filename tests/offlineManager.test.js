@@ -11,7 +11,7 @@ import {
   removeSurahAllData,
   getGlobalVerseNum,
 } from "../src/utils/offlineManager.js";
-import { cacheAudioBuffer, clearAudioCache, getAudioCacheKey } from "../src/utils/audioCache.js";
+import { cacheAudioBuffer, clearAudioCache, getAudioCacheKey, openAudioDb, IDB_QURAN_STORE } from "../src/utils/audioCache.js";
 
 // Mock global indexedDB for the offline manager test environment
 if (typeof globalThis.indexedDB === "undefined") {
@@ -21,6 +21,13 @@ if (typeof globalThis.indexedDB === "undefined") {
 describe("Offline Manager & Download Engine", () => {
   beforeEach(async () => {
     await clearAudioCache(indexedDB);
+    const db = await openAudioDb(indexedDB);
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_QURAN_STORE, "readwrite");
+      tx.objectStore(IDB_QURAN_STORE).clear();
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
   });
 
   describe("Pure Functional Formatting & Calculation Helpers", () => {
@@ -67,9 +74,26 @@ describe("Offline Manager & Download Engine", () => {
       expect(surahsMap).toBeDefined();
       expect(Object.keys(surahsMap).length).toBe(114);
       expect(surahsMap[1].totalCount).toBe(7);
+      expect(surahsMap[1].hasText).toBe(false);
+      expect(surahsMap[1].isComplete).toBe(false);
       expect(typeof totalDownloadedSurahs).toBe("number");
       expect(typeof totalCachedAudio).toBe("number");
       expect(typeof isAllSurahsDownloaded).toBe("boolean");
+    });
+
+    it("detects text availability only when a surah text key exists in IndexedDB", async () => {
+      const db = await openAudioDb(indexedDB);
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_QURAN_STORE, "readwrite");
+        tx.objectStore(IDB_QURAN_STORE).put([{ num: 1, text: "الفاتحة" }], "text:1");
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+
+      const { surahsMap } = await getAllSurahsOfflineStatus(indexedDB);
+      expect(surahsMap[1].hasText).toBe(true);
+      expect(surahsMap[2].hasText).toBe(false);
+      expect(surahsMap[1].isComplete).toBe(false);
     });
 
     it("queries storage usage estimate gracefully", async () => {

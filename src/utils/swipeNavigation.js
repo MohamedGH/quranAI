@@ -603,3 +603,42 @@ export const detectTabSwipeGesture = ({
     { code: ERROR_CODES.GESTURE_ERROR, startX, endX, currentTab }
   ).value;
 
+\n/**
+ * Classifies horizontal gestures in Quran reading:
+ * - 35–119 px: move one Mushaf page (only in page mode)
+ * - 120 px or more: change surah
+ * Vertical-dominant gestures and short movements are ignored.
+ */
+export const resolveQuranSwipeNavigation = ({
+  deltaX = 0,
+  deltaY = 0,
+  pageMode = false,
+  pages = [],
+  currentPage = null,
+  pageMinDistance = 35,
+  surahMinDistance = 120,
+  horizRatio = 1.35,
+} = {}) => {
+  const x = Number(deltaX) || 0;
+  const y = Number(deltaY) || 0;
+  const absX = Math.abs(x);
+  const absY = Math.abs(y);
+  if (absX < pageMinDistance || absX < absY * horizRatio) {
+    return Object.freeze({ action: null, targetPage: null, direction: null });
+  }
+  const direction = x < 0 ? "left" : "right";
+  if (absX >= surahMinDistance) {
+    return Object.freeze({ action: "surah", targetPage: null, direction });
+  }
+  if (!pageMode || !Array.isArray(pages) || pages.length === 0) {
+    return Object.freeze({ action: null, targetPage: null, direction });
+  }
+  const currentIndex = pages.indexOf(Number(currentPage));
+  if (currentIndex < 0) return Object.freeze({ action: null, targetPage: null, direction });
+  const targetIndex = direction === "left" ? currentIndex + 1 : currentIndex - 1;
+  if (targetIndex < 0 || targetIndex >= pages.length) {
+    return Object.freeze({ action: null, targetPage: null, direction });
+  }
+  return Object.freeze({ action: "page", targetPage: pages[targetIndex], direction });
+};
+

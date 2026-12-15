@@ -73,7 +73,10 @@ const pickPreferences = (source, mapping) => Object.fromEntries(
 export function serializeCloudPreferences({ ui = {}, player = {}, quran = {} } = {}) {
   const fallbacks = { book2DSpread: 0, book3DSpread: 1, book3DViewMode: "3d", book3DShowStand: true, book3DShowDust: true, book3DShowGlow: true };
   const quranPreferences = Object.fromEntries(Object.entries(QURAN_PREFERENCE_STORAGE_KEYS).map(([field, key]) => [field, safeGetItem(key, fallbacks[field] ?? null)]));
-  const lastSelectedSurah = Number(quran?.selectedSurah?.number) || safeGetItem(QURAN_PREFERENCE_STORAGE_KEYS.lastSelectedSurah, null);
+  const lastSelectedSurah = safeGetItem(
+    QURAN_PREFERENCE_STORAGE_KEYS.lastSelectedSurah,
+    Number(quran?.selectedSurah?.number) || null
+  );
   return {
     schemaVersion: 1,
     ui: pickPreferences(ui, UI_PREFERENCE_STORAGE_KEYS),

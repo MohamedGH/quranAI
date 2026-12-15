@@ -489,6 +489,8 @@ function AppInner({ currentUser, onSignOut }) {
   const voiceInputText  = useSelector(sel.voiceInputText);
   const goals           = useSelector(sel.goals, shallowEqual);
   const activity        = useSelector(sel.activity, shallowEqual);
+  const lastSelectedSurah = useSelector(sel.lastSelectedSurah);
+  const lastAyatBySurah = useSelector(sel.lastAyatBySurah);
   const masteryFilterRange  = useSelector(sel.masteryFilterRange);
   const masteryFilterActive = useSelector(sel.masteryFilterActive);
   const masteryFilterPreset = useSelector(sel.masteryFilterPreset);
@@ -611,10 +613,21 @@ function AppInner({ currentUser, onSignOut }) {
       const s1 = surahs.find((surah) => surah.number === preferredSurahNum) || surahs[0];
       setSelectedSurah(s1);
       if (quranReadingTier !== QURAN_READING_TIERS.LIST && parsedRoute.view !== QURAN_READING_TIERS.LIST) {
-        setOpenAyatNum(1);
+        setOpenAyatNum(lastAyatBySurah?.[s1.number] || 1);
       }
     }
-  }, [uxMode, isQuranUnlocked, activePage, isBookRoute, urlSurahNum, parsedRoute.view, quranReadingTier, allow3D, selectedSurah, surahs, fullScreenSelectedAyat, dispatch]);
+  }, [uxMode, isQuranUnlocked, activePage, isBookRoute, urlSurahNum, parsedRoute.view, quranReadingTier, allow3D, selectedSurah, surahs, fullScreenSelectedAyat, lastAyatBySurah, dispatch]);
+
+  useEffect(() => {
+    if (activePage !== "quran" || isBookRoute || Number.isFinite(urlSurahNum) || !lastSelectedSurah || !surahs?.length) return;
+    if (selectedSurah?.number === Number(lastSelectedSurah)) return;
+    const restoredSurah = surahs.find((surah) => surah.number === Number(lastSelectedSurah));
+    if (!restoredSurah) return;
+    setSelectedSurah(restoredSurah);
+    if (quranReadingTier !== QURAN_READING_TIERS.LIST && parsedRoute.view !== QURAN_READING_TIERS.LIST) {
+      setOpenAyatNum(lastAyatBySurah?.[restoredSurah.number] || 1);
+    }
+  }, [activePage, isBookRoute, urlSurahNum, lastSelectedSurah, surahs, selectedSurah?.number, quranReadingTier, parsedRoute.view, lastAyatBySurah, dispatch]);
 
   // When fullScreenSelectedAyat is active (Priority 2 in child/beginner), auto-open Ayat 1 or last read verse
   useEffect(() => {

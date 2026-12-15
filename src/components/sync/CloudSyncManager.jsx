@@ -103,6 +103,11 @@ export function CloudSyncManager({ uid }) {
       hydrated.push("playerPreferences");
     }
     if (mergedState.options?.quran) {
+      const lastSelectedSurah = mergedState.options.quran.lastSelectedSurah;
+      if (lastSelectedSurah != null) {
+        dispatch(quranActions.restoreLastSelectedSurahFromCloud(lastSelectedSurah));
+        hydrated.push("lastSelectedSurah");
+      }
       hydrated.push("quranPreferences");
     }
     if (typeof window !== "undefined") {

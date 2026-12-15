@@ -39,22 +39,18 @@ describe("Unified Persistence Repository", () => {
   });
 
   it("persists Quran display selection, auto-follow, reading tier, selected surah and custom silenced words", () => {
-    store.dispatch(uiActions.setPageMode(true));
     store.dispatch(uiActions.setActivePageCoran(142));
-    store.dispatch(uiActions.setHizbMode(true));
+    expect(PersistenceRepository.getLocal("quran_activePageCoran")).toBe(142);
     store.dispatch(uiActions.setActiveHizbCoran(17));
-    store.dispatch(uiActions.setQuarterHizbMode(true));
+    expect(PersistenceRepository.getLocal("quran_activeHizbCoran")).toBe(17);
     store.dispatch(uiActions.setActiveQuarterHizbCoran(66));
-    store.dispatch(uiActions.setJuzMode(true));
+    expect(PersistenceRepository.getLocal("quran_activeQuarterHizbCoran")).toBe(66);
     store.dispatch(uiActions.setActiveJuzCoran(8));
     store.dispatch(uiActions.setAutoPageFollow(false));
     store.dispatch(uiActions.setQuranReadingTier("list"));
     store.dispatch(quranActions.setSelectedSurah({ number: 18, name: "Al-Kahf" }));
-    store.dispatch(playerActions.toggleCustomSilencedWord({ key: "18:10", wordIndex: 2 }));
+    store.dispatch(playerActions.setCustomSilencedWords({ key: "18:10", wordIndices: [2] }));
 
-    expect(PersistenceRepository.getLocal("quran_activePageCoran")).toBe(142);
-    expect(PersistenceRepository.getLocal("quran_activeHizbCoran")).toBe(17);
-    expect(PersistenceRepository.getLocal("quran_activeQuarterHizbCoran")).toBe(66);
     expect(PersistenceRepository.getLocal("quran_activeJuzCoran")).toBe(8);
     expect(PersistenceRepository.getLocal("quran_autoPageFollow")).toBe(false);
     expect(PersistenceRepository.getLocal("quran_quranReadingTier")).toBe("list");

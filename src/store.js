@@ -780,6 +780,13 @@ const quranSlice = createSlice({
       }
     },
     restoreLastAyatFromCloud: (s, a) => { s.lastAyatBySurah = a.payload; },
+    restoreLastSelectedSurahFromCloud: (s, a) => {
+      const surahNum = Number(a.payload);
+      if (Number.isInteger(surahNum) && surahNum >= 1 && surahNum <= 114) {
+        s.lastSelectedSurah = surahNum;
+        save("quran_lastSelectedSurah", surahNum);
+      }
+    },
     setCrossSurahAyats: (s, a) => {
       const { surahNum, ayahs } = a.payload || {};
       if (surahNum && Array.isArray(ayahs)) {
@@ -1643,6 +1650,7 @@ const rawSel = {
     playbackRate: s.player.playbackRate,
   }),
   selectedSurah: (s) => s.quran.selectedSurah,
+  lastSelectedSurah: (s) => s.quran.lastSelectedSurah || null,
   // learn
   learnData:       (s) => s.learn.data,
   partSelectAyat:  (s) => s.learn.partSelectAyat,

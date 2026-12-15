@@ -603,7 +603,8 @@ export const detectTabSwipeGesture = ({
     { code: ERROR_CODES.GESTURE_ERROR, startX, endX, currentTab }
   ).value;
 
-\n/**
+
+/**
  * Classifies horizontal gestures in Quran reading:
  * - 35–119 px: move one Mushaf page (only in page mode)
  * - 120 px or more: change surah

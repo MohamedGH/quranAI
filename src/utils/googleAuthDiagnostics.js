@@ -123,9 +123,11 @@ export function logGoogleAuthDiagnostic(event, details = {}) {
       ...details,
       snapshot: getGoogleAuthSnapshot(),
     };
-    if (/error|rejected|threw|violation/i.test(event)) console.error(LOG_PREFIX, payload);
-    else if (/timeout/i.test(event)) console.warn(LOG_PREFIX, payload);
-    else console.info(LOG_PREFIX, payload);
+    // Emit one copyable JSON line instead of a collapsed DevTools "Object".
+    const line = `${LOG_PREFIX} ${JSON.stringify(payload)}`;
+    if (/error|rejected|threw|violation/i.test(event)) console.error(line);
+    else if (/timeout/i.test(event)) console.warn(line);
+    else console.info(line);
   } catch {
     // Diagnostics must never interrupt authentication.
   }

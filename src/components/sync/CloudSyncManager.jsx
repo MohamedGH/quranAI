@@ -10,6 +10,10 @@ import { restoreMissingCloudRecordings } from "../../utils/recordingsCloudSync.j
 import { activateTrainingStorageScope, deactivateTrainingStorageScope, mergeCloudTrainingState, serializeTrainingStateForCloud, TRAINING_CLOUD_FIELD } from "../../utils/trainingEngine.js";
 
 const SYNC_PREFIX = "[QuranAI][SYNC]";
+const logSync = (level, event, details = {}) => {
+  const payload = { event, at: new Date().toISOString(), ...details };
+  console[level](`${SYNC_PREFIX} ${JSON.stringify(payload)}`);
+};
 const CLOUD_FIELDS = [...CLOUD_SYNC_KEYS, TRAINING_CLOUD_FIELD];
 
 const countRecords = (value) => {
@@ -49,7 +53,7 @@ export function CloudSyncManager({ uid }) {
   useEffect(() => {
     cloudReadyRef.current = false;
     const generation = ++syncGenerationRef.current;
-    console.info(SYNC_PREFIX, "session-start", {
+    logSync("info", "session-start", {
       projectId: firebaseConfig.projectId,
       uidSuffix: String(uid || "").slice(-6),
       configured: isFirebaseConfigured,
@@ -60,7 +64,7 @@ export function CloudSyncManager({ uid }) {
       cloudReadyRef.current = false;
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       deactivateTrainingStorageScope(uid);
-      console.info(SYNC_PREFIX, "session-cleanup", { uidSuffix: String(uid || "").slice(-6) });
+      logSync("info", "session-cleanup", { uidSuffix: String(uid || "").slice(-6) });
     };
   }, [uid]);
 
@@ -107,7 +111,7 @@ export function CloudSyncManager({ uid }) {
       hydrated.push("training");
     }
 
-    console.info(SYNC_PREFIX, "cloud-data-hydrated", {
+    logSync("info", "cloud-data-hydrated", {
       fields: Object.keys(summarizeCloudData(cloudData)),
       counts: summarizeCloudData(cloudData),
       reduxSlices: hydrated,
@@ -132,18 +136,18 @@ export function CloudSyncManager({ uid }) {
         })),
         [TRAINING_CLOUD_FIELD]: serializeTrainingStateForCloud(),
       };
-      console.info(SYNC_PREFIX, "cloud-write-start", {
+      logSync("info", "cloud-write-start", {
         uidSuffix: String(uid).slice(-6),
         counts: summarizeCloudData(payload),
       });
       await setDoc(doc(firebaseDb, "users", uid), payload, { merge: true });
-      console.info(SYNC_PREFIX, "cloud-write-success", {
+      logSync("info", "cloud-write-success", {
         uidSuffix: String(uid).slice(-6),
         fields: Object.keys(summarizeCloudData(payload)),
       });
       return true;
     } catch (error) {
-      console.error(SYNC_PREFIX, "cloud-write-failed", {
+      logSync("error", "cloud-write-failed", {
         code: error?.code || "unknown",
         message: error?.message || String(error),
         uidSuffix: String(uid).slice(-6),
@@ -159,7 +163,7 @@ export function CloudSyncManager({ uid }) {
   // Otherwise a transient permission/network failure can overwrite remote data.
   useEffect(() => {
     if (!uid || !firebaseDb || !isFirebaseConfigured) {
-      console.error(SYNC_PREFIX, "cloud-sync-disabled", {
+      logSync("error", "cloud-sync-disabled", {
         hasUid: Boolean(uid),
         hasFirestore: Boolean(firebaseDb),
         configured: isFirebaseConfigured,
@@ -176,7 +180,7 @@ export function CloudSyncManager({ uid }) {
       const firstDeviceLogin = !hasCompletedInitialCloudRestore(uid, deviceId);
       const authenticatedUid = firebaseAuth.currentUser?.uid || null;
       const authUidMatches = authenticatedUid === uid;
-      console.info(SYNC_PREFIX, "cloud-read-start", {
+      logSync("info", "cloud-read-start", {
         uidSuffix: String(uid).slice(-6),
         deviceSuffix: String(deviceId).slice(-6),
         firstDeviceLogin,
@@ -189,7 +193,7 @@ export function CloudSyncManager({ uid }) {
 
       const restoreFirstDeviceRecordings = async () => {
         if (!firstDeviceLogin) return;
-        console.info(SYNC_PREFIX, "first-device-restore-start", {
+        logSync("info", "first-device-restore-start", {
           uidSuffix: String(uid).slice(-6),
           deviceSuffix: String(deviceId).slice(-6),
           scope: "personal-data-and-cloud-backed-recordings",
@@ -198,7 +202,7 @@ export function CloudSyncManager({ uid }) {
           shouldContinue: () => !cancelled && generation === syncGenerationRef.current,
         });
         if (cancelled || generation !== syncGenerationRef.current || result.cancelled) return;
-        console.info(SYNC_PREFIX, "first-device-recordings-restore-result", {
+        logSync("info", "first-device-recordings-restore-result", {
           remoteCount: result.remoteCount,
           downloadedCount: result.downloadedCount,
           skippedCount: result.skippedCount,
@@ -206,7 +210,7 @@ export function CloudSyncManager({ uid }) {
           ok: result.ok,
         });
         if (!result.ok) {
-          console.warn(SYNC_PREFIX, "first-device-restore-incomplete", {
+          logSync("warn", "first-device-restore-incomplete", {
             action: "will-retry-on-next-login",
             failedCount: result.failedCount,
           });
@@ -215,13 +219,13 @@ export function CloudSyncManager({ uid }) {
 
         markInitialCloudRestoreCompleted(uid, deviceId);
         if (hasCompletedInitialCloudRestore(uid, deviceId)) {
-          console.info(SYNC_PREFIX, "first-device-restore-completed", {
+          logSync("info", "first-device-restore-completed", {
             uidSuffix: String(uid).slice(-6),
             deviceSuffix: String(deviceId).slice(-6),
             downloadedRecordings: result.downloadedCount,
           });
         } else {
-          console.warn(SYNC_PREFIX, "first-device-restore-marker-not-persisted", {
+          logSync("warn", "first-device-restore-marker-not-persisted", {
             action: "will-retry-on-next-login",
           });
         }
@@ -232,7 +236,7 @@ export function CloudSyncManager({ uid }) {
         if (cancelled || generation !== syncGenerationRef.current) return;
 
         if (!snapshot.exists()) {
-          console.warn(SYNC_PREFIX, "cloud-document-not-found", {
+          logSync("warn", "cloud-document-not-found", {
             uidSuffix: String(uid).slice(-6),
             projectId: firebaseConfig.projectId,
             action: "initialize-new-cloud-document-from-local-data",
@@ -247,7 +251,7 @@ export function CloudSyncManager({ uid }) {
 
         const cloudData = snapshot.data() || {};
         const summary = summarizeCloudData(cloudData);
-        console.info(SYNC_PREFIX, "cloud-read-success", {
+        logSync("info", "cloud-read-success", {
           uidSuffix: String(uid).slice(-6),
           projectId: firebaseConfig.projectId,
           documentExists: true,
@@ -259,7 +263,7 @@ export function CloudSyncManager({ uid }) {
         if (!hasRecognizedCloudData(cloudData)) {
           // Existing document with an unexpected schema may belong to a legacy
           // version. Do not initialize over it; preserve it for investigation.
-          console.error(SYNC_PREFIX, "cloud-document-unrecognized", {
+          logSync("error", "cloud-document-unrecognized", {
             uidSuffix: String(uid).slice(-6),
             fields: Object.keys(cloudData),
             action: "write-blocked-to-protect-existing-cloud-data",
@@ -270,7 +274,7 @@ export function CloudSyncManager({ uid }) {
         applyCloudData(cloudData);
         if (cancelled || generation !== syncGenerationRef.current) return;
         cloudReadyRef.current = true;
-        console.info(SYNC_PREFIX, "initial-sync-ready", {
+        logSync("info", "initial-sync-ready", {
           uidSuffix: String(uid).slice(-6),
           projectId: firebaseConfig.projectId,
         });
@@ -281,7 +285,7 @@ export function CloudSyncManager({ uid }) {
       } catch (error) {
         if (cancelled || generation !== syncGenerationRef.current) return;
         cloudReadyRef.current = false;
-        console.error(SYNC_PREFIX, "cloud-read-failed-write-blocked", {
+        logSync("error", "cloud-read-failed-write-blocked", {
           code: error?.code || "unknown",
           message: error?.message || String(error),
           uidSuffix: String(uid).slice(-6),
@@ -308,7 +312,7 @@ export function CloudSyncManager({ uid }) {
     if (!uid || !isFirebaseConfigured || typeof window === "undefined") return undefined;
     const scheduleTrainingPush = () => {
       if (!cloudReadyRef.current) {
-        console.warn(SYNC_PREFIX, "training-write-skipped-cloud-not-ready");
+        logSync("warn", "training-write-skipped-cloud-not-ready");
         return;
       }
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);

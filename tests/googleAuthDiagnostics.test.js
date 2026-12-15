@@ -37,6 +37,17 @@ describe("Google Auth diagnostics", () => {
     expect(JSON.stringify(snapshot)).not.toContain("do-not-log");
   });
 
+  it("prints diagnostics as one copyable JSON line", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const { logGoogleAuthDiagnostic } = await import("../src/utils/googleAuthDiagnostics.js");
+
+    logGoogleAuthDiagnostic("visible-test-event", { sample: "copyable" });
+
+    expect(info).toHaveBeenCalledTimes(1);
+    expect(info).toHaveBeenCalledWith(expect.stringContaining('[QuranAI][GAPI] {"event":"visible-test-event"'));
+    expect(info.mock.calls[0]).toHaveLength(1);
+  });
+
   it("does not change native browser APIs when diagnostics are installed", async () => {
     const originalParse = window.JSON.parse;
     const originalStorageGet = Storage.prototype.getItem;

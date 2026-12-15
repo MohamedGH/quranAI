@@ -5281,16 +5281,16 @@ function AppInner({ currentUser, onSignOut }) {
                               const qMast = isQuarterStart ? computeDisplayedPartMastery(quarterSlice, learnData, selectedSurah.number) : null;
                               const jMast = isJuzStart     ? computeDisplayedPartMastery(juzSlice, learnData, selectedSurah.number)  : null;
                               return (
-                                <div className="edge-pills-bar start">
+                                <div className="edge-pills-bar start" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 4, padding: "2px 8px", margin: "2px 0", pointerEvents: "none" }}>
                                   {isPageStart && (
-                                    <div className="page-edge-pill start">
-                                      ◆ PAGE {ayat.page} · {pMast.masteryPct}% ({pMast.learnedCount}/{pMast.totalCount})
+                                    <div className="page-edge-pill start" style={{ fontSize: 8, lineHeight: 1.2, padding: "2px 6px", margin: 0, maxWidth: "fit-content", pointerEvents: "auto" }} title={`Début page ${ayat.page} · Maîtrise ${pMast.masteryPct}% (${pMast.learnedCount}/${pMast.totalCount})`}>
+                                      ◆ P.{ayat.page}
                                     </div>
                                   )}
                                   {isHizbStart && (
                                     <div
                                       className="hizb-edge-pill start"
-                                      style={{ cursor: 'pointer' }}
+                                      style={{ cursor: 'pointer', fontSize: 8, lineHeight: 1.2, padding: '2px 6px', margin: 0, maxWidth: 'fit-content', pointerEvents: 'auto' }}
                                       title={isHizbCrossSurah ? `Hizb ${ayatHizb} multi-sourates (S.${hizbBoundsForPill.startSurah}–S.${hizbBoundsForPill.endSurah}) — ${hizbBoundsForPill?.pageLabel || ''} — cliquer pour afficher tout le Hizb` : `Hizb ${ayatHizb} (${hizbBoundsForPill?.pageLabel || ''})`}
                                       onClick={e => {
                                         e.stopPropagation();
@@ -5298,7 +5298,7 @@ function AppInner({ currentUser, onSignOut }) {
                                         if (!hizbMode) setHizbMode(true);
                                       }}
                                     >
-                                      ◆ HIZB {ayatHizb}{hizbBoundsForPill?.pageShort ? ` · ${hizbBoundsForPill.pageShort}` : ''}{isHizbCrossSurah ? ` · S.${hizbBoundsForPill.startSurah}–S.${hizbBoundsForPill.endSurah}` : ''} · {hMast.masteryPct}% ({hMast.learnedCount}/{hMast.totalCount})
+                                      ◆ H.{ayatHizb}
                                     </div>
                                   )}
                                   {isQuarterStart && (
@@ -5637,16 +5637,16 @@ function AppInner({ currentUser, onSignOut }) {
                             const qMast = isQuarterEnd ? computeDisplayedPartMastery(quarterSlice, learnData, selectedSurah.number) : null;
                             const jMast = isJuzEnd     ? computeDisplayedPartMastery(juzSlice, learnData, selectedSurah.number)  : null;
                             return (
-                              <div className="edge-pills-bar end">
+                              <div className="edge-pills-bar end" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 4, padding: "2px 8px", margin: "2px 0", pointerEvents: "none" }}>
                                 {isPageEnd && (
-                                  <div className="page-edge-pill end">
-                                    FIN · PAGE {ayat.page} · {pMast.masteryPct}% ({pMast.learnedCount}/{pMast.totalCount}) ◆
+                                  <div className="page-edge-pill end" style={{ fontSize: 8, lineHeight: 1.2, padding: "2px 6px", margin: 0, maxWidth: "fit-content", pointerEvents: "auto" }} title={`Fin page ${ayat.page} · Maîtrise ${pMast.masteryPct}% (${pMast.learnedCount}/${pMast.totalCount})`}>
+                                    FIN P.{ayat.page} ◆
                                   </div>
                                 )}
                                 {isHizbEnd && (
                                   <div
                                     className="hizb-edge-pill end"
-                                    style={{ cursor: 'pointer' }}
+                                    style={{ cursor: 'pointer', fontSize: 8, lineHeight: 1.2, padding: '2px 6px', margin: 0, maxWidth: 'fit-content', pointerEvents: 'auto' }}
                                     title={isHizbCrossSurah ? `Hizb ${ayatHizb} multi-sourates (S.${hizbBoundsForPill.startSurah}–S.${hizbBoundsForPill.endSurah}) — ${hizbBoundsForPill?.pageLabel || ''} — cliquer pour afficher tout le Hizb` : `Fin Hizb ${ayatHizb} (${hizbBoundsForPill?.pageLabel || ''})`}
                                     onClick={e => {
                                       e.stopPropagation();
@@ -5654,7 +5654,7 @@ function AppInner({ currentUser, onSignOut }) {
                                       if (!hizbMode) setHizbMode(true);
                                     }}
                                   >
-                                    FIN · HIZB {ayatHizb}{hizbBoundsForPill?.pageShort ? ` · ${hizbBoundsForPill.pageShort}` : ''}{isHizbCrossSurah ? ` (S.${hizbBoundsForPill.startSurah}–S.${hizbBoundsForPill.endSurah})` : ''} · {hMast.masteryPct}% ({hMast.learnedCount}/{hMast.totalCount}) ◆
+                                    FIN H.{ayatHizb} ◆
                                   </div>
                                 )}
                                 {isQuarterEnd && (

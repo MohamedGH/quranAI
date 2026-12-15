@@ -48,6 +48,22 @@ export const calcProgressPercent = (done = 0, total = 0) => {
 };
 
 /**
+ * Confirms that all three text representations needed by the reader are usable.
+ */
+export function hasCompleteSurahTextResources(ayatData, simpleAyats, defaultAyats, expectedCount) {
+  const hasCompleteList = (items) =>
+    Array.isArray(items) &&
+    items.length >= expectedCount &&
+    items.slice(0, expectedCount).every((item) => typeof item?.text === "string" && item.text.trim().length > 0);
+
+  return Number.isInteger(expectedCount) &&
+    expectedCount > 0 &&
+    hasCompleteList(ayatData?.ayahs) &&
+    hasCompleteList(simpleAyats) &&
+    hasCompleteList(defaultAyats);
+}
+
+/**
  * Retrieves browser storage usage estimate (quota & used space in IndexedDB & Cache).
  */
 export async function getStorageUsage() {
@@ -182,6 +198,7 @@ export async function getAllSurahsOfflineStatus(customIndexedDB = null) {
   let totalCachedAudio = 0;
 
   let cachedKeysSet = new Set();
+  let cachedTextKeysSet = new Set();
   if (db) {
     try {
       const tx = db.transaction(IDB_AUDIO_STORE, "readonly");
@@ -193,6 +210,18 @@ export async function getAllSurahsOfflineStatus(customIndexedDB = null) {
         req.onerror = () => resolve([]);
       });
       cachedKeysSet = new Set(allKeys);
+    } catch {}
+
+    try {
+      const tx = db.transaction(IDB_QURAN_STORE, "readonly");
+      const store = tx.objectStore(IDB_QURAN_STORE);
+      const allKeys = await new Promise((resolve) => {
+        const req = store.getAllKeys ? store.getAllKeys() : null;
+        if (!req) return resolve([]);
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => resolve([]);
+      });
+      cachedTextKeysSet = new Set(allKeys);
     } catch {}
   }
 
@@ -211,13 +240,14 @@ export async function getAllSurahsOfflineStatus(customIndexedDB = null) {
       }
     }
 
-    const isComplete = audioCount === count && count > 0;
+    const hasText = ["text", "simple", "alafasy"].some((prefix) => cachedTextKeysSet.has(`${prefix}:${s}`));
+    const isComplete = hasText && audioCount === count && count > 0;
     if (isComplete) totalDownloadedSurahs++;
     totalCachedAudio += audioCount;
 
     surahsMap[s] = {
       surahNum: s,
-      hasText: true,
+      hasText,
       audioCount,
       totalCount: count,
       isComplete,
@@ -263,11 +293,15 @@ export async function downloadSurahOffline(
   // 1. Fetch text & metadata
   const ayatData = await fetchAyats(surahNum);
   if (abortSignal?.aborted) throw createAppError(ERROR_CODES.DOWNLOAD_ERROR, "Téléchargement annulé");
-  await fetchSurahSimple(surahNum);
+  const simpleAyats = await fetchSurahSimple(surahNum);
   if (abortSignal?.aborted) throw createAppError(ERROR_CODES.DOWNLOAD_ERROR, "Téléchargement annulé");
-  await fetchSurahDefault(surahNum);
+  const defaultAyats = await fetchSurahDefault(surahNum);
   if (abortSignal?.aborted) throw createAppError(ERROR_CODES.DOWNLOAD_ERROR, "Téléchargement annulé");
   await fetchSurahMeta(surahNum);
+
+  if (!hasCompleteSurahTextResources(ayatData, simpleAyats, defaultAyats, count)) {
+    throw createAppError(ERROR_CODES.DOWNLOAD_ERROR, `Texte incomplet pour la sourate ${surahNum} : téléchargement interrompu.`);
+  }
 
   // 2. Fetch translations & Word-by-Word
   onProgress({
@@ -299,40 +333,55 @@ export async function downloadSurahOffline(
 
   // 4. Download and cache Audio files into IndexedDB
   const ayahs = ayatData?.ayahs || [];
-  let audioDone = 0;
+  if (ayahs.length < count) {
+    throw createAppError(ERROR_CODES.DOWNLOAD_ERROR, `La sourate ${surahNum} ne contient que ${ayahs.length}/${count} versets exploitables.`);
+  }
 
-  for (let i = 0; i < ayahs.length; i++) {
+  let audioDone = 0;
+  const failedAyahs = [];
+
+  for (let i = 0; i < count; i++) {
     if (abortSignal?.aborted) throw createAppError(ERROR_CODES.DOWNLOAD_ERROR, "Téléchargement annulé");
     const a = ayahs[i];
-    const url = `${audioBase}/${a.number}.mp3`;
+    const ayahNum = Number(a?.numberInSurah ?? a?.num ?? i + 1);
+    const globalNum = Number(a?.number) > 0 ? Number(a.number) : getGlobalVerseNum(surahNum, ayahNum);
+    const url = `${audioBase}/${globalNum}.mp3`;
     const key = getAudioCacheKey(url);
 
-    // Check if already in cache
-    const existing = await getCachedAudioBuffer(key, customIndexedDB);
-    if (!existing) {
-      try {
+    try {
+      const existing = await getCachedAudioBuffer(key, customIndexedDB);
+      const existingSize = existing instanceof Blob ? existing.size : existing?.byteLength;
+      if (existing && existingSize > 0) {
+        audioDone++;
+      } else {
         const res = await fetch(url);
-        if (res.ok) {
-          const buf = await res.arrayBuffer();
-          if (buf && buf.byteLength > 0) {
-            await cacheAudioBuffer(key, buf, customIndexedDB);
-          }
-        }
-      } catch (err) {
-        console.warn(`Erreur cache audio v.${a.numberInSurah}:`, err);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        if (!buf || buf.byteLength === 0) throw new Error("Fichier audio vide");
+        await cacheAudioBuffer(key, buf, customIndexedDB);
+        audioDone++;
       }
+    } catch (err) {
+      failedAyahs.push(ayahNum);
+      console.warn(`Erreur cache audio sourate ${surahNum}, verset ${ayahNum}:`, err);
     }
 
-    audioDone++;
     onProgress({
       phase: "audio",
       done: audioDone,
-      total: ayahs.length,
-      message: `Audio Sourate ${surahNum} : ${audioDone}/${ayahs.length} versets`,
+      total: count,
+      message: `Audio Sourate ${surahNum} : ${audioDone}/${count} versets`,
     });
   }
 
-  return { success: true, count: audioDone };
+  if (audioDone !== count) {
+    throw createAppError(
+      ERROR_CODES.DOWNLOAD_ERROR,
+      `Téléchargement audio incomplet pour la sourate ${surahNum} : ${audioDone}/${count} versets enregistrés (échec : ${failedAyahs.join(", ")}).`
+    );
+  }
+
+  return { success: true, count: audioDone, totalCount: count };
 }
 
 /**

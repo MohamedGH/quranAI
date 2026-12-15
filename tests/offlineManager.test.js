@@ -10,6 +10,7 @@ import {
   removeSurahOfflineAudio,
   removeSurahAllData,
   getGlobalVerseNum,
+  hasCompleteSurahTextResources,
 } from "../src/utils/offlineManager.js";
 import { cacheAudioBuffer, clearAudioCache, getAudioCacheKey, openAudioDb, IDB_QURAN_STORE } from "../src/utils/audioCache.js";
 
@@ -48,6 +49,16 @@ describe("Offline Manager & Download Engine", () => {
       expect(calcProgressPercent(7, 7)).toBe(100);
       expect(calcProgressPercent(15, 10)).toBe(100);
       expect(calcProgressPercent(-2, 10)).toBe(0);
+    });
+
+    it("validates all required text representations before an offline download", () => {
+      const ayatData = { ayahs: [{ text: "ayat 1" }, { text: "ayat 2" }] };
+      const simpleAyats = [{ text: "ayat 1" }, { text: "ayat 2" }];
+      const defaultAyats = [{ text: "ayat 1" }, { text: "ayat 2" }];
+
+      expect(hasCompleteSurahTextResources(ayatData, simpleAyats, defaultAyats, 2)).toBe(true);
+      expect(hasCompleteSurahTextResources(ayatData, [], defaultAyats, 2)).toBe(false);
+      expect(hasCompleteSurahTextResources({ ayahs: [] }, simpleAyats, defaultAyats, 2)).toBe(false);
     });
 
     it("getGlobalVerseNum calculates cumulative verse numbers correctly", () => {

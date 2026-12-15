@@ -817,7 +817,7 @@ export function DecouverteMode({ ayat, surahNum, ld, setLData, audioUrl, timesta
             <div style={{ fontSize: 11, color: 'var(--text3, #94a3b8)', padding: '6px 4px' }}>
               Aucune règle majeure de Tajwid particulière détectée sur ce verset (récitation standard fluide).
             </div>
-          )
+          )}
       </div>
       )}
 

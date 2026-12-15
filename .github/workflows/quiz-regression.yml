@@ -46,7 +46,14 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_QURAN_LEARN26 }}
         run: |
-          node -e 'const raw = process.env.FIREBASE_SERVICE_ACCOUNT; if (!raw) { console.error("Missing GitHub repository secret FIREBASE_SERVICE_ACCOUNT_QURAN_LEARN26."); process.exit(1); } let account; try { account = JSON.parse(raw); } catch { console.error("FIREBASE_SERVICE_ACCOUNT_QURAN_LEARN26 is not valid JSON."); process.exit(1); } if (account.project_id !== "quran-learn26" || !account.client_email || !account.private_key) { console.error("The service-account JSON is missing required fields or belongs to another project."); process.exit(1); } console.log("Firebase service-account credential is present and valid for quran-learn26.");'
+          node -e 'const raw = process.env.FIREBASE_SERVICE_ACCOUNT; if (!raw) { console.error("Missing GitHub repository secret FIREBASE_SERVICE_ACCOUNT_QURAN_LEARN26."); process.exit(1); } let account; try { account = JSON.parse(raw); } catch { console.error("FIREBASE_SERVICE_ACCOUNT_QURAN_LEARN26 is not valid JSON."); process.exit(1); } if (account.project_id !== "quran-learn26" || !account.client_email || !account.private_key) { console.error("The service-account JSON is missing required fields or belongs to another project."); process.exit(1); } console.log("Firebase service-account credential is present and valid for quran-learn26."); console.log("Deployment service account:", account.client_email);'
+      - name: Deploy production site to Firebase Hosting
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_QURAN_LEARN26 }}
+          projectId: quran-learn26
+          channelId: live
       - name: Deploy Firestore security rules
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
@@ -57,10 +64,3 @@ jobs:
           trap 'rm -f "$credential_file"' EXIT
           export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
           npx --yes firebase-tools deploy --only firestore:rules --project quran-learn26 --non-interactive
-      - name: Deploy production site to Firebase Hosting
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_QURAN_LEARN26 }}
-          projectId: quran-learn26
-          channelId: live

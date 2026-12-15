@@ -13,6 +13,7 @@ import {
   removeSurahAllData,
   formatBytes,
   calcProgressPercent,
+  hasCompleteSurahTextResources,
 } from "../../utils/offlineManager.js";
 import { clearAudioCache } from "../../utils/audioCache.js";
 import { fetchSurahs, fetchAyats, fetchSurahSimple, fetchSurahDefault, fetchSurahMeta, loadTimestampsForSurah, getGlobalRecitator } from "../../utils/reciterAudio.js";
@@ -143,7 +144,7 @@ export function OfflinePage() {
     }
   };
 
-  // Download all 114 surahs texts and metadata
+  // Download and verify all 114 surahs texts and metadata.
   const handleDownloadAllTexts = async () => {
     if (downloadTask.active) return;
     abortControllerRef.current = new AbortController();
@@ -162,6 +163,7 @@ export function OfflinePage() {
     );
 
     let done = 0;
+    const failedSurahs = [];
     const tick = (msg) => {
       done++;
       dispatch(
@@ -184,28 +186,50 @@ export function OfflinePage() {
       const reciter = getGlobalRecitator();
       for (let n = 1; n <= TOTAL_SURAHS; n++) {
         if (abortControllerRef.current.signal.aborted) return;
-        tick(`S.${n} — Texte coranique...`);
+
+        let textError = null;
         try {
-          await fetchAyats(n);
-          await fetchSurahSimple(n);
-          await fetchSurahDefault(n);
-          await fetchSurahMeta(n);
-        } catch {}
+          const expectedCount = SURAH_INFO[n - 1]?.count || 0;
+          const ayatData = await fetchAyats(n);
+          const simpleAyats = await fetchSurahSimple(n);
+          const defaultAyats = await fetchSurahDefault(n);
+          const meta = await fetchSurahMeta(n);
+
+          if (!hasCompleteSurahTextResources(ayatData, simpleAyats, defaultAyats, expectedCount)) {
+            throw new Error(`Textes absents ou incomplets (${expectedCount} versets attendus)`);
+          }
+          if (!meta || !(meta.wordCount > 0)) {
+            throw new Error("Métadonnées de sourate absentes ou invalides");
+          }
+        } catch (err) {
+          textError = err;
+          failedSurahs.push({ number: n, reason: err?.message || "Données invalides" });
+        }
+        tick(textError ? `S.${n} — ÉCHEC du texte : ${textError.message || "données invalides"}` : `S.${n} — Textes et métadonnées vérifiés`);
 
         if (abortControllerRef.current.signal.aborted) return;
-        tick(`S.${n} — Timestamps audio...`);
+        let timestampMessage = `S.${n} — Timestamps audio...`;
         try {
           await loadTimestampsForSurah(n, reciter);
-        } catch {}
-
-        tick(`S.${n} — Sauvegarde locale...`);
+        } catch (err) {
+          timestampMessage = `S.${n} — Timestamps indisponibles`;
+        }
+        tick(timestampMessage);
+        tick(`S.${n} — Vérification terminée`);
       }
 
-      setInfoMessage("Les 114 sourates (textes et métadonnées) sont maintenant enregistrées ✓");
-      setTimeout(() => setInfoMessage(""), 5000);
-      refreshStorageAndScan();
+      if (failedSurahs.length === 0) {
+        setInfoMessage("Les textes et métadonnées des 114 sourates ont été chargés et vérifiés ✓");
+      } else {
+        const failedList = failedSurahs.map((item) => item.number).join(", ");
+        setInfoMessage(`Téléchargement incomplet : ${failedSurahs.length}/114 sourates en échec (n° ${failedList}). Relancez le téléchargement après vérification de la connexion.`);
+        dispatch(errorActions.reportError(createAppError(ERROR_CODES.DOWNLOAD_ERROR, `Textes ou métadonnées incomplets pour les sourates : ${failedList}`)));
+      }
+      setTimeout(() => setInfoMessage(""), 8000);
+      await refreshStorageAndScan();
     } catch (err) {
       if (!abortControllerRef.current?.signal.aborted) {
+        setInfoMessage(`Échec du téléchargement global : ${err?.message || String(err)}`);
         dispatch(errorActions.reportError(createAppError(ERROR_CODES.DOWNLOAD_ERROR, "Erreur téléchargement global", { err })));
       }
     } finally {

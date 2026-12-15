@@ -160,6 +160,7 @@ import {
 } from "./utils/audioSilenceManager.js";
 import {
   detectSwipeGesture,
+  resolveQuranSwipeNavigation,
   isInteractiveElement,
   resolveActiveAyatNumber,
   computeSurahSwipeNavigation,
@@ -2171,6 +2172,15 @@ function AppInner({ currentUser, onSignOut }) {
       return;
     }
 
+    const deltaX = t.clientX - touchStartRef.current.x;
+    const deltaY = t.clientY - touchStartRef.current.y;
+    const navigation = resolveQuranSwipeNavigation({
+      deltaX,
+      deltaY,
+      pageMode,
+      pages: pageMode ? [...new Set((ayats || []).map((a) => Number(a.page)).filter((p) => Number.isFinite(p) && p > 0))].sort((a, b) => a - b) : [],
+      currentPage: activePageCoran ?? ayats?.[mainAyatIdx]?.page ?? null,
+    });
     const gesture = detectSwipeGesture({
       startX: touchStartRef.current.x,
       startY: touchStartRef.current.y,
@@ -2181,9 +2191,14 @@ function AppInner({ currentUser, onSignOut }) {
     });
     touchStartRef.current = null;
 
-    if (!gesture.isStrongSwipe) return;
-    handleNavigateSurah(gesture.direction);
-  }, [selectedSurah, handleNavigateSurah]);
+    if (navigation.action === "page") {
+      setactivePageCoran(navigation.targetPage);
+      return;
+    }
+    if (navigation.action === "surah" && gesture.isStrongSwipe) {
+      handleNavigateSurah(gesture.direction);
+    }
+  }, [selectedSurah, handleNavigateSurah, pageMode, ayats, activePageCoran, mainAyatIdx, setactivePageCoran]);
 
   // ── Gestes tactiles sur la barre de lecture (Player Bar) ──
   const handlePlayerTouchStart = useCallback((e) => {

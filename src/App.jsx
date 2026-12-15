@@ -557,6 +557,7 @@ function AppInner({ currentUser, onSignOut }) {
   const [recitatorId,      setRecitatorId]      = useState(() => safeGetItem('quran_recitator', 'ar.alafasy') || 'ar.alafasy');
   useEffect(() => {
     safeSetItem("quran_recitator", recitatorId);
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
   }, [recitatorId]);
   const [showRecitPanel,   setShowRecitPanel]   = useState(false);
   const [recitatorSearch,  setRecitatorSearch]  = useState("");
@@ -845,6 +846,7 @@ function AppInner({ currentUser, onSignOut }) {
   useEffect(() => {
     if (translationLang) safeSetItem('quran_trans_lang', translationLang);
     else safeRemoveItem('quran_trans_lang');
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
   }, [translationLang]);
   useEffect(() => {
     const restoreTranslationPreference = () => {

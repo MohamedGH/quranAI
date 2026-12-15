@@ -490,7 +490,6 @@ function AppInner({ currentUser, onSignOut }) {
   const goals           = useSelector(sel.goals, shallowEqual);
   const activity        = useSelector(sel.activity, shallowEqual);
   const lastSelectedSurah = useSelector(sel.lastSelectedSurah);
-  const lastAyatBySurah = useSelector(sel.lastAyatBySurah);
   const masteryFilterRange  = useSelector(sel.masteryFilterRange);
   const masteryFilterActive = useSelector(sel.masteryFilterActive);
   const masteryFilterPreset = useSelector(sel.masteryFilterPreset);

@@ -33,7 +33,7 @@ export function DecouverteMode({ ayat, surahNum, ld, setLData, audioUrl, timesta
     return extractAyatTajweedTimestamps(ayat?.text || "", timestamps);
   }, [ayat?.text, timestamps]);
 
-  const [showTajweedRules, setShowTajweedRules] = React.useState(true);
+  const [showTajweedRules, setShowTajweedRules] = React.useState(false);
   const [activeTajweedId, setActiveTajweedId]   = React.useState(null);
 
   // Group rules by word index for inline word badges
@@ -269,7 +269,8 @@ export function DecouverteMode({ ayat, surahNum, ld, setLData, audioUrl, timesta
               <span>☪</span>
               <span>TAJWID ({tajweedRules.length}) :</span>
             </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+            {showTajweedRules && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
               {tajweedRules.map(r => {
                 const isSelected = activeTajweedId === r.id;
                 const rColor = r.color || '#fbbf24';
@@ -310,7 +311,8 @@ export function DecouverteMode({ ayat, surahNum, ld, setLData, audioUrl, timesta
                   </button>
                 );
               })}
-            </div>
+              </div>
+            )}
           </div>
 
           <button
@@ -329,7 +331,7 @@ export function DecouverteMode({ ayat, surahNum, ld, setLData, audioUrl, timesta
               whiteSpace: 'nowrap'
             }}
           >
-            {showTajweedRules ? '▲ MASQUER DÉTAILS' : '▼ VOIR DÉTAILS TAJWID'}
+            {showTajweedRules ? '▲ MASQUER TAJWID' : '▼ AFFICHER TAJWID'}
           </button>
         </div>
       )}
@@ -595,7 +597,8 @@ export function DecouverteMode({ ayat, surahNum, ld, setLData, audioUrl, timesta
         )}
       </div>
 
-      {/* Tajweed Rules Section in Découverte Mode */}
+      {/* Detailed Tajweed explanations are hidden until the user enables Tajweed info. */}
+      {showTajweedRules && (
       <div style={{
         background: 'rgba(255, 255, 255, 0.02)',
         border: '1px solid rgba(255, 255, 255, 0.08)',
@@ -641,8 +644,7 @@ export function DecouverteMode({ ayat, surahNum, ld, setLData, audioUrl, timesta
           </button>
         </div>
 
-        {showTajweedRules && (
-          tajweedRules.length > 0 ? (
+        {tajweedRules.length > 0 ? (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 8 }}>
               {tajweedRules.map((rule) => {
                 const isSelected = activeTajweedId === rule.id;
@@ -816,8 +818,8 @@ export function DecouverteMode({ ayat, surahNum, ld, setLData, audioUrl, timesta
               Aucune règle majeure de Tajwid particulière détectée sur ce verset (récitation standard fluide).
             </div>
           )
-        )}
       </div>
+      )}
 
       {/* Quiz Premier Contact Button & Drawer */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 4 }}>

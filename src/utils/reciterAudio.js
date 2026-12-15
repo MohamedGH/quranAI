@@ -110,7 +110,7 @@ export async function fetchSurahs() {
     if (r.ok) {
       const data = (await r.json())?.data || [];
       if (Array.isArray(data) && data.length > 0) {
-        idbSetQuran(idbKey, data).catch(() => {});
+        await idbSetQuran(idbKey, data);
         return data;
       }
     }
@@ -276,14 +276,16 @@ export async function fetchAyats(n) {
     const defAyahs = await fetchSurahDefault(n);
     if (Array.isArray(defAyahs) && defAyahs.length > 0) {
       const constructed = { number: n, ayahs: _cleanAyahsArray(defAyahs, n) };
-      idbSetQuran(idbKey, constructed).catch(() => {});
+      await idbSetQuran(idbKey, constructed);
       return constructed;
     }
   } catch {}
 
   const fallback = safeGetItem(`quran_fallback_alafasy_${n}`, null);
   if (fallback && Array.isArray(fallback.ayahs) && fallback.ayahs.length > 0) {
-    return { ...fallback, ayahs: _cleanAyahsArray(fallback.ayahs, n) };
+    const recovered = { ...fallback, ayahs: _cleanAyahsArray(fallback.ayahs, n) };
+    await idbSetQuran(idbKey, recovered);
+    return recovered;
   }
 
   // Resilient fallback: Try simple concordance text if available in cache
@@ -327,14 +329,17 @@ export async function fetchSurahSimple(n) {
         n
       );
       if (ayats.length > 0) {
-        idbSetQuran(idbKey, ayats).catch(() => {});
+        await idbSetQuran(idbKey, ayats);
         return ayats;
       }
     }
   } catch {}
 
   const fallback = safeGetItem(`quran_fallback_text_${n}`, null);
-  return Array.isArray(fallback) ? _cleanSimpleAyatsArray(fallback, n) : [];
+  if (!Array.isArray(fallback) || fallback.length === 0) return [];
+  const recovered = _cleanSimpleAyatsArray(fallback, n);
+  await idbSetQuran(idbKey, recovered);
+  return recovered;
 }
 
 // /surah/${n}  (default edition — used for ayat texts in MemoriseMode etc.)
@@ -358,7 +363,10 @@ export async function fetchSurahDefault(n) {
   } catch {}
 
   const fallback = safeGetItem(`quran_fallback_simple_${n}`, null);
-  return Array.isArray(fallback) ? _cleanAyahsArray(fallback, n) : [];
+  if (!Array.isArray(fallback) || fallback.length === 0) return [];
+  const recovered = _cleanAyahsArray(fallback, n);
+  await idbSetQuran(idbKey, recovered);
+  return recovered;
 }
 
 // Static surah metadata cache: hizb, juz, page (from ayat 1) + total word count
@@ -378,7 +386,7 @@ export async function fetchSurahMeta(n) {
     page:      a1.page ?? null,
     wordCount,
   };
-  if (wordCount > 0) idbSetQuran(idbKey, meta).catch(() => {});
+  if (wordCount > 0) await idbSetQuran(idbKey, meta);
   return meta;
 }
 

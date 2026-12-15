@@ -605,7 +605,10 @@ function AppInner({ currentUser, onSignOut }) {
     }
 
     if (!selectedSurah && surahs && surahs.length > 0) {
-      const s1 = surahs[0];
+      const requestedSurahNum = Number(urlSurahNum);
+      const lastSurahNum = Number(safeGetItem("quran_lastSelectedSurah", 1)) || 1;
+      const preferredSurahNum = Number.isFinite(requestedSurahNum) ? requestedSurahNum : lastSurahNum;
+      const s1 = surahs.find((surah) => surah.number === preferredSurahNum) || surahs[0];
       setSelectedSurah(s1);
       if (quranReadingTier !== QURAN_READING_TIERS.LIST && parsedRoute.view !== QURAN_READING_TIERS.LIST) {
         setOpenAyatNum(1);
@@ -762,6 +765,8 @@ function AppInner({ currentUser, onSignOut }) {
   const setQuarterHizbMode        = useCallback((v) => dispatch(uiActions.setQuarterHizbMode(typeof v === 'function' ? v(store.getState().ui.quarterHizbMode) : v)), [dispatch]);
   const setJuzMode                = useCallback((v) => dispatch(uiActions.setJuzMode(typeof v === 'function' ? v(store.getState().ui.juzMode) : v)), [dispatch]);
   const setactivePageCoran        = useCallback((v) => dispatch(uiActions.setActivePageCoran(typeof v === 'function' ? v(store.getState().ui.activePageCoran) : v)), [dispatch]);
+  const autoPageFollow            = useSelector(sel.autoPageFollow);
+  const setAutoPageFollow         = useCallback((v) => dispatch(uiActions.setAutoPageFollow(typeof v === "function" ? v(store.getState().ui.autoPageFollow) : v)), [dispatch]);
   const setActiveHizbCoran        = useCallback((v) => dispatch(uiActions.setActiveHizbCoran(typeof v === 'function' ? v(store.getState().ui.activeHizbCoran) : v)), [dispatch]);
   const setActiveQuarterHizbCoran = useCallback((v) => dispatch(uiActions.setActiveQuarterHizbCoran(typeof v === 'function' ? v(store.getState().ui.activeQuarterHizbCoran) : v)), [dispatch]);
   const setActiveJuzCoran         = useCallback((v) => dispatch(uiActions.setActiveJuzCoran(typeof v === 'function' ? v(store.getState().ui.activeJuzCoran) : v)), [dispatch]);
@@ -821,12 +826,16 @@ function AppInner({ currentUser, onSignOut }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
   const [ayatSearchInput, setAyatSearchInput] = useState("");
-  const [autoPageFollow, setAutoPageFollow] = useState(true);
   const [translationLang, setTranslationLang] = useState(() => safeGetItem('quran_trans_lang', null)); // null | 'fr'|'en'|'tr'…
   useEffect(() => {
     if (translationLang) safeSetItem('quran_trans_lang', translationLang);
     else safeRemoveItem('quran_trans_lang');
   }, [translationLang]);
+  useEffect(() => {
+    const restoreTranslationPreference = () => setTranslationLang(safeGetItem("quran_trans_lang", null));
+    window.addEventListener("quran:preferences-restored", restoreTranslationPreference);
+    return () => window.removeEventListener("quran:preferences-restored", restoreTranslationPreference);
+  }, []);
   const [translations, setTranslations] = useState({}); // { 'fr:2': [{numberInSurah, text}] }
   const [wbwTranslations, setWbwTranslations] = useState({}); // { 'fr:2': { [ayahNum]: [word1, word2] } }
   const wakeLockRef  = useRef(null);

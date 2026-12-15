@@ -29,6 +29,59 @@ DATA_KEYS.GOAL_TARGET_DATE = "quran_goal_targetDate";
 
 // Full set of account-scoped app data shared across devices.
 export const CLOUD_SYNC_KEYS = Object.freeze([...new Set([...DATA_KEYS, DATA_KEYS.OPTIONS])]);
+ 
+// Durable user preferences, shared by local persistence, cloud serialization and restore.
+export const UI_PREFERENCE_STORAGE_KEYS = Object.freeze({
+  showQalqala: "quran_showQalqala", showMadd: "quran_showMadd", showIzhar: "quran_showIzhar",
+  showIdgham: "quran_showIdgham", showIkhfa: "quran_showIkhfa", showIqlab: "quran_showIqlab",
+  showGhunnah: "quran_showGhunnah", showShadda: "quran_showShadda", showTajweedTone: "quran_showTajweedTone",
+  tajweedColorsEnabled: "quran_tajweedColorsEnabled", tajweedPalette: "quran_tajweedPalette",
+  tajweedCustomColors: "quran_tajweedCustomColors", announceNum: "quran_announceNum", showParts: "quran_showParts",
+  spellCheck: "quran_spellCheck", enableTimestamps: "quran_enableTimestamps", enableLetterByLetter: "quran_enableLetterByLetter",
+  enableAnimations: "quran_enableAnimations", enableHeavyCompute: "quran_enableHeavyCompute",
+  fullScreenSelectedAyat: "quran_fullScreenSelectedAyat", ayatFontSize: "quran_ayatFontSize",
+  pageMode: "quran_page_mode", hizbMode: "quran_hizb_mode", quarterHizbMode: "quran_quarter_hizb_mode",
+  juzMode: "quran_juz_mode", activePageCoran: "quran_activePageCoran", activeHizbCoran: "quran_activeHizbCoran",
+  activeQuarterHizbCoran: "quran_activeQuarterHizbCoran", activeJuzCoran: "quran_activeJuzCoran",
+  autoPageFollow: "quran_autoPageFollow", showStudyRecency: "quran_show_study_recency",
+  studyRecencyFilter: "quran_study_recency_filter", masteryFilterRange: "quran_masteryFilterRange",
+  masteryFilterActive: "quran_masteryFilterActive", masteryFilterPreset: "quran_masteryFilterPreset",
+  dashboardRevisionGroupBy: "quran_dashboardRevisionGroupBy", dashboardRevisionCollapsedGroups: "quran_dashboardRevisionCollapsedGroups",
+  uxMode: "quran_uxMode", quranReadingTier: "quran_quranReadingTier", showBeginnerGuides: "quran_showBeginnerGuides",
+  validatedLetters: "quran_validatedLetters", childWizardSeen: "quran_child_wizard_seen",
+  voiceCompressionPreset: "quran_voiceCompressionPreset", similarLettersFilter: "quran_similarLettersFilter",
+  childQuestBannerState: "quran_childQuestBannerState", compactMode: "quran_compactMode",
+  uiElementsVisibility: "quran_uiElementsVisibility", glowIntensity: "quran_glowIntensity",
+});
+export const PLAYER_PREFERENCE_STORAGE_KEYS = Object.freeze({
+  silenceWordsToRevise: "quran_silenceWordsToRevise", silenceMode: "quran_silenceMode",
+  customSilencedWordsMap: "quran_customSilencedWordsMap", tajweedCoachEnabled: "quran_tajweedCoachEnabled",
+  tajweedCoachLang: "quran_tajweedCoachLang", tajweedCoachAutoResume: "quran_tajweedCoachAutoResume",
+  tajweedCoachDelay: "quran_tajweedCoachDelay", tajweedCoachSound: "quran_tajweedCoachSound",
+  tajweedCoachRulesEnabled: "quran_tajweedCoachRulesEnabled", playbackRate: "quran_playbackRate",
+});
+export const QURAN_PREFERENCE_STORAGE_KEYS = Object.freeze({
+  lastSelectedSurah: "quran_lastSelectedSurah", translationLang: "quran_trans_lang",
+  book2DSpread: "quran_book2d_spread", book3DSpread: "quran_book3d_spread",
+  book3DViewMode: "quran_book3d_view_mode", book3DShowStand: "quran_book3d_show_stand",
+  book3DShowDust: "quran_book3d_show_dust", book3DShowGlow: "quran_book3d_show_glow",
+});
+const pickPreferences = (source, mapping) => Object.fromEntries(
+  Object.keys(mapping).filter((field) => source && Object.prototype.hasOwnProperty.call(source, field) && source[field] !== undefined)
+    .map((field) => [field, source[field]])
+);
+export function serializeCloudPreferences({ ui = {}, player = {}, quran = {} } = {}) {
+  const fallbacks = { book2DSpread: 0, book3DSpread: 1, book3DViewMode: "3d", book3DShowStand: true, book3DShowDust: true, book3DShowGlow: true };
+  const quranPreferences = Object.fromEntries(Object.entries(QURAN_PREFERENCE_STORAGE_KEYS).map(([field, key]) => [field, safeGetItem(key, fallbacks[field] ?? null)]));
+  const lastSelectedSurah = Number(quran?.selectedSurah?.number) || safeGetItem(QURAN_PREFERENCE_STORAGE_KEYS.lastSelectedSurah, null);
+  return {
+    schemaVersion: 1,
+    ui: pickPreferences(ui, UI_PREFERENCE_STORAGE_KEYS),
+    player: pickPreferences(player, PLAYER_PREFERENCE_STORAGE_KEYS),
+    quran: { ...quranPreferences, ...(lastSelectedSurah ? { lastSelectedSurah } : {}) },
+  };
+}
+
 export const GOAL_STORAGE_TO_STATE = Object.freeze({
   [DATA_KEYS.GOALS]: "dailyAyats",
   [DATA_KEYS.GOAL_DAILY_PARTS]: "dailyParts",

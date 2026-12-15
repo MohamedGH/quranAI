@@ -6,6 +6,9 @@ import {
   DATA_KEYS,
   CLOUD_SYNC_KEYS,
   GOAL_STORAGE_TO_STATE,
+  UI_PREFERENCE_STORAGE_KEYS,
+  PLAYER_PREFERENCE_STORAGE_KEYS,
+  QURAN_PREFERENCE_STORAGE_KEYS,
   mergeLearnData,
   mergeActivity,
   mergeCollections,
@@ -127,16 +130,35 @@ export const PersistenceRepository = {
         if (!isRecord(incoming)) continue;
         merged = mergeRevisionMastery(local, incoming);
         mergedState.revision = merged;
+      } else if (key === DATA_KEYS.OPTIONS) {
+        if (!isRecord(incoming)) continue;
+        const localOptions = asRecord(local);
+        merged = {
+          ...localOptions,
+          ...incoming,
+          ui: { ...asRecord(localOptions.ui), ...asRecord(incoming.ui) },
+          player: { ...asRecord(localOptions.player), ...asRecord(incoming.player) },
+          quran: { ...asRecord(localOptions.quran), ...asRecord(incoming.quran) },
+          schemaVersion: Math.max(1, Number(incoming.schemaVersion) || Number(localOptions.schemaVersion) || 1),
+        };
+        mergedState.options = merged;
+        for (const [field, storageKey] of Object.entries(UI_PREFERENCE_STORAGE_KEYS)) {
+          if (Object.prototype.hasOwnProperty.call(merged.ui, field)) safeSetItem(storageKey, merged.ui[field]);
+        }
+        for (const [field, storageKey] of Object.entries(PLAYER_PREFERENCE_STORAGE_KEYS)) {
+          if (Object.prototype.hasOwnProperty.call(merged.player, field)) safeSetItem(storageKey, merged.player[field]);
+        }
+        for (const [field, storageKey] of Object.entries(QURAN_PREFERENCE_STORAGE_KEYS)) {
+          if (Object.prototype.hasOwnProperty.call(merged.quran, field)) safeSetItem(storageKey, merged.quran[field]);
+        }
       } else if (
         key === DATA_KEYS.LOOP_BY_SURAH ||
-        key === DATA_KEYS.LAST_AYAT_BY_SURAH ||
-        key === DATA_KEYS.OPTIONS
+        key === DATA_KEYS.LAST_AYAT_BY_SURAH
       ) {
         if (!isRecord(incoming)) continue;
         merged = { ...asRecord(local), ...incoming };
         if (key === DATA_KEYS.LOOP_BY_SURAH) mergedState.loopBySurah = merged;
         if (key === DATA_KEYS.LAST_AYAT_BY_SURAH) mergedState.lastAyatBySurah = merged;
-        if (key === DATA_KEYS.OPTIONS) mergedState.options = merged;
       } else {
         // Null is a valid cloud value for cleared goal targets.
         merged = incoming;

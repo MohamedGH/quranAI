@@ -13,17 +13,18 @@ import {
 } from "../../utils/quranBookEngine.js";
 import { withErrorRecovery, ERROR_CODES } from "../../utils/errorManager.js";
 import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
+import { safeGetItem, safeSetItem } from "../../utils/safeStorage.js";
 
 const MUSHAF_TOTAL = MUSHAF_TOTAL_PAGES;
 
 export function QuranBookPage({ surahs }) {
   const navigate = useNavigate();
   const learnData = useSelector(sel.learnData) || {};
-  const [spread, setSpread] = useState(0); // 0 = cover closed
+  const [spread, setSpread] = useState(() => Math.max(0, Math.min(Math.ceil(MUSHAF_TOTAL / 2), Number(safeGetItem("quran_book2d_spread", 0)) || 0))); // 0 = cover closed
   const [flipState, setFlipState] = useState("idle"); // 'idle'|'fwd'|'bwd'
   const [pageCache, setPageCache] = useState({});
   const [inputVal, setInputVal] = useState("1");
-  const [bookOpen, setBookOpen] = useState(false);
+  const [bookOpen, setBookOpen] = useState(() => (Number(safeGetItem("quran_book2d_spread", 0)) || 0) > 0);
   const [isOpening, setIsOpening] = useState(false);
   const [sz, setSz] = useState(() =>
     computeCssBookLayout(
@@ -65,6 +66,21 @@ export function QuranBookPage({ surahs }) {
     upd();
     window.addEventListener("resize", upd);
     return () => window.removeEventListener("resize", upd);
+  }, []);
+
+  useEffect(() => {
+    safeSetItem("quran_book2d_spread", spread);
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
+  }, [spread]);
+
+  useEffect(() => {
+    const restore = () => {
+      const saved = Math.max(0, Math.min(Math.ceil(MUSHAF_TOTAL / 2), Number(safeGetItem("quran_book2d_spread", 0)) || 0));
+      setSpread(saved);
+      setBookOpen(saved > 0);
+    };
+    window.addEventListener("quran:preferences-restored", restore);
+    return () => window.removeEventListener("quran:preferences-restored", restore);
   }, []);
 
   const spreadPages = spread === 0 ? null : computeSpreadPages(spread, false);

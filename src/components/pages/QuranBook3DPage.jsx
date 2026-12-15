@@ -56,6 +56,7 @@ import { isPriority3DProfile } from "../../utils/uxProfileManager.js";
 import { resolveBook3DStepDownNavigation } from "../../utils/fullScreenNavigation.js";
 import { applyAudioPlaybackRate } from "../../utils/safeAudioPlayer.js";
 import { useSyncedAudioPlaybackRate } from "../../hooks/useSyncedAudioPlaybackRate.js";
+import { safeGetItem, safeSetItem } from "../../utils/safeStorage.js";
 import { PlaybackSpeedControl } from "../audio/PlaybackSpeedControl.jsx";
 
 const _MUSHAF_PAGES = MUSHAF_TOTAL_PAGES;
@@ -702,13 +703,13 @@ export function QuranBook3DPage({
   const toggleIdgham = propToggleIdgham || (() => dispatch(uiActions.toggleIdgham()));
   const toggleTajweedTone = propToggleTajweedTone || (() => dispatch(uiActions.toggleTajweedTone()));
 
-  const [spread, setSpread] = useState(1);
+  const [spread, setSpread] = useState(() => Math.max(1, Math.min(Math.ceil(_MUSHAF_PAGES / 2), Number(safeGetItem("quran_book3d_spread", 1)) || 1)));
   // Always keep full 2-page Mushaf visible on every platform (mobile + desktop)
   const isSingleMode = false;
   const [isMobileViewport, setIsMobileViewport] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth < 768 : false
   );
-  const [viewMode, setViewMode] = useState("3d");
+  const [viewMode, setViewMode] = useState(() => safeGetItem("quran_book3d_view_mode", "3d") === "2d" ? "2d" : "3d");
   const [webglFailed, setWebglFailed] = useState(false);
   const [rightCanvas, setRightCanvas] = useState(null);
   const [leftCanvas, setLeftCanvas] = useState(null);
@@ -720,9 +721,9 @@ export function QuranBook3DPage({
   const [showTajweedDrawer, setShowTajweedDrawer] = useState(false);
   const [showViewSettings, setShowViewSettings] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [showStand, setShowStand] = useState(true);
-  const [showDust, setShowDust] = useState(true);
-  const [showGlow, setShowGlow] = useState(true);
+  const [showStand, setShowStand] = useState(() => safeGetItem("quran_book3d_show_stand", true) !== false);
+  const [showDust, setShowDust] = useState(() => safeGetItem("quran_book3d_show_dust", true) !== false);
+  const [showGlow, setShowGlow] = useState(() => safeGetItem("quran_book3d_show_glow", true) !== false);
   const [bookOpen, setBookOpen] = useState(true);
   const [interactionMode, setInteractionMode] = useState("orbit"); // "orbit" | "pan"
   const [pan2d, setPan2d] = useState({ x: 0, y: 0 });
@@ -733,6 +734,27 @@ export function QuranBook3DPage({
       return null;
     }
   });
+
+  useEffect(() => {
+    safeSetItem("quran_book3d_spread", spread);
+    safeSetItem("quran_book3d_view_mode", viewMode);
+    safeSetItem("quran_book3d_show_stand", showStand);
+    safeSetItem("quran_book3d_show_dust", showDust);
+    safeSetItem("quran_book3d_show_glow", showGlow);
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
+  }, [spread, viewMode, showStand, showDust, showGlow]);
+
+  useEffect(() => {
+    const restore = () => {
+      setSpread(Math.max(1, Math.min(Math.ceil(_MUSHAF_PAGES / 2), Number(safeGetItem("quran_book3d_spread", 1)) || 1)));
+      setViewMode(safeGetItem("quran_book3d_view_mode", "3d") === "2d" ? "2d" : "3d");
+      setShowStand(safeGetItem("quran_book3d_show_stand", true) !== false);
+      setShowDust(safeGetItem("quran_book3d_show_dust", true) !== false);
+      setShowGlow(safeGetItem("quran_book3d_show_glow", true) !== false);
+    };
+    window.addEventListener("quran:preferences-restored", restore);
+    return () => window.removeEventListener("quran:preferences-restored", restore);
+  }, []);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [reciterKey, setReciterKey] = useState("alafasy");

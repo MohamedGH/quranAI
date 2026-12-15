@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useCallback } from "react";
 import { useSelector, useDispatch, shallowEqual } from "react-redux";
-import { sel, learnActions, collectionsActions, goalsActions, revisionActions, playerActions, quranActions } from "../../store.js";
+import { store, sel, uiActions, learnActions, collectionsActions, goalsActions, revisionActions, playerActions, quranActions } from "../../store.js";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { firebaseAuth, firebaseDb, firebaseConfig, isFirebaseConfigured } from "../../firebase.js";
-import { DATA_KEYS, CLOUD_SYNC_KEYS, GOAL_STORAGE_TO_STATE, getDeviceId, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted } from "../../utils/syncUtils.js";
+import { DATA_KEYS, CLOUD_SYNC_KEYS, GOAL_STORAGE_TO_STATE, serializeCloudPreferences, getDeviceId, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted } from "../../utils/syncUtils.js";
 import { safeGetItem } from "../../utils/safeStorage.js";
 import { PersistenceRepository } from "../../utils/persistenceRepository.js";
 import { restoreMissingCloudRecordings } from "../../utils/recordingsCloudSync.js";
@@ -39,6 +39,8 @@ export function CloudSyncManager({ uid }) {
   const goals = useSelector(sel.goals, shallowEqual);
   const options = useSelector(sel.options, shallowEqual);
   const revision = useSelector(sel.revision, shallowEqual);
+  const playerPreferences = useSelector(sel.playerPreferences, shallowEqual);
+  const selectedSurah = useSelector(sel.selectedSurah);
 
   const isSyncingRef = useRef(false);
   const saveTimerRef = useRef(null);
@@ -92,6 +94,20 @@ export function CloudSyncManager({ uid }) {
       dispatch(revisionActions.restoreFromCloud(mergedState.revision));
       hydrated.push("revision");
     }
+    if (mergedState.options?.ui) {
+      dispatch(uiActions.restorePersistentPreferencesFromCloud(mergedState.options.ui));
+      hydrated.push("uiPreferences");
+    }
+    if (mergedState.options?.player) {
+      dispatch(playerActions.restorePersistentPreferencesFromCloud(mergedState.options.player));
+      hydrated.push("playerPreferences");
+    }
+    if (mergedState.options?.quran) {
+      hydrated.push("quranPreferences");
+    }
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("quran:preferences-restored"));
+    }
     if (mergedState.loopBySurah) {
       dispatch(playerActions.restoreLoopBySurahFromCloud(mergedState.loopBySurah));
       hydrated.push("loopBySurah");
@@ -126,14 +142,20 @@ export function CloudSyncManager({ uid }) {
     isSyncingRef.current = true;
     try {
       const get = (key) => safeGetItem(key, null);
+      const currentState = store.getState();
       const payload = {
         updatedAt: new Date().toISOString(),
         deviceId: getDeviceId(),
-        ...Object.fromEntries(CLOUD_SYNC_KEYS.map((key) => {
+        ...Object.fromEntries(CLOUD_SYNC_KEYS.filter((key) => key !== DATA_KEYS.OPTIONS).map((key) => {
           const stateKey = GOAL_STORAGE_TO_STATE[key];
-          const value = stateKey ? goalsRef.current?.[stateKey] : get(key);
+          const value = stateKey ? currentState.goals?.[stateKey] : get(key);
           return [key, value ?? null];
         })),
+        [DATA_KEYS.OPTIONS]: serializeCloudPreferences({
+          ui: currentState.ui,
+          player: currentState.player,
+          quran: currentState.quran,
+        }),
         [TRAINING_CLOUD_FIELD]: serializeTrainingStateForCloud(),
       };
       logSync("info", "cloud-write-start", {
@@ -319,7 +341,11 @@ export function CloudSyncManager({ uid }) {
       saveTimerRef.current = setTimeout(pushToCloud, 900);
     };
     window.addEventListener("quran:training-updated", scheduleTrainingPush);
-    return () => window.removeEventListener("quran:training-updated", scheduleTrainingPush);
+    window.addEventListener("quran:preferences-updated", scheduleTrainingPush);
+    return () => {
+      window.removeEventListener("quran:training-updated", scheduleTrainingPush);
+      window.removeEventListener("quran:preferences-updated", scheduleTrainingPush);
+    };
   }, [uid, pushToCloud]);
 
   // Debounced push after hydration only.
@@ -332,7 +358,7 @@ export function CloudSyncManager({ uid }) {
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
-  }, [uid, learnData, collections, activity, goals, options, revision, pushToCloud]);
+  }, [uid, learnData, collections, activity, goals, options, revision, playerPreferences, selectedSurah?.number, pushToCloud]);
 
   return null;
 }

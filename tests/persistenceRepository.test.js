@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { PersistenceRepository } from "../src/utils/persistenceRepository.js";
-import { DATA_KEYS, CLOUD_SYNC_KEYS, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted } from "../src/utils/syncUtils.js";
+import { DATA_KEYS, CLOUD_SYNC_KEYS, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted, serializeCloudPreferences } from "../src/utils/syncUtils.js";
+import { store, uiActions, playerActions, quranActions } from "../src/store.js";
 
 // Mock localStorage if running in a node environment without window.localStorage
 class MockStorage {
@@ -35,6 +36,72 @@ describe("Unified Persistence Repository", () => {
     if (globalThis.localStorage) {
       globalThis.localStorage.clear();
     }
+  });
+
+  it("persists Quran display selection, auto-follow, reading tier, selected surah and custom silenced words", () => {
+    store.dispatch(uiActions.setPageMode(true));
+    store.dispatch(uiActions.setActivePageCoran(142));
+    store.dispatch(uiActions.setHizbMode(true));
+    store.dispatch(uiActions.setActiveHizbCoran(17));
+    store.dispatch(uiActions.setQuarterHizbMode(true));
+    store.dispatch(uiActions.setActiveQuarterHizbCoran(66));
+    store.dispatch(uiActions.setJuzMode(true));
+    store.dispatch(uiActions.setActiveJuzCoran(8));
+    store.dispatch(uiActions.setAutoPageFollow(false));
+    store.dispatch(uiActions.setQuranReadingTier("list"));
+    store.dispatch(quranActions.setSelectedSurah({ number: 18, name: "Al-Kahf" }));
+    store.dispatch(playerActions.toggleCustomSilencedWord({ key: "18:10", wordIndex: 2 }));
+
+    expect(PersistenceRepository.getLocal("quran_activePageCoran")).toBe(142);
+    expect(PersistenceRepository.getLocal("quran_activeHizbCoran")).toBe(17);
+    expect(PersistenceRepository.getLocal("quran_activeQuarterHizbCoran")).toBe(66);
+    expect(PersistenceRepository.getLocal("quran_activeJuzCoran")).toBe(8);
+    expect(PersistenceRepository.getLocal("quran_autoPageFollow")).toBe(false);
+    expect(PersistenceRepository.getLocal("quran_quranReadingTier")).toBe("list");
+    expect(PersistenceRepository.getLocal("quran_lastSelectedSurah")).toBe(18);
+    expect(PersistenceRepository.getLocal("quran_customSilencedWordsMap")["18:10"]).toEqual([2]);
+  });
+
+  it("merges and restores account-scoped display preferences from cloud", () => {
+    PersistenceRepository.setLocal(DATA_KEYS.OPTIONS, {
+      ui: { ayatFontSize: 30, pageMode: true },
+      player: { silenceMode: "mute" },
+      quran: { book2DSpread: 12, lastSelectedSurah: 2 },
+    });
+    const merged = PersistenceRepository.mergeCloudData({
+      [DATA_KEYS.OPTIONS]: {
+        schemaVersion: 1,
+        ui: { ayatFontSize: 34, hizbMode: true, activeHizbCoran: 19, autoPageFollow: false },
+        player: { silenceMode: "skip", customSilencedWordsMap: { "2:255": [1, 3] } },
+        quran: { book2DSpread: 24, lastSelectedSurah: 18, book3DViewMode: "2d" },
+      },
+    });
+
+    expect(merged.options.ui).toMatchObject({ ayatFontSize: 34, pageMode: true, hizbMode: true, activeHizbCoran: 19, autoPageFollow: false });
+    expect(merged.options.player.silenceMode).toBe("skip");
+    expect(PersistenceRepository.getLocal("quran_book2d_spread")).toBe(24);
+    expect(PersistenceRepository.getLocal("quran_lastSelectedSurah")).toBe(18);
+
+    store.dispatch(uiActions.restorePersistentPreferencesFromCloud(merged.options.ui));
+    store.dispatch(playerActions.restorePersistentPreferencesFromCloud(merged.options.player));
+    expect(store.getState().ui.activeHizbCoran).toBe(19);
+    expect(store.getState().ui.autoPageFollow).toBe(false);
+    expect(store.getState().player.silenceMode).toBe("skip");
+    expect(store.getState().player.customSilencedWordsMap["2:255"]).toEqual([1, 3]);
+  });
+
+  it("serializes only durable Redux preferences, not transient audio playback state", () => {
+    const serialized = serializeCloudPreferences({
+      ui: { pageMode: true, activePageCoran: 88, autoPageFollow: false, sidebarOpen: true },
+      player: { playbackRate: 1.25, silenceMode: "skip", isMainPlaying: true, mainCurrentMs: 1200 },
+      quran: { selectedSurah: { number: 36 } },
+    });
+    expect(serialized.ui).toMatchObject({ pageMode: true, activePageCoran: 88, autoPageFollow: false });
+    expect(serialized.ui.sidebarOpen).toBeUndefined();
+    expect(serialized.player).toMatchObject({ playbackRate: 1.25, silenceMode: "skip" });
+    expect(serialized.player.isMainPlaying).toBeUndefined();
+    expect(serialized.player.mainCurrentMs).toBeUndefined();
+    expect(serialized.quran.lastSelectedSurah).toBe(36);
   });
 
   it("handles getLocal and setLocal with safe serialization", () => {

@@ -1,5 +1,6 @@
 import { configureStore, createSlice } from "@reduxjs/toolkit";
 import { safeJsonParse, safeGetItem, safeSetItem } from "./utils/safeStorage.js";
+import { UI_PREFERENCE_STORAGE_KEYS, PLAYER_PREFERENCE_STORAGE_KEYS } from "./utils/syncUtils.js";
 import {
   getDefaultUiVisibility,
   isElementVisible,
@@ -31,11 +32,17 @@ const initValidatedLetters = load("quran_validatedLetters", []);
 const initIsUnlockedForChild =
   initUxMode !== "child" ||
   (Array.isArray(initValidatedLetters) && initValidatedLetters.length >= 28);
-const initQuranReadingTier = resolveInitialQuranReadingTier({
-  uxMode: initUxMode,
-  isQuranUnlocked: initIsUnlockedForChild,
-  allow3D: true,
-});
+const persistedQuranReadingTier = load("quran_quranReadingTier", null);
+const initQuranReadingTier =
+  initUxMode === "child" && !initIsUnlockedForChild
+    ? QURAN_READING_TIERS.LOCKED
+    : [QURAN_READING_TIERS.BOOK3D, QURAN_READING_TIERS.FULLSCREEN, QURAN_READING_TIERS.LIST, QURAN_READING_TIERS.LOCKED].includes(persistedQuranReadingTier)
+      ? persistedQuranReadingTier
+      : resolveInitialQuranReadingTier({
+          uxMode: initUxMode,
+          isQuranUnlocked: initIsUnlockedForChild,
+          allow3D: true,
+        });
 
 // ─── Slice : navigation / UI ─────────────────────────────────────────────────
 const uiSlice = createSlice({
@@ -73,10 +80,11 @@ const uiSlice = createSlice({
     hizbMode:            load("quran_hizb_mode", false) ?? false,
     quarterHizbMode:     load("quran_quarter_hizb_mode", false) ?? false,
     juzMode:             load("quran_juz_mode", false) ?? false,
-    activePageCoran:     null,
-    activeHizbCoran:     null,
-    activeQuarterHizbCoran: null,
-    activeJuzCoran:      null,
+    activePageCoran:     load("quran_activePageCoran", null),
+    activeHizbCoran:     load("quran_activeHizbCoran", null),
+    activeQuarterHizbCoran: load("quran_activeQuarterHizbCoran", null),
+    activeJuzCoran:      load("quran_activeJuzCoran", null),
+    autoPageFollow:      load("quran_autoPageFollow", true) !== false,
     showStudyRecency:    load("quran_show_study_recency", true) !== false,
     studyRecencyFilter:  load("quran_study_recency_filter", "all") || "all",
     masteryFilterRange:  load("quran_masteryFilterRange", [0, 100]),
@@ -188,6 +196,12 @@ const uiSlice = createSlice({
         save("quran_hizb_mode", false);
         save("quran_quarter_hizb_mode", false);
         save("quran_juz_mode", false);
+        s.activeHizbCoran = null;
+        s.activeQuarterHizbCoran = null;
+        s.activeJuzCoran = null;
+        save("quran_activeHizbCoran", null);
+        save("quran_activeQuarterHizbCoran", null);
+        save("quran_activeJuzCoran", null);
       }
     },
     setHizbMode: (s, a) => {
@@ -204,6 +218,12 @@ const uiSlice = createSlice({
         save("quran_page_mode", false);
         save("quran_quarter_hizb_mode", false);
         save("quran_juz_mode", false);
+        s.activePageCoran = null;
+        s.activeQuarterHizbCoran = null;
+        s.activeJuzCoran = null;
+        save("quran_activePageCoran", null);
+        save("quran_activeQuarterHizbCoran", null);
+        save("quran_activeJuzCoran", null);
       }
     },
     setQuarterHizbMode: (s, a) => {
@@ -220,6 +240,12 @@ const uiSlice = createSlice({
         save("quran_page_mode", false);
         save("quran_hizb_mode", false);
         save("quran_juz_mode", false);
+        s.activePageCoran = null;
+        s.activeHizbCoran = null;
+        s.activeJuzCoran = null;
+        save("quran_activePageCoran", null);
+        save("quran_activeHizbCoran", null);
+        save("quran_activeJuzCoran", null);
       }
     },
     setJuzMode: (s, a) => {
@@ -236,12 +262,63 @@ const uiSlice = createSlice({
         save("quran_page_mode", false);
         save("quran_hizb_mode", false);
         save("quran_quarter_hizb_mode", false);
+        s.activePageCoran = null;
+        s.activeHizbCoran = null;
+        s.activeQuarterHizbCoran = null;
+        save("quran_activePageCoran", null);
+        save("quran_activeHizbCoran", null);
+        save("quran_activeQuarterHizbCoran", null);
       }
     },
-    setActivePageCoran:        (s, a) => { s.activePageCoran        = a.payload ?? null; },
-    setActiveHizbCoran:        (s, a) => { s.activeHizbCoran        = a.payload ?? null; },
-    setActiveQuarterHizbCoran: (s, a) => { s.activeQuarterHizbCoran = a.payload ?? null; },
-    setActiveJuzCoran:         (s, a) => { s.activeJuzCoran         = a.payload ?? null; },
+    setActivePageCoran: (s, a) => {
+      const value = a.payload == null ? null : Math.max(1, Math.min(604, Math.trunc(Number(a.payload) || 1)));
+      s.activePageCoran = value;
+      save("quran_activePageCoran", value);
+    },
+    setActiveHizbCoran: (s, a) => {
+      const value = a.payload == null ? null : Math.max(1, Math.min(60, Math.trunc(Number(a.payload) || 1)));
+      s.activeHizbCoran = value;
+      save("quran_activeHizbCoran", value);
+    },
+    setActiveQuarterHizbCoran: (s, a) => {
+      const value = a.payload == null ? null : Math.max(1, Math.min(240, Math.trunc(Number(a.payload) || 1)));
+      s.activeQuarterHizbCoran = value;
+      save("quran_activeQuarterHizbCoran", value);
+    },
+    setActiveJuzCoran: (s, a) => {
+      const value = a.payload == null ? null : Math.max(1, Math.min(30, Math.trunc(Number(a.payload) || 1)));
+      s.activeJuzCoran = value;
+      save("quran_activeJuzCoran", value);
+    },
+    setAutoPageFollow: (s, a) => {
+      s.autoPageFollow = Boolean(a.payload);
+      save("quran_autoPageFollow", s.autoPageFollow);
+    },
+    restorePersistentPreferencesFromCloud: (s, a) => {
+      const values = a.payload && typeof a.payload === "object" ? a.payload : {};
+      for (const [field, storageKey] of Object.entries(UI_PREFERENCE_STORAGE_KEYS)) {
+        if (!Object.prototype.hasOwnProperty.call(values, field)) continue;
+        const value = values[field];
+        if (typeof s[field] === "boolean" && typeof value !== "boolean") continue;
+        if (typeof s[field] === "number" && !Number.isFinite(Number(value))) continue;
+        if (Array.isArray(s[field]) && !Array.isArray(value)) continue;
+        if (s[field] && typeof s[field] === "object" && !Array.isArray(s[field]) && (!value || typeof value !== "object" || Array.isArray(value))) continue;
+        if (field === "uxMode" && !["beginner", "standard", "expert", "child"].includes(value)) continue;
+        if (field === "quranReadingTier" && ![QURAN_READING_TIERS.BOOK3D, QURAN_READING_TIERS.FULLSCREEN, QURAN_READING_TIERS.LIST, QURAN_READING_TIERS.LOCKED].includes(value)) continue;
+        if (field === "childQuestBannerState" && !["expanded", "compact", "closed"].includes(value)) continue;
+        if (field === "activePageCoran" && value != null && (!Number.isInteger(Number(value)) || Number(value) < 1 || Number(value) > 604)) continue;
+        if (field === "activeHizbCoran" && value != null && (!Number.isInteger(Number(value)) || Number(value) < 1 || Number(value) > 60)) continue;
+        if (field === "activeQuarterHizbCoran" && value != null && (!Number.isInteger(Number(value)) || Number(value) < 1 || Number(value) > 240)) continue;
+        if (field === "activeJuzCoran" && value != null && (!Number.isInteger(Number(value)) || Number(value) < 1 || Number(value) > 30)) continue;
+        s[field] = value;
+        save(storageKey, value);
+      }
+      if (s.uxMode === "child" && (!Array.isArray(s.validatedLetters) || s.validatedLetters.length < 28)) {
+        s.quranReadingTier = QURAN_READING_TIERS.LOCKED;
+          save("quran_quranReadingTier", s.quranReadingTier);
+        save("quran_quranReadingTier", s.quranReadingTier);
+      }
+    },
     toggleShowStudyRecency: (s) => {
       s.showStudyRecency = s.showStudyRecency === false;
       save("quran_show_study_recency", s.showStudyRecency);
@@ -405,6 +482,7 @@ const uiSlice = createSlice({
         isQuranUnlocked: unlocked,
         allow3D: true,
       });
+      save("quran_quranReadingTier", s.quranReadingTier);
     },
     setShowUxModeModal: (s, a) => {
       s.showUxModeModal = Boolean(a.payload);
@@ -441,6 +519,7 @@ const uiSlice = createSlice({
         if (s.validatedLetters.length >= 28 && s.uxMode === "child") {
           s.showChildCelebrationModal = true;
           s.quranReadingTier = QURAN_READING_TIERS.BOOK3D;
+        save("quran_quranReadingTier", s.quranReadingTier);
         }
       }
     },
@@ -451,6 +530,7 @@ const uiSlice = createSlice({
       save("quran_validatedLetters", s.validatedLetters);
       if (s.validatedLetters.length < 28 && s.uxMode === "child") {
         s.quranReadingTier = QURAN_READING_TIERS.LOCKED;
+          save("quran_quranReadingTier", s.quranReadingTier);
       }
     },
     toggleValidateLetter: (s, a) => {
@@ -461,12 +541,14 @@ const uiSlice = createSlice({
         s.validatedLetters = s.validatedLetters.filter((l) => l !== letter);
         if (s.validatedLetters.length < 28 && s.uxMode === "child") {
           s.quranReadingTier = QURAN_READING_TIERS.LOCKED;
+          save("quran_quranReadingTier", s.quranReadingTier);
         }
       } else {
         s.validatedLetters.push(letter);
         if (s.validatedLetters.length >= 28 && s.uxMode === "child") {
           s.showChildCelebrationModal = true;
           s.quranReadingTier = QURAN_READING_TIERS.BOOK3D;
+        save("quran_quranReadingTier", s.quranReadingTier);
         }
       }
       save("quran_validatedLetters", s.validatedLetters);
@@ -480,6 +562,7 @@ const uiSlice = createSlice({
       if (s.uxMode === "child") {
         s.showChildCelebrationModal = true;
         s.quranReadingTier = QURAN_READING_TIERS.BOOK3D;
+        save("quran_quranReadingTier", s.quranReadingTier);
       }
     },
     resetValidatedLetters: (s) => {
@@ -487,6 +570,7 @@ const uiSlice = createSlice({
       save("quran_validatedLetters", []);
       if (s.uxMode === "child") {
         s.quranReadingTier = QURAN_READING_TIERS.LOCKED;
+          save("quran_quranReadingTier", s.quranReadingTier);
       }
     },
     setChildWizardSeen: (s, a) => {
@@ -589,6 +673,7 @@ const uiSlice = createSlice({
         QURAN_READING_TIERS.LOCKED,
       ];
       s.quranReadingTier = valid.includes(a.payload) ? a.payload : QURAN_READING_TIERS.LIST;
+      save("quran_quranReadingTier", s.quranReadingTier);
     },
     stepDownQuranReadingTier: (s) => {
       const next = resolveStepDownQuranTier({
@@ -596,6 +681,7 @@ const uiSlice = createSlice({
         uxMode: s.uxMode,
       });
       s.quranReadingTier = next;
+      save("quran_quranReadingTier", next);
       if (next === QURAN_READING_TIERS.FULLSCREEN) {
         s.fullScreenSelectedAyat = true;
         save("quran_fullScreenSelectedAyat", true);
@@ -613,6 +699,7 @@ const uiSlice = createSlice({
         isQuranUnlocked: unlocked,
         allow3D: true,
       });
+      save("quran_quranReadingTier", s.quranReadingTier);
       if (isPriority3DProfile(s.uxMode)) {
         s.fullScreenSelectedAyat = true;
         save("quran_fullScreenSelectedAyat", true);
@@ -643,6 +730,7 @@ const quranSlice = createSlice({
   initialState: {
     surahs:        [],
     selectedSurah: null,
+    lastSelectedSurah: load("quran_lastSelectedSurah", null),
     ayats:         [],
     loadingSurahs: true,
     loadingAyats:  false,
@@ -660,6 +748,10 @@ const quranSlice = createSlice({
       const prevNum = s.selectedSurah?.number ?? null;
       const nextNum = a.payload?.number ?? null;
       s.selectedSurah = a.payload;
+      if (a.payload?.number != null) {
+        s.lastSelectedSurah = Number(a.payload.number);
+        save("quran_lastSelectedSurah", s.lastSelectedSurah);
+      }
       s.openAyatNum = null;
       s.openCrossAyatKey = null;
       s.submenuMode = "lecture";
@@ -728,7 +820,7 @@ const playerSlice = createSlice({
     // Audio silence / masking for revision (requires word timestamps)
     silenceWordsToRevise: load("quran_silenceWordsToRevise", false),
     silenceMode:          load("quran_silenceMode", "mute"), // "mute" | "skip"
-    customSilencedWordsMap: {}, // { [surahNum:ayatNum]: [wordIndex, ...] }
+    customSilencedWordsMap: load("quran_customSilencedWordsMap", {}), // { [surahNum:ayatNum]: [wordIndex, ...] }
     // Tajweed Audio Coach (pause & voice announcement before tajweed rules)
     tajweedCoachEnabled: load("quran_tajweedCoachEnabled", false),
     tajweedCoachLang: load("quran_tajweedCoachLang", "fr"), // "fr" | "ar" | "both"
@@ -791,6 +883,7 @@ const playerSlice = createSlice({
         ? current.filter(i => i !== wordIndex)
         : [...current, wordIndex].sort((x, y) => x - y);
       s.customSilencedWordsMap = { ...s.customSilencedWordsMap, [key]: next };
+      save("quran_customSilencedWordsMap", s.customSilencedWordsMap);
     },
     setCustomSilencedWords: (s, a) => {
       const { key, wordIndices } = a.payload || {};
@@ -799,6 +892,7 @@ const playerSlice = createSlice({
         ...s.customSilencedWordsMap,
         [key]: Array.isArray(wordIndices) ? [...wordIndices].sort((x, y) => x - y) : []
       };
+      save("quran_customSilencedWordsMap", s.customSilencedWordsMap);
     },
     clearCustomSilencedWords: (s, a) => {
       const key = a.payload;
@@ -808,6 +902,20 @@ const playerSlice = createSlice({
         const copy = { ...s.customSilencedWordsMap };
         delete copy[key];
         s.customSilencedWordsMap = copy;
+      }
+      save("quran_customSilencedWordsMap", s.customSilencedWordsMap);
+    },
+    restorePersistentPreferencesFromCloud: (s, a) => {
+      const values = a.payload && typeof a.payload === "object" ? a.payload : {};
+      for (const [field, storageKey] of Object.entries(PLAYER_PREFERENCE_STORAGE_KEYS)) {
+        if (!Object.prototype.hasOwnProperty.call(values, field)) continue;
+        const value = values[field];
+        if (field === "silenceMode" && !["mute", "skip"].includes(value)) continue;
+        if (field === "playbackRate" && (!Number.isFinite(Number(value)) || Number(value) < 0.5 || Number(value) > 2)) continue;
+        if ((field === "customSilencedWordsMap" || field === "tajweedCoachRulesEnabled") && (!value || typeof value !== "object" || Array.isArray(value))) continue;
+        if (typeof s[field] === "boolean" && typeof value !== "boolean") continue;
+        s[field] = value;
+        save(storageKey, value);
       }
     },
     setTajweedCoachEnabled: (s, a) => {
@@ -1435,6 +1543,7 @@ const rawSel = {
   activeHizbCoran:       (s) => s.ui.activeHizbCoran,
   activeQuarterHizbCoran:(s) => s.ui.activeQuarterHizbCoran,
   activeJuzCoran:        (s) => s.ui.activeJuzCoran,
+  autoPageFollow:        (s) => s.ui.autoPageFollow !== false,
   showStudyRecency:      (s) => s.ui.showStudyRecency !== false,
   studyRecencyFilter:    (s) => s.ui.studyRecencyFilter || "all",
   masteryFilterRange:    (s) => s.ui.masteryFilterRange || [0, 100],
@@ -1521,6 +1630,19 @@ const rawSel = {
     madd: true
   },
   playbackRate: (s) => s.player?.playbackRate ?? DEFAULT_PLAYBACK_RATE,
+  playerPreferences: (s) => ({
+    silenceWordsToRevise: s.player.silenceWordsToRevise,
+    silenceMode: s.player.silenceMode,
+    customSilencedWordsMap: s.player.customSilencedWordsMap,
+    tajweedCoachEnabled: s.player.tajweedCoachEnabled,
+    tajweedCoachLang: s.player.tajweedCoachLang,
+    tajweedCoachAutoResume: s.player.tajweedCoachAutoResume,
+    tajweedCoachDelay: s.player.tajweedCoachDelay,
+    tajweedCoachSound: s.player.tajweedCoachSound,
+    tajweedCoachRulesEnabled: s.player.tajweedCoachRulesEnabled,
+    playbackRate: s.player.playbackRate,
+  }),
+  selectedSurah: (s) => s.quran.selectedSurah,
   // learn
   learnData:       (s) => s.learn.data,
   partSelectAyat:  (s) => s.learn.partSelectAyat,

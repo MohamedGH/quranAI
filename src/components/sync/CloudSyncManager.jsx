@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useCallback } from "react";
 import { useSelector, useDispatch, shallowEqual } from "react-redux";
 import { sel, learnActions, collectionsActions, goalsActions, revisionActions, playerActions, quranActions } from "../../store.js";
 import { doc, getDoc, setDoc } from "firebase/firestore";
-import { firebaseDb, firebaseConfig, isFirebaseConfigured } from "../../firebase.js";
+import { firebaseAuth, firebaseDb, firebaseConfig, isFirebaseConfigured } from "../../firebase.js";
 import { DATA_KEYS, CLOUD_SYNC_KEYS, GOAL_STORAGE_TO_STATE, getDeviceId, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted } from "../../utils/syncUtils.js";
 import { safeGetItem } from "../../utils/safeStorage.js";
 import { PersistenceRepository } from "../../utils/persistenceRepository.js";
@@ -174,10 +174,15 @@ export function CloudSyncManager({ uid }) {
     const pull = async () => {
       const deviceId = getDeviceId();
       const firstDeviceLogin = !hasCompletedInitialCloudRestore(uid, deviceId);
+      const authenticatedUid = firebaseAuth.currentUser?.uid || null;
+      const authUidMatches = authenticatedUid === uid;
       console.info(SYNC_PREFIX, "cloud-read-start", {
         uidSuffix: String(uid).slice(-6),
         deviceSuffix: String(deviceId).slice(-6),
         firstDeviceLogin,
+        authenticated: Boolean(authenticatedUid),
+        authUidMatches,
+        authUidSuffix: String(authenticatedUid || "").slice(-6),
         projectId: firebaseConfig.projectId,
         path: "users/{uid}",
       });
@@ -280,7 +285,12 @@ export function CloudSyncManager({ uid }) {
           code: error?.code || "unknown",
           message: error?.message || String(error),
           uidSuffix: String(uid).slice(-6),
+          authUidMatches: firebaseAuth.currentUser?.uid === uid,
+          authenticated: Boolean(firebaseAuth.currentUser?.uid),
           projectId: firebaseConfig.projectId,
+          likelyCause: error?.code === "permission-denied"
+            ? "firestore-rules-denied-owner-read-or-auth-token-not-recognized"
+            : null,
           action: "no-cloud-write-until-a-successful-read",
         });
       }

@@ -1,0 +1,23 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedInOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    // One private profile document stores the user's QuranAI progress and preferences.
+    match /users/{userId} {
+      allow get, create, update: if isSignedInOwner(userId);
+      // Do not allow listing or deleting account documents from the client.
+
+      // Voice recordings are stored as metadata documents under the owning account.
+      match /recordings/{recordingId} {
+        allow read: if isSignedInOwner(userId);
+        allow create, update: if isSignedInOwner(userId)
+          && request.resource.data.uid == userId;
+        allow delete: if isSignedInOwner(userId);
+      }
+    }
+  }
+}

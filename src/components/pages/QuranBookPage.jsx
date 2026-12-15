@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { fetchQuranPage, stripBasmalaFromAyah } from "../../utils/reciterAudio.js";
+import { fetchQuranPage, stripBasmalaFromAyah, getAudioBase } from "../../utils/reciterAudio.js";
 import { sel } from "../../store.js";
 import { computeDisplayedPartMastery, masteryColor } from "../common/Mastery.jsx";
 import {
@@ -36,6 +36,41 @@ export function QuranBookPage({ surahs }) {
     const saved = safeGetItem("quran_book2d_bookmark", safeGetItem("quranbook_bm", null));
     return Number(saved) || null;
   });
+
+  const [ayahRepeatCount, setAyahRepeatCount] = useState("3");
+  const [playingAyahKey, setPlayingAyahKey] = useState(null);
+  const ayahAudioRef = useRef(null);
+  const remainingAyahPlaysRef = useRef(0);
+
+  const stopAyahPlayback = useCallback(() => {
+    const audio = ayahAudioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+    remainingAyahPlaysRef.current = 0;
+    setPlayingAyahKey(null);
+  }, []);
+
+  const playAyah = useCallback((ayah, surahNumber) => {
+    const audio = ayahAudioRef.current;
+    if (!audio || !ayah || !ayah.number) return;
+    const key = String(surahNumber) + ":" + String(ayah.numberInSurah);
+    if (playingAyahKey === key) {
+      stopAyahPlayback();
+      return;
+    }
+    const count = Number(ayahRepeatCount);
+    remainingAyahPlaysRef.current = count === 0 ? 0 : Math.max(1, count);
+    setPlayingAyahKey(key);
+    audio.pause();
+    audio.src = getAudioBase() + "/" + ayah.number + ".mp3";
+    audio.currentTime = 0;
+    audio.play().catch(() => {
+      remainingAyahPlaysRef.current = 0;
+      setPlayingAyahKey(null);
+    });
+  }, [ayahRepeatCount, playingAyahKey, stopAyahPlayback]);
 
   const timersRef = useRef([]);
   const scheduleTimer = useCallback((fn, delay) => {
@@ -271,7 +306,29 @@ export function QuranBookPage({ surahs }) {
                 {g.ayahs.map((a) => (
                   <React.Fragment key={a.numberInSurah}>
                     {stripBasmalaFromAyah(a.text, g.sn, a.numberInSurah)}
-                    <span className="qbook-ayah-num">﴿{a.numberInSurah}﴾</span>{" "}
+                    <button
+                      type="button"
+                      className="qbook-ayah-num"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        playAyah(a, g.sn);
+                      }}
+                      aria-label={"Lire le verset " + a.numberInSurah + ", " + (ayahRepeatCount === "0" ? "en boucle" : ayahRepeatCount + " fois")}
+                      aria-pressed={playingAyahKey === String(g.sn) + ":" + String(a.numberInSurah)}
+                      title={playingAyahKey === String(g.sn) + ":" + String(a.numberInSurah) ? "Arrêter la répétition" : "Lire le verset"}
+                      style={{
+                        appearance: "none",
+                        border: playingAyahKey === String(g.sn) + ":" + String(a.numberInSurah) ? "1px solid #c9a84c" : "1px solid transparent",
+                        borderRadius: 999,
+                        padding: "0 5px",
+                        margin: "0 2px",
+                        background: playingAyahKey === String(g.sn) + ":" + String(a.numberInSurah) ? "rgba(201,168,76,.24)" : "transparent",
+                        color: playingAyahKey === String(g.sn) + ":" + String(a.numberInSurah) ? "#f0c75e" : "inherit",
+                        font: "inherit",
+                        cursor: "pointer",
+                        lineHeight: "inherit"
+                      }}
+                    >﴿{a.numberInSurah}﴾</button>{" "}
                   </React.Fragment>
                 ))}
               </div>
@@ -295,11 +352,30 @@ export function QuranBookPage({ surahs }) {
         </div>
       );
     },
-    [pageCache, pageW, pageH, learnData]
+    [pageCache, pageW, pageH, learnData, playAyah, playingAyahKey, ayahRepeatCount]
   );
 
   return (
     <div className="qbook-wrapper">
+      <audio
+        ref={ayahAudioRef}
+        preload="none"
+        onEnded={() => {
+          if (remainingAyahPlaysRef.current === 0) {
+            ayahAudioRef.current?.play().catch(() => stopAyahPlayback());
+          } else if (remainingAyahPlaysRef.current > 1) {
+            remainingAyahPlaysRef.current -= 1;
+            if (ayahAudioRef.current) {
+              ayahAudioRef.current.currentTime = 0;
+              ayahAudioRef.current.play().catch(() => stopAyahPlayback());
+            }
+          } else {
+            stopAyahPlayback();
+          }
+        }}
+        onError={stopAyahPlayback}
+        style={{ display: "none" }}
+      />
       {/* ── Top bar ── */}
       <EditableUiSlot elementId="quran2dTopbar" inline={false} className="ui-edit-header-container">
       <div className="qbook-topbar" style={{ maxWidth: totalW + 60 }}>
@@ -411,6 +487,23 @@ export function QuranBookPage({ surahs }) {
           }}
         >
           القرآن الكريم
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
+          <label htmlFor="qbook-ayah-repeat" style={{ fontSize: 8, color: "rgba(201,168,76,.62)", whiteSpace: "nowrap" }}>Répéter</label>
+          <select
+            id="qbook-ayah-repeat"
+            value={ayahRepeatCount}
+            onChange={(event) => setAyahRepeatCount(event.target.value)}
+            aria-label="Nombre de répétitions de chaque ayat"
+            style={{ maxWidth: 76, padding: "4px 3px", borderRadius: 6, border: "1px solid rgba(201,168,76,.25)", background: "#1c0b04", color: "#d8bd79", fontSize: 9 }}
+          >
+            <option value="1">1 fois</option>
+            <option value="3">3 fois</option>
+            <option value="5">5 fois</option>
+            <option value="10">10 fois</option>
+            <option value="0">∞ Boucle</option>
+          </select>
         </div>
 
         {/* Bookmark */}

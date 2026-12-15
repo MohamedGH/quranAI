@@ -1,31 +1,65 @@
 // ─── Shared toRevise state/actions with history tracking ─────────────────────
 // Used by ToRevisePanel and DecouverteMode so the marking logic lives in one place.
 
+export function preserveSelectedWordReviseDates({
+  previousRevise,
+  nextRevise,
+  dates = {},
+  sessionStartDate = null,
+  fallbackDate = null,
+  now = new Date().toISOString(),
+}) {
+  const nextDates = { ...dates };
+  const previousWords = previousRevise === true
+    ? (Array.isArray(nextRevise?.words) ? nextRevise.words : [])
+    : (Array.isArray(previousRevise?.words) ? previousRevise.words : []);
+  const nextWords = nextRevise === true
+    ? []
+    : (Array.isArray(nextRevise?.words) ? nextRevise.words : []);
+
+  // Legacy selections may not have per-word timestamps yet. Freeze their
+  // effective date before changing the selection/session, so other words
+  // never inherit a newer timestamp when one word is removed.
+  const previousEffectiveDate = dates.all || sessionStartDate || fallbackDate || now;
+  previousWords.forEach((wordIndex) => {
+    if (!nextDates[wordIndex]) nextDates[wordIndex] = previousEffectiveDate;
+  });
+
+  // A newly selected word starts its own timer; unchanged words keep theirs.
+  nextWords.forEach((wordIndex) => {
+    if (!previousWords.includes(wordIndex) && !nextDates[wordIndex]) {
+      nextDates[wordIndex] = now;
+    }
+  });
+
+  const stillSelected = new Set(nextWords.map(Number));
+  Object.keys(nextDates).forEach((key) => {
+    if (key !== "all" && !stillSelected.has(Number(key))) delete nextDates[key];
+  });
+  if (nextRevise === false) {
+    previousWords.forEach((wordIndex) => delete nextDates[wordIndex]);
+    delete nextDates.all;
+  }
+  return nextDates;
+}
+
 export function useToRevise(ld, surahNum, ayatNum, setLData) {
   const saveWithHistory = (nextRevise, prevRevise) => {
     const now = new Date().toISOString();
     setLData(surahNum, ayatNum, d => {
       const hist = [...(d.reviseHistory || [])];
       const prevWordDates = { ...(d.wordsReviseDates || {}) };
-      const nextWordDates = { ...prevWordDates };
-
-      if (!nextRevise) {
-        // Revision cleared
-      } else if (nextRevise === true) {
-        // All words marked
-        nextWordDates["all"] = nextWordDates["all"] || now;
-      } else if (typeof nextRevise === "object" && Array.isArray(nextRevise.words)) {
-        // Ensure new words get stamped with current date
-        nextRevise.words.forEach(wi => {
-          if (!nextWordDates[wi]) nextWordDates[wi] = now;
-        });
-        // Clean up removed words
-        Object.keys(nextWordDates).forEach(k => {
-          if (k !== "all" && !nextRevise.words.includes(Number(k))) {
-            delete nextWordDates[k];
-          }
-        });
-      }
+      const previousOpenSession = [...(d.reviseHistory || [])].reverse().find(entry => !entry.endDate);
+      const nextWordDates = nextRevise === true
+        ? { ...prevWordDates, all: prevWordDates.all || now }
+        : preserveSelectedWordReviseDates({
+            previousRevise: prevRevise,
+            nextRevise,
+            dates: prevWordDates,
+            sessionStartDate: previousOpenSession?.startDate,
+            fallbackDate: d.lastRevisedAt || d.firstRevisedAt,
+            now,
+          });
 
       const wasActive = !!prevRevise;
       const willBeActive = !!nextRevise;

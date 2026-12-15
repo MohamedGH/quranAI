@@ -1,4 +1,4 @@
-name: Quiz regression checks
+name: Quiz regression checks # includes Quran swipe navigation regressions
 
 on:
   push:

@@ -7,6 +7,7 @@ import {
   normalizeRecordingRecord,
   saveRecording,
   updateRecordingMeta,
+  getAllRecordings,
 } from "./recordingsDb.js";
 
 /**
@@ -188,6 +189,93 @@ export async function restoreCloudRecordingToLocal(meta, fetchFn = typeof fetch 
     return {
       ok: false,
       error: normalizeError(err, ERROR_CODES.CLOUD_STORAGE_ERROR, "Téléchargement depuis Firebase Storage échoué", { id: meta?.id }),
+    };
+  }
+}
+
+
+/**
+ * Restores cloud-backed voice recordings absent from this device's IndexedDB.
+ * Files are downloaded one at a time to limit bandwidth and memory pressure.
+ * A caller may cancel restoration after sign-out or session replacement.
+ */
+export async function restoreMissingCloudRecordings({
+  fetchMetadata = fetchCloudRecordingsMeta,
+  getLocalRecordings = getAllRecordings,
+  restoreRecording = restoreCloudRecordingToLocal,
+  shouldContinue = () => true,
+} = {}) {
+  let remoteCount = 0;
+  let downloadedCount = 0;
+  let skippedCount = 0;
+  let failedCount = 0;
+
+  try {
+    const cloudResult = await fetchMetadata();
+    if (!shouldContinue()) {
+      return { ok: false, cancelled: true, remoteCount, downloadedCount, skippedCount, failedCount };
+    }
+    if (!cloudResult?.ok || !Array.isArray(cloudResult.items)) {
+      return {
+        ok: false,
+        cancelled: false,
+        remoteCount,
+        downloadedCount,
+        skippedCount,
+        failedCount: 1,
+        error: cloudResult?.error || null,
+      };
+    }
+
+    remoteCount = cloudResult.items.length;
+    const localRecords = await getLocalRecordings();
+    const localIds = new Set((localRecords || []).map((record) => String(record.id)));
+
+    for (const meta of cloudResult.items) {
+      if (!shouldContinue()) {
+        return { ok: false, cancelled: true, remoteCount, downloadedCount, skippedCount, failedCount };
+      }
+
+      const id = meta?.id == null ? null : String(meta.id);
+      if (!id || !meta?.cloudUrl || localIds.has(id)) {
+        skippedCount++;
+        continue;
+      }
+
+      try {
+        const result = await restoreRecording(meta);
+        if (result?.ok) {
+          downloadedCount++;
+          localIds.add(id);
+        } else {
+          failedCount++;
+        }
+      } catch (error) {
+        failedCount++;
+        console.warn("[QuranAI][SYNC] recording-restore-failed", {
+          recordingId: id,
+          message: error?.message || String(error),
+        });
+      }
+    }
+
+    return {
+      ok: failedCount === 0,
+      cancelled: false,
+      remoteCount,
+      downloadedCount,
+      skippedCount,
+      failedCount,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      cancelled: false,
+      remoteCount,
+      downloadedCount,
+      skippedCount,
+      failedCount: failedCount + 1,
+      error,
     };
   }
 }

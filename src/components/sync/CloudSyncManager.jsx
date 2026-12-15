@@ -1,23 +1,16 @@
 import React, { useEffect, useRef, useCallback } from "react";
 import { useSelector, useDispatch, shallowEqual } from "react-redux";
-import { sel, learnActions, collectionsActions, goalsActions, revisionActions } from "../../store.js";
+import { sel, learnActions, collectionsActions, goalsActions, revisionActions, playerActions, quranActions } from "../../store.js";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { firebaseDb, firebaseConfig, isFirebaseConfigured } from "../../firebase.js";
-import { DATA_KEYS, getDeviceId } from "../../utils/syncUtils.js";
+import { DATA_KEYS, CLOUD_SYNC_KEYS, getDeviceId, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted } from "../../utils/syncUtils.js";
 import { safeGetItem } from "../../utils/safeStorage.js";
 import { PersistenceRepository } from "../../utils/persistenceRepository.js";
+import { restoreMissingCloudRecordings } from "../../utils/recordingsCloudSync.js";
 import { activateTrainingStorageScope, deactivateTrainingStorageScope, mergeCloudTrainingState, serializeTrainingStateForCloud, TRAINING_CLOUD_FIELD } from "../../utils/trainingEngine.js";
 
 const SYNC_PREFIX = "[QuranAI][SYNC]";
-const CLOUD_FIELDS = [
-  DATA_KEYS.LEARN,
-  DATA_KEYS.ACTIVITY,
-  DATA_KEYS.COLLECTIONS,
-  DATA_KEYS.GOALS,
-  DATA_KEYS.OPTIONS,
-  DATA_KEYS.REVISION,
-  TRAINING_CLOUD_FIELD,
-];
+const CLOUD_FIELDS = [...CLOUD_SYNC_KEYS, TRAINING_CLOUD_FIELD];
 
 const countRecords = (value) => {
   if (Array.isArray(value)) return value.length;
@@ -90,6 +83,20 @@ export function CloudSyncManager({ uid }) {
       dispatch(revisionActions.restoreFromCloud(mergedState.revision));
       hydrated.push("revision");
     }
+    if (mergedState.loopBySurah) {
+      dispatch(playerActions.restoreLoopBySurahFromCloud(mergedState.loopBySurah));
+      hydrated.push("loopBySurah");
+    }
+    if (mergedState.lastAyatBySurah) {
+      dispatch(quranActions.restoreLastAyatFromCloud(mergedState.lastAyatBySurah));
+      hydrated.push("lastAyatBySurah");
+    }
+    if (mergedState.goals) {
+      for (const [key, value] of Object.entries(mergedState.goals)) {
+        dispatch(goalsActions.setGoal({ key, value }));
+      }
+      hydrated.push("goals");
+    }
     if (cloudData[TRAINING_CLOUD_FIELD]) {
       mergeCloudTrainingState(cloudData[TRAINING_CLOUD_FIELD]);
       hydrated.push("training");
@@ -113,12 +120,7 @@ export function CloudSyncManager({ uid }) {
       const payload = {
         updatedAt: new Date().toISOString(),
         deviceId: getDeviceId(),
-        [DATA_KEYS.LEARN]: get(DATA_KEYS.LEARN),
-        [DATA_KEYS.ACTIVITY]: get(DATA_KEYS.ACTIVITY),
-        [DATA_KEYS.COLLECTIONS]: get(DATA_KEYS.COLLECTIONS),
-        [DATA_KEYS.GOALS]: get(DATA_KEYS.GOALS),
-        [DATA_KEYS.OPTIONS]: get(DATA_KEYS.OPTIONS),
-        [DATA_KEYS.REVISION]: get(DATA_KEYS.REVISION),
+        ...Object.fromEntries(CLOUD_SYNC_KEYS.map((key) => [key, get(key)])),
         [TRAINING_CLOUD_FIELD]: serializeTrainingStateForCloud(),
       };
       console.info(SYNC_PREFIX, "cloud-write-start", {
@@ -161,11 +163,55 @@ export function CloudSyncManager({ uid }) {
     const generation = syncGenerationRef.current;
 
     const pull = async () => {
+      const deviceId = getDeviceId();
+      const firstDeviceLogin = !hasCompletedInitialCloudRestore(uid, deviceId);
       console.info(SYNC_PREFIX, "cloud-read-start", {
         uidSuffix: String(uid).slice(-6),
+        deviceSuffix: String(deviceId).slice(-6),
+        firstDeviceLogin,
         projectId: firebaseConfig.projectId,
         path: "users/{uid}",
       });
+
+      const restoreFirstDeviceRecordings = async () => {
+        if (!firstDeviceLogin) return;
+        console.info(SYNC_PREFIX, "first-device-restore-start", {
+          uidSuffix: String(uid).slice(-6),
+          deviceSuffix: String(deviceId).slice(-6),
+          scope: "personal-data-and-cloud-backed-recordings",
+        });
+        const result = await restoreMissingCloudRecordings({
+          shouldContinue: () => !cancelled && generation === syncGenerationRef.current,
+        });
+        if (cancelled || generation !== syncGenerationRef.current || result.cancelled) return;
+        console.info(SYNC_PREFIX, "first-device-recordings-restore-result", {
+          remoteCount: result.remoteCount,
+          downloadedCount: result.downloadedCount,
+          skippedCount: result.skippedCount,
+          failedCount: result.failedCount,
+          ok: result.ok,
+        });
+        if (!result.ok) {
+          console.warn(SYNC_PREFIX, "first-device-restore-incomplete", {
+            action: "will-retry-on-next-login",
+            failedCount: result.failedCount,
+          });
+          return;
+        }
+
+        markInitialCloudRestoreCompleted(uid, deviceId);
+        if (hasCompletedInitialCloudRestore(uid, deviceId)) {
+          console.info(SYNC_PREFIX, "first-device-restore-completed", {
+            uidSuffix: String(uid).slice(-6),
+            deviceSuffix: String(deviceId).slice(-6),
+            downloadedRecordings: result.downloadedCount,
+          });
+        } else {
+          console.warn(SYNC_PREFIX, "first-device-restore-marker-not-persisted", {
+            action: "will-retry-on-next-login",
+          });
+        }
+      };
 
       try {
         const snapshot = await getDoc(doc(firebaseDb, "users", uid));
@@ -179,6 +225,9 @@ export function CloudSyncManager({ uid }) {
           });
           cloudReadyRef.current = true;
           await pushToCloud();
+          if (!cancelled && generation === syncGenerationRef.current) {
+            await restoreFirstDeviceRecordings();
+          }
           return;
         }
 
@@ -212,6 +261,9 @@ export function CloudSyncManager({ uid }) {
           projectId: firebaseConfig.projectId,
         });
         await pushToCloud();
+        if (!cancelled && generation === syncGenerationRef.current) {
+          await restoreFirstDeviceRecordings();
+        }
       } catch (error) {
         if (cancelled || generation !== syncGenerationRef.current) return;
         cloudReadyRef.current = false;

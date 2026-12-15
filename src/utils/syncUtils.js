@@ -1,4 +1,5 @@
 // ─── Sync & Storage Merge Utilities ─────────────────────────────────────────
+import { safeGetItem, safeSetItem } from "./safeStorage.js";
 
 export const DATA_KEYS = [
   "quran_learnData",
@@ -19,6 +20,46 @@ DATA_KEYS.ACTIVITY    = "quran_activity";
 DATA_KEYS.GOALS       = "quran_goal_dailyAyats";
 DATA_KEYS.OPTIONS     = "quran_options";
 DATA_KEYS.REVISION    = "quran_revision_mastery";
+DATA_KEYS.LOOP_BY_SURAH = "quran_loopBySurah";
+DATA_KEYS.LAST_AYAT_BY_SURAH = "quran_lastAyatBySurah";
+DATA_KEYS.GOAL_DAILY_PARTS = "quran_goal_dailyParts";
+DATA_KEYS.GOAL_WEEKLY_AYATS = "quran_goal_weeklyAyats";
+DATA_KEYS.GOAL_TARGET_SURAH = "quran_goal_targetSurah";
+DATA_KEYS.GOAL_TARGET_DATE = "quran_goal_targetDate";
+
+// Full set of account-scoped app data shared across devices.
+export const CLOUD_SYNC_KEYS = Object.freeze([...new Set([...DATA_KEYS, DATA_KEYS.OPTIONS])]);
+export const GOAL_STORAGE_TO_STATE = Object.freeze({
+  [DATA_KEYS.GOALS]: "dailyAyats",
+  [DATA_KEYS.GOAL_DAILY_PARTS]: "dailyParts",
+  [DATA_KEYS.GOAL_WEEKLY_AYATS]: "weeklyAyats",
+  [DATA_KEYS.GOAL_TARGET_SURAH]: "targetSurah",
+  [DATA_KEYS.GOAL_TARGET_DATE]: "targetDate",
+});
+
+export const INITIAL_CLOUD_RESTORE_VERSION = 1;
+export const getInitialCloudRestoreKey = (uid, deviceId = getDeviceId()) => {
+  const accountId = String(uid || "").trim();
+  const device = String(deviceId || "").trim();
+  if (!accountId || !device) return null;
+  return `quran_cloud_initial_restore_v${INITIAL_CLOUD_RESTORE_VERSION}:${encodeURIComponent(accountId)}:${encodeURIComponent(device)}`;
+};
+
+export function hasCompletedInitialCloudRestore(uid, deviceId = getDeviceId()) {
+  const key = getInitialCloudRestoreKey(uid, deviceId);
+  const marker = key ? safeGetItem(key, null) : null;
+  return marker?.version === INITIAL_CLOUD_RESTORE_VERSION && typeof marker.completedAt === "string";
+}
+
+export function markInitialCloudRestoreCompleted(uid, deviceId = getDeviceId()) {
+  const key = getInitialCloudRestoreKey(uid, deviceId);
+  if (!key) return false;
+  safeSetItem(key, {
+    version: INITIAL_CLOUD_RESTORE_VERSION,
+    completedAt: new Date().toISOString(),
+  });
+  return hasCompletedInitialCloudRestore(uid, deviceId);
+}
 
 
 export function getDeviceId() {

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { PersistenceRepository } from "../src/utils/persistenceRepository.js";
-import { DATA_KEYS } from "../src/utils/syncUtils.js";
+import { DATA_KEYS, CLOUD_SYNC_KEYS, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted } from "../src/utils/syncUtils.js";
 
 // Mock localStorage if running in a node environment without window.localStorage
 class MockStorage {
@@ -36,6 +36,56 @@ describe("Unified Persistence Repository", () => {
     PersistenceRepository.setLocal("test_key", { a: 1, b: "hello" });
     const res = PersistenceRepository.getLocal("test_key");
     expect(res).toEqual({ a: 1, b: "hello" });
+  });
+
+  it("restores navigation, loops, all goals, and revision data from the cloud", () => {
+    PersistenceRepository.setLocal(DATA_KEYS.LOOP_BY_SURAH, {
+      1: { start: 2, end: 4 },
+      2: { start: 5, end: 7 },
+    });
+    PersistenceRepository.setLocal(DATA_KEYS.LAST_AYAT_BY_SURAH, { 1: 3, 2: 8 });
+    PersistenceRepository.setLocal(DATA_KEYS.REVISION, { "1:1": { correct: 2, total: 3 } });
+
+    const merged = PersistenceRepository.mergeCloudData({
+      [DATA_KEYS.LOOP_BY_SURAH]: {
+        1: { start: 4, end: 8 },
+        3: { start: 1, end: 2 },
+      },
+      [DATA_KEYS.LAST_AYAT_BY_SURAH]: { 1: 10, 4: 6 },
+      [DATA_KEYS.GOALS]: 8,
+      [DATA_KEYS.GOAL_DAILY_PARTS]: 3,
+      [DATA_KEYS.GOAL_WEEKLY_AYATS]: 24,
+      [DATA_KEYS.GOAL_TARGET_SURAH]: 18,
+      [DATA_KEYS.GOAL_TARGET_DATE]: "2027-01-31",
+      [DATA_KEYS.REVISION]: {
+        "1:1": { correct: 4, total: 5 },
+        "1:2": { correct: 1, total: 1 },
+      },
+    });
+
+    expect(CLOUD_SYNC_KEYS).toContain(DATA_KEYS.GOAL_DAILY_PARTS);
+    expect(merged.loopBySurah).toEqual({
+      1: { start: 4, end: 8 },
+      2: { start: 5, end: 7 },
+      3: { start: 1, end: 2 },
+    });
+    expect(merged.lastAyatBySurah).toEqual({ 1: 10, 2: 8, 4: 6 });
+    expect(merged.goals).toEqual({
+      dailyAyats: 8,
+      dailyParts: 3,
+      weeklyAyats: 24,
+      targetSurah: 18,
+      targetDate: "2027-01-31",
+    });
+    expect(merged.revision["1:1"]).toEqual({ correct: 4, total: 5 });
+    expect(merged.revision["1:2"]).toEqual({ correct: 1, total: 1 });
+  });
+
+  it("marks the initial cloud restore separately for each device", () => {
+    expect(hasCompletedInitialCloudRestore("user-1", "device-a")).toBe(false);
+    expect(markInitialCloudRestoreCompleted("user-1", "device-a")).toBe(true);
+    expect(hasCompletedInitialCloudRestore("user-1", "device-a")).toBe(true);
+    expect(hasCompletedInitialCloudRestore("user-1", "device-b")).toBe(false);
   });
 
   it("merges cloud data into local storage properly and returns merged state", () => {

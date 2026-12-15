@@ -6,6 +6,7 @@ import { normalizeArabic } from "../../utils/recitationDiff.js";
 import { splitArabicWords, stripDiacritics, wordTranslit, ARABIC_ROOTS, SURAH_INFO, SUGGESTED_SEARCHES } from "../../utils/arabicUtils.js";
 import { fetchSurahSimple, fetchSurahs } from "../../utils/reciterAudio.js";
 import { safeGetItem, safeSetItem } from "../../utils/safeStorage.js";
+import { isCurrentConcordanceSearch } from "../../utils/concordanceSearch.js";
 import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 
@@ -222,8 +223,11 @@ export function ConcordancePage({ surahs: surahList, onNavigate, collections, on
   const searchTokenRef = useRef(0);
   const listRef        = useRef(null); // ref sur le conteneur de résultats
 
-  // Debounce
+  // Debounce and immediately invalidate any request started for the previous input.
   useEffect(() => {
+    searchTokenRef.current += 1;
+    setGroups([]);
+    setLoading(false);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => setDebouncedQ(query), 400);
     return () => clearTimeout(debounceRef.current);
@@ -245,11 +249,14 @@ export function ConcordancePage({ surahs: surahList, onNavigate, collections, on
   // Phase 1 : scan léger — détermine quelles sourates contiennent le mot
   // Charge le texte sans audio (endpoint plus léger), pas les ayats complets
   useEffect(() => {
-    if (!debouncedQ.trim()) { setGroups([]); setLoading(false); return; }
-    const normQ = normalizeAr(debouncedQ.trim());
-    if (normQ.length < 2) { setGroups([]); return; }
-
     const token = ++searchTokenRef.current;
+    const normQ = normalizeAr(debouncedQ.trim());
+    if (!normQ || normQ.length < 2) {
+      setGroups([]);
+      setLoading(false);
+      return;
+    }
+
     setGroups([]);
     setLoading(true);
 
@@ -287,7 +294,7 @@ export function ConcordancePage({ surahs: surahList, onNavigate, collections, on
 
     (async () => {
       for (let i = 0; i < surahsToSearch.length; i += BATCH) {
-        if (token !== searchTokenRef.current) return;
+        if (!isCurrentConcordanceSearch(token, searchTokenRef.current, normQ)) return;
         const batch = surahsToSearch.slice(i, i + BATCH);
         const batchGroups = await Promise.all(batch.map(async (sn) => {
           try {
@@ -324,14 +331,18 @@ export function ConcordancePage({ surahs: surahList, onNavigate, collections, on
         const valid = batchGroups.filter(Boolean);
         if (valid.length > 0) {
           setGroups(prev => {
+            if (!isCurrentConcordanceSearch(token, searchTokenRef.current, normQ)) return prev;
             const merged = [...prev, ...valid];
             merged.sort((a,b) => a.surahNum - b.surahNum);
             return merged;
           });
         }
       }
-      if (token === searchTokenRef.current) setLoading(false);
+      if (isCurrentConcordanceSearch(token, searchTokenRef.current, normQ)) setLoading(false);
     })();
+    return () => {
+      if (searchTokenRef.current === token) searchTokenRef.current += 1;
+    };
   }, [debouncedQ, searchMode, surahFilter, fetchSurahText]);
 
   // ── Modes shared-* : grouper les ayats par séquence de N mots identiques ──

@@ -263,7 +263,7 @@ export async function fetchAyats(n) {
       const rawData = (await r.json())?.data || { ayahs: [] };
       if (Array.isArray(rawData.ayahs) && rawData.ayahs.length > 0) {
         const data = { ...rawData, ayahs: _cleanAyahsArray(rawData.ayahs, n) };
-        idbSetQuran(idbKey, data).catch(() => {});
+        await idbSetQuran(idbKey, data);
         return data;
       }
     }
@@ -356,7 +356,7 @@ export async function fetchSurahDefault(n) {
       const rawAyahs = (await r.json())?.data?.ayahs || [];
       const ayahs = _cleanAyahsArray(rawAyahs, n);
       if (ayahs.length > 0) {
-        idbSetQuran(idbKey, ayahs).catch(() => {});
+        await idbSetQuran(idbKey, ayahs);
         return ayahs;
       }
     }

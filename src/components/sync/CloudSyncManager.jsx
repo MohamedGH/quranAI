@@ -3,7 +3,7 @@ import { useSelector, useDispatch, shallowEqual } from "react-redux";
 import { sel, learnActions, collectionsActions, goalsActions, revisionActions, playerActions, quranActions } from "../../store.js";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { firebaseDb, firebaseConfig, isFirebaseConfigured } from "../../firebase.js";
-import { DATA_KEYS, CLOUD_SYNC_KEYS, getDeviceId, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted } from "../../utils/syncUtils.js";
+import { DATA_KEYS, CLOUD_SYNC_KEYS, GOAL_STORAGE_TO_STATE, getDeviceId, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted } from "../../utils/syncUtils.js";
 import { safeGetItem } from "../../utils/safeStorage.js";
 import { PersistenceRepository } from "../../utils/persistenceRepository.js";
 import { restoreMissingCloudRecordings } from "../../utils/recordingsCloudSync.js";
@@ -40,6 +40,11 @@ export function CloudSyncManager({ uid }) {
   const saveTimerRef = useRef(null);
   const cloudReadyRef = useRef(false);
   const syncGenerationRef = useRef(0);
+  const goalsRef = useRef(goals);
+
+  useEffect(() => {
+    goalsRef.current = goals;
+  }, [goals]);
 
   useEffect(() => {
     cloudReadyRef.current = false;
@@ -120,7 +125,11 @@ export function CloudSyncManager({ uid }) {
       const payload = {
         updatedAt: new Date().toISOString(),
         deviceId: getDeviceId(),
-        ...Object.fromEntries(CLOUD_SYNC_KEYS.map((key) => [key, get(key)])),
+        ...Object.fromEntries(CLOUD_SYNC_KEYS.map((key) => {
+          const stateKey = GOAL_STORAGE_TO_STATE[key];
+          const value = stateKey ? goalsRef.current?.[stateKey] : get(key);
+          return [key, value ?? null];
+        })),
         [TRAINING_CLOUD_FIELD]: serializeTrainingStateForCloud(),
       };
       console.info(SYNC_PREFIX, "cloud-write-start", {

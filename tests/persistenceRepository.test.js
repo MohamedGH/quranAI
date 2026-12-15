@@ -24,6 +24,11 @@ class MockStorage {
 if (typeof globalThis.localStorage === "undefined") {
   globalThis.localStorage = new MockStorage();
 }
+if (typeof globalThis.window === "undefined") {
+  globalThis.window = { localStorage: globalThis.localStorage };
+} else {
+  globalThis.window.localStorage = globalThis.localStorage;
+}
 
 describe("Unified Persistence Repository", () => {
   beforeEach(() => {
@@ -79,6 +84,13 @@ describe("Unified Persistence Repository", () => {
     });
     expect(merged.revision["1:1"]).toEqual({ correct: 4, total: 5 });
     expect(merged.revision["1:2"]).toEqual({ correct: 1, total: 1 });
+  });
+
+  it("does not replace numeric goal defaults with null from an older cloud document", () => {
+    PersistenceRepository.setLocal(DATA_KEYS.GOALS, 5);
+    const merged = PersistenceRepository.mergeCloudData({ [DATA_KEYS.GOALS]: null });
+    expect(merged.goals).toBeUndefined();
+    expect(PersistenceRepository.getLocal(DATA_KEYS.GOALS)).toBe(5);
   });
 
   it("marks the initial cloud restore separately for each device", () => {

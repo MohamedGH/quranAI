@@ -111,7 +111,17 @@ export const PersistenceRepository = {
 
       const incoming = cloudData[key];
       const local = readLocal(key, null);
+      const goalStateKey = GOAL_STORAGE_TO_STATE[key];
       let merged;
+
+      // In legacy documents, missing numeric goals may have been serialized as
+      // null. Keep the current device defaults rather than turning them into null.
+      if (
+        goalStateKey &&
+        incoming == null &&
+        key !== DATA_KEYS.GOAL_TARGET_SURAH &&
+        key !== DATA_KEYS.GOAL_TARGET_DATE
+      ) continue;
 
       if (key === DATA_KEYS.REVISION) {
         if (!isRecord(incoming)) continue;
@@ -133,7 +143,6 @@ export const PersistenceRepository = {
       }
 
       safeSetItem(key, merged);
-      const goalStateKey = GOAL_STORAGE_TO_STATE[key];
       if (goalStateKey) {
         mergedState.goals = { ...(mergedState.goals || {}), [goalStateKey]: merged };
       }

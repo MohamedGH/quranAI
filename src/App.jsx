@@ -555,6 +555,9 @@ function AppInner({ currentUser, onSignOut }) {
   const [showOptionsPanel, setShowOptionsPanel] = React.useState(false);
   const [showLangPanel,    setShowLangPanel]    = React.useState(false);
   const [recitatorId,      setRecitatorId]      = useState(() => safeGetItem('quran_recitator', 'ar.alafasy') || 'ar.alafasy');
+  useEffect(() => {
+    safeSetItem("quran_recitator", recitatorId);
+  }, [recitatorId]);
   const [showRecitPanel,   setShowRecitPanel]   = useState(false);
   const [recitatorSearch,  setRecitatorSearch]  = useState("");
   // Bumped whenever a reciter's bitrate self-heals (markBitrateBad) so components
@@ -844,7 +847,10 @@ function AppInner({ currentUser, onSignOut }) {
     else safeRemoveItem('quran_trans_lang');
   }, [translationLang]);
   useEffect(() => {
-    const restoreTranslationPreference = () => setTranslationLang(safeGetItem("quran_trans_lang", null));
+    const restoreTranslationPreference = () => {
+      setTranslationLang(safeGetItem("quran_trans_lang", null));
+      setRecitatorId(safeGetItem("quran_recitator", "ar.alafasy") || "ar.alafasy");
+    };
     window.addEventListener("quran:preferences-restored", restoreTranslationPreference);
     return () => window.removeEventListener("quran:preferences-restored", restoreTranslationPreference);
   }, []);

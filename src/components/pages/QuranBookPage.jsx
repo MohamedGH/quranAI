@@ -33,11 +33,8 @@ export function QuranBookPage({ surahs }) {
   );
   const [showSurahMenu, setShowSurahMenu] = useState(false);
   const [bookmark, setBookmark] = useState(() => {
-    try {
-      return parseInt(localStorage.getItem("quranbook_bm"), 10) || null;
-    } catch {
-      return null;
-    }
+    const saved = safeGetItem("quran_book2d_bookmark", safeGetItem("quranbook_bm", null));
+    return Number(saved) || null;
   });
 
   const timersRef = useRef([]);
@@ -70,14 +67,16 @@ export function QuranBookPage({ surahs }) {
 
   useEffect(() => {
     safeSetItem("quran_book2d_spread", spread);
+    safeSetItem("quran_book2d_bookmark", bookmark);
     if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
-  }, [spread]);
+  }, [spread, bookmark]);
 
   useEffect(() => {
     const restore = () => {
       const saved = Math.max(0, Math.min(Math.ceil(MUSHAF_TOTAL / 2), Number(safeGetItem("quran_book2d_spread", 0)) || 0));
       setSpread(saved);
       setBookOpen(saved > 0);
+      setBookmark(Number(safeGetItem("quran_book2d_bookmark", safeGetItem("quranbook_bm", null))) || null);
     };
     window.addEventListener("quran:preferences-restored", restore);
     return () => window.removeEventListener("quran:preferences-restored", restore);

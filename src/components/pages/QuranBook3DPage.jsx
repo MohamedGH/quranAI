@@ -728,11 +728,8 @@ export function QuranBook3DPage({
   const [interactionMode, setInteractionMode] = useState("orbit"); // "orbit" | "pan"
   const [pan2d, setPan2d] = useState({ x: 0, y: 0 });
   const [bookmark, setBookmark] = useState(() => {
-    try {
-      return parseInt(localStorage.getItem("quran_bm_page"), 10) || null;
-    } catch {
-      return null;
-    }
+    const saved = safeGetItem("quran_book3d_bookmark", safeGetItem("quran_bm_page", null));
+    return Number(saved) || null;
   });
 
   useEffect(() => {
@@ -741,8 +738,10 @@ export function QuranBook3DPage({
     safeSetItem("quran_book3d_show_stand", showStand);
     safeSetItem("quran_book3d_show_dust", showDust);
     safeSetItem("quran_book3d_show_glow", showGlow);
+    safeSetItem("quran_book3d_reciter", reciterKey);
+    safeSetItem("quran_book3d_bookmark", bookmark);
     if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
-  }, [spread, viewMode, showStand, showDust, showGlow]);
+  }, [spread, viewMode, showStand, showDust, showGlow, reciterKey, bookmark]);
 
   useEffect(() => {
     const restore = () => {
@@ -751,13 +750,15 @@ export function QuranBook3DPage({
       setShowStand(safeGetItem("quran_book3d_show_stand", true) !== false);
       setShowDust(safeGetItem("quran_book3d_show_dust", true) !== false);
       setShowGlow(safeGetItem("quran_book3d_show_glow", true) !== false);
+      setReciterKey(safeGetItem("quran_book3d_reciter", "alafasy") || "alafasy");
+      setBookmark(Number(safeGetItem("quran_book3d_bookmark", safeGetItem("quran_bm_page", null))) || null);
     };
     window.addEventListener("quran:preferences-restored", restore);
     return () => window.removeEventListener("quran:preferences-restored", restore);
   }, []);
 
   const [isPlaying, setIsPlaying] = useState(false);
-  const [reciterKey, setReciterKey] = useState("alafasy");
+  const [reciterKey, setReciterKey] = useState(() => safeGetItem("quran_book3d_reciter", "alafasy") || "alafasy");
   const [currentAudioAyah, setCurrentAudioAyah] = useState(null);
   const [zoomPercent, setZoomPercent] = useState(100);
   const [zoom2dScale, setZoom2dScale] = useState(BOOK3D_ZOOM.default2DScale);

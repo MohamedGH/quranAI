@@ -69,13 +69,16 @@ describe("Unified Persistence Repository", () => {
         schemaVersion: 1,
         ui: { ayatFontSize: 34, hizbMode: true, activeHizbCoran: 19, autoPageFollow: false },
         player: { silenceMode: "skip", customSilencedWordsMap: { "2:255": [1, 3] } },
-        quran: { book2DSpread: 24, lastSelectedSurah: 18, book3DViewMode: "2d" },
+        quran: { book2DSpread: 24, book2DBookmark: 42, lastSelectedSurah: 18, reciterId: "ar.mishary", book3DViewMode: "2d", book3DReciter: "mishary" },
       },
     });
 
     expect(merged.options.ui).toMatchObject({ ayatFontSize: 34, pageMode: true, hizbMode: true, activeHizbCoran: 19, autoPageFollow: false });
     expect(merged.options.player.silenceMode).toBe("skip");
     expect(PersistenceRepository.getLocal("quran_book2d_spread")).toBe(24);
+    expect(PersistenceRepository.getLocal("quran_book2d_bookmark")).toBe(42);
+    expect(PersistenceRepository.getLocal("quran_recitator")).toBe("ar.mishary");
+    expect(PersistenceRepository.getLocal("quran_book3d_reciter")).toBe("mishary");
     expect(PersistenceRepository.getLocal("quran_lastSelectedSurah")).toBe(18);
 
     store.dispatch(uiActions.restorePersistentPreferencesFromCloud(merged.options.ui));

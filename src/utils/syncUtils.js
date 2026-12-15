@@ -62,8 +62,10 @@ export const PLAYER_PREFERENCE_STORAGE_KEYS = Object.freeze({
 });
 export const QURAN_PREFERENCE_STORAGE_KEYS = Object.freeze({
   lastSelectedSurah: "quran_lastSelectedSurah", translationLang: "quran_trans_lang",
-  book2DSpread: "quran_book2d_spread", book3DSpread: "quran_book3d_spread",
-  book3DViewMode: "quran_book3d_view_mode", book3DShowStand: "quran_book3d_show_stand",
+  reciterId: "quran_recitator", book2DSpread: "quran_book2d_spread",
+  book2DBookmark: "quran_book2d_bookmark", book3DSpread: "quran_book3d_spread",
+  book3DBookmark: "quran_book3d_bookmark", book3DViewMode: "quran_book3d_view_mode",
+  book3DReciter: "quran_book3d_reciter", book3DShowStand: "quran_book3d_show_stand",
   book3DShowDust: "quran_book3d_show_dust", book3DShowGlow: "quran_book3d_show_glow",
 });
 const pickPreferences = (source, mapping) => Object.fromEntries(
@@ -71,7 +73,11 @@ const pickPreferences = (source, mapping) => Object.fromEntries(
     .map((field) => [field, source[field]])
 );
 export function serializeCloudPreferences({ ui = {}, player = {}, quran = {} } = {}) {
-  const fallbacks = { book2DSpread: 0, book3DSpread: 1, book3DViewMode: "3d", book3DShowStand: true, book3DShowDust: true, book3DShowGlow: true };
+  const fallbacks = {
+    book2DSpread: 0, book3DSpread: 1, book3DViewMode: "3d",
+    reciterId: "ar.alafasy", book3DReciter: "alafasy",
+    book3DShowStand: true, book3DShowDust: true, book3DShowGlow: true,
+  };
   const quranPreferences = Object.fromEntries(Object.entries(QURAN_PREFERENCE_STORAGE_KEYS).map(([field, key]) => [field, safeGetItem(key, fallbacks[field] ?? null)]));
   const lastSelectedSurah = safeGetItem(
     QURAN_PREFERENCE_STORAGE_KEYS.lastSelectedSurah,

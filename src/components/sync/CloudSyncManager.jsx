@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useCallback } from "react";
 import { useSelector, useDispatch, shallowEqual } from "react-redux";
 import { store, sel, uiActions, learnActions, collectionsActions, goalsActions, revisionActions, playerActions, quranActions } from "../../store.js";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, runTransaction } from "firebase/firestore";
 import { firebaseAuth, firebaseDb, firebaseConfig, isFirebaseConfigured } from "../../firebase.js";
-import { DATA_KEYS, CLOUD_SYNC_KEYS, GOAL_STORAGE_TO_STATE, serializeCloudPreferences, getDeviceId, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted } from "../../utils/syncUtils.js";
+import { DATA_KEYS, CLOUD_SYNC_KEYS, GOAL_STORAGE_TO_STATE, serializeCloudPreferences, mergeLearnData, getDeviceId, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted } from "../../utils/syncUtils.js";
 import { safeGetItem } from "../../utils/safeStorage.js";
 import { PersistenceRepository } from "../../utils/persistenceRepository.js";
 import { restoreMissingCloudRecordings } from "../../utils/recordingsCloudSync.js";
@@ -167,10 +167,36 @@ export function CloudSyncManager({ uid }) {
         uidSuffix: String(uid).slice(-6),
         counts: summarizeCloudData(payload),
       });
-      await setDoc(doc(firebaseDb, "users", uid), payload, { merge: true });
+      const userRef = doc(firebaseDb, "users", uid);
+      const localLearnData = payload[DATA_KEYS.LEARN] || {};
+      const mergedLearnData = await runTransaction(firebaseDb, async (transaction) => {
+        const snapshot = await transaction.get(userRef);
+        const remoteData = snapshot.exists() ? snapshot.data() || {} : {};
+        const remoteLearnData = remoteData[DATA_KEYS.LEARN] || {};
+        const merged = mergeLearnData(remoteLearnData, localLearnData);
+        transaction.set(userRef, {
+          ...payload,
+          [DATA_KEYS.LEARN]: merged,
+        }, { merge: true });
+        return merged;
+      });
+
+      // Keep local storage and Redux aligned when another device contributed
+      // word events since this device's last cloud read.
+      const mergedJson = JSON.stringify(mergedLearnData);
+      const localJson = JSON.stringify(localLearnData);
+      PersistenceRepository.setLocal(DATA_KEYS.LEARN, mergedLearnData);
+      payload[DATA_KEYS.LEARN] = mergedLearnData;
+      if (mergedJson !== localJson) {
+        dispatch(learnActions.restoreFromCloud(mergedLearnData));
+      }
       logSync("info", "cloud-write-success", {
         uidSuffix: String(uid).slice(-6),
         fields: Object.keys(summarizeCloudData(payload)),
+        wordRevisionEvents: Object.values(mergedLearnData).reduce(
+          (total, entry) => total + (entry?.wordRevisionHistory?.length || 0),
+          0
+        ),
       });
       return true;
     } catch (error) {

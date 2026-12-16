@@ -183,11 +183,18 @@ export function CloudSyncManager({ uid }) {
 
       // Keep local storage and Redux aligned when another device contributed
       // word events since this device's last cloud read.
-      const mergedJson = JSON.stringify(mergedLearnData);
-      const localJson = JSON.stringify(localLearnData);
-      PersistenceRepository.setLocal(DATA_KEYS.LEARN, mergedLearnData);
+      const hasNewWordEvents = Object.entries(mergedLearnData).some(([key, entry]) => {
+        const localEvents = localLearnData[key]?.wordRevisionHistory || [];
+        const localIds = new Set(localEvents.map((event) =>
+          event.id || [event.wordIndex, event.action, event.date, event.cycle ?? ""].join("|")
+        ));
+        return (entry?.wordRevisionHistory || []).some((event) =>
+          !localIds.has(event.id || [event.wordIndex, event.action, event.date, event.cycle ?? ""].join("|"))
+        );
+      });
       payload[DATA_KEYS.LEARN] = mergedLearnData;
-      if (mergedJson !== localJson) {
+      if (hasNewWordEvents) {
+        PersistenceRepository.setLocal(DATA_KEYS.LEARN, mergedLearnData);
         dispatch(learnActions.restoreFromCloud(mergedLearnData));
       }
       logSync("info", "cloud-write-success", {

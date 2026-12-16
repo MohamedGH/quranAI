@@ -46,6 +46,7 @@ import { SurahHeader } from "./components/common/SurahHeader.jsx";
 import { UiElementsVisibilityModal } from "./components/common/UiElementsVisibilityModal.jsx";
 import { EditableUiSlot } from "./components/common/EditableUiSlot.jsx";
 import { UiEditToolbar } from "./components/common/UiEditToolbar.jsx";
+import { UiElementPositionRestorer } from "./components/common/UiElementPositionRestorer.jsx";
 import { isElementVisible } from "./utils/uiVisibilityManager.js";
 import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
 import { safeGetItem, safeSetItem, safeRemoveItem } from "./utils/safeStorage.js";
@@ -6715,6 +6716,7 @@ export default function App() {
             local, invité ou démo a un uid fictif (users/<uid> devinable). */}
         {isCloudSyncEligible(user) && <CloudSyncManager uid={user.uid} />}
         <SyncConsole />
+        <UiElementPositionRestorer />
         <ErrorBoundary>
           <AppInner currentUser={user} onSignOut={handleSignOut} />
         </ErrorBoundary>

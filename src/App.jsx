@@ -2824,7 +2824,7 @@ function AppInner({ currentUser, onSignOut }) {
     <>
       <StyleTag />
       <div
-        className={`app ${getAppRootClassNames(uxMode, compactMode)}${uiEditMode ? ' is-ui-edit-mode' : ''}`}
+        className={`app ${getAppRootClassNames(uxMode, compactMode)}${uiEditMode ? ' is-ui-edit-mode' : ''}${activePage === "revision" || activePage === "revision-metadata" ? ' content-height-page' : ''}`}
         data-compact-mode={compactMode ? "true" : "false"}
         onDrop={handleDrop}
         onDragOver={e => e.preventDefault()}

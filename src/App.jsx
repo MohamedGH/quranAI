@@ -64,6 +64,7 @@ import { ExportImport } from "./components/sync/ExportImport.jsx";
 import { CollectionModal } from "./components/collections/CollectionModal.jsx";
 import { CollectionsPage } from "./components/pages/CollectionsPage.jsx";
 import { DashboardPage } from "./components/pages/DashboardPage.jsx";
+import { RevisionMetadataPage } from "./components/pages/RevisionMetadataPage.jsx";
 import { TrainingPage } from "./components/pages/TrainingPage.jsx";
 import { RevisionPage } from "./components/pages/RevisionPage.jsx";
 import { LearningMapPage } from "./components/pages/LearningMapPage.jsx";
@@ -3148,6 +3149,7 @@ function AppInner({ currentUser, onSignOut }) {
 
           {/* Sidebar — always rendered, accessible via ☰ from any page */}
           <aside className={`sidebar${sidebarOpen ? ' open' : ''}${activePage !== 'quran' ? ' sidebar-floating' : ''}`}>
+            <button type="button" onClick={() => { navigate("/revision-metadata"); setSidebarOpen(false); }} style={{ margin: "10px 12px 4px", padding: "10px 12px", borderRadius: 8, border: `1px solid ${activePage === "revision-metadata" ? "var(--gold)" : "var(--border2)"}`, background: activePage === "revision-metadata" ? "rgba(201,168,76,.14)" : "var(--surface2)", color: activePage === "revision-metadata" ? "var(--gold2)" : "var(--text2)", cursor: "pointer", textAlign: "left", fontSize: 10, fontWeight: 700, letterSpacing: .5, display: "flex", alignItems: "center", gap: 8 }}><span>📚</span><span>MÉTADONNÉES HISTORIQUES & RÉVISIONS</span></button>
             <EditableUiSlot elementId="sidebarSearch" inline={false}>
               <div className="sidebar-search" style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                 <input
@@ -3359,6 +3361,7 @@ function AppInner({ currentUser, onSignOut }) {
             <Route path="/offline" element={<AnimatedPage pageKey="offline"><OfflinePage /></AnimatedPage>} />
             <Route path="/prononciation" element={<AnimatedPage pageKey="prononciation"><PrononciationPage /></AnimatedPage>} />
             <Route path="/glossaire/:termId?" element={<AnimatedPage pageKey="glossaire"><GlossairePage /></AnimatedPage>} />
+            <Route path="/revision-metadata" element={<AnimatedPage pageKey="revision-metadata"><RevisionMetadataPage learnData={learnData} surahs={surahs} surahTextCache={surahTextCache} onBack={() => navigate("/dashboard")} onNavigate={(surahNum, ayatNum) => { navigate(`/quran/${surahNum}/${ayatNum || ""}`); const s = surahs.find(x => x.number === surahNum); if (s) setSelectedSurah(s); }} /></AnimatedPage>} />
             <Route path="/dashboard" element={
               <AnimatedPage pageKey="dashboard"><DashboardPage
                 learnData={learnData}

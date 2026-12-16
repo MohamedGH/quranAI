@@ -127,11 +127,13 @@ export function applyUiElementPosition(element, position) {
     base = readBaseTranslate(element);
     positionBaseCache.set(element, base);
   }
-  element.style.setProperty(
-    "translate",
-    "calc(" + base.x + " + " + x + "px) calc(" + base.y + " + " + y + "px)",
-    "important"
-  );
+  const desiredTranslate = "calc(" + base.x + " + " + x + "px) calc(" + base.y + " + " + y + "px)";
+  if (
+    element.style.getPropertyValue("translate") !== desiredTranslate ||
+    element.style.getPropertyPriority("translate") !== "important"
+  ) {
+    element.style.setProperty("translate", desiredTranslate, "important");
+  }
   return true;
 }
 

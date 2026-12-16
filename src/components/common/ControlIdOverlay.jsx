@@ -22,13 +22,15 @@ export function ControlIdOverlay({ active }) {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const next = [];
+        const seenIds = new Map();
         document.querySelectorAll(selector).forEach((element) => {
           if (element.closest("#ui-edit-floating-toolbar, [data-control-id-overlay]")) return;
           const rect = element.getBoundingClientRect();
           if (!rect.width || !rect.height || rect.bottom < 0 || rect.top > window.innerHeight ||
               rect.right < 0 || rect.left > window.innerWidth) return;
 
-          let id = element.id || element.getAttribute("data-testid") || element.getAttribute("data-debug-control-id");
+          const baseId = element.id || element.getAttribute("data-testid") || element.getAttribute("data-debug-control-id");
+          let id = baseId;
           if (!id) {
             id = idsRef.current.get(element);
             if (!id) {
@@ -40,6 +42,9 @@ export function ControlIdOverlay({ active }) {
               idsRef.current.set(element, id);
             }
           }
+          const occurrence = (seenIds.get(id) || 0) + 1;
+          seenIds.set(id, occurrence);
+          if (occurrence > 1) id = `${id}-${occurrence}`;
           element.setAttribute("data-debug-control-id", id);
           next.push({
             id,

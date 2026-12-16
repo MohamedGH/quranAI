@@ -44,7 +44,7 @@ export function RevisionPage({ learnData, surahs, setLData, activity = {}, goals
         const session = h[idx];
         h[idx] = { ...session, endDate: now };
         const ayatText = surahTextCache?.[sn]?.[an] || "";
-        const wordCount = ayatText.split(/\\s+/).filter(Boolean).length;
+        const wordCount = ayatText.split(/\s+/).filter(Boolean).length;
         const previousRevise = session.words === "all"
           ? true
           : {

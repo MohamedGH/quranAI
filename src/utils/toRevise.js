@@ -82,8 +82,8 @@ const getWordEventState = (events, wordIndex) => {
   let cycle = 0;
   relevant.forEach((event) => {
     if (event.action === "added") {
+      if (!active) cycle = Math.max(cycle + 1, Number(event.cycle) || 0);
       active = true;
-      cycle = Math.max(cycle + 1, Number(event.cycle) || 0);
     } else if (event.action === "removed") {
       active = false;
       cycle = Math.max(cycle, Number(event.cycle) || cycle);
@@ -182,7 +182,6 @@ export function getWordRevisionHistory(learnEntry = {}, wordCount = 0) {
   return events.sort((a, b) =>
     String(a.date || "").localeCompare(String(b.date || ""))
     || Number(a.wordIndex) - Number(b.wordIndex)
-    || (a.action === "added" ? -1 : 1)
   );
 }
 

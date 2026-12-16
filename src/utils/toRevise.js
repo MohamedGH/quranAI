@@ -43,7 +43,188 @@ export function preserveSelectedWordReviseDates({
   return nextDates;
 }
 
-export function useToRevise(ld, surahNum, ayatNum, setLData) {
+
+
+const normalizeWordIndices = (values = []) =>
+  [...new Set((Array.isArray(values) ? values : [])
+    .map(Number)
+    .filter((index) => Number.isInteger(index) && index >= 0))];
+
+export function getRevisionWordIndices(revise, learnEntry = {}, wordCount = 0) {
+  if (revise === true) {
+    return Array.from({ length: Math.max(0, Math.floor(Number(wordCount) || 0)) }, (_, i) => i);
+  }
+  if (!revise || typeof revise !== "object") return [];
+
+  const indices = new Set(normalizeWordIndices(revise.words));
+  Object.keys(revise.chars || {}).forEach((key) => {
+    const index = Number(key);
+    if (Number.isInteger(index) && index >= 0) indices.add(index);
+  });
+
+  const selectedPartIds = Array.isArray(revise.parts) ? revise.parts : [];
+  if (selectedPartIds.length > 0) {
+    (learnEntry.parts || []).forEach((part) => {
+      if (selectedPartIds.some((id) => String(id) === String(part?.id))) {
+        normalizeWordIndices(part?.wordIndices).forEach((index) => indices.add(index));
+      }
+    });
+  }
+
+  return [...indices].sort((a, b) => a - b);
+}
+
+const getWordEventState = (events, wordIndex) => {
+  const relevant = events
+    .filter((event) => Number(event.wordIndex) === wordIndex && event.date)
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  let active = false;
+  let cycle = 0;
+  relevant.forEach((event) => {
+    if (event.action === "added") {
+      active = true;
+      cycle = Math.max(cycle, Number(event.cycle) || cycle + 1);
+    } else if (event.action === "removed") {
+      active = false;
+      cycle = Math.max(cycle, Number(event.cycle) || cycle);
+    }
+  });
+  return { active, cycle };
+};
+
+/**
+ * Returns the append-only per-word audit log. Older session records are
+ * projected into legacy events when possible, without modifying their source.
+ */
+export function getWordRevisionHistory(learnEntry = {}, wordCount = 0) {
+  const events = Array.isArray(learnEntry.wordRevisionHistory)
+    ? learnEntry.wordRevisionHistory.map((event) => ({ ...event }))
+    : [];
+  const seen = new Set(events.map((event) =>
+    String(Number(event.wordIndex)) + "|" + event.action + "|" + event.date
+  ));
+
+  const appendLegacy = (event) => {
+    const signature = String(Number(event.wordIndex)) + "|" + event.action + "|" + event.date;
+    if (seen.has(signature)) return;
+    seen.add(signature);
+    events.push({ ...event, legacy: true, source: event.source || "legacy-session" });
+  };
+
+  const sessions = Array.isArray(learnEntry.reviseHistory) ? learnEntry.reviseHistory : [];
+  sessions.forEach((session, sessionIndex) => {
+    if (!session?.startDate) return;
+    const selected = new Set();
+    if (session.words === "all") {
+      Array.from({ length: Math.max(0, Math.floor(Number(wordCount) || 0)) }, (_, i) => selected.add(i));
+    } else {
+      normalizeWordIndices(session.words).forEach((index) => selected.add(index));
+    }
+    Object.keys(session.chars || {}).forEach((key) => {
+      const index = Number(key);
+      if (Number.isInteger(index) && index >= 0) selected.add(index);
+    });
+    (Array.isArray(session.parts) ? session.parts : []).forEach((partId) => {
+      (learnEntry.parts || []).forEach((part) => {
+        if (String(part?.id) === String(partId)) {
+          normalizeWordIndices(part?.wordIndices).forEach((index) => selected.add(index));
+        }
+      });
+    });
+
+    [...selected].sort((a, b) => a - b).forEach((wordIndex) => {
+      appendLegacy({
+        id: "legacy-" + sessionIndex + "-" + wordIndex + "-added",
+        wordIndex,
+        action: "added",
+        date: session.startDate,
+        cycle: 1,
+        source: "legacy-session",
+      });
+      if (session.endDate) {
+        appendLegacy({
+          id: "legacy-" + sessionIndex + "-" + wordIndex + "-removed",
+          wordIndex,
+          action: "removed",
+          date: session.endDate,
+          cycle: 1,
+          source: "legacy-session",
+        });
+      }
+    });
+  });
+
+  // Preserve a baseline for words currently active in older records that did
+  // not contain a usable session entry.
+  const activeIndices = getRevisionWordIndices(learnEntry.toRevise, learnEntry, wordCount);
+  const openSession = [...sessions].reverse().find((session) => !session?.endDate);
+  activeIndices.forEach((wordIndex) => {
+    if (getWordEventState(events, wordIndex).active) return;
+    const date = learnEntry.wordsReviseDates?.[wordIndex]
+      || learnEntry.wordsReviseDates?.[String(wordIndex)]
+      || learnEntry.wordsReviseDates?.all
+      || openSession?.startDate
+      || learnEntry.lastRevisedAt
+      || learnEntry.firstRevisedAt
+      || learnEntry.updatedAt
+      || learnEntry.createdAt
+      || "1970-01-01T00:00:00.000Z";
+    appendLegacy({
+      id: "legacy-current-" + wordIndex + "-added",
+      wordIndex,
+      action: "added",
+      date,
+      cycle: Math.max(1, getWordEventState(events, wordIndex).cycle + 1),
+      source: "legacy-current-state",
+    });
+  });
+
+  return events.sort((a, b) =>
+    String(a.date || "").localeCompare(String(b.date || ""))
+    || Number(a.wordIndex) - Number(b.wordIndex)
+    || (a.action === "added" ? -1 : 1)
+  );
+}
+
+/**
+ * Appends only the word-level transitions between two revision selections.
+ * Existing events are never edited or deleted.
+ */
+export function appendWordRevisionEvents({
+  learnEntry = {},
+  previousRevise,
+  nextRevise,
+  wordCount = 0,
+  now = new Date().toISOString(),
+}) {
+  const history = getWordRevisionHistory(learnEntry, wordCount);
+  const previous = new Set(getRevisionWordIndices(previousRevise, learnEntry, wordCount));
+  const next = new Set(getRevisionWordIndices(nextRevise, learnEntry, wordCount));
+
+  const append = (wordIndex, action) => {
+    const state = getWordEventState(history, wordIndex);
+    const cycle = action === "added" ? state.cycle + 1 : Math.max(1, state.cycle);
+    history.push({
+      id: "word-" + wordIndex + "-" + action + "-" + now + "-" + history.length,
+      wordIndex,
+      action,
+      date: now,
+      cycle,
+      source: "app",
+    });
+  };
+
+  next.forEach((wordIndex) => {
+    if (!previous.has(wordIndex)) append(wordIndex, "added");
+  });
+  previous.forEach((wordIndex) => {
+    if (!next.has(wordIndex)) append(wordIndex, "removed");
+  });
+
+  return history;
+}
+
+export function useToRevise(ld, surahNum, ayatNum, setLData, wordCount = 0) {
   const saveWithHistory = (nextRevise, prevRevise) => {
     const now = new Date().toISOString();
     setLData(surahNum, ayatNum, d => {
@@ -101,7 +282,20 @@ export function useToRevise(ld, surahNum, ayatNum, setLData) {
           });
         }
       }
-      return { ...d, toRevise: nextRevise, reviseHistory: hist, wordsReviseDates: nextWordDates };
+      const wordRevisionHistory = appendWordRevisionEvents({
+        learnEntry: { ...d, toRevise: prevRevise },
+        previousRevise: prevRevise,
+        nextRevise,
+        wordCount,
+        now,
+      });
+      return {
+        ...d,
+        toRevise: nextRevise,
+        reviseHistory: hist,
+        wordsReviseDates: nextWordDates,
+        wordRevisionHistory,
+      };
     });
   };
 

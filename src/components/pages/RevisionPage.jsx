@@ -14,6 +14,7 @@ import { LearningEvolutionChart } from "../common/LearningEvolutionChart.jsx";
 import { SurahAyatsMasteryRibbon } from "../common/SurahAyatsMasteryRibbon.jsx";
 import { getAyatRevisionInfo, REVISION_LEVEL_LEGEND } from "../../utils/ayatRevisionLevel.js";
 import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
+import { appendWordRevisionEvents } from "../../utils/toRevise.js";
 
 export function RevisionPage({ learnData, surahs, setLData, activity = {}, goals = {}, surahTextCache = {}, onNavigate, initialFilter }) {
   const { surahNum: urlSn, rangeFrom: urlRf, rangeTo: urlRt, qIdx: urlQIdx } = useParams();
@@ -40,8 +41,25 @@ export function RevisionPage({ learnData, surahs, setLData, activity = {}, goals
         const h = [...(d.reviseHistory || [])];
         const idx = h.findIndex(e => !e.endDate);
         if (idx === -1 || d.toRevise) return { ...d }; // already fixed / re-activated meanwhile — never return the frozen object as-is
-        h[idx] = { ...h[idx], endDate: now };
-        return { ...d, reviseHistory: h };
+        const session = h[idx];
+        h[idx] = { ...session, endDate: now };
+        const ayatText = surahTextCache?.[sn]?.[an] || "";
+        const wordCount = ayatText.split(/\\s+/).filter(Boolean).length;
+        const previousRevise = session.words === "all"
+          ? true
+          : {
+              words: Array.isArray(session.words) ? session.words : [],
+              parts: Array.isArray(session.parts) ? session.parts : [],
+              chars: session.chars || {},
+            };
+        const wordRevisionHistory = appendWordRevisionEvents({
+          learnEntry: d,
+          previousRevise,
+          nextRevise: false,
+          wordCount,
+          now,
+        });
+        return { ...d, reviseHistory: h, wordRevisionHistory };
       });
     });
   }, []);

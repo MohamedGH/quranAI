@@ -24,6 +24,7 @@ export function RevisionPage({ learnData, surahs, setLData, activity = {}, goals
   const [openSurahs, setOpenSurahs] = useState({});    // surahNum → bool
   const [openAyat,   setOpenAyat]   = useState(null);  // "surahNum:ayatNum" | null
   const [ayatTab,    setAyatTab]    = useState({});    // key -> "ecriture" | "tajweed"
+  const [surahSearchQuery, setSurahSearchQuery] = useState("");
 
   // ── Data repair: close orphaned reviseHistory entries ──────────────────────
   // Ayats where toRevise=false but reviseHistory still has an item with endDate
@@ -133,7 +134,32 @@ export function RevisionPage({ learnData, surahs, setLData, activity = {}, goals
     return out;
   }, [filter, learnedBySurah, surahNums, learnData]);
 
-  const filteredSurahNums = Object.keys(filteredBySurah).map(Number).sort((a, b) => a - b);
+  const filteredSurahNums = Object.keys(filteredBySurah)
+    .map(Number)
+    .sort((a, b) => a - b)
+    .filter((sn) => {
+      const query = surahSearchQuery.trim().toLocaleLowerCase("fr");
+      if (!query) return true;
+      const surah = surahs.find((item) => item.number === sn);
+      return String(sn).includes(query)
+        || (surah?.englishName || "").toLocaleLowerCase("fr").includes(query)
+        || (surah?.name || "").includes(surahSearchQuery.trim());
+    });
+  const visibleAyatCount = filteredSurahNums.reduce(
+    (count, sn) => count + (filteredBySurah[sn]?.length || 0),
+    0
+  );
+  const allVisibleSurahsExpanded = filteredSurahNums.length > 0
+    && filteredSurahNums.every((sn) => Boolean(openSurahs[sn]));
+
+  const toggleAllVisibleSurahs = () => {
+    const shouldExpand = !allVisibleSurahsExpanded;
+    setOpenSurahs((previous) => {
+      const next = { ...previous };
+      filteredSurahNums.forEach((sn) => { next[sn] = shouldExpand; });
+      return next;
+    });
+  };
 
   const toggleSurah = (sn) => setOpenSurahs(p => ({ ...p, [sn]: !p[sn] }));
   const toggleAyat  = (key) => setOpenAyat(p => p === key ? null : key);
@@ -185,59 +211,107 @@ export function RevisionPage({ learnData, surahs, setLData, activity = {}, goals
 
   return (
     <div className="rev-page">
-      {/* Header */}
+      {/* Header & live learning overview */}
       <EditableUiSlot elementId="revHeader" inline={false} className="ui-edit-header-container">
         <div className="rev-header-block">
           <EditableUiSlot elementId="revTitle" inline={true}>
-            <div>
-              <div className="rev-title">✏ RÉVISION</div>
-              <div className="rev-subtitle">EXERCICES D'ÉCRITURE · AYATS APPRIS</div>
+            <div className="rev-heading-copy">
+              <div className="rev-eyebrow">ESPACE D'ENTRAÎNEMENT</div>
+              <div className="rev-title-row">
+                <span className="rev-title-icon" aria-hidden="true">✏</span>
+                <div>
+                  <h1 className="rev-title">RÉVISION</h1>
+                  <p className="rev-subtitle">Mémorisation, entraînement et suivi de maîtrise</p>
+                </div>
+              </div>
+              <p className="rev-description">
+                Retrouvez vos versets, lancez un exercice et suivez votre progression sans perdre le fil.
+              </p>
             </div>
           </EditableUiSlot>
           <EditableUiSlot elementId="revStats" inline={true}>
-            <div className="rev-stats-row">
-              <div className="rev-stat-pill">
-                <div className="rev-stat-num" style={{ color:"var(--gold2)" }}>{totalLearned}</div>
-                <div className="rev-stat-label">APPRIS</div>
-              </div>
-              <div className="rev-stat-pill">
-                <div className="rev-stat-num" style={{ color:"var(--green)" }}>{totalPerfect}</div>
-                <div className="rev-stat-label">PARFAITS</div>
-              </div>
-              <div className="rev-stat-pill">
-                <div className="rev-stat-num" style={{ color:"var(--text3)" }}>{totalNone}</div>
-                <div className="rev-stat-label">À DÉBUTER</div>
-              </div>
-              {totalToRevise > 0 && (
-              <div className="rev-stat-pill" style={{ cursor:'pointer' }} onClick={() => setFilter("toRevise")}>
-                <div className="rev-stat-num" style={{ color:"var(--gold2)" }}>{totalToRevise}</div>
-                <div className="rev-stat-label">🔖 RÉVISER</div>
-              </div>
-              )}
+            <div className="rev-stats-row" aria-label="Indicateurs de progression">
+              {[
+                { id: "exercices", icon: "📖", value: totalLearned, label: "VERS. APPRIS", color: "var(--gold2)", hint: "Voir les versets appris" },
+                { id: "perfect", icon: "✓", value: totalPerfect, label: "MAÎTRISÉS", color: "var(--green2)", hint: "Voir les versets parfaits" },
+                { id: "none", icon: "✎", value: totalNone, label: "À DÉBUTER", color: "var(--text2)", hint: "Voir les versets sans tentative" },
+                { id: "toRevise", icon: "🔖", value: totalToRevise, label: "À RÉVISER", color: "#ff9fbd", hint: "Voir les versets à réviser" },
+              ].map((stat) => (
+                <button
+                  key={stat.id}
+                  type="button"
+                  className={`rev-stat-pill${filter === stat.id ? " active" : ""}`}
+                  onClick={() => setFilter(stat.id)}
+                  aria-pressed={filter === stat.id}
+                  title={stat.hint}
+                  data-testid={`revision-stat-${stat.id}`}
+                >
+                  <span className="rev-stat-icon" aria-hidden="true">{stat.icon}</span>
+                  <span className="rev-stat-num" style={{ color: stat.color }}>{stat.value}</span>
+                  <span className="rev-stat-label">{stat.label}</span>
+                </button>
+              ))}
             </div>
           </EditableUiSlot>
         </div>
       </EditableUiSlot>
 
-      {/* Filters */}
+      {/* Main revision modes */}
       <EditableUiSlot elementId="revFilterTabs" inline={false}>
-        <div className="rev-filter-row">
+        <div className="rev-filter-row" role="tablist" aria-label="Modes de révision">
           {[
-            { id:"carte",     label:"📊 CARTE & MAÎTRISE" },
-            { id:"exercices", label:`✏ EXERCICES (${totalLearned})` },
-            ...(totalToRevise > 0 ? [{ id:"toRevise", label:`🔖 À RÉVISER (${totalToRevise})`, color:"#ff7eb3" }] : []),
-            { id:"evolution", label:"📈 ÉVOLUTION (30J)" },
-            { id:"questions", label:"❓ QUESTIONS" },
-          ].map(f => (
-            <button key={f.id}
-              className={`rev-filter-btn${filter===f.id || (filter==="all" && f.id==="exercices")?" active":""}`}
-              style={f.color && (filter===f.id) ? { borderColor: f.color, color: f.color, background: 'rgba(255,126,179,0.12)' } : undefined}
-              onClick={() => setFilter(f.id)}>
-              {f.label}
+            { id:"carte", icon:"▦", label:"Carte de maîtrise" },
+            { id:"exercices", icon:"✎", label:`Exercices · ${totalLearned}` },
+            ...(totalToRevise > 0 || filter === "toRevise" ? [{ id:"toRevise", icon:"🔖", label:`À réviser · ${totalToRevise}`, color:"#ff9fbd" }] : []),
+            { id:"evolution", icon:"↗", label:"Progression" },
+            { id:"questions", icon:"?", label:"Questions" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={filter === tab.id}
+              className={`rev-filter-btn${filter === tab.id ? " active" : ""}`}
+              style={tab.color && filter === tab.id ? { borderColor: tab.color, color: tab.color, background: "rgba(255,159,189,0.12)" } : undefined}
+              onClick={() => setFilter(tab.id)}
+              data-testid={`revision-tab-${tab.id}`}
+            >
+              <span className="rev-filter-icon" aria-hidden="true">{tab.icon}</span>
+              <span>{tab.label}</span>
             </button>
           ))}
         </div>
       </EditableUiSlot>
+
+      {filter !== "carte" && filter !== "evolution" && filter !== "questions" && (
+        <div className="rev-list-toolbar" data-testid="revision-list-toolbar">
+          <label className="rev-search-control">
+            <span aria-hidden="true">⌕</span>
+            <input
+              type="search"
+              value={surahSearchQuery}
+              onChange={(event) => setSurahSearchQuery(event.target.value)}
+              placeholder="Rechercher une sourate…"
+              aria-label="Rechercher une sourate par nom ou numéro"
+            />
+            {surahSearchQuery && (
+              <button type="button" onClick={() => setSurahSearchQuery("")} aria-label="Effacer la recherche">×</button>
+            )}
+          </label>
+          <div className="rev-list-actions">
+            <div className="rev-list-counts" aria-live="polite">
+              <strong>{filteredSurahNums.length}</strong><span>sourates</span>
+              <i aria-hidden="true" />
+              <strong>{visibleAyatCount}</strong><span>versets</span>
+            </div>
+            {filteredSurahNums.length > 0 && (
+              <button type="button" className="rev-expand-all-btn" onClick={toggleAllVisibleSurahs} aria-expanded={allVisibleSurahsExpanded}>
+                {allVisibleSurahsExpanded ? "− Tout replier" : "+ Tout déplier"}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {filter === "carte" && (
         <LearningMapPage
@@ -280,7 +354,7 @@ export function RevisionPage({ learnData, surahs, setLData, activity = {}, goals
       )}
 
       {filter !== "questions" && filter !== "carte" && filter !== "evolution" && totalLearned > 0 && filteredSurahNums.length === 0 && (
-        <div className="rev-empty">Aucun ayat dans ce filtre.</div>
+        <div className="rev-empty">{surahSearchQuery.trim() ? "Aucune sourate ne correspond à cette recherche." : "Aucun verset dans ce filtre."}</div>
       )}
 
       {/* Surah blocks */}
@@ -306,7 +380,7 @@ export function RevisionPage({ learnData, surahs, setLData, activity = {}, goals
           <div key={sn} className="rev-surah-block" style={{ marginBottom: 12 }}>
             {/* Surah header */}
             <EditableUiSlot elementId="revSurahHeaders" inline={false} showRemove={snIdx === 0} showPlaceholder={snIdx === 0}>
-              <div className="rev-surah-header" onClick={() => toggleSurah(sn)}>
+              <button type="button" className="rev-surah-header" onClick={() => toggleSurah(sn)} aria-expanded={isOpen} aria-controls={`rev-surah-content-${sn}`} title={isOpen ? "Replier cette sourate" : "Déplier cette sourate"}>
                 <div className="rev-surah-num">{sn}</div>
                 <div className="rev-surah-name">
                   <div className="rev-surah-name-ar">{surahInfo?.name ?? `Sourate ${sn}`}</div>
@@ -336,8 +410,8 @@ export function RevisionPage({ learnData, surahs, setLData, activity = {}, goals
                 <div className="rev-surah-badge" style={{ borderColor: pct===100?"var(--green)":"var(--border2)", color: pct===100?"var(--green)":"var(--text3)" }}>
                   {perfectCnt}/{ayatItems.length} PARFAIT{perfectCnt!==1?"S":""}
                 </div>
-                <span style={{ fontSize:12, color:"var(--text3)", marginLeft:4 }}>{isOpen ? "▲" : "▼"}</span>
-              </div>
+                <span className="rev-surah-chevron" aria-hidden="true">{isOpen ? "−" : "+"}</span>
+              </button>
             </EditableUiSlot>
 
             {/* Surah Ayats Mastery Ribbon - Displaying all ayats numbers with color depending on level of reviser */}
@@ -363,7 +437,7 @@ export function RevisionPage({ learnData, surahs, setLData, activity = {}, goals
 
             {/* Ayat list */}
             {isOpen && (
-              <div className="rev-ayat-grid">
+              <div id={`rev-surah-content-${sn}`} className="rev-ayat-grid">
                 {ayatItems.map(({ surahNum: sNum, ayatNum: an, ld }) => {
                   const key        = `${sNum}:${an}`;
                   const attempts   = ld.writingAttempts || [];
@@ -393,49 +467,51 @@ export function RevisionPage({ learnData, surahs, setLData, activity = {}, goals
                       }}
                     >
                       {/* Card header */}
-                      <div className="rev-ayat-card-header" onClick={() => toggleAyat(key)}>
-                        <div
-                          className="rev-ayat-num"
-                          style={{
-                            borderColor: revInfo.border,
-                            color: revInfo.color,
-                            fontWeight: 700,
-                            background: revInfo.bg,
-                          }}
-                        >
-                          {an}
-                        </div>
-                        <div className="rev-ayat-text-preview">{text || "…"}</div>
-
-                        {/* Revision Level Badge */}
-                        <div
-                          className="rev-ayat-score-badge"
-                          style={{
-                            background: revInfo.bg,
-                            border: `1px solid ${revInfo.border}`,
-                            color: revInfo.color,
-                            fontFamily: "'Cinzel',serif",
-                            fontSize: 8.5,
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 4,
-                          }}
-                        >
-                          {best !== null ? `${best}% · ${revInfo.label}` : revInfo.label}
-                        </div>
-
+                      <div className="rev-ayat-card-header">
                         <button
-                          onClick={e => { e.stopPropagation(); onNavigate(sNum, an); }}
-                          className="btn-small"
-                          style={{ fontSize:8, padding:"2px 7px", marginLeft:4, flexShrink:0 }}
-                          title="Aller à cet ayat dans le Coran"
+                          type="button"
+                          className="rev-ayat-expand"
+                          onClick={() => toggleAyat(key)}
+                          aria-expanded={isExpanded}
+                          aria-controls={`rev-ayat-body-${sNum}-${an}`}
+                          title={isExpanded ? "Replier l'exercice" : "Afficher l'exercice"}
+                        >
+                          <span
+                            className="rev-ayat-num"
+                            style={{
+                              borderColor: revInfo.border,
+                              color: revInfo.color,
+                              fontWeight: 700,
+                              background: revInfo.bg,
+                            }}
+                          >
+                            {an}
+                          </span>
+                          <span className="rev-ayat-text-preview">{text || "Texte en chargement…"}</span>
+                          <span
+                            className="rev-ayat-score-badge"
+                            style={{
+                              background: revInfo.bg,
+                              border: `1px solid ${revInfo.border}`,
+                              color: revInfo.color,
+                            }}
+                          >
+                            {best !== null ? `${best}% · ${revInfo.label}` : revInfo.label}
+                          </span>
+                          <span className="rev-ayat-chevron" aria-hidden="true">{isExpanded ? "−" : "+"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onNavigate(sNum, an)}
+                          className="rev-ayat-open-button"
+                          title="Ouvrir ce verset dans le Coran"
+                          aria-label={`Ouvrir le verset ${an} dans la sourate ${sNum}`}
                         >↗</button>
-                        <span style={{ fontSize:11, color:"var(--text3)", marginLeft:4 }}>{isExpanded?"▲":"▼"}</span>
                       </div>
 
                       {/* Expanded: tab switcher + exercise */}
                       {isExpanded && (
-                        <div className="rev-ayat-body">
+                        <div id={`rev-ayat-body-${sNum}-${an}`} className="rev-ayat-body">
                           {/* Tab buttons */}
                           <div style={{ display:"flex", gap:6, marginBottom:10 }}>
                             {[["ecriture","✏ RÉVISION"],["tajweed","☪ TAJWEED"]].map(([t,l]) => (

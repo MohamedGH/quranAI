@@ -226,10 +226,32 @@ export const getUrgencyRevisionBucket = (isoDateStr, referenceDate = new Date())
 /**
  * Pure function: Groups revision queue items by Surah.
  */
-export const groupBySurah = (queue = [], surahs = []) =>
+export const groupBySurah = (
+  queue = [],
+  surahs = [],
+  { surahSortOrder = "quran", verseSortOrder = "quran" } = {}
+) =>
   trySync(
     () => {
       if (!Array.isArray(queue) || queue.length === 0) return Object.freeze([]);
+
+      const compareRevisionDate = (a, b, order = "oldest") => {
+        const dateA = safeParseDateMs(a?.reviseDate);
+        const dateB = safeParseDateMs(b?.reviseDate);
+        if (dateA === null && dateB === null) return 0;
+        if (dateA === null) return 1;
+        if (dateB === null) return -1;
+        const delta = dateA - dateB;
+        return order === "newest" ? -delta : delta;
+      };
+
+      const getSurahRevisionDate = (items, order = "oldest") => {
+        const dates = items
+          .map((item) => safeParseDateMs(item?.reviseDate))
+          .filter((date) => date !== null);
+        if (dates.length === 0) return null;
+        return order === "newest" ? Math.max(...dates) : Math.min(...dates);
+      };
 
       const surahMap = new Map();
 
@@ -257,18 +279,37 @@ export const groupBySurah = (queue = [], surahs = []) =>
         surahMap.get(sNum).items.push(item);
       });
 
+      const groups = Array.from(surahMap.values());
+      groups.sort((a, b) => {
+        if (surahSortOrder === "oldest" || surahSortOrder === "newest") {
+          const dateA = getSurahRevisionDate(a.items, surahSortOrder);
+          const dateB = getSurahRevisionDate(b.items, surahSortOrder);
+          if (dateA === null && dateB !== null) return 1;
+          if (dateB === null && dateA !== null) return -1;
+          if (dateA !== null && dateB !== null && dateA !== dateB) {
+            return surahSortOrder === "newest" ? dateB - dateA : dateA - dateB;
+          }
+        }
+        return a.groupKey - b.groupKey;
+      });
+
       return Object.freeze(
-        Array.from(surahMap.values())
-          .sort((a, b) => a.groupKey - b.groupKey)
-          .map((g) =>
-            Object.freeze({
-              ...g,
-              count: g.items.length,
-              items: Object.freeze(
-                [...g.items].sort((a, b) => (Number(a.ayatNum) || 0) - (Number(b.ayatNum) || 0))
-              ),
-            })
-          )
+        groups.map((group) => {
+          const items = [...group.items];
+          if (verseSortOrder === "oldest" || verseSortOrder === "newest") {
+            items.sort((a, b) => {
+              const dateOrder = compareRevisionDate(a, b, verseSortOrder);
+              return dateOrder || (Number(a.ayatNum) || 0) - (Number(b.ayatNum) || 0);
+            });
+          } else {
+            items.sort((a, b) => (Number(a.ayatNum) || 0) - (Number(b.ayatNum) || 0));
+          }
+          return Object.freeze({
+            ...group,
+            count: items.length,
+            items: Object.freeze(items),
+          });
+        })
       );
     },
     Object.freeze([]),
@@ -537,7 +578,12 @@ export const groupByLearningStatus = (queue = []) =>
 export const groupRevisionQueue = (
   queue = [],
   mode = REVISION_GROUP_MODES.SURAH,
-  { surahs = [], referenceDate = new Date() } = {}
+  {
+    surahs = [],
+    referenceDate = new Date(),
+    surahSortOrder = "quran",
+    verseSortOrder = "quran",
+  } = {}
 ) => {
   switch (mode) {
     case REVISION_GROUP_MODES.DATE_REVISED:
@@ -552,7 +598,7 @@ export const groupRevisionQueue = (
       return groupByLearningStatus(queue);
     case REVISION_GROUP_MODES.SURAH:
     default:
-      return groupBySurah(queue, surahs);
+      return groupBySurah(queue, surahs, { surahSortOrder, verseSortOrder });
   }
 };
 

@@ -162,7 +162,6 @@ export function DashboardPage({ learnData, surahs, onNavigate, goals, activity, 
   // ── Dashboard layout (drag/resize/add/remove) ──────────────────────────────
   const ALL_WIDGETS = [
     { id:"kpis",          label:"VUE D'ENSEMBLE & KPIS",       defaultSize:2 },
-    { id:"ayat_metadata", label:"MÉTADONNÉES HISTORIQUES & RÉVISIONS", defaultSize:2 },
     { id:"evolution",     label:"ÉVOLUTION DE L'APPRENTISSAGE",defaultSize:2 },
     { id:"repartition",   label:"RÉPARTITION DU CORAN",        defaultSize:1 },
     { id:"week",          label:"ACTIVITÉ (7 DERNIERS JOURS)",  defaultSize:1 },

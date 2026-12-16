@@ -3,6 +3,7 @@ import { getHizbBounds, getHizbPages, getHizbSegments, getHizbForSurahAyah } fro
 import { getJuzForHizb, getHizbsForJuz } from "./quranDomain.js";
 import { SURAH_INFO } from "./arabicUtils.js";
 import { computeMastery, getAyatLetterStats } from "../components/common/Mastery.jsx";
+import { getWordRevisionHistory } from "./toRevise.js";
 
 /**
  * Extracts and consolidates all chronological metadata and lifecycle milestones for an Ayat.
@@ -60,6 +61,7 @@ export function extractAyatHistoricalMetadata(key, ld = {}, ayatText = "", surah
 
   // 5. RÉVISION (TO REVISE)
   const reviseHistory = Array.isArray(ld.reviseHistory) ? ld.reviseHistory : [];
+  const wordRevisionHistory = getWordRevisionHistory(ld, words.length);
   const toRevise = ld.toRevise;
   const isCurrentlyToRevise = !!toRevise;
   const revStartDates = reviseHistory.map(h => h.startDate).filter(Boolean).sort();
@@ -173,6 +175,7 @@ export function extractAyatHistoricalMetadata(key, ld = {}, ayatText = "", surah
     firstRevisedAt,
     lastRevisedAt,
     reviseHistory,
+    wordRevisionHistory,
 
     // Audio & Write tests
     recitAttempts,

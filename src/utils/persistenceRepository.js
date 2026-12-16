@@ -18,6 +18,22 @@ import { cacheAudioBuffer, getCachedAudioBuffer, clearAudioCache } from "./audio
 const isRecord = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
 const asRecord = (value) => isRecord(value) ? value : {};
 
+const mergeUiElementPositions = (local, remote) => {
+  const merged = { ...asRecord(local) };
+  for (const [key, remotePosition] of Object.entries(asRecord(remote))) {
+    if (!isRecord(remotePosition) || typeof remotePosition.selector !== "string") continue;
+    const localPosition = merged[key];
+    const remoteTime = String(remotePosition.updatedAt || "");
+    const localTime = String(localPosition?.updatedAt || "");
+    if (!localPosition || remoteTime >= localTime) merged[key] = remotePosition;
+  }
+  return Object.fromEntries(
+    Object.entries(merged)
+      .sort((a, b) => String(b[1]?.updatedAt || "").localeCompare(String(a[1]?.updatedAt || "")))
+      .slice(0, 300)
+  );
+};
+
 const mergeRevisionMastery = (local, remote) => {
   const merged = { ...asRecord(local) };
   for (const [key, remoteValue] of Object.entries(asRecord(remote))) {
@@ -136,7 +152,14 @@ export const PersistenceRepository = {
         merged = {
           ...localOptions,
           ...incoming,
-          ui: { ...asRecord(localOptions.ui), ...asRecord(incoming.ui) },
+          ui: {
+            ...asRecord(localOptions.ui),
+            ...asRecord(incoming.ui),
+            uiElementPositions: mergeUiElementPositions(
+              localOptions.ui?.uiElementPositions,
+              incoming.ui?.uiElementPositions
+            ),
+          },
           player: { ...asRecord(localOptions.player), ...asRecord(incoming.player) },
           quran: { ...asRecord(localOptions.quran), ...asRecord(incoming.quran) },
           schemaVersion: Math.max(1, Number(incoming.schemaVersion) || Number(localOptions.schemaVersion) || 1),

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { PersistenceRepository } from "../src/utils/persistenceRepository.js";
-import { DATA_KEYS, CLOUD_SYNC_KEYS, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted, serializeCloudPreferences } from "../src/utils/syncUtils.js";
+import { DATA_KEYS, CLOUD_SYNC_KEYS, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted, serializeCloudPreferences, mergeLearnData } from "../src/utils/syncUtils.js";
 import { store, uiActions, playerActions, quranActions } from "../src/store.js";
 
 // Mock localStorage if running in a node environment without window.localStorage
@@ -192,6 +192,54 @@ describe("Unified Persistence Repository", () => {
     });
     expect(merged.revision["1:1"]).toEqual({ correct: 4, total: 5 });
     expect(merged.revision["1:2"]).toEqual({ correct: 1, total: 1 });
+  });
+
+  it("unions per-word revision events from local and cloud versions of the same ayat", () => {
+    const localAdded = {
+      id: "local-add",
+      wordIndex: 2,
+      action: "added",
+      date: "2026-12-01T10:00:00.000Z",
+      cycle: 1,
+    };
+    const localRemoved = {
+      id: "local-remove",
+      wordIndex: 2,
+      action: "removed",
+      date: "2026-12-02T10:00:00.000Z",
+      cycle: 1,
+    };
+    const remoteReactivated = {
+      id: "remote-reactivation",
+      wordIndex: 2,
+      action: "added",
+      date: "2026-12-03T10:00:00.000Z",
+      cycle: 2,
+    };
+
+    const merged = mergeLearnData(
+      {
+        "2:255": {
+          updatedAt: "2026-12-02T10:00:00.000Z",
+          note: "local",
+          wordRevisionHistory: [localAdded, localRemoved],
+        },
+      },
+      {
+        "2:255": {
+          updatedAt: "2026-12-04T10:00:00.000Z",
+          note: "cloud",
+          wordRevisionHistory: [remoteReactivated],
+        },
+      }
+    );
+
+    expect(merged["2:255"].note).toBe("cloud");
+    expect(merged["2:255"].wordRevisionHistory.map((event) => event.id)).toEqual([
+      "local-add",
+      "local-remove",
+      "remote-reactivation",
+    ]);
   });
 
   it("does not replace numeric goal defaults with null from an older cloud document", () => {

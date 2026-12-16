@@ -40,6 +40,11 @@ describe("quranHistoryAnalytics", () => {
     expect(res.partsCount).toBe(2);
     expect(res.isCurrentlyToRevise).toBe(true);
     expect(res.reviseWordIndices).toEqual([1, 2]);
+    expect(res.wordRevisionHistory.filter((event) => event.wordIndex === 0).map((event) => [event.action, event.date])).toEqual([
+      ["added", "2026-09-01T10:00:00Z"],
+      ["removed", "2026-09-05T10:00:00Z"],
+    ]);
+    expect(res.wordRevisionHistory.filter((event) => event.wordIndex === 1).map((event) => event.action)).toEqual(["added"]);
     expect(res.timelineEvents.length).toBeGreaterThan(3);
   });
 

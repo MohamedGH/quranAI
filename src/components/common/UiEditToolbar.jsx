@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ControlIdOverlay, applyPersistedUiElementPositions } from "./ControlIdOverlay.jsx";
+import { ControlIdOverlay } from "./ControlIdOverlay.jsx";
 import { useSelector, useDispatch } from "react-redux";
 import { sel, uiActions } from "../../store.js";
 import { getVisibilityStats } from "../../utils/uiVisibilityManager.js";
@@ -31,18 +31,6 @@ export function UiEditToolbar() {
       window.dispatchEvent(new Event("quran:preferences-updated"));
     }
   }, [dispatch]);
-
-  // Runs even when the editor toolbar is hidden: local state and cloud-restored
-  // positions are reapplied whenever a page's React content is mounted.
-  useEffect(() => {
-    if (typeof document === "undefined") return undefined;
-    const applyPositions = () => applyPersistedUiElementPositions(uiElementPositions);
-    applyPositions();
-    if (typeof MutationObserver === "undefined" || !document.body) return undefined;
-    const observer = new MutationObserver(applyPositions);
-    observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, [uiElementPositions]);
 
   useEffect(() => {
     if (!uiEditMode) {

@@ -24,7 +24,7 @@ export function ControlIdOverlay({ active }) {
         const slot = element.closest("[data-element-id]")?.getAttribute("data-element-id");
         const scope = (slot || window.location.pathname.split("/").filter(Boolean).join("-") || "app")
           .toLowerCase().replace(/[^a-z0-9_-]+/g, "-").slice(0, 32);
-        id = \`ctl-\${scope}-\${element.tagName.toLowerCase()}-\${nextIdRef.current++}\`;
+        id = `ctl-${scope}-${element.tagName.toLowerCase()}-${nextIdRef.current++}`;
         idsRef.current.set(element, id);
       }
       return id;

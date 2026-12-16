@@ -379,7 +379,7 @@ export function AyatHistoryModal({ surahNum, ayatNum, learnData, surahTextCache 
                   {wordRevisionGroups.map((group) => (
                     <div
                       key={group.wordIndex}
-                      data-testid={\`word-revision-history-\${surahNum}-\${ayatNum}-\${group.wordIndex}\`}
+                      data-testid={`word-revision-history-\${surahNum}-\${ayatNum}-\${group.wordIndex}`}
                       style={{
                         display: "grid",
                         gridTemplateColumns: "minmax(120px, 1fr) minmax(0, 2fr)",

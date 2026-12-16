@@ -1047,15 +1047,23 @@ export function AyatMetadataExplorer({
                 display: "flex",
                 flexDirection: "column",
                 gap: 10,
-                maxHeight: fullListHeight ? "none" : 540,
-                overflowY: fullListHeight ? "visible" : "auto",
-                paddingRight: 4,
+                // Both compact and expanded views remain independently scrollable.
+                // Expanded mode uses the available viewport instead of disabling overflow.
+                height: fullListHeight ? "min(72vh, calc(100vh - 280px))" : "auto",
+                maxHeight: fullListHeight ? "min(72vh, calc(100vh - 280px))" : 540,
+                minHeight: 0,
+                overflowY: "auto",
+                overflowX: "hidden",
+                paddingRight: 6,
                 minWidth: 0,
                 maxWidth: "100%",
                 width: "100%",
+                boxSizing: "border-box",
                 WebkitOverflowScrolling: "touch",
                 overscrollBehaviorY: "contain",
+                touchAction: "pan-y",
                 scrollbarWidth: "thin",
+                scrollbarGutter: "stable",
               }}
             >
               {revisionGroups.map((group) => {

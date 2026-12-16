@@ -134,7 +134,7 @@ export function getWordRevisionHistory(learnEntry = {}, wordCount = 0) {
 
     [...selected].sort((a, b) => a - b).forEach((wordIndex) => {
       appendLegacy({
-        id: "legacy-" + sessionIndex + "-" + wordIndex + "-added",
+        id: "legacy-" + sessionIndex + "-" + wordIndex + "-" + session.startDate + "-added",
         wordIndex,
         action: "added",
         date: session.startDate,
@@ -143,7 +143,7 @@ export function getWordRevisionHistory(learnEntry = {}, wordCount = 0) {
       });
       if (session.endDate) {
         appendLegacy({
-          id: "legacy-" + sessionIndex + "-" + wordIndex + "-removed",
+          id: "legacy-" + sessionIndex + "-" + wordIndex + "-" + session.endDate + "-removed",
           wordIndex,
           action: "removed",
           date: session.endDate,
@@ -170,7 +170,7 @@ export function getWordRevisionHistory(learnEntry = {}, wordCount = 0) {
       || learnEntry.createdAt
       || "1970-01-01T00:00:00.000Z";
     appendLegacy({
-      id: "legacy-current-" + wordIndex + "-added",
+      id: "legacy-current-" + wordIndex + "-" + date + "-added",
       wordIndex,
       action: "added",
       date,

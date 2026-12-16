@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { useSelector } from "react-redux";
 import { applyPersistedUiElementPositions } from "./ControlIdOverlay.jsx";
 
@@ -11,43 +11,47 @@ const EMPTY_POSITIONS = Object.freeze({});
 export function UiElementPositionRestorer() {
   const positions = useSelector((state) => state?.ui?.uiElementPositions || EMPTY_POSITIONS);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (typeof window === "undefined" || typeof document === "undefined") return undefined;
 
     let disposed = false;
-    let frameId = 0;
+    let frameIds = [];
 
     const applyNow = () => {
       if (!disposed) applyPersistedUiElementPositions(positions);
     };
 
     const scheduleApply = () => {
-      if (disposed || frameId) return;
-      if (typeof window.requestAnimationFrame === "function") {
-        frameId = window.requestAnimationFrame(() => {
-          frameId = 0;
+      if (disposed || frameIds.length) return;
+      applyNow();
+      if (typeof window.requestAnimationFrame !== "function") return;
+      const first = window.requestAnimationFrame(() => {
+        frameIds = frameIds.filter((id) => id !== first);
+        applyNow();
+        const second = window.requestAnimationFrame(() => {
+          frameIds = frameIds.filter((id) => id !== second);
           applyNow();
         });
-      } else {
-        applyNow();
-      }
+        frameIds.push(second);
+      });
+      frameIds.push(first);
     };
 
-    // Restore local layout on first application render.
+    // Restore local positions before the first visible paint.
     applyNow();
 
-    // Re-apply when React mounts/replaces content or creates a late DOM id.
-    const observer = typeof MutationObserver !== "undefined" && document.body
+    // Observe the whole app root so replaced nodes and late-rendered controls
+    // are repositioned even when the editor overlay is closed.
+    const observer = typeof MutationObserver !== "undefined" && document.documentElement
       ? new MutationObserver(scheduleApply)
       : null;
-    observer?.observe(document.body, {
+    observer?.observe(document.documentElement, {
       childList: true,
       subtree: true,
       attributes: true,
       attributeFilter: ["id", "data-testid", "data-debug-control-id", "name", "aria-label", "style"],
     });
 
-    // Firestore hydration and app navigation can make previously missing nodes available.
     window.addEventListener("quran:preferences-restored", scheduleApply);
     window.addEventListener("quran:ui-layout-updated", scheduleApply);
     window.addEventListener("hashchange", scheduleApply);
@@ -58,9 +62,8 @@ export function UiElementPositionRestorer() {
     return () => {
       disposed = true;
       observer?.disconnect();
-      if (frameId && typeof window.cancelAnimationFrame === "function") {
-        window.cancelAnimationFrame(frameId);
-      }
+      frameIds.forEach((id) => window.cancelAnimationFrame?.(id));
+      frameIds = [];
       window.removeEventListener("quran:preferences-restored", scheduleApply);
       window.removeEventListener("quran:ui-layout-updated", scheduleApply);
       window.removeEventListener("hashchange", scheduleApply);

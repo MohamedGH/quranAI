@@ -5,7 +5,7 @@ import { sel, uiActions } from "../../store.js";
 import { getVisibilityStats } from "../../utils/uiVisibilityManager.js";
 
 /**
- * Floating thumb-zone toolbar rendered only when \`uiEditMode\` is active.
+ * Floating thumb-zone toolbar rendered only when `uiEditMode` is active.
  * Gives users live active count, instant presets, modal list access, and Escape / Terminer exit.
  */
 export function UiEditToolbar() {
@@ -39,7 +39,7 @@ export function UiEditToolbar() {
         </div>
         <div className="ui-edit-toolbar-actions">
           <button type="button" id="btn-ui-edit-control-ids"
-            className={\`ui-edit-tb-btn ui-edit-tb-control-ids\${showControlIds ? " is-teal" : ""}\`}
+            className={`ui-edit-tb-btn ui-edit-tb-control-ids${showControlIds ? " is-teal" : ""}`}
             aria-label={showControlIds ? "Désactiver la sélection des contrôles" : "Activer la sélection des contrôles"}
             aria-pressed={showControlIds}
             onClick={() => setShowControlIds((value) => !value)}
@@ -54,7 +54,7 @@ export function UiEditToolbar() {
             onClick={() => dispatch(uiActions.setAllUiElementsVisibility(true))} title="Réafficher tous les éléments">+ Tout ({stats.total})</button>
           <button type="button" id="btn-ui-edit-open-modal" className="ui-edit-tb-btn"
             onClick={() => dispatch(uiActions.setShowUiVisibilityModal(true))}
-            title={\`Ouvrir la liste complète des \${stats.total} éléments\`}>🎛️ Liste</button>
+            title={`Ouvrir la liste complète des ${stats.total} éléments`}>🎛️ Liste</button>
           <button type="button" id="btn-ui-edit-done" className="ui-edit-tb-done"
             onClick={() => dispatch(uiActions.setUiEditMode(false))}
             aria-label="Terminer l'édition de l'interface">✓ Terminer</button>

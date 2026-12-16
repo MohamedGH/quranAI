@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { ControlIdOverlay } from "./ControlIdOverlay.jsx";
 import { useSelector, useDispatch } from "react-redux";
 import { sel, uiActions } from "../../store.js";
 import { getVisibilityStats } from "../../utils/uiVisibilityManager.js";
@@ -11,6 +12,7 @@ export function UiEditToolbar() {
   const dispatch = useDispatch();
   const uiEditMode = useSelector(sel.uiEditMode);
   const visibilityMap = useSelector(sel.uiElementsVisibility);
+  const [showControlIds, setShowControlIds] = useState(false);
 
   const stats = useMemo(
     () => getVisibilityStats(visibilityMap),
@@ -33,6 +35,7 @@ export function UiEditToolbar() {
   }
 
   return (
+    <>
     <div
       id="ui-edit-floating-toolbar"
       data-testid="ui-edit-toolbar"
@@ -86,6 +89,16 @@ export function UiEditToolbar() {
         </button>
         <button
           type="button"
+          id="btn-ui-edit-control-ids"
+          className={`ui-edit-tb-btn${showControlIds ? " is-teal" : ""}`}
+          aria-pressed={showControlIds}
+          onClick={() => setShowControlIds((value) => !value)}
+          title="Afficher ou masquer les identifiants des boutons, champs et autres contrôles"
+        >
+          {showControlIds ? "🆔 IDs ON" : "🆔 IDs"}
+        </button>
+        <button
+          type="button"
           id="btn-ui-edit-done"
           className="ui-edit-tb-done"
           onClick={() => dispatch(uiActions.setUiEditMode(false))}
@@ -95,5 +108,7 @@ export function UiEditToolbar() {
         </button>
       </div>
     </div>
+    <ControlIdOverlay active={showControlIds} />
+    </>
   );
 }

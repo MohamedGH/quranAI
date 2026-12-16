@@ -51,7 +51,7 @@ export const UI_PREFERENCE_STORAGE_KEYS = Object.freeze({
   validatedLetters: "quran_validatedLetters", childWizardSeen: "quran_child_wizard_seen",
   voiceCompressionPreset: "quran_voiceCompressionPreset", similarLettersFilter: "quran_similarLettersFilter",
   childQuestBannerState: "quran_childQuestBannerState", compactMode: "quran_compactMode",
-  uiElementsVisibility: "quran_uiElementsVisibility", glowIntensity: "quran_glowIntensity",
+  uiElementsVisibility: "quran_uiElementsVisibility", uiElementPositions: "quran_uiElementPositions", glowIntensity: "quran_glowIntensity",
 });
 export const PLAYER_PREFERENCE_STORAGE_KEYS = Object.freeze({
   silenceWordsToRevise: "quran_silenceWordsToRevise", silenceMode: "quran_silenceMode",

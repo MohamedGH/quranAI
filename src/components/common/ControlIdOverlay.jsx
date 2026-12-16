@@ -17,9 +17,8 @@ const DOM_TAG_OPTIONS = [
   "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6",
 ];
 
-const TEMPORARY_STYLE_PROPERTIES = [
-  "outline", "outline-offset", "box-shadow", "background-color", "color",
-];
+const TEMPORARY_STYLE_PROPERTIES = ["outline", "outline-offset", "box-shadow", "background-color", "color"];
+const positionBaseCache = new WeakMap();
 
 function getElementColor(element) {
   const tag = element?.tagName?.toLowerCase() || "";
@@ -39,8 +38,161 @@ function getElementLabel(element) {
     .slice(0, 220);
 }
 
-/** DOM inspector: select a clicked node or highlight every node matching tag/name filters. */
-export function ControlIdOverlay({ active, onExit }) {
+const escapeAttributeValue = (value) => String(value)
+  .replace(/\\/g, "\\\\")
+  .replace(/"/g, '\\"')
+  .replace(/\n/g, "\\a ");
+
+const escapeCssIdentifier = (value) => {
+  if (typeof CSS !== "undefined" && typeof CSS.escape === "function") return CSS.escape(String(value));
+  return String(value).replace(/[^a-zA-Z0-9_-]/g, (character) => "\\" + character.codePointAt(0).toString(16) + " ");
+};
+
+/**
+ * Prefer an unambiguous semantic selector. Fall back to an ancestor/nth-of-type
+ * path when the element has no unique id, test id, name or accessible label.
+ */
+export function getStableElementSelector(element) {
+  if (!(element instanceof Element) || typeof document === "undefined") return "";
+  const tag = element.tagName.toLowerCase();
+  const candidates = [
+    element.id ? '[id="' + escapeAttributeValue(element.id) + '"]' : null,
+    element.getAttribute("data-testid") ? '[data-testid="' + escapeAttributeValue(element.getAttribute("data-testid")) + '"]' : null,
+    element.getAttribute("data-debug-control-id") ? '[data-debug-control-id="' + escapeAttributeValue(element.getAttribute("data-debug-control-id")) + '"]' : null,
+    element.getAttribute("name") ? tag + '[name="' + escapeAttributeValue(element.getAttribute("name")) + '"]' : null,
+    element.getAttribute("aria-label") ? tag + '[aria-label="' + escapeAttributeValue(element.getAttribute("aria-label")) + '"]' : null,
+  ].filter(Boolean);
+
+  for (const selector of candidates) {
+    try {
+      const matches = document.querySelectorAll(selector);
+      if (matches.length === 1 && matches[0] === element) return selector;
+    } catch {
+      // Ignore malformed/unsupported candidate selectors and use the DOM path.
+    }
+  }
+
+  const segments = [];
+  let node = element;
+  let depth = 0;
+  while (node instanceof Element && depth < 24) {
+    const nodeTag = node.tagName.toLowerCase();
+    if (node.id) {
+      segments.unshift('[id="' + escapeAttributeValue(node.id) + '"]');
+      break;
+    }
+    let index = 1;
+    for (let sibling = node.previousElementSibling; sibling; sibling = sibling.previousElementSibling) {
+      if (sibling.tagName === node.tagName) index += 1;
+    }
+    segments.unshift(nodeTag + ":nth-of-type(" + index + ")");
+    if (node === document.body || node === document.documentElement) break;
+    node = node.parentElement;
+    depth += 1;
+  }
+  return segments.join(" > ");
+}
+
+export function getElementPositionKey(element) {
+  const selector = getStableElementSelector(element);
+  if (!selector || typeof window === "undefined") return "";
+  return window.location.pathname + "::" + selector;
+}
+
+function readBaseTranslate(element) {
+  const inlineValue = element.style.getPropertyValue("translate");
+  const inlinePriority = element.style.getPropertyPriority("translate");
+  let computed = "none";
+  try {
+    computed = window.getComputedStyle(element).getPropertyValue("translate") || "none";
+  } catch {
+    // Older browsers without the individual translate property use 0px offsets.
+  }
+  const parts = computed === "none" ? [] : computed.trim().split(/\s+/);
+  return {
+    x: parts[0] || "0px",
+    y: parts[1] || "0px",
+    originalInlineValue: inlineValue,
+    originalInlinePriority: inlinePriority,
+  };
+}
+
+export function applyUiElementPosition(element, position) {
+  if (!(element instanceof Element) || !position) return false;
+  const x = Number(position.x);
+  const y = Number(position.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+  let base = positionBaseCache.get(element);
+  if (!base) {
+    base = readBaseTranslate(element);
+    positionBaseCache.set(element, base);
+  }
+  element.style.setProperty(
+    "translate",
+    "calc(" + base.x + " + " + x + "px) calc(" + base.y + " + " + y + "px)",
+    "important"
+  );
+  return true;
+}
+
+export function restoreUiElementPosition(element) {
+  if (!(element instanceof Element)) return;
+  const base = positionBaseCache.get(element);
+  if (!base) return;
+  if (base.originalInlineValue) {
+    element.style.setProperty("translate", base.originalInlineValue, base.originalInlinePriority);
+  } else {
+    element.style.removeProperty("translate");
+  }
+  positionBaseCache.delete(element);
+}
+
+export function applyPersistedUiElementPositions(positions) {
+  if (typeof document === "undefined" || typeof window === "undefined" || !positions) return 0;
+  const routePrefix = window.location.pathname + "::";
+  let applied = 0;
+  for (const [key, record] of Object.entries(positions)) {
+    if (!key.startsWith(routePrefix) || !record || typeof record.selector !== "string") continue;
+    try {
+      const matches = document.querySelectorAll(record.selector);
+      if (matches.length !== 1) continue;
+      const element = matches[0];
+      if (element.closest("#ui-edit-floating-toolbar, [data-control-id-overlay]")) continue;
+      if (applyUiElementPosition(element, record)) applied += 1;
+    } catch {
+      // A stale selector is ignored; the rest of the user's saved layout remains valid.
+    }
+  }
+  return applied;
+}
+
+function getSelectionInfo(element) {
+  const group = getElementColor(element);
+  const label = getElementLabel(element);
+  const text = String(element.innerText || element.textContent || "").replace(/\s+/g, " ").trim().slice(0, 1200);
+  const selector = getStableElementSelector(element);
+  return {
+    element,
+    id: element.id || element.getAttribute("data-testid") || element.getAttribute("data-debug-control-id") || selector,
+    tag: element.tagName.toLowerCase(),
+    color: group.color,
+    category: group.label,
+    label,
+    text: text || label,
+    selector,
+    positionKey: getElementPositionKey(element),
+  };
+}
+
+/** DOM inspector: select page elements and move them independently of the React/DOM tree. */
+export function ControlIdOverlay({
+  active,
+  onExit,
+  interactionMode = "select",
+  onModeChange,
+  uiElementPositions = {},
+  onPositionChange,
+}) {
   const [tagFilter, setTagFilter] = useState("*");
   const [nameFilter, setNameFilter] = useState("");
   const [matches, setMatches] = useState([]);
@@ -48,17 +200,16 @@ export function ControlIdOverlay({ active, onExit }) {
   const [panelPosition, setPanelPosition] = useState(null);
   const [panelOpen, setPanelOpen] = useState(true);
   const [copyStatus, setCopyStatus] = useState("");
+  const [moveNotice, setMoveNotice] = useState("");
   const [selectedOutlineColor, setSelectedOutlineColor] = useState("#ff4d4f");
   const [selectedOutlineWidth, setSelectedOutlineWidth] = useState(8);
-  const [interactionMode, setInteractionMode] = useState("select");
-  const [moveNotice, setMoveNotice] = useState("");
   const idsRef = useRef(new WeakMap());
   const nextIdRef = useRef(1);
   const temporaryStylesRef = useRef(new Map());
+  const selectedRef = useRef(null);
   const panelRef = useRef(null);
-  const dragRef = useRef(null);
+  const dragPanelRef = useRef(null);
   const moveDragRef = useRef(null);
-  const moveOffsetsRef = useRef(new WeakMap());
 
   const getId = (element) => {
     const stableId = element.id || element.getAttribute("data-testid") || element.getAttribute("data-debug-control-id");
@@ -101,36 +252,43 @@ export function ControlIdOverlay({ active, onExit }) {
     temporaryStylesRef.current.clear();
   };
 
+  const selectElement = (element) => {
+    if (!(element instanceof Element)) return;
+    const info = getSelectionInfo(element);
+    info.id = element.id || element.getAttribute("data-testid") || element.getAttribute("data-debug-control-id") || getId(element);
+    selectedRef.current = info;
+    setCopyStatus("");
+    setSelected(info);
+  };
+
+  // Temporary visual selection is fully restored when selection mode closes.
   useEffect(() => {
     if (!active) {
       restoreTemporaryStyles();
       setMatches([]);
       setSelected(null);
+      selectedRef.current = null;
       setPanelPosition(null);
       setPanelOpen(true);
-      dragRef.current = null;
       return undefined;
     }
 
     const excluded = (element) => element.closest("#ui-edit-floating-toolbar, [data-control-id-overlay]");
-    const getMatches = () => {
-      const needle = nameFilter.trim().toLocaleLowerCase();
-      return Array.from(document.querySelectorAll("*")).filter((element) => {
-        if (excluded(element)) return false;
-        if (tagFilter !== "*" && element.tagName.toLowerCase() !== tagFilter) return false;
-        if (!needle) return true;
-        const searchable = [
-          element.id, element.getAttribute("name"), element.getAttribute("aria-label"),
-          element.getAttribute("title"), element.getAttribute("data-testid"),
-          typeof element.className === "string" ? element.className : "",
-          element.textContent?.trim().slice(0, 160),
-        ].filter(Boolean).join(" ").toLocaleLowerCase();
-        return searchable.includes(needle);
-      });
-    };
+    const needle = nameFilter.trim().toLocaleLowerCase();
+    const found = Array.from(document.querySelectorAll("*")).filter((element) => {
+      if (excluded(element)) return false;
+      if (tagFilter !== "*" && element.tagName.toLowerCase() !== tagFilter) return false;
+      if (!needle) return true;
+      const searchable = [
+        element.id, element.getAttribute("name"), element.getAttribute("aria-label"),
+        element.getAttribute("title"), element.getAttribute("data-testid"),
+        typeof element.className === "string" ? element.className : "",
+        element.textContent?.trim().slice(0, 160),
+      ].filter(Boolean).join(" ").toLocaleLowerCase();
+      return searchable.includes(needle);
+    });
 
     restoreTemporaryStyles();
-    const found = getMatches();
     setMatches(found);
     found.forEach((element) => {
       const group = getElementColor(element);
@@ -140,145 +298,140 @@ export function ControlIdOverlay({ active, onExit }) {
       element.setAttribute("data-dom-inspector-match", "true");
     });
 
-    if (selected?.element?.isConnected) {
-      captureOriginalStyles(selected.element);
-      selected.element.style.setProperty("outline", selectedOutlineWidth + "px solid " + selectedOutlineColor, "important");
-      selected.element.style.setProperty("outline-offset", Math.max(4, selectedOutlineWidth + 2) + "px", "important");
-      selected.element.style.setProperty("box-shadow", "0 0 0 " + (selectedOutlineWidth + 5) + "px " + selectedOutlineColor + "66, 0 0 30px 8px " + selectedOutlineColor + "bb, inset 0 0 0 2px #ffffff", "important");
-      selected.element.style.setProperty("background-color", "rgba(255, 235, 59, .28)", "important");
+    const currentSelection = selectedRef.current;
+    if (currentSelection?.element?.isConnected) {
+      captureOriginalStyles(currentSelection.element);
+      currentSelection.element.style.setProperty("outline", selectedOutlineWidth + "px solid " + selectedOutlineColor, "important");
+      currentSelection.element.style.setProperty("outline-offset", Math.max(6, selectedOutlineWidth + 3) + "px", "important");
+      currentSelection.element.style.setProperty(
+        "box-shadow",
+        "0 0 0 " + (selectedOutlineWidth + 7) + "px " + selectedOutlineColor + "77, 0 0 34px 10px " + selectedOutlineColor + "dd, inset 0 0 0 3px #ffffff",
+        "important"
+      );
+      currentSelection.element.style.setProperty("background-color", "rgba(255, 235, 59, .34)", "important");
     }
 
-    const onClick = (event) => {
+    return () => restoreTemporaryStyles();
+  }, [active, tagFilter, nameFilter, selected, selectedOutlineColor, selectedOutlineWidth]);
+
+  // Interaction listeners are separate from highlight effects so selection updates
+  // never interrupt an active drag operation.
+  useEffect(() => {
+    if (!active) return undefined;
+    const excluded = (element) => element.closest("#ui-edit-floating-toolbar, [data-control-id-overlay]");
+    const onSelectClick = (event) => {
       const target = event.target instanceof Element ? event.target : null;
       const element = target?.closest("*");
       if (!element || excluded(element)) return;
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation?.();
-      const group = getElementColor(element);
-      const label = getElementLabel(element);
-      const text = String(element.innerText || element.textContent || "").replace(/\s+/g, " ").trim().slice(0, 1200);
-      setCopyStatus("");
-      setSelected({
-        element,
-        id: getId(element),
-        tag: element.tagName.toLowerCase(),
-        color: group.color,
-        category: group.label,
-        label,
-        text: text || label,
-      });
-    };
-
-    const finishMove = (pointerId) => {
-      const drag = moveDragRef.current;
-      if (!drag || (pointerId != null && drag.pointerId !== pointerId)) return;
-      moveOffsetsRef.current.set(drag.element, {
-        baseX: drag.baseX,
-        baseY: drag.baseY,
-        dx: drag.dx,
-        dy: drag.dy,
-        originalInlineTranslate: drag.originalInlineTranslate,
-        originalTranslatePriority: drag.originalTranslatePriority,
-      });
-      if (drag.originalCursor) {
-        drag.element.style.setProperty("cursor", drag.originalCursor, drag.originalCursorPriority);
-      } else {
-        drag.element.style.removeProperty("cursor");
-      }
-      moveDragRef.current = null;
+      selectElement(element);
     };
 
     const onMovePointerDown = (event) => {
       const target = event.target instanceof Element ? event.target : null;
-      const element = selected?.element;
-      if (!element?.isConnected || !target || excluded(target)) return;
-      if (target !== element && !element.contains(target)) return;
-      if (event.button !== 0 || moveDragRef.current) return;
+      const element = target?.closest("*");
+      if (!element || excluded(element) || event.button !== 0 || moveDragRef.current) return;
+      const selector = getStableElementSelector(element);
+      const key = getElementPositionKey(element);
+      if (!selector || !key) return;
 
-      const previous = moveOffsetsRef.current.get(element);
-      const computedTranslate = window.getComputedStyle(element).getPropertyValue("translate") || "none";
-      const translateParts = computedTranslate === "none" ? [] : computedTranslate.trim().split(/\s+/);
-      const baseX = previous?.baseX || translateParts[0] || "0px";
-      const baseY = previous?.baseY || translateParts[1] || "0px";
-      const dx = previous?.dx || 0;
-      const dy = previous?.dy || 0;
-
+      selectElement(element);
+      const saved = uiElementPositions[key] || {};
+      const originalCursor = element.style.getPropertyValue("cursor");
+      const originalCursorPriority = element.style.getPropertyPriority("cursor");
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation?.();
       moveDragRef.current = {
         element,
+        key,
+        selector,
         pointerId: event.pointerId,
         startX: event.clientX,
         startY: event.clientY,
-        baseX,
-        baseY,
-        dx,
-        dy,
-        originalInlineTranslate: previous?.originalInlineTranslate ?? element.style.getPropertyValue("translate"),
-        originalTranslatePriority: previous?.originalTranslatePriority ?? element.style.getPropertyPriority("translate"),
-        originalCursor: element.style.getPropertyValue("cursor"),
-        originalCursorPriority: element.style.getPropertyPriority("cursor"),
+        startOffsetX: Number(saved.x) || 0,
+        startOffsetY: Number(saved.y) || 0,
+        x: Number(saved.x) || 0,
+        y: Number(saved.y) || 0,
+        moved: false,
+        originalCursor,
+        originalCursorPriority,
       };
       element.style.setProperty("cursor", "grabbing", "important");
-      try { target.setPointerCapture?.(event.pointerId); } catch { /* pointer capture is optional */ }
-      setMoveNotice("Déplacement en cours…");
+      setMoveNotice("Fais glisser l'élément sous le pointeur. La nouvelle position sera enregistrée localement et synchronisée au cloud.");
     };
 
     const onMovePointerMove = (event) => {
       const drag = moveDragRef.current;
       if (!drag || drag.pointerId !== event.pointerId) return;
+      const deltaX = event.clientX - drag.startX;
+      const deltaY = event.clientY - drag.startY;
+      if (!drag.moved && Math.abs(deltaX) + Math.abs(deltaY) < 3) return;
       event.preventDefault();
       event.stopPropagation();
-      const dx = drag.dx + event.clientX - drag.startX;
-      const dy = drag.dy + event.clientY - drag.startY;
-      drag.element.style.setProperty(
-        "translate",
-        "calc(" + drag.baseX + " + " + dx + "px) calc(" + drag.baseY + " + " + dy + "px)",
-        "important"
-      );
-      drag.dx = dx;
-      drag.dy = dy;
-      drag.startX = event.clientX;
-      drag.startY = event.clientY;
+      drag.moved = true;
+      drag.x = Math.round((drag.startOffsetX + deltaX) * 100) / 100;
+      drag.y = Math.round((drag.startOffsetY + deltaY) * 100) / 100;
+      applyUiElementPosition(drag.element, { x: drag.x, y: drag.y });
     };
 
-    const onMovePointerUp = (event) => {
-      if (!moveDragRef.current || moveDragRef.current.pointerId !== event.pointerId) return;
+    const finishMove = (event) => {
+      const drag = moveDragRef.current;
+      if (!drag || drag.pointerId !== event.pointerId) return;
       event.preventDefault();
       event.stopPropagation();
-      finishMove(event.pointerId);
-      setMoveNotice("Position mise à jour. Tu peux reprendre le glisser-déposer.");
+      moveDragRef.current = null;
+      if (drag.originalCursor) drag.element.style.setProperty("cursor", drag.originalCursor, drag.originalCursorPriority);
+      else drag.element.style.removeProperty("cursor");
+
+      if (drag.moved) {
+        const updatedAt = new Date().toISOString();
+        onPositionChange?.({
+          key: drag.key,
+          selector: drag.selector,
+          x: drag.x,
+          y: drag.y,
+          updatedAt,
+        });
+        setMoveNotice("Position enregistrée localement. Synchronisation cloud demandée.");
+      } else {
+        setMoveNotice("Élément sélectionné. Fais-le glisser pour modifier sa position.");
+      }
     };
 
-    if (interactionMode === "select") {
-      document.addEventListener("click", onClick, true);
-    } else {
+    if (interactionMode === "move") {
       document.addEventListener("pointerdown", onMovePointerDown, true);
       document.addEventListener("pointermove", onMovePointerMove, true);
-      document.addEventListener("pointerup", onMovePointerUp, true);
-      document.addEventListener("pointercancel", onMovePointerUp, true);
+      document.addEventListener("pointerup", finishMove, true);
+      document.addEventListener("pointercancel", finishMove, true);
+    } else {
+      document.addEventListener("click", onSelectClick, true);
     }
 
     return () => {
-      document.removeEventListener("click", onClick, true);
+      document.removeEventListener("click", onSelectClick, true);
       document.removeEventListener("pointerdown", onMovePointerDown, true);
       document.removeEventListener("pointermove", onMovePointerMove, true);
-      document.removeEventListener("pointerup", onMovePointerUp, true);
-      document.removeEventListener("pointercancel", onMovePointerUp, true);
-      finishMove();
-      restoreTemporaryStyles();
+      document.removeEventListener("pointerup", finishMove, true);
+      document.removeEventListener("pointercancel", finishMove, true);
+      const pending = moveDragRef.current;
+      if (pending) {
+        if (pending.originalCursor) pending.element.style.setProperty("cursor", pending.originalCursor, pending.originalCursorPriority);
+        else pending.element.style.removeProperty("cursor");
+        moveDragRef.current = null;
+      }
     };
-  }, [active, tagFilter, nameFilter, selected, selectedOutlineColor, selectedOutlineWidth, interactionMode]);
+  }, [active, interactionMode, uiElementPositions, onPositionChange]);
 
-  const startDragging = (event) => {
+  const startDraggingPanel = (event) => {
     if (event.target.closest("button")) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const rect = panelRef.current?.getBoundingClientRect();
     if (!rect) return;
     event.preventDefault();
-    dragRef.current = {
+    dragPanelRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
@@ -290,7 +443,7 @@ export function ControlIdOverlay({ active, onExit }) {
   };
 
   const dragPanel = (event) => {
-    const drag = dragRef.current;
+    const drag = dragPanelRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     const panel = panelRef.current;
     const width = panel?.offsetWidth || 380;
@@ -300,37 +453,18 @@ export function ControlIdOverlay({ active, onExit }) {
     setPanelPosition({ left, top });
   };
 
-  const stopDragging = (event) => {
-    if (dragRef.current?.pointerId !== event.pointerId) return;
-    dragRef.current = null;
-    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-  };
-
-  const resetSelectedPosition = () => {
-    const element = selected?.element;
-    if (!element) return;
-    const previous = moveOffsetsRef.current.get(element);
-    if (!previous) return;
-    if (previous.originalInlineTranslate) {
-      element.style.setProperty("translate", previous.originalInlineTranslate, previous.originalTranslatePriority);
-    } else {
-      element.style.removeProperty("translate");
-    }
-    moveOffsetsRef.current.delete(element);
-    setMoveNotice("Position initiale restaurée.");
+  const stopDraggingPanel = (event) => {
+    if (dragPanelRef.current?.pointerId !== event.pointerId) return;
+    dragPanelRef.current = null;
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   };
 
   const copyText = async (value, kind) => {
     const content = String(value || "").trim();
     if (!content) return;
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(content);
-      } else {
-        throw new Error("Clipboard API unavailable");
-      }
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(content);
+      else throw new Error("Clipboard API unavailable");
       setCopyStatus(kind);
     } catch {
       try {
@@ -354,6 +488,14 @@ export function ControlIdOverlay({ active, onExit }) {
 
   if (!active) return null;
 
+  const resetSelectedPosition = () => {
+    const current = selectedRef.current;
+    if (!current?.element || !current.positionKey) return;
+    restoreUiElementPosition(current.element);
+    onPositionChange?.({ key: current.positionKey, remove: true });
+    setMoveNotice("Position initiale restaurée et suppression synchronisée.");
+  };
+
   const smallButtonStyle = {
     border: "1px solid rgba(255,255,255,.2)",
     borderRadius: 6,
@@ -367,8 +509,8 @@ export function ControlIdOverlay({ active, onExit }) {
     position: "fixed",
     ...(panelPosition ? { left: panelPosition.left, top: panelPosition.top } : { right: 12, bottom: 12 }),
     zIndex: 10002,
-    width: "min(380px, calc(100vw - 24px))",
-    height: 340,
+    width: "min(400px, calc(100vw - 24px))",
+    height: 390,
     minWidth: "min(280px, calc(100vw - 16px))",
     minHeight: 230,
     maxWidth: "calc(100vw - 16px)",
@@ -389,26 +531,27 @@ export function ControlIdOverlay({ active, onExit }) {
     border: "1px solid rgba(255,255,255,.2)", borderRadius: 6,
     background: "#17252c", color: "#fff",
   };
+  const selectedPosition = selected?.positionKey ? uiElementPositions[selected.positionKey] : null;
 
   return (
     <>
       {selected && (
         <span data-control-id-overlay="true" title={selected.id} style={{
           position: "fixed", top: 8, left: 8, zIndex: 10003, pointerEvents: "none",
-          padding: "7px 12px", borderRadius: 7, border: selectedOutlineWidth + "px solid " + selectedOutlineColor,
-          background: "rgba(0,0,0,.96)", color: "#ffffff",
-          boxShadow: "0 0 0 4px " + selectedOutlineColor + "66, 0 0 24px " + selectedOutlineColor + "cc, 0 4px 18px rgba(0,0,0,.65)",
-          font: "800 12px/1.4 ui-monospace, monospace",
+          padding: "8px 12px", borderRadius: 7, border: selectedOutlineWidth + "px solid " + selectedOutlineColor,
+          background: "rgba(0,0,0,.97)", color: "#fff",
+          boxShadow: "0 0 0 5px " + selectedOutlineColor + "77, 0 0 28px " + selectedOutlineColor + "dd, 0 4px 18px rgba(0,0,0,.7)",
+          font: "900 13px/1.4 ui-monospace, monospace",
         }}>{selected.tag} · {selected.id}</span>
       )}
 
       {panelOpen ? (
         <section ref={panelRef} data-control-id-overlay="true" aria-label="Sélecteur d'éléments DOM" style={panelStyle}>
           <div
-            onPointerDown={startDragging}
+            onPointerDown={startDraggingPanel}
             onPointerMove={dragPanel}
-            onPointerUp={stopDragging}
-            onPointerCancel={stopDragging}
+            onPointerUp={stopDraggingPanel}
+            onPointerCancel={stopDraggingPanel}
             title="Glisser pour déplacer la fenêtre"
             style={{
               display: "flex", justifyContent: "space-between", alignItems: "center",
@@ -436,20 +579,20 @@ export function ControlIdOverlay({ active, onExit }) {
             placeholder="Ex. btn-play, player, Valider…" style={fieldStyle} />
 
           <div style={{ display: "flex", gap: 7, marginTop: 10 }}>
-            <button type="button" onClick={() => { setInteractionMode("select"); setMoveNotice(""); }}
+            <button type="button" onClick={() => { onModeChange?.("select"); setMoveNotice(""); }}
               aria-pressed={interactionMode === "select"}
               style={{ ...smallButtonStyle, flex: 1, borderColor: interactionMode === "select" ? "#2dd4bf" : "rgba(255,255,255,.2)", background: interactionMode === "select" ? "rgba(45,212,191,.18)" : "#17252c" }}>
               🎯 Sélection
             </button>
-            <button type="button" onClick={() => { setInteractionMode("move"); setMoveNotice(selected ? "Fais glisser l'élément sélectionné pour le repositionner." : "Sélectionne d'abord un élément."); }}
-              aria-pressed={interactionMode === "move"} disabled={!selected}
-              style={{ ...smallButtonStyle, flex: 1, borderColor: interactionMode === "move" ? "#fb923c" : "rgba(255,255,255,.2)", background: interactionMode === "move" ? "rgba(251,146,60,.18)" : "#17252c", opacity: selected ? 1 : .45, cursor: selected ? "pointer" : "not-allowed" }}>
+            <button type="button" onClick={() => { onModeChange?.("move"); setMoveNotice("Fais glisser directement l'élément à repositionner."); }}
+              aria-pressed={interactionMode === "move"}
+              style={{ ...smallButtonStyle, flex: 1, borderColor: interactionMode === "move" ? "#fb923c" : "rgba(255,255,255,.2)", background: interactionMode === "move" ? "rgba(251,146,60,.18)" : "#17252c" }}>
               ✥ Déplacement
             </button>
           </div>
           {interactionMode === "move" && (
             <div role="status" style={{ marginTop: 7, padding: "7px 8px", borderRadius: 6, background: "rgba(251,146,60,.12)", border: "1px solid rgba(251,146,60,.45)", color: "#fed7aa" }}>
-              {moveNotice || "Fais glisser l'élément sélectionné pour le repositionner."}
+              {moveNotice || "Fais glisser directement l'élément à déplacer. Le déplacement sera enregistré automatiquement."}
             </div>
           )}
 
@@ -469,7 +612,10 @@ export function ControlIdOverlay({ active, onExit }) {
           </div>
 
           <div style={{ marginTop: 9, color: "#9bc8bf" }}>
-            {interactionMode === "select" ? "Sélectionnez un élément sur la page. Passez ensuite en mode Déplacement pour le repositionner." : "Mode Déplacement : faites glisser l'élément sélectionné. Sa position visuelle change sans modifier son parent dans le DOM."} Faites glisser l'en-tête pour déplacer la fenêtre ou utilisez la poignée en bas à droite pour la redimensionner.
+            {interactionMode === "move"
+              ? "Mode déplacement actif : attrape l'élément sur la page et dépose-le à sa nouvelle place."
+              : "Sélectionne un élément ici ou sur la page, puis utilise le bouton Déplacement dans la barre principale."}
+            {" "}Glisse l'en-tête pour déplacer la fenêtre ou utilise sa poignée pour la redimensionner.
           </div>
 
           {selected && (
@@ -477,10 +623,10 @@ export function ControlIdOverlay({ active, onExit }) {
               marginTop: 10, padding: 9, borderRadius: 7,
               border: "1px solid " + selectedOutlineColor,
               background: "rgba(255,255,255,.07)",
-              boxShadow: "inset 4px 0 0 " + selectedOutlineColor + ", 0 0 0 1px " + selectedOutlineColor + "44",
+              boxShadow: "inset 4px 0 0 " + selectedOutlineColor + ", 0 0 0 1px " + selectedOutlineColor + "55",
             }}>
               <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 5 }}>
-                <span style={{ width: 11, height: 11, flex: "0 0 11px", borderRadius: 3, background: selected.color }} />
+                <span style={{ width: 11, height: 11, flex: "0 0 11px", borderRadius: 3, background: selectedOutlineColor }} />
                 <strong style={{ color: selectedOutlineColor }}>ÉLÉMENT SÉLECTIONNÉ</strong>
                 <span style={{ marginLeft: "auto", color: "#a7bdc3" }}>{selected.category}</span>
               </div>
@@ -492,27 +638,16 @@ export function ControlIdOverlay({ active, onExit }) {
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr auto", alignItems: "center", gap: "7px 10px", marginTop: 10, paddingTop: 9, borderTop: "1px solid rgba(255,255,255,.12)" }}>
                 <label htmlFor="dom-inspector-selected-border-color" style={{ color: "#d5e5e8" }}>Couleur du contour sélectionné</label>
-                <input
-                  id="dom-inspector-selected-border-color"
-                  aria-label="Couleur du contour sélectionné"
-                  type="color"
-                  value={selectedOutlineColor}
+                <input id="dom-inspector-selected-border-color" aria-label="Couleur du contour sélectionné"
+                  type="color" value={selectedOutlineColor}
                   onChange={(event) => setSelectedOutlineColor(event.target.value)}
-                  style={{ width: 42, height: 28, padding: 2, border: "1px solid rgba(255,255,255,.3)", borderRadius: 5, background: "#17252c", cursor: "pointer" }}
-                />
+                  style={{ width: 42, height: 28, padding: 2, border: "1px solid rgba(255,255,255,.3)", borderRadius: 5, background: "#17252c", cursor: "pointer" }} />
                 <label htmlFor="dom-inspector-selected-border-width" style={{ color: "#d5e5e8" }}>Épaisseur du contour</label>
                 <span style={{ color: selectedOutlineColor, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{selectedOutlineWidth} px</span>
-                <input
-                  id="dom-inspector-selected-border-width"
-                  aria-label="Épaisseur du contour sélectionné"
-                  type="range"
-                  min="1"
-                  max="10"
-                  step="1"
-                  value={selectedOutlineWidth}
+                <input id="dom-inspector-selected-border-width" aria-label="Épaisseur du contour sélectionné"
+                  type="range" min="1" max="12" step="1" value={selectedOutlineWidth}
                   onChange={(event) => setSelectedOutlineWidth(Number(event.target.value))}
-                  style={{ gridColumn: "1 / -1", width: "100%", accentColor: selectedOutlineColor, cursor: "pointer" }}
-                />
+                  style={{ gridColumn: "1 / -1", width: "100%", accentColor: selectedOutlineColor, cursor: "pointer" }} />
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
                 <button type="button" style={smallButtonStyle} onClick={() => copyText(selected.id, "id")}>
@@ -526,8 +661,12 @@ export function ControlIdOverlay({ active, onExit }) {
                 </button>
                 {copyStatus === "error" && <span role="status" style={{ color: "#fda4af" }}>Copie impossible</span>}
               </div>
-              {interactionMode === "move" && moveOffsetsRef.current.has(selected.element) && (
-                <button type="button" onClick={resetSelectedPosition} style={{ ...smallButtonStyle, marginTop: 8, color: "#fed7aa", borderColor: "rgba(251,146,60,.5)" }}>
+              {selectedPosition && (
+                <button type="button" onClick={() => {
+                  restoreUiElementPosition(selected.element);
+                  onPositionChange?.({ key: selected.positionKey, remove: true });
+                  setMoveNotice("Position initiale restaurée et suppression synchronisée.");
+                }} style={{ ...smallButtonStyle, marginTop: 8, color: "#fed7aa", borderColor: "rgba(251,146,60,.5)" }}>
                   ↶ Réinitialiser la position
                 </button>
               )}

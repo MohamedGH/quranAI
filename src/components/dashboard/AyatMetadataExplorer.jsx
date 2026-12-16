@@ -796,7 +796,7 @@ export function AyatMetadataExplorer({
   };
 
   return (
-    <div className="dash-card" style={{ display: "flex", flexDirection: "column", gap: 14, minHeight: 0, minWidth: 0 }}>
+    <div className="dash-card revision-metadata-explorer" style={{ display: "flex", flexDirection: "column", gap: 14, minHeight: 0, minWidth: 0 }}>
       {/* Widget Tabs Header */}
       <div style={{
         display: "flex",
@@ -809,6 +809,9 @@ export function AyatMetadataExplorer({
       }}>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <button
+            type="button"
+            className={`revision-explorer-tab${activeTab === "revisions" ? " active" : ""}`}
+            aria-pressed={activeTab === "revisions"}
             onClick={() => setActiveTab("revisions")}
             style={{
               fontSize: 8.5,
@@ -827,6 +830,9 @@ export function AyatMetadataExplorer({
             🔖 À RÉVISER PAR DATE ({rawRevQueue.length})
           </button>
           <button
+            type="button"
+            className={`revision-explorer-tab${activeTab === "search" ? " active" : ""}`}
+            aria-pressed={activeTab === "search"}
             onClick={() => setActiveTab("search")}
             style={{
               fontSize: 8.5,
@@ -845,6 +851,9 @@ export function AyatMetadataExplorer({
             🔍 MÉTADONNÉES HISTORIQUES D'UN AYAT
           </button>
           <button
+            type="button"
+            className={`revision-explorer-tab${activeTab === "aggregations" ? " active" : ""}`}
+            aria-pressed={activeTab === "aggregations"}
             onClick={() => setActiveTab("aggregations")}
             style={{
               fontSize: 8.5,

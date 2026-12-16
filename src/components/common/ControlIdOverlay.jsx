@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 /** DOM inspector: select a clicked node or highlight every node matching tag/name filters. */
 export function ControlIdOverlay({ active }) {

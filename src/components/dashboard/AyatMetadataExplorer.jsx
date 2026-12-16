@@ -681,7 +681,7 @@ export function AyatMetadataExplorer({
 
 
   const handleRemoveRevisionWord = useCallback((item, wordIndex) => {
-    const wordCount = item.reviseWordIndices?.length || 0;
+    const wordCount = item.wordsCount || item.reviseWordIndices?.length || 0;
     trySync(() => {
       dispatch(setLDataThunk(
         item.surahNum,

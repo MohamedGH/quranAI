@@ -205,6 +205,8 @@ export function ControlIdOverlay({
   const [moveNotice, setMoveNotice] = useState("");
   const [selectedOutlineColor, setSelectedOutlineColor] = useState("#ff4d4f");
   const [selectedOutlineWidth, setSelectedOutlineWidth] = useState(8);
+  const [hoverPreview, setHoverPreview] = useState(null);
+  const hoveredElementRef = useRef(null);
   const idsRef = useRef(new WeakMap());
   const nextIdRef = useRef(1);
   const temporaryStylesRef = useRef(new Map());
@@ -321,6 +323,67 @@ export function ControlIdOverlay({
   useEffect(() => {
     if (!active) return undefined;
     const excluded = (element) => element.closest("#ui-edit-floating-toolbar, [data-control-id-overlay]");
+    const updateHoverPreview = (element) => {
+      if (!element) {
+        hoveredElementRef.current = null;
+        setHoverPreview(null);
+        return;
+      }
+      hoveredElementRef.current = element;
+      const rect = element.getBoundingClientRect();
+      const info = {
+        element,
+        tag: element.tagName.toLowerCase(),
+        id: element.id || element.getAttribute("data-testid") ||
+          element.getAttribute("data-debug-control-id") || getId(element),
+        rect: {
+          left: rect.left,
+          top: rect.top,
+          width: rect.width,
+          height: rect.height,
+        },
+      };
+      setHoverPreview((current) => {
+        if (
+          current?.element === info.element &&
+          current.rect.left === info.rect.left &&
+          current.rect.top === info.rect.top &&
+          current.rect.width === info.rect.width &&
+          current.rect.height === info.rect.height
+        ) return current;
+        return info;
+      });
+    };
+
+    const onSelectPointerMove = (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      const element = target?.closest("*");
+      if (
+        !element ||
+        excluded(element) ||
+        element === document.body ||
+        element === document.documentElement
+      ) {
+        updateHoverPreview(null);
+        return;
+      }
+      updateHoverPreview(element);
+    };
+
+    const refreshHoverAfterScroll = () => {
+      const element = hoveredElementRef.current;
+      if (!element?.isConnected || excluded(element)) {
+        updateHoverPreview(null);
+        return;
+      }
+      updateHoverPreview(element);
+    };
+
+    const onSelectPointerOut = (event) => {
+      if (!event.relatedTarget) updateHoverPreview(null);
+    };
+    const onWindowBlur = () => updateHoverPreview(null);
+
     const onSelectClick = (event) => {
       const target = event.target instanceof Element ? event.target : null;
       const element = target?.closest("*");
@@ -420,10 +483,21 @@ export function ControlIdOverlay({
       document.addEventListener("click", suppressMoveClick, true);
     } else {
       document.addEventListener("click", onSelectClick, true);
+      document.addEventListener("pointermove", onSelectPointerMove, true);
+      document.addEventListener("pointerout", onSelectPointerOut, true);
+      window.addEventListener("scroll", refreshHoverAfterScroll, true);
+      window.addEventListener("resize", refreshHoverAfterScroll);
+      window.addEventListener("blur", onWindowBlur);
     }
 
     return () => {
       document.removeEventListener("click", onSelectClick, true);
+      document.removeEventListener("pointermove", onSelectPointerMove, true);
+      document.removeEventListener("pointerout", onSelectPointerOut, true);
+      window.removeEventListener("scroll", refreshHoverAfterScroll, true);
+      window.removeEventListener("resize", refreshHoverAfterScroll);
+      window.removeEventListener("blur", onWindowBlur);
+      updateHoverPreview(null);
       document.removeEventListener("pointerdown", onMovePointerDown, true);
       document.removeEventListener("pointermove", onMovePointerMove, true);
       document.removeEventListener("pointerup", finishMove, true);
@@ -548,6 +622,53 @@ export function ControlIdOverlay({
 
   return (
     <>
+      {interactionMode === "select" && hoverPreview && (
+        <>
+          <div
+            data-control-id-overlay="true"
+            aria-hidden="true"
+            style={{
+              position: "fixed",
+              pointerEvents: "none",
+              zIndex: 10001,
+              left: hoverPreview.rect.left - 3,
+              top: hoverPreview.rect.top - 3,
+              width: Math.max(6, hoverPreview.rect.width + 6),
+              height: Math.max(6, hoverPreview.rect.height + 6),
+              boxSizing: "border-box",
+              border: "3px solid #38bdf8",
+              borderRadius: 4,
+              background: "rgba(56,189,248,.10)",
+              boxShadow: "0 0 0 2px rgba(14,165,233,.32), 0 0 22px 5px rgba(56,189,248,.72)",
+            }}
+          />
+          <span
+            data-control-id-overlay="true"
+            aria-hidden="true"
+            style={{
+              position: "fixed",
+              pointerEvents: "none",
+              zIndex: 10004,
+              left: Math.max(8, hoverPreview.rect.left),
+              top: Math.max(4, hoverPreview.rect.top - 29),
+              maxWidth: "min(360px, calc(100vw - 16px))",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              padding: "4px 8px",
+              border: "1px solid #38bdf8",
+              borderRadius: 5,
+              background: "rgba(3, 25, 39, .97)",
+              color: "#e0f2fe",
+              boxShadow: "0 3px 14px rgba(0,0,0,.4)",
+              font: "800 11px/1.3 ui-monospace, monospace",
+            }}
+          >
+            SURVOL · {hoverPreview.tag} · {hoverPreview.id}
+          </span>
+        </>
+      )}
+
       {selected && (
         <span data-control-id-overlay="true" title={selected.id} style={{
           position: "fixed", top: 8, left: 8, zIndex: 10003, pointerEvents: "none",

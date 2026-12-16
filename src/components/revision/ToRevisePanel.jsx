@@ -11,11 +11,10 @@ export function ToRevisePanel({ ayat, surahNum, ld, setLData }) {
   const silenceEnabled = useSelector(sel.silenceWordsToRevise);
   const silenceMode = useSelector(sel.silenceMode);
   const [expandedWord, setExpandedWord] = React.useState(null);
+  const ayatWords = ayat.text ? ayat.text.split(/\\s+/).filter(Boolean) : [];
 
   const { revise, isActive, selWords, selParts, selChars, toggleAll, toggleWord: toggleWordBase, toggleChar, togglePart } =
-    useToRevise(ld, surahNum, ayat.numberInSurah, setLData);
-
-  const ayatWords = ayat.text ? ayat.text.split(' ').filter(Boolean) : [];
+    useToRevise(ld, surahNum, ayat.numberInSurah, setLData, ayatWords.length);
   const parts     = ld?.parts || [];
 
   const toggleWord = (i) => {

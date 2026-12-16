@@ -152,7 +152,6 @@ const mergeWordRevisionHistory = (local = [], remote = []) => {
   return [...byId.values()].sort((a, b) =>
     String(a.date || "").localeCompare(String(b.date || ""))
     || Number(a.wordIndex) - Number(b.wordIndex)
-    || (a.action === "added" ? -1 : 1)
   );
 };
 

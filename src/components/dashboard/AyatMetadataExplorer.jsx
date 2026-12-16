@@ -568,7 +568,6 @@ export function AyatMetadataExplorer({
   const [surahSortOrder, setSurahSortOrder] = useState("quran");
   const [verseSortOrder, setVerseSortOrder] = useState("quran");
   const [categoryWrapMode, setCategoryWrapMode] = useState(false);
-  const [fullListHeight, setFullListHeight] = useState(false);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
   const [isDraggingCategory, setIsDraggingCategory] = useState(false);
@@ -699,24 +698,6 @@ export function AyatMetadataExplorer({
       wordIndex,
     });
   }, [dispatch]);
-
-  // Keep the revision list as the active vertical scroll owner instead of
-  // letting wheel events bubble to the dashboard's outer page scroller.
-  const handleRevisionListWheel = useCallback((event) => {
-    const element = event.currentTarget;
-    const deltaY = event.deltaY || 0;
-    if (Math.abs(deltaY) < Math.abs(event.deltaX || 0) * 0.8) return;
-
-    const maxScroll = element.scrollHeight - element.clientHeight;
-    if (maxScroll <= 1) return;
-
-    const next = Math.max(0, Math.min(maxScroll, element.scrollTop + deltaY));
-    if (next === element.scrollTop) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-    element.scrollTop = next;
-  }, []);
 
   // 1. Revision queue & grouped collections
   const rawRevQueue = useMemo(() => computeRevisionQueue(learnData, surahs, surahTextCache), [learnData, surahs, surahTextCache]);
@@ -991,23 +972,6 @@ export function AyatMetadataExplorer({
                 {revisionGroups.length > 0 && (
                   <>
                     <button
-                      onClick={() => setFullListHeight((v) => !v)}
-                      style={{
-                        fontSize: 8,
-                        fontFamily: "'Cinzel',serif",
-                        padding: "3px 8px",
-                        borderRadius: 4,
-                        background: fullListHeight ? "rgba(62,184,160,0.2)" : "var(--surface3)",
-                        border: `1px solid ${fullListHeight ? "var(--teal)" : "var(--border2)"}`,
-                        color: fullListHeight ? "var(--teal2)" : "var(--text3)",
-                        cursor: "pointer",
-                        whiteSpace: "nowrap",
-                      }}
-                      title={fullListHeight ? "Revenir à la vue scrollable compacte (540px)" : "Déplier la hauteur pour afficher tous les groupes"}
-                    >
-                      {fullListHeight ? "⊡ Hauteur max" : "↕ Pleine hauteur"}
-                    </button>
-                    <button
                       onClick={handleExpandAll}
                       style={{
                         fontSize: 8,
@@ -1245,24 +1209,20 @@ export function AyatMetadataExplorer({
                 display: "flex",
                 flexDirection: "column",
                 gap: 10,
-                // Explicit viewport-bounded height is required for a real nested scroll area.
-                height: fullListHeight ? "min(72dvh, 68vh)" : "min(540px, 58dvh)",
-                maxHeight: fullListHeight ? "min(72dvh, 68vh)" : "min(540px, 58dvh)",
-                minHeight: "180px",
-                overflowY: "auto",
+                // Natural content height: the page/document owns vertical scrolling.
+                height: "auto",
+                maxHeight: "none",
+                minHeight: 0,
+                overflowY: "visible",
                 overflowX: "hidden",
-                overscrollBehaviorY: "contain",
-                touchAction: "pan-y",
+                overscrollBehaviorY: "auto",
+                touchAction: "auto",
                 paddingRight: 6,
                 minWidth: 0,
                 maxWidth: "100%",
                 width: "100%",
                 boxSizing: "border-box",
-                WebkitOverflowScrolling: "touch",
-                scrollbarWidth: "thin",
-                scrollbarGutter: "stable",
               }}
-              onWheelCapture={handleRevisionListWheel}
               onTouchMove={(event) => {
                 // Keep touch scrolling native on phones/tablets.
                 event.stopPropagation();
@@ -1633,13 +1593,12 @@ export function AyatMetadataExplorer({
               gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 300px), 1fr))",
               alignContent: "start",
               gap: 10,
-              maxHeight: "min(55vh, 520px)",
+              height: "auto",
+              maxHeight: "none",
               minHeight: 0,
-              overflowY: "auto",
+              overflowY: "visible",
               overflowX: "hidden",
-              overscrollBehaviorY: "contain",
-              WebkitOverflowScrolling: "touch",
-              scrollbarWidth: "thin",
+              overscrollBehaviorY: "auto",
               padding: "2px 6px 6px 2px",
             }}
           >
@@ -1738,7 +1697,7 @@ export function AyatMetadataExplorer({
           </div>
 
           {/* List display based on selected aggregation level */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 420, overflowY: "auto", paddingRight: 4 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: "none", overflowY: "visible", paddingRight: 4 }}>
             {aggLevel === "surahs" && aggregations.surahs.map(s => (
               <div
                 key={s.number}

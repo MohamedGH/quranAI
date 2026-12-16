@@ -561,6 +561,24 @@ export function AyatMetadataExplorer({
     }, null, { code: ERROR_CODES.ROUTE_PARSE_ERROR, surahNum, ayatNum });
   };
 
+  // Keep the revision list as the active vertical scroll owner instead of
+  // letting wheel events bubble to the dashboard's outer page scroller.
+  const handleRevisionListWheel = useCallback((event) => {
+    const element = event.currentTarget;
+    const deltaY = event.deltaY || 0;
+    if (Math.abs(deltaY) < Math.abs(event.deltaX || 0) * 0.8) return;
+
+    const maxScroll = element.scrollHeight - element.clientHeight;
+    if (maxScroll <= 1) return;
+
+    const next = Math.max(0, Math.min(maxScroll, element.scrollTop + deltaY));
+    if (next === element.scrollTop) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    element.scrollTop = next;
+  }, []);
+
   // 1. Revision queue & grouped collections
   const rawRevQueue = useMemo(() => computeRevisionQueue(learnData, surahs, surahTextCache), [learnData, surahs, surahTextCache]);
   const revisionGroups = useMemo(() => {
@@ -646,7 +664,7 @@ export function AyatMetadataExplorer({
   };
 
   return (
-    <div className="dash-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div className="dash-card" style={{ display: "flex", flexDirection: "column", gap: 14, minHeight: 0, minWidth: 0 }}>
       {/* Widget Tabs Header */}
       <div style={{
         display: "flex",
@@ -731,7 +749,7 @@ export function AyatMetadataExplorer({
 
       {/* ──────────────── TAB 1: REVISIONS CHRONOLOGIQUES ET PAR GROUPES ──────────────── */}
       {activeTab === "revisions" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0, maxWidth: "100%", width: "100%" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0, minHeight: 0, maxWidth: "100%", width: "100%" }}>
           {/* Top Bar: Selector for Grouping Criteria + Summary */}
           <div style={{
             display: "flex",
@@ -1047,23 +1065,27 @@ export function AyatMetadataExplorer({
                 display: "flex",
                 flexDirection: "column",
                 gap: 10,
-                // Both compact and expanded views remain independently scrollable.
-                // Expanded mode uses the available viewport instead of disabling overflow.
-                height: fullListHeight ? "min(72vh, calc(100vh - 280px))" : "auto",
-                maxHeight: fullListHeight ? "min(72vh, calc(100vh - 280px))" : 540,
-                minHeight: 0,
+                // Explicit viewport-bounded height is required for a real nested scroll area.
+                height: fullListHeight ? "min(72dvh, 68vh)" : "min(540px, 58dvh)",
+                maxHeight: fullListHeight ? "min(72dvh, 68vh)" : "min(540px, 58dvh)",
+                minHeight: "180px",
                 overflowY: "auto",
                 overflowX: "hidden",
+                overscrollBehaviorY: "contain",
+                touchAction: "pan-y",
                 paddingRight: 6,
                 minWidth: 0,
                 maxWidth: "100%",
                 width: "100%",
                 boxSizing: "border-box",
                 WebkitOverflowScrolling: "touch",
-                overscrollBehaviorY: "contain",
-                touchAction: "pan-y",
                 scrollbarWidth: "thin",
                 scrollbarGutter: "stable",
+              }}
+              onWheelCapture={handleRevisionListWheel}
+              onTouchMove={(event) => {
+                // Keep touch scrolling native on phones/tablets.
+                event.stopPropagation();
               }}
             >
               {revisionGroups.map((group) => {

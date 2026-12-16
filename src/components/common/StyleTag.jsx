@@ -3974,6 +3974,357 @@ export const CSS = `
       padding: 0 8px;
     }
   }
+
+  /* ── REVISION WORKSPACE · UI/UX REFRESH ─────────────────────────── */
+  .rev-page {
+    flex: 1 1 0;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    max-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-gutter: stable;
+    padding: clamp(14px, 2.2vw, 30px) clamp(12px, 2.4vw, 32px) 96px;
+    gap: clamp(14px, 1.8vw, 22px);
+  }
+  .rev-header-block {
+    align-items: center;
+    padding: clamp(16px, 2.3vw, 26px);
+    border: 1px solid rgba(201,168,76,.18);
+    border-radius: 18px;
+    background:
+      radial-gradient(ellipse at 12% 0%, rgba(201,168,76,.12), transparent 48%),
+      linear-gradient(135deg, rgba(26,30,42,.98), rgba(19,22,31,.96));
+    box-shadow: 0 12px 30px rgba(0,0,0,.16), inset 0 1px 0 rgba(255,255,255,.025);
+  }
+  .rev-heading-copy { min-width: 220px; flex: 1 1 260px; }
+  .rev-eyebrow {
+    color: var(--teal2);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 2.2px;
+    margin-bottom: 8px;
+  }
+  .rev-title-row { display:flex; align-items:center; gap:12px; }
+  .rev-title-icon {
+    width: 42px; height: 42px; flex:0 0 42px;
+    display:inline-flex; align-items:center; justify-content:center;
+    border-radius: 12px;
+    color:var(--gold2);
+    background:rgba(201,168,76,.12);
+    border:1px solid rgba(201,168,76,.28);
+    font-size:20px;
+  }
+  .rev-title { font-size:clamp(20px,2.4vw,28px); letter-spacing:1.6px; line-height:1.12; }
+  .rev-subtitle { font-size:10px; letter-spacing:.8px; line-height:1.5; margin-top:5px; color:var(--text2); }
+  .rev-description { color:var(--text3); font-family:Arial,sans-serif; font-size:12px; line-height:1.55; margin:12px 0 0 54px; max-width:540px; }
+  .rev-stats-row {
+    display:grid;
+    grid-template-columns:repeat(4,minmax(86px,1fr));
+    gap:8px;
+    flex:0 1 540px;
+    min-width:0;
+  }
+  .rev-stat-pill {
+    appearance:none;
+    position:relative;
+    display:grid;
+    grid-template-columns:auto 1fr;
+    grid-template-rows:auto auto;
+    align-items:center;
+    justify-items:start;
+    column-gap:7px;
+    row-gap:1px;
+    min-width:0;
+    min-height:74px;
+    padding:10px 11px;
+    border:1px solid var(--border);
+    border-radius:11px;
+    background:rgba(12,14,20,.36);
+    color:var(--text);
+    text-align:left;
+    cursor:pointer;
+    transition:transform .16s ease,border-color .16s ease,background .16s ease,box-shadow .16s ease;
+  }
+  .rev-stat-pill:hover { transform:translateY(-2px); border-color:var(--border2); background:var(--surface3); }
+  .rev-stat-pill:focus-visible { outline:2px solid var(--teal2); outline-offset:3px; }
+  .rev-stat-pill.active { border-color:var(--teal); background:rgba(62,184,160,.11); box-shadow:0 0 0 1px rgba(62,184,160,.12); }
+  .rev-stat-icon { grid-row:1 / span 2; font-size:17px; opacity:.9; }
+  .rev-stat-num { font-size:clamp(18px,2vw,23px); font-weight:800; line-height:1.05; font-variant-numeric:tabular-nums; }
+  .rev-stat-label { font-size:7.5px; letter-spacing:1px; color:var(--text3); line-height:1.3; white-space:normal; }
+  .rev-filter-row {
+    position:sticky;
+    top:0;
+    z-index:25;
+    display:flex;
+    flex-wrap:nowrap;
+    align-items:center;
+    gap:6px;
+    max-width:100%;
+    overflow-x:auto;
+    overflow-y:hidden;
+    padding:8px;
+    border:1px solid rgba(54,60,82,.82);
+    border-radius:12px;
+    background:rgba(19,22,31,.94);
+    backdrop-filter:blur(16px);
+    -webkit-backdrop-filter:blur(16px);
+    scrollbar-width:none;
+    -webkit-overflow-scrolling:touch;
+  }
+  .rev-filter-row::-webkit-scrollbar { display:none; }
+  .rev-filter-btn {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:7px;
+    flex:0 0 auto;
+    min-height:38px;
+    padding:8px 13px;
+    border-radius:9px;
+    border-color:transparent;
+    background:rgba(255,255,255,.035);
+    color:var(--text2);
+    font-size:9px;
+    letter-spacing:.55px;
+    white-space:nowrap;
+  }
+  .rev-filter-btn:hover { background:rgba(255,255,255,.08); }
+  .rev-filter-btn.active { border-color:rgba(62,184,160,.55); background:rgba(62,184,160,.14); color:var(--teal2); box-shadow:inset 0 0 0 1px rgba(62,184,160,.08); }
+  .rev-filter-btn:focus-visible { outline:2px solid var(--teal2); outline-offset:2px; }
+  .rev-filter-icon { font-size:13px; line-height:1; }
+  .rev-list-toolbar {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:10px;
+    padding:10px 12px;
+    border:1px solid var(--border);
+    border-radius:12px;
+    background:rgba(26,30,42,.78);
+  }
+  .rev-search-control {
+    display:flex;
+    align-items:center;
+    gap:8px;
+    flex:1 1 220px;
+    min-width:180px;
+    max-width:380px;
+    min-height:38px;
+    padding:0 10px;
+    border:1px solid var(--border2);
+    border-radius:9px;
+    background:var(--surface);
+    color:var(--text3);
+  }
+  .rev-search-control:focus-within { border-color:var(--teal); box-shadow:0 0 0 3px rgba(62,184,160,.1); }
+  .rev-search-control > span { font-size:19px; line-height:1; }
+  .rev-search-control input {
+    width:100%; min-width:0; height:36px;
+    border:0; outline:0; background:transparent;
+    color:var(--text); font:12px Arial,sans-serif;
+  }
+  .rev-search-control input::placeholder { color:var(--text3); }
+  .rev-search-control button {
+    border:0; background:transparent; color:var(--text2);
+    font-size:19px; cursor:pointer; padding:2px 4px;
+  }
+  .rev-list-actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:10px; }
+  .rev-list-counts { display:flex; align-items:baseline; gap:5px; color:var(--text3); font:10px Arial,sans-serif; }
+  .rev-list-counts strong { color:var(--text); font:700 13px 'Cinzel',serif; font-variant-numeric:tabular-nums; }
+  .rev-list-counts i { width:3px; height:3px; border-radius:50%; background:var(--border2); margin:0 4px; }
+  .rev-expand-all-btn {
+    min-height:36px; padding:7px 11px;
+    border:1px solid rgba(62,184,160,.35); border-radius:8px;
+    background:rgba(62,184,160,.08); color:var(--teal2);
+    font:600 9px 'Cinzel',serif; letter-spacing:.4px; cursor:pointer;
+  }
+  .rev-expand-all-btn:hover { background:rgba(62,184,160,.16); border-color:var(--teal); }
+  .rev-expand-all-btn:focus-visible { outline:2px solid var(--teal2); outline-offset:2px; }
+  .rev-surah-block {
+    overflow:hidden;
+    margin-bottom:0 !important;
+    border-radius:14px;
+    border-color:rgba(54,60,82,.9);
+    background:linear-gradient(145deg,rgba(26,30,42,.96),rgba(19,22,31,.98));
+    box-shadow:0 6px 18px rgba(0,0,0,.12);
+    transition:border-color .18s ease,box-shadow .18s ease;
+  }
+  .rev-surah-block:hover { border-color:rgba(201,168,76,.3); }
+  .rev-surah-header {
+    appearance:none;
+    width:100%;
+    min-height:76px;
+    padding:14px 16px;
+    border:0;
+    background:transparent;
+    color:var(--text);
+    text-align:left;
+    gap:13px;
+  }
+  .rev-surah-header:hover { background:rgba(255,255,255,.035); }
+  .rev-surah-header:focus-visible { outline:2px solid var(--teal2); outline-offset:-3px; }
+  .rev-surah-num {
+    width:38px; height:38px;
+    border-radius:11px;
+    background:rgba(201,168,76,.07);
+    border-color:rgba(201,168,76,.25);
+    color:var(--gold2);
+    font-weight:700;
+  }
+  .rev-surah-name { min-width:0; }
+  .rev-surah-name-ar { font-size:22px; color:var(--gold2); line-height:1.25; }
+  .rev-surah-name-en { font-size:9px; letter-spacing:1.1px; }
+  .rev-surah-badge { padding:5px 9px; background:rgba(76,175,129,.06); font-size:8px; }
+  .rev-surah-chevron {
+    display:inline-flex; align-items:center; justify-content:center;
+    width:28px; height:28px; flex:0 0 28px;
+    border:1px solid var(--border2); border-radius:8px;
+    color:var(--text2); font:600 17px Arial,sans-serif;
+  }
+  .rev-ayat-grid { padding:12px 14px 16px; gap:9px; background:rgba(8,10,16,.22); }
+  .rev-ayat-card { border-radius:10px; border-color:rgba(54,60,82,.9); background:rgba(19,22,31,.8); }
+  .rev-ayat-card.rev-ayat-active { box-shadow:0 0 0 1px rgba(201,168,76,.16),0 8px 22px rgba(0,0,0,.18); }
+  .rev-ayat-card-header {
+    min-height:60px;
+    display:flex;
+    align-items:stretch;
+    gap:8px;
+    padding:7px;
+    background:transparent;
+  }
+  .rev-ayat-expand {
+    display:flex; align-items:center; gap:10px;
+    flex:1 1 auto; min-width:0;
+    padding:7px 8px;
+    border:0; border-radius:8px;
+    background:var(--surface2); color:var(--text);
+    text-align:left; cursor:pointer;
+    transition:background .15s ease;
+  }
+  .rev-ayat-expand:hover { background:var(--surface3); }
+  .rev-ayat-expand:focus-visible { outline:2px solid var(--teal2); outline-offset:1px; }
+  .rev-ayat-num { width:34px; height:34px; border-radius:10px; font-size:11px; }
+  .rev-ayat-text-preview {
+    min-width:0;
+    font-size:clamp(15px,1.3vw,18px);
+    line-height:1.6;
+    color:var(--text);
+  }
+  .rev-ayat-score-badge { font-size:8px; letter-spacing:.2px; padding:4px 8px; }
+  .rev-ayat-chevron {
+    display:inline-flex; align-items:center; justify-content:center;
+    width:24px; height:24px; flex:0 0 24px;
+    border:1px solid var(--border2); border-radius:7px;
+    color:var(--text2); font:600 15px Arial,sans-serif;
+  }
+  .rev-ayat-open-button {
+    align-self:center;
+    width:38px; height:38px; flex:0 0 38px;
+    border:1px solid var(--border2); border-radius:9px;
+    background:var(--surface3); color:var(--gold2);
+    font-size:16px; cursor:pointer;
+  }
+  .rev-ayat-open-button:hover { border-color:var(--gold); background:rgba(201,168,76,.1); }
+  .rev-ayat-open-button:focus-visible { outline:2px solid var(--teal2); outline-offset:2px; }
+  .rev-ayat-body { padding:14px; gap:14px; }
+  .rev-ayat-arabic { border:1px solid rgba(201,168,76,.12); font-size:clamp(22px,2.2vw,30px); line-height:2; padding:14px 16px; }
+  .rev-empty {
+    padding:clamp(36px,6vw,64px) 20px;
+    border:1px dashed var(--border2);
+    border-radius:16px;
+    background:rgba(26,30,42,.4);
+    color:var(--text2);
+    font:13px/1.7 Arial,sans-serif;
+    letter-spacing:0;
+  }
+  .rev-page .surah-ayats-mastery-ribbon {
+    padding:10px 12px !important;
+    border:1px solid rgba(54,60,82,.72);
+    border-radius:10px;
+    background:rgba(8,10,16,.18);
+  }
+  .rev-page .dash-card {
+    border-radius:15px;
+    border-color:rgba(54,60,82,.85);
+    box-shadow:0 8px 24px rgba(0,0,0,.12);
+  }
+  .rev-page button { touch-action:manipulation; }
+
+  /* Metadata/revision explorer widget */
+  .revision-metadata-explorer {
+    width:100%;
+    min-width:0;
+    padding:clamp(14px,2vw,24px) !important;
+    gap:18px !important;
+    border-radius:16px !important;
+    border-color:rgba(54,60,82,.9) !important;
+    background:linear-gradient(145deg,rgba(26,30,42,.98),rgba(19,22,31,.98)) !important;
+    box-shadow:0 12px 30px rgba(0,0,0,.16);
+  }
+  .revision-explorer-tab {
+    min-height:40px !important;
+    padding:8px 13px !important;
+    border-radius:9px !important;
+    font-size:9.5px !important;
+    letter-spacing:.6px !important;
+  }
+  .revision-explorer-tab:focus-visible { outline:2px solid var(--teal2); outline-offset:2px; }
+  .revision-metadata-explorer .revision-category-scroll-container { gap:8px !important; padding:4px 2px 8px !important; }
+  .revision-metadata-explorer .revision-category-scroll-container button { min-height:36px !important; padding:7px 12px !important; font-size:9px !important; }
+  .revision-metadata-explorer select { min-height:34px; font-size:9px !important; }
+  .revision-metadata-explorer details summary { min-height:36px; display:flex; align-items:center; font-size:10px !important; }
+  .revision-metadata-explorer button { touch-action:manipulation; }
+  .revision-metadata-explorer button:focus-visible { outline:2px solid var(--teal2); outline-offset:2px; }
+
+  @media (max-width: 900px) {
+    .rev-header-block { align-items:stretch; }
+    .rev-stats-row { flex:1 1 100%; }
+  }
+  @media (max-width: 640px) {
+    .rev-page { padding:12px 10px calc(var(--player-h) + 32px); gap:12px; }
+    .rev-header-block { padding:14px; border-radius:14px; }
+    .rev-heading-copy { min-width:0; }
+    .rev-title-icon { width:36px; height:36px; flex-basis:36px; }
+    .rev-description { margin-left:0; font-size:11px; }
+    .rev-stats-row { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+    .rev-stat-pill { min-height:64px; padding:8px 9px; }
+    .rev-stat-num { font-size:19px; }
+    .rev-stat-label { font-size:7px; }
+    .rev-filter-row { top:0; padding:6px; border-radius:10px; }
+    .rev-filter-btn { min-height:36px; padding:7px 10px; font-size:8px; }
+    .rev-list-toolbar { align-items:stretch; padding:9px; }
+    .rev-search-control { flex-basis:100%; max-width:none; }
+    .rev-list-actions { justify-content:space-between; }
+    .rev-surah-header { min-height:68px; gap:8px; padding:10px; }
+    .rev-surah-num { width:32px; height:32px; border-radius:9px; }
+    .rev-surah-name-ar { font-size:19px; }
+    .rev-surah-badge { font-size:7px; padding:4px 6px; max-width:90px; white-space:normal; text-align:center; }
+    .rev-surah-chevron { width:24px; height:24px; flex-basis:24px; }
+    .rev-ayat-grid { padding:8px 8px 12px; }
+    .rev-ayat-card-header { min-height:52px; gap:5px; padding:5px; }
+    .rev-ayat-expand { gap:7px; padding:6px; }
+    .rev-ayat-num { width:29px; height:29px; flex-basis:29px; }
+    .rev-ayat-score-badge { max-width:92px; white-space:normal; text-align:center; line-height:1.3; padding:3px 5px; font-size:7px; }
+    .rev-ayat-chevron { width:20px; height:20px; flex-basis:20px; }
+    .rev-ayat-open-button { width:32px; height:32px; flex-basis:32px; }
+    .rev-ayat-body { padding:9px; }
+    .revision-metadata-explorer { padding:12px !important; gap:13px !important; }
+    .revision-explorer-tab { min-height:38px !important; padding:7px 9px !important; font-size:8px !important; }
+  }
+  @media (max-width: 380px) {
+    .rev-title { font-size:19px; }
+    .rev-stat-pill { grid-template-columns:auto 1fr; column-gap:5px; }
+    .rev-stat-icon { font-size:14px; }
+    .rev-surah-badge { display:none; }
+    .rev-ayat-text-preview { font-size:14px; }
+  }
+
 `;
 
 export const StyleTag = () => {

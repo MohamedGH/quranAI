@@ -191,6 +191,7 @@ export function mergeLearnData(base, incoming) {
 
     // Merge wordsLearned: true wins
     const wl = { ...(b.wordsLearned || {}), ...(val.wordsLearned || {}) };
+    const wordRevisionHistory = mergeWordRevisionHistory(b.wordRevisionHistory, val.wordRevisionHistory);
     for (const k of Object.keys(b.wordsLearned || {})) {
       if (b.wordsLearned[k]) wl[k] = true;
     }
@@ -216,9 +217,7 @@ export function mergeLearnData(base, incoming) {
       firstReadAt: b.firstReadAt && val.firstReadAt ? (b.firstReadAt < val.firstReadAt ? b.firstReadAt : val.firstReadAt) : (b.firstReadAt || val.firstReadAt),
       lastReadAt: b.lastReadAt && val.lastReadAt ? (b.lastReadAt > val.lastReadAt ? b.lastReadAt : val.lastReadAt) : (b.lastReadAt || val.lastReadAt),
       readDates: Array.from(new Set([...(b.readDates || []), ...(val.readDates || [])])).sort().slice(-50),
-      ...(mergeWordRevisionHistory(b.wordRevisionHistory, val.wordRevisionHistory)
-        ? { wordRevisionHistory: mergeWordRevisionHistory(b.wordRevisionHistory, val.wordRevisionHistory) }
-        : {}),
+      ...(wordRevisionHistory ? { wordRevisionHistory } : {}),
       firstLearnedAt: b.firstLearnedAt && val.firstLearnedAt ? (b.firstLearnedAt < val.firstLearnedAt ? b.firstLearnedAt : val.firstLearnedAt) : (b.firstLearnedAt || val.firstLearnedAt),
       lastLearnedAt: b.lastLearnedAt && val.lastLearnedAt ? (b.lastLearnedAt > val.lastLearnedAt ? b.lastLearnedAt : val.lastLearnedAt) : (b.lastLearnedAt || val.lastLearnedAt),
       firstCutAt: b.firstCutAt && val.firstCutAt ? (b.firstCutAt < val.firstCutAt ? b.firstCutAt : val.firstCutAt) : (b.firstCutAt || val.firstCutAt),

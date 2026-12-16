@@ -424,7 +424,11 @@ export function AyatHistoryModal({ surahNum, ayatNum, learnData, surahTextCache 
                                 fontWeight: 700,
                               }}>
                                 {isRemoval ? "✓" : "🔖"} {event.displayAction}
-                                {event.legacy && <span style={{ color: "var(--text3)", fontWeight: 400 }}> · ancien historique</span>}
+                                {event.legacy && (
+                                  <span style={{ color: "var(--text3)", fontWeight: 400 }}>
+                                    · {event.source === "legacy-current-state" ? "état antérieur reconstitué" : "ancienne session reconstituée"}
+                                  </span>
+                                )}
                               </span>
                               <span style={{ color: "var(--text2)", fontVariantNumeric: "tabular-nums" }}>
                                 {fmtDate(event.date)}
@@ -438,7 +442,7 @@ export function AyatHistoryModal({ surahNum, ayatNum, learnData, surahTextCache 
                 </div>
                 {meta.wordRevisionHistory.some((event) => event.legacy) && (
                   <div style={{ fontSize: 7.5, color: "var(--text3)", marginTop: 8 }}>
-                    Les événements antérieurs ont été reconstitués à partir des anciennes sessions lorsque les données disponibles le permettaient. Les dates intermédiaires non enregistrées auparavant ne peuvent pas être retrouvées.
+                    Les événements anciens sont reconstitués à partir des sessions et horodatages disponibles. Les transitions intermédiaires qui n’avaient pas été enregistrées avant cette mise à jour ne peuvent pas être retrouvées.
                   </div>
                 )}
               </details>

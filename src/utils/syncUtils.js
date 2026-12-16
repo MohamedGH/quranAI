@@ -133,6 +133,29 @@ export function getDeviceId() {
   return id;
 }
 
+const mergeWordRevisionHistory = (local = [], remote = []) => {
+  if (!Array.isArray(local) && !Array.isArray(remote)) return undefined;
+  const byId = new Map();
+  [...(Array.isArray(local) ? local : []), ...(Array.isArray(remote) ? remote : [])]
+    .filter((event) => event && typeof event === "object")
+    .forEach((event) => {
+      const fallbackId = [
+        event.wordIndex,
+        event.action,
+        event.date,
+        event.cycle ?? "",
+        event.source ?? "",
+      ].join("|");
+      const key = event.id ? "id:" + event.id : "event:" + fallbackId;
+      if (!byId.has(key)) byId.set(key, { ...event });
+    });
+  return [...byId.values()].sort((a, b) =>
+    String(a.date || "").localeCompare(String(b.date || ""))
+    || Number(a.wordIndex) - Number(b.wordIndex)
+    || (a.action === "added" ? -1 : 1)
+  );
+};
+
 // Deep merge two learnData objects using updatedAt timestamps for conflict resolution
 export function mergeLearnData(base, incoming) {
   const out = { ...base };
@@ -194,6 +217,9 @@ export function mergeLearnData(base, incoming) {
       firstReadAt: b.firstReadAt && val.firstReadAt ? (b.firstReadAt < val.firstReadAt ? b.firstReadAt : val.firstReadAt) : (b.firstReadAt || val.firstReadAt),
       lastReadAt: b.lastReadAt && val.lastReadAt ? (b.lastReadAt > val.lastReadAt ? b.lastReadAt : val.lastReadAt) : (b.lastReadAt || val.lastReadAt),
       readDates: Array.from(new Set([...(b.readDates || []), ...(val.readDates || [])])).sort().slice(-50),
+      ...(mergeWordRevisionHistory(b.wordRevisionHistory, val.wordRevisionHistory)
+        ? { wordRevisionHistory: mergeWordRevisionHistory(b.wordRevisionHistory, val.wordRevisionHistory) }
+        : {}),
       firstLearnedAt: b.firstLearnedAt && val.firstLearnedAt ? (b.firstLearnedAt < val.firstLearnedAt ? b.firstLearnedAt : val.firstLearnedAt) : (b.firstLearnedAt || val.firstLearnedAt),
       lastLearnedAt: b.lastLearnedAt && val.lastLearnedAt ? (b.lastLearnedAt > val.lastLearnedAt ? b.lastLearnedAt : val.lastLearnedAt) : (b.lastLearnedAt || val.lastLearnedAt),
       firstCutAt: b.firstCutAt && val.firstCutAt ? (b.firstCutAt < val.firstCutAt ? b.firstCutAt : val.firstCutAt) : (b.firstCutAt || val.firstCutAt),

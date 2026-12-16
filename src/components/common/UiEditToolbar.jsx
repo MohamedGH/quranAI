@@ -1,30 +1,63 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { ControlIdOverlay } from "./ControlIdOverlay.jsx";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { ControlIdOverlay, applyPersistedUiElementPositions } from "./ControlIdOverlay.jsx";
 import { useSelector, useDispatch } from "react-redux";
 import { sel, uiActions } from "../../store.js";
 import { getVisibilityStats } from "../../utils/uiVisibilityManager.js";
 
+const EMPTY_UI_ELEMENT_POSITIONS = Object.freeze({});
+
 /**
- * Floating thumb-zone toolbar rendered only when `uiEditMode` is active.
- * Gives users live active count, instant presets, modal list access, and Escape / Terminer exit.
+ * Floating UI editor toolbar.
+ * Provides direct selection and move modes, plus persistent local/cloud page layout.
  */
 export function UiEditToolbar() {
   const dispatch = useDispatch();
   const uiEditMode = useSelector(sel.uiEditMode);
   const visibilityMap = useSelector(sel.uiElementsVisibility);
+  const uiElementPositions = useSelector((state) => state.ui.uiElementPositions || EMPTY_UI_ELEMENT_POSITIONS);
   const [showControlIds, setShowControlIds] = useState(false);
+  const [interactionMode, setInteractionMode] = useState("select");
 
   const stats = useMemo(() => getVisibilityStats(visibilityMap), [visibilityMap]);
+
+  const persistElementPosition = useCallback((position) => {
+    if (!position?.key) return;
+    if (position.remove) {
+      dispatch(uiActions.setUiElementPosition({ key: position.key, remove: true }));
+    } else {
+      dispatch(uiActions.setUiElementPosition(position));
+    }
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("quran:preferences-updated"));
+    }
+  }, [dispatch]);
+
+  // Runs even when the editor toolbar is hidden: local state and cloud-restored
+  // positions are reapplied whenever a page's React content is mounted.
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined;
+    const applyPositions = () => applyPersistedUiElementPositions(uiElementPositions);
+    applyPositions();
+    if (typeof MutationObserver === "undefined" || !document.body) return undefined;
+    const observer = new MutationObserver(applyPositions);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [uiElementPositions]);
 
   useEffect(() => {
     if (!uiEditMode) {
       setShowControlIds(false);
+      setInteractionMode("select");
       return;
     }
-    const onKeyDown = (e) => {
-      if (e.key === "Escape") {
-        if (showControlIds) setShowControlIds(false);
-        else dispatch(uiActions.setUiEditMode(false));
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        if (showControlIds) {
+          setShowControlIds(false);
+          setInteractionMode("select");
+        } else {
+          dispatch(uiActions.setUiEditMode(false));
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -32,6 +65,15 @@ export function UiEditToolbar() {
   }, [uiEditMode, showControlIds, dispatch]);
 
   if (!uiEditMode) return null;
+
+  const activateMode = (mode) => {
+    setInteractionMode(mode);
+    setShowControlIds(true);
+  };
+  const exitSelection = () => {
+    setShowControlIds(false);
+    setInteractionMode("select");
+  };
 
   return (
     <>
@@ -45,12 +87,20 @@ export function UiEditToolbar() {
         </div>
         <div className="ui-edit-toolbar-actions">
           <button type="button" id="btn-ui-edit-control-ids"
-            className={`ui-edit-tb-btn ui-edit-tb-control-ids${showControlIds ? " is-teal" : ""}`}
-            aria-label={showControlIds ? "Désactiver la sélection des contrôles" : "Activer la sélection des contrôles"}
-            aria-pressed={showControlIds}
-            onClick={() => setShowControlIds((value) => !value)}
-            title="Cliquer sur un contrôle pour afficher son contour et son identifiant">
-            {showControlIds ? "🎯 Sélection active" : "🎯 Sélection ID"}
+            className={\`ui-edit-tb-btn ui-edit-tb-control-ids\${showControlIds && interactionMode === "select" ? " is-teal" : ""}\`}
+            aria-label="Activer le mode de sélection des éléments"
+            aria-pressed={showControlIds && interactionMode === "select"}
+            onClick={() => activateMode("select")}
+            title="Sélectionner un élément et afficher son identifiant">
+            🎯 Sélection ID
+          </button>
+          <button type="button" id="btn-ui-edit-element-move" data-testid="ui-edit-element-move"
+            className={\`ui-edit-tb-btn\${showControlIds && interactionMode === "move" ? " is-teal" : ""}\`}
+            aria-label="Activer le mode de déplacement des éléments"
+            aria-pressed={showControlIds && interactionMode === "move"}
+            onClick={() => activateMode("move")}
+            title="Faire glisser un élément pour changer sa position et la sauvegarder">
+            ✥ Déplacement
           </button>
           <button type="button" id="btn-ui-edit-preset-zen" className="ui-edit-tb-btn"
             onClick={() => dispatch(uiActions.applyUiVisibilityPreset("zen"))} title="Appliquer le mode Zen">🧘 Zen</button>
@@ -60,13 +110,23 @@ export function UiEditToolbar() {
             onClick={() => dispatch(uiActions.setAllUiElementsVisibility(true))} title="Réafficher tous les éléments">+ Tout ({stats.total})</button>
           <button type="button" id="btn-ui-edit-open-modal" className="ui-edit-tb-btn"
             onClick={() => dispatch(uiActions.setShowUiVisibilityModal(true))}
-            title={`Ouvrir la liste complète des ${stats.total} éléments`}>🎛️ Liste</button>
+            title={\`Ouvrir la liste complète des \${stats.total} éléments\`}>🎛️ Liste</button>
           <button type="button" id="btn-ui-edit-done" className="ui-edit-tb-done"
-            onClick={() => dispatch(uiActions.setUiEditMode(false))}
+            onClick={() => {
+              exitSelection();
+              dispatch(uiActions.setUiEditMode(false));
+            }}
             aria-label="Terminer l'édition de l'interface">✓ Terminer</button>
         </div>
       </div>
-      <ControlIdOverlay active={showControlIds} onExit={() => setShowControlIds(false)} />
+      <ControlIdOverlay
+        active={showControlIds}
+        onExit={exitSelection}
+        interactionMode={interactionMode}
+        onModeChange={setInteractionMode}
+        uiElementPositions={uiElementPositions}
+        onPositionChange={persistElementPosition}
+      />
     </>
   );
 }

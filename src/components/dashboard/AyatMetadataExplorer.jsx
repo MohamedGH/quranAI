@@ -34,6 +34,33 @@ export function AyatHistoryModal({ surahNum, ayatNum, learnData, surahTextCache 
   const ayatText = surahTextCache[surahNum]?.[ayatNum] || "";
   const meta = useMemo(() => extractAyatHistoricalMetadata(key, ld, ayatText), [key, ld, ayatText]);
 
+  const wordRevisionGroups = useMemo(() => {
+    const groups = new Map();
+    (meta.wordRevisionHistory || []).forEach((event) => {
+      const index = Number(event.wordIndex);
+      if (!Number.isInteger(index) || index < 0) return;
+      if (!groups.has(index)) groups.set(index, []);
+      groups.get(index).push(event);
+    });
+    return [...groups.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([wordIndex, events]) => {
+        let additions = 0;
+        const orderedEvents = [...events].sort((a, b) =>
+          String(a.date || "").localeCompare(String(b.date || ""))
+        ).map((event) => {
+          if (event.action === "added") additions += 1;
+          return {
+            ...event,
+            displayAction: event.action === "removed"
+              ? "Retiré"
+              : additions > 1 ? "Réactivé" : "Ajouté",
+          };
+        });
+        return { wordIndex, word: meta.words[wordIndex] || `Mot ${wordIndex + 1}`, events: orderedEvents };
+      });
+  }, [meta.wordRevisionHistory, meta.words]);
+
   const fmtDate = (d) => {
     if (!d) return "—";
     try {
@@ -327,6 +354,94 @@ export function AyatHistoryModal({ surahNum, ayatNum, learnData, surahTextCache 
                   </div>
                 )}
               </div>
+            </div>
+          )}
+
+          {wordRevisionGroups.length > 0 && (
+            <div style={{
+              background: "var(--surface2)",
+              border: "1px solid var(--border)",
+              borderRadius: 8,
+              padding: "10px 12px",
+            }}>
+              <details>
+                <summary style={{
+                  cursor: "pointer",
+                  color: "var(--gold2)",
+                  fontSize: 9,
+                  letterSpacing: 1.2,
+                  fontFamily: "'Cinzel',serif",
+                  fontWeight: 700,
+                }}>
+                  🧾 HISTORIQUE INDIVIDUEL DES MOTS ({meta.wordRevisionHistory.length} ÉVÉNEMENTS · {wordRevisionGroups.length} MOTS)
+                </summary>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 10 }}>
+                  {wordRevisionGroups.map((group) => (
+                    <div
+                      key={group.wordIndex}
+                      data-testid={\`word-revision-history-\${surahNum}-\${ayatNum}-\${group.wordIndex}\`}
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "minmax(120px, 1fr) minmax(0, 2fr)",
+                        gap: 8,
+                        padding: "7px 8px",
+                        background: "var(--surface3)",
+                        border: "1px solid var(--border)",
+                        borderRadius: 6,
+                      }}
+                    >
+                      <div style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 2,
+                        alignItems: "flex-start",
+                      }}>
+                        <span style={{ fontSize: 7, color: "var(--text3)" }}>MOT {group.wordIndex + 1}</span>
+                        <span style={{
+                          fontFamily: "'Amiri Quran',serif",
+                          fontSize: 16,
+                          color: "var(--gold2)",
+                          direction: "rtl",
+                        }}>{group.word}</span>
+                      </div>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                        {group.events.map((event, eventIndex) => {
+                          const isRemoval = event.action === "removed";
+                          return (
+                            <div
+                              key={event.id || eventIndex}
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                gap: 8,
+                                flexWrap: "wrap",
+                                fontSize: 8,
+                              }}
+                            >
+                              <span style={{
+                                color: isRemoval ? "var(--green2)" : "#ff9f43",
+                                fontWeight: 700,
+                              }}>
+                                {isRemoval ? "✓" : "🔖"} {event.displayAction}
+                                {event.legacy && <span style={{ color: "var(--text3)", fontWeight: 400 }}> · ancien historique</span>}
+                              </span>
+                              <span style={{ color: "var(--text2)", fontVariantNumeric: "tabular-nums" }}>
+                                {fmtDate(event.date)}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {meta.wordRevisionHistory.some((event) => event.legacy) && (
+                  <div style={{ fontSize: 7.5, color: "var(--text3)", marginTop: 8 }}>
+                    Les événements antérieurs ont été reconstitués à partir des anciennes sessions lorsque les données disponibles le permettaient. Les dates intermédiaires non enregistrées auparavant ne peuvent pas être retrouvées.
+                  </div>
+                )}
+              </details>
             </div>
           )}
 

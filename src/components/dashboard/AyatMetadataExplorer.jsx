@@ -77,7 +77,9 @@ export function AyatHistoryModal({ surahNum, ayatNum, learnData, surahTextCache 
         borderRadius: 14,
         width: "100%",
         maxWidth: 720,
+        height: "min(90vh, 900px)",
         maxHeight: "90vh",
+        minHeight: 0,
         display: "flex",
         flexDirection: "column",
         overflow: "hidden",
@@ -86,6 +88,7 @@ export function AyatHistoryModal({ surahNum, ayatNum, learnData, surahTextCache 
         {/* Header */}
         <div style={{
           padding: "16px 20px",
+          flex: "0 0 auto",
           borderBottom: "1px solid var(--border)",
           background: "var(--surface2)",
           display: "flex",
@@ -142,7 +145,22 @@ export function AyatHistoryModal({ surahNum, ayatNum, learnData, surahTextCache 
         </div>
 
         {/* Scrollable Body */}
-        <div style={{ padding: "18px 20px", overflowY: "auto", display: "flex", flexDirection: "column", gap: 18 }}>
+        <div
+          data-testid="ayat-history-scroll-body"
+          style={{
+            padding: "18px 20px",
+            flex: "1 1 auto",
+            minHeight: 0,
+            overflowY: "auto",
+            overflowX: "hidden",
+            overscrollBehaviorY: "contain",
+            WebkitOverflowScrolling: "touch",
+            scrollbarWidth: "thin",
+            display: "flex",
+            flexDirection: "column",
+            gap: 18,
+          }}
+        >
           {/* Ayat Text */}
           {ayatText && (
             <div style={{
@@ -358,6 +376,7 @@ export function AyatHistoryModal({ surahNum, ayatNum, learnData, surahTextCache 
         {/* Footer Actions */}
         <div style={{
           padding: "12px 20px",
+          flex: "0 0 auto",
           borderTop: "1px solid var(--border)",
           background: "var(--surface2)",
           display: "flex",
@@ -1350,7 +1369,23 @@ export function AyatMetadataExplorer({
             {searchQuery ? `RÉSULTATS DE RECHERCHE (${filteredAyatResults.length})` : "AYATS RÉCENTS AYANT UN HISTORIQUE — CLIQUEZ POUR VOIR TOUTES LES DATES & MÉTADONNÉES :"}
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 10 }}>
+          <div
+            data-testid="ayat-history-results-scroll"
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 300px), 1fr))",
+              alignContent: "start",
+              gap: 10,
+              maxHeight: "min(55vh, 520px)",
+              minHeight: 0,
+              overflowY: "auto",
+              overflowX: "hidden",
+              overscrollBehaviorY: "contain",
+              WebkitOverflowScrolling: "touch",
+              scrollbarWidth: "thin",
+              padding: "2px 6px 6px 2px",
+            }}
+          >
             {filteredAyatResults.map(item => (
               <div
                 key={item.key}

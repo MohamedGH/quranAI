@@ -83,7 +83,7 @@ const getWordEventState = (events, wordIndex) => {
   relevant.forEach((event) => {
     if (event.action === "added") {
       active = true;
-      cycle = Math.max(cycle, Number(event.cycle) || cycle + 1);
+      cycle = Math.max(cycle + 1, Number(event.cycle) || 0);
     } else if (event.action === "removed") {
       active = false;
       cycle = Math.max(cycle, Number(event.cycle) || cycle);
@@ -464,10 +464,19 @@ export function removeWordFromRevision(
     });
   }
 
+  const wordRevisionHistory = appendWordRevisionEvents({
+    learnEntry,
+    previousRevise: current,
+    nextRevise,
+    wordCount: safeWordCount,
+    now,
+  });
+
   return {
     ...learnEntry,
     toRevise: nextRevise,
     reviseHistory: history,
     wordsReviseDates: wordDates,
+    wordRevisionHistory,
   };
 }

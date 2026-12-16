@@ -12,15 +12,21 @@ export function RevisionMetadataPage({
     <main
       data-testid="revision-metadata-page"
       style={{
+        flex: "1 1 auto",
         width: "100%",
         maxWidth: 1500,
+        minWidth: 0,
+        minHeight: 0,
+        height: "100%",
         margin: "0 auto",
         padding: "18px clamp(12px, 2vw, 28px) 28px",
         display: "flex",
         flexDirection: "column",
         gap: 14,
-        minWidth: 0,
-        minHeight: 0,
+        overflowY: "auto",
+        overflowX: "hidden",
+        overscrollBehaviorY: "contain",
+        WebkitOverflowScrolling: "touch",
       }}
     >
       <header style={{

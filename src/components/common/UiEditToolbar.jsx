@@ -61,6 +61,10 @@ export function UiEditToolbar() {
   const exitSelection = () => {
     setShowControlIds(false);
     setInteractionMode("select");
+    // Reapply after the overlay has cleaned up its temporary highlight styles.
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("quran:ui-layout-updated"));
+    }
   };
 
   return (
@@ -110,6 +114,9 @@ export function UiEditToolbar() {
             onClick={() => {
               exitSelection();
               dispatch(uiActions.setUiEditMode(false));
+              if (typeof window !== "undefined") {
+                window.dispatchEvent(new Event("quran:ui-layout-updated"));
+              }
             }}
             aria-label="Terminer l'édition de l'interface">✓ Terminer</button>
         </div>

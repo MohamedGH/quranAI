@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { sel, uiActions } from "../../store.js";
+import { sel, uiActions, setLDataThunk } from "../../store.js";
 import { buildQuranRoute } from "../../utils/routeManager.js";
 import { trySync, ERROR_CODES } from "../../utils/errorManager.js";
 import {
@@ -21,6 +21,7 @@ import { extractAyatHistoricalMetadata, computeRevisionQueue, computeQuranAggreg
 import { masteryColor } from "../common/Mastery.jsx";
 import { SURAH_INFO } from "../../utils/arabicUtils.js";
 import { getReviseTimeColor, getWordReviseDate } from "../../utils/reviseColorGradient.js";
+import { removeWordFromRevision } from "../../utils/toRevise.js";
 
 /**
  * AyatHistoryModal — Detailed lifecycle inspector for a specific Ayat.
@@ -561,6 +562,24 @@ export function AyatMetadataExplorer({
       onNavigate?.(surahNum, ayatNum);
     }, null, { code: ERROR_CODES.ROUTE_PARSE_ERROR, surahNum, ayatNum });
   };
+
+
+
+  const handleRemoveRevisionWord = useCallback((item, wordIndex) => {
+    const wordCount = item.reviseWordIndices?.length || 0;
+    trySync(() => {
+      dispatch(setLDataThunk(
+        item.surahNum,
+        item.ayatNum,
+        (current) => removeWordFromRevision(current, wordIndex, wordCount)
+      ));
+    }, null, {
+      code: ERROR_CODES.UNKNOWN_ERROR,
+      feature: "removeRevisionWord",
+      key: item.key,
+      wordIndex,
+    });
+  }, [dispatch]);
 
   // Keep the revision list as the active vertical scroll owner instead of
   // letting wheel events bubble to the dashboard's outer page scroller.
@@ -1350,29 +1369,75 @@ export function AyatMetadataExplorer({
                               flexWrap: "wrap",
                             }}>
                               <span style={{ fontSize: 8, color: "var(--text3)", letterSpacing: 1 }}>
-                                {item.reviseScope === "all" ? "🎯 PORTÉE : AYAT ENTIER" : `🎯 PORTÉE : ${item.reviseWordList.length} MOT(S) CIBLÉ(S)`}
+                                {item.reviseScope === "all"
+                                  ? `🎯 PORTÉE : AYAT ENTIER · ${item.reviseWordList.length} MOT(S)`
+                                  : `🎯 PORTÉE : ${item.reviseWordList.length} MOT(S) CIBLÉ(S)`}
                               </span>
-                              {item.reviseScope !== "all" && item.reviseWordList.length > 0 && (
-                                <div style={{ display: "flex", flexWrap: "wrap", gap: 4, direction: "rtl", marginRight: "auto" }}>
+                              {item.reviseWordList.length > 0 && (
+                                <div style={{ display: "flex", flexWrap: "wrap", gap: 5, direction: "rtl", marginRight: "auto", alignItems: "center" }}>
                                   {item.reviseWordList.map((w, wi) => {
                                     const origWi = item.reviseWordIndices[wi];
                                     const wDate = getWordReviseDate(learnData[item.key], origWi) || item.reviseDate;
                                     const timeColor = getReviseTimeColor(wDate);
                                     return (
-                                      <span key={wi}
+                                      <span
+                                        key={origWi ?? wi}
                                         title={`Marqué depuis : ${timeColor.timeLabel} (${timeColor.days}j)`}
                                         style={{
-                                        fontFamily: "'Amiri Quran',serif",
-                                        fontSize: 14,
-                                        padding: "2px 7px",
-                                        background: timeColor.rgbaBg,
-                                        border: `1px solid ${timeColor.rgbaBorder}`,
-                                        borderRadius: 4,
-                                        color: timeColor.hex,
-                                        boxShadow: timeColor.rgbaGlow,
-                                      }}>{w} <span style={{ fontSize: 8, opacity: 0.8, marginRight: 3, fontFamily: "'Cinzel',serif" }}>({timeColor.timeLabel})</span></span>
+                                          display: "inline-flex",
+                                          alignItems: "center",
+                                          gap: 5,
+                                          fontFamily: "'Amiri Quran',serif",
+                                          fontSize: 14,
+                                          padding: "2px 5px 2px 7px",
+                                          background: timeColor.rgbaBg,
+                                          border: `1px solid ${timeColor.rgbaBorder}`,
+                                          borderRadius: 5,
+                                          color: timeColor.hex,
+                                          boxShadow: timeColor.rgbaGlow,
+                                        }}
+                                      >
+                                        <span>
+                                          {w}
+                                          <span style={{ fontSize: 8, opacity: 0.8, marginRight: 3, fontFamily: "'Cinzel',serif" }}>
+                                            ({timeColor.timeLabel})
+                                          </span>
+                                        </span>
+                                        <button
+                                          type="button"
+                                          data-testid={`remove-revision-word-${item.key}-${origWi}`}
+                                          aria-label={`Retirer le mot ${w} du verset ${item.surahNum}:${item.ayatNum} des révisions`}
+                                          title="Retirer ce mot des révisions"
+                                          disabled={!Number.isInteger(origWi)}
+                                          onClick={(event) => {
+                                            event.stopPropagation();
+                                            handleRemoveRevisionWord(item, origWi);
+                                          }}
+                                          style={{
+                                            width: 17,
+                                            height: 17,
+                                            padding: 0,
+                                            display: "inline-flex",
+                                            alignItems: "center",
+                                            justifyContent: "center",
+                                            borderRadius: "50%",
+                                            border: "1px solid currentColor",
+                                            background: "rgba(0,0,0,.18)",
+                                            color: "inherit",
+                                            fontSize: 12,
+                                            lineHeight: 1,
+                                            cursor: Number.isInteger(origWi) ? "pointer" : "not-allowed",
+                                            opacity: Number.isInteger(origWi) ? 0.9 : 0.35,
+                                          }}
+                                        >
+                                          ×
+                                        </button>
+                                      </span>
                                     );
                                   })}
+                                  <span style={{ fontSize: 7, color: "var(--text3)", direction: "ltr" }}>
+                                    × retirer un mot
+                                  </span>
                                 </div>
                               )}
                               <span style={{ fontSize: 8, color: "var(--text3)", marginLeft: "auto" }}>

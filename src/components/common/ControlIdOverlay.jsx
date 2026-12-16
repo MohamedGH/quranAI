@@ -17,21 +17,40 @@ const DOM_TAG_OPTIONS = [
   "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6",
 ];
 
+const TEMPORARY_STYLE_PROPERTIES = [
+  "outline", "outline-offset", "box-shadow", "background-color", "color",
+];
+
 function getElementColor(element) {
   const tag = element?.tagName?.toLowerCase() || "";
   return DOM_COLOR_GROUPS.find((group) => group.tags.includes(tag)) || DOM_COLOR_GROUPS[DOM_COLOR_GROUPS.length - 1];
 }
 
+function getElementLabel(element) {
+  const attributeLabel = element.getAttribute("aria-label")
+    || element.getAttribute("name")
+    || element.getAttribute("title")
+    || element.getAttribute("data-testid")
+    || element.getAttribute("placeholder");
+  const visibleText = element.innerText || element.textContent || "";
+  return String(attributeLabel || visibleText || element.tagName.toLowerCase())
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 220);
+}
+
 /** DOM inspector: select a clicked node or highlight every node matching tag/name filters. */
-export function ControlIdOverlay({ active }) {
+export function ControlIdOverlay({ active, onExit }) {
   const [tagFilter, setTagFilter] = useState("*");
   const [nameFilter, setNameFilter] = useState("");
   const [matches, setMatches] = useState([]);
   const [selected, setSelected] = useState(null);
   const [panelPosition, setPanelPosition] = useState(null);
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [copyStatus, setCopyStatus] = useState("");
   const idsRef = useRef(new WeakMap());
   const nextIdRef = useRef(1);
-  const highlightedRef = useRef(new Map());
+  const temporaryStylesRef = useRef(new Map());
   const panelRef = useRef(null);
   const dragRef = useRef(null);
 
@@ -48,21 +67,41 @@ export function ControlIdOverlay({ active }) {
     return id;
   };
 
-  const restoreHighlights = () => {
-    highlightedRef.current.forEach((original, element) => {
-      element.style.outline = original.outline;
-      element.style.outlineOffset = original.outlineOffset;
-      element.removeAttribute("data-dom-inspector-match");
+  const captureOriginalStyles = (element) => {
+    if (temporaryStylesRef.current.has(element)) return;
+    temporaryStylesRef.current.set(element, {
+      styles: TEMPORARY_STYLE_PROPERTIES.map((property) => ({
+        property,
+        value: element.style.getPropertyValue(property),
+        priority: element.style.getPropertyPriority(property),
+      })),
+      hadMatchAttribute: element.hasAttribute("data-dom-inspector-match"),
+      matchAttribute: element.getAttribute("data-dom-inspector-match"),
     });
-    highlightedRef.current.clear();
+  };
+
+  const restoreTemporaryStyles = () => {
+    temporaryStylesRef.current.forEach((original, element) => {
+      original.styles.forEach(({ property, value, priority }) => {
+        if (value) element.style.setProperty(property, value, priority);
+        else element.style.removeProperty(property);
+      });
+      if (original.hadMatchAttribute) {
+        element.setAttribute("data-dom-inspector-match", original.matchAttribute ?? "");
+      } else {
+        element.removeAttribute("data-dom-inspector-match");
+      }
+    });
+    temporaryStylesRef.current.clear();
   };
 
   useEffect(() => {
     if (!active) {
-      restoreHighlights();
+      restoreTemporaryStyles();
       setMatches([]);
       setSelected(null);
       setPanelPosition(null);
+      setPanelOpen(true);
       dragRef.current = null;
       return undefined;
     }
@@ -84,19 +123,25 @@ export function ControlIdOverlay({ active }) {
       });
     };
 
-    restoreHighlights();
+    restoreTemporaryStyles();
     const found = getMatches();
     setMatches(found);
     found.forEach((element) => {
       const group = getElementColor(element);
-      highlightedRef.current.set(element, {
-        outline: element.style.outline,
-        outlineOffset: element.style.outlineOffset,
-      });
-      element.style.outline = "2px solid " + group.color;
-      element.style.outlineOffset = "1px";
+      captureOriginalStyles(element);
+      element.style.setProperty("outline", "2px solid " + group.color, "important");
+      element.style.setProperty("outline-offset", "1px", "important");
       element.setAttribute("data-dom-inspector-match", "true");
     });
+
+    if (selected?.element?.isConnected) {
+      captureOriginalStyles(selected.element);
+      selected.element.style.setProperty("outline", "4px solid " + selected.color, "important");
+      selected.element.style.setProperty("outline-offset", "3px", "important");
+      selected.element.style.setProperty("box-shadow", "0 0 0 5px " + selected.color + "66, 0 0 22px " + selected.color + "aa", "important");
+      selected.element.style.setProperty("background-color", "rgba(255, 255, 255, .18)", "important");
+      selected.element.style.setProperty("color", "#ffffff", "important");
+    }
 
     const onClick = (event) => {
       const target = event.target instanceof Element ? event.target : null;
@@ -106,16 +151,28 @@ export function ControlIdOverlay({ active }) {
       event.stopPropagation();
       event.stopImmediatePropagation?.();
       const group = getElementColor(element);
-      setSelected({ id: getId(element), tag: element.tagName.toLowerCase(), color: group.color, category: group.label });
+      const label = getElementLabel(element);
+      const text = String(element.innerText || element.textContent || "").replace(/\s+/g, " ").trim().slice(0, 1200);
+      setCopyStatus("");
+      setSelected({
+        element,
+        id: getId(element),
+        tag: element.tagName.toLowerCase(),
+        color: group.color,
+        category: group.label,
+        label,
+        text: text || label,
+      });
     };
     document.addEventListener("click", onClick, true);
     return () => {
       document.removeEventListener("click", onClick, true);
-      restoreHighlights();
+      restoreTemporaryStyles();
     };
-  }, [active, tagFilter, nameFilter]);
+  }, [active, tagFilter, nameFilter, selected]);
 
   const startDragging = (event) => {
+    if (event.target.closest("button")) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const rect = panelRef.current?.getBoundingClientRect();
     if (!rect) return;
@@ -135,8 +192,8 @@ export function ControlIdOverlay({ active }) {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     const panel = panelRef.current;
-    const width = panel?.offsetWidth || 340;
-    const height = panel?.offsetHeight || 300;
+    const width = panel?.offsetWidth || 380;
+    const height = panel?.offsetHeight || 320;
     const left = Math.min(Math.max(8, drag.left + event.clientX - drag.startX), Math.max(8, window.innerWidth - width - 8));
     const top = Math.min(Math.max(8, drag.top + event.clientY - drag.startY), Math.max(8, window.innerHeight - height - 8));
     setPanelPosition({ left, top });
@@ -150,18 +207,62 @@ export function ControlIdOverlay({ active }) {
     }
   };
 
+  const copyText = async (value, kind) => {
+    const content = String(value || "").trim();
+    if (!content) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(content);
+      } else {
+        throw new Error("Clipboard API unavailable");
+      }
+      setCopyStatus(kind);
+    } catch {
+      try {
+        const textarea = document.createElement("textarea");
+        textarea.value = content;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        const copied = document.execCommand("copy");
+        textarea.remove();
+        if (!copied) throw new Error("Copy failed");
+        setCopyStatus(kind);
+      } catch {
+        setCopyStatus("error");
+      }
+    }
+    window.setTimeout(() => setCopyStatus(""), 1800);
+  };
+
   if (!active) return null;
 
+  const smallButtonStyle = {
+    border: "1px solid rgba(255,255,255,.2)",
+    borderRadius: 6,
+    padding: "6px 8px",
+    background: "#17252c",
+    color: "#f8fafc",
+    cursor: "pointer",
+    font: "600 11px/1.3 system-ui, sans-serif",
+  };
   const panelStyle = {
     position: "fixed",
     ...(panelPosition ? { left: panelPosition.left, top: panelPosition.top } : { right: 12, bottom: 12 }),
     zIndex: 10002,
-    width: "min(360px, calc(100vw - 24px))",
-    maxHeight: "min(72vh, 640px)",
-    overflowY: "auto",
+    width: "min(380px, calc(100vw - 24px))",
+    height: 340,
+    minWidth: "min(280px, calc(100vw - 16px))",
+    minHeight: 230,
+    maxWidth: "calc(100vw - 16px)",
+    maxHeight: "min(82vh, 760px)",
+    overflow: "auto",
+    resize: "both",
     boxSizing: "border-box",
     padding: 12,
-    border: "1px solid rgba(148,163,184,.55)",
+    border: "1px solid rgba(148,163,184,.65)",
     borderRadius: 10,
     background: "rgba(8, 18, 24, .98)",
     color: "#e7fffa",
@@ -179,68 +280,111 @@ export function ControlIdOverlay({ active }) {
       {selected && (
         <span data-control-id-overlay="true" title={selected.id} style={{
           position: "fixed", top: 8, left: 8, zIndex: 10003, pointerEvents: "none",
-          padding: "5px 9px", borderRadius: 5, border: "1px solid " + selected.color,
-          background: "rgba(8,24,25,.96)", color: selected.color,
-          font: "700 11px/1.4 ui-monospace, monospace",
+          padding: "6px 10px", borderRadius: 6, border: "2px solid " + selected.color,
+          background: "rgba(8,24,25,.97)", color: selected.color,
+          boxShadow: "0 2px 12px rgba(0,0,0,.35)",
+          font: "800 12px/1.4 ui-monospace, monospace",
         }}>{selected.tag} · {selected.id}</span>
       )}
-      <section ref={panelRef} data-control-id-overlay="true" aria-label="Sélecteur d'éléments DOM" style={panelStyle}>
-        <div
-          onPointerDown={startDragging}
-          onPointerMove={dragPanel}
-          onPointerUp={stopDragging}
-          onPointerCancel={stopDragging}
-          title="Glisser pour déplacer la fenêtre"
-          style={{
-            display: "flex", justifyContent: "space-between", alignItems: "center",
-            gap: 8, marginBottom: 10, padding: "3px 2px 8px",
-            borderBottom: "1px solid rgba(255,255,255,.14)",
-            cursor: "move", userSelect: "none", touchAction: "none",
-          }}
-        >
-          <strong><span style={{ color: "#94a3b8", marginRight: 6 }}>⠿</span>INSPECTEUR DOM</strong>
-          <span>{matches.length} élément(s)</span>
-        </div>
 
-        <label style={{ display: "block", marginBottom: 4 }}>Type d'élément</label>
-        <select value={tagFilter} onChange={(event) => setTagFilter(event.target.value)} style={fieldStyle}>
-          {DOM_TAG_OPTIONS.map((tag) => (
-            <option key={tag} value={tag}>{tag === "*" ? "Tous les types" : "<" + tag + ">"}</option>
-          ))}
-        </select>
-        <label style={{ display: "block", margin: "8px 0 4px" }}>Nom, ID, classe ou texte contient</label>
-        <input value={nameFilter} onChange={(event) => setNameFilter(event.target.value)}
-          placeholder="Ex. btn-play, player, Valider…" style={fieldStyle} />
+      {panelOpen ? (
+        <section ref={panelRef} data-control-id-overlay="true" aria-label="Sélecteur d'éléments DOM" style={panelStyle}>
+          <div
+            onPointerDown={startDragging}
+            onPointerMove={dragPanel}
+            onPointerUp={stopDragging}
+            onPointerCancel={stopDragging}
+            title="Glisser pour déplacer la fenêtre"
+            style={{
+              display: "flex", justifyContent: "space-between", alignItems: "center",
+              gap: 8, marginBottom: 10, padding: "3px 2px 8px",
+              borderBottom: "1px solid rgba(255,255,255,.14)",
+              cursor: "move", userSelect: "none", touchAction: "none",
+            }}
+          >
+            <strong><span style={{ color: "#94a3b8", marginRight: 6 }}>⠿</span>INSPECTEUR DOM</strong>
+            <span style={{ marginLeft: "auto" }}>{matches.length} élément(s)</span>
+            <button type="button" onClick={() => setPanelOpen(false)} style={smallButtonStyle}
+              title="Réduire la fenêtre" aria-label="Réduire la fenêtre">—</button>
+            <button type="button" onClick={onExit} style={{ ...smallButtonStyle, color: "#fda4af", borderColor: "rgba(251,113,133,.6)" }}
+              title="Quitter le mode de sélection" aria-label="Quitter le mode de sélection">×</button>
+          </div>
 
-        <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid rgba(255,255,255,.14)" }}>
-          <strong style={{ display: "block", marginBottom: 7 }}>LÉGENDE DES COULEURS</strong>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px 10px" }}>
-            {DOM_COLOR_GROUPS.map((group) => (
-              <div key={group.label} style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-                <span aria-hidden="true" style={{
-                  display: "inline-block", flex: "0 0 10px", width: 10, height: 10,
-                  borderRadius: 3, background: group.color, boxShadow: "0 0 0 1px rgba(255,255,255,.25)",
-                }} />
-                <span style={{ color: "#d5e5e8" }}>{group.label}</span>
-              </div>
+          <label style={{ display: "block", marginBottom: 4 }}>Type d'élément</label>
+          <select value={tagFilter} onChange={(event) => setTagFilter(event.target.value)} style={fieldStyle}>
+            {DOM_TAG_OPTIONS.map((tag) => (
+              <option key={tag} value={tag}>{tag === "*" ? "Tous les types" : "<" + tag + ">"}</option>
             ))}
-          </div>
-        </div>
+          </select>
+          <label style={{ display: "block", margin: "8px 0 4px" }}>Nom, ID, classe ou texte contient</label>
+          <input value={nameFilter} onChange={(event) => setNameFilter(event.target.value)}
+            placeholder="Ex. btn-play, player, Valider…" style={fieldStyle} />
 
-        <div style={{ marginTop: 9, color: "#9bc8bf" }}>
-          Chaque famille possède sa couleur. Cliquez sur un élément de la page pour afficher son identifiant ; faites glisser cet en-tête pour déplacer la fenêtre.
-        </div>
-        {selected && (
-          <div style={{
-            display: "flex", alignItems: "center", gap: 7, marginTop: 8,
-            padding: "7px 8px", borderRadius: 6,
-            background: "rgba(255,255,255,.06)", overflowWrap: "anywhere",
-          }}>
-            <span style={{ width: 9, height: 9, flex: "0 0 9px", borderRadius: 3, background: selected.color }} />
-            <span>Sélection : <strong>{selected.tag} · {selected.id}</strong></span>
+          <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid rgba(255,255,255,.14)" }}>
+            <strong style={{ display: "block", marginBottom: 7 }}>LÉGENDE DES COULEURS</strong>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px 10px" }}>
+              {DOM_COLOR_GROUPS.map((group) => (
+                <div key={group.label} style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                  <span aria-hidden="true" style={{
+                    display: "inline-block", flex: "0 0 10px", width: 10, height: 10,
+                    borderRadius: 3, background: group.color, boxShadow: "0 0 0 1px rgba(255,255,255,.25)",
+                  }} />
+                  <span style={{ color: "#d5e5e8" }}>{group.label}</span>
+                </div>
+              ))}
+            </div>
           </div>
-        )}
-      </section>
+
+          <div style={{ marginTop: 9, color: "#9bc8bf" }}>
+            Sélectionnez un élément sur la page. Faites glisser l'en-tête pour déplacer la fenêtre ou utilisez la poignée en bas à droite pour la redimensionner.
+          </div>
+
+          {selected && (
+            <div style={{
+              marginTop: 10, padding: 9, borderRadius: 7,
+              border: "1px solid " + selected.color,
+              background: "rgba(255,255,255,.07)",
+              boxShadow: "inset 4px 0 0 " + selected.color,
+            }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 5 }}>
+                <span style={{ width: 11, height: 11, flex: "0 0 11px", borderRadius: 3, background: selected.color }} />
+                <strong style={{ color: selected.color }}>ÉLÉMENT SÉLECTIONNÉ</strong>
+                <span style={{ marginLeft: "auto", color: "#a7bdc3" }}>{selected.category}</span>
+              </div>
+              <div style={{ fontWeight: 800, color: "#fff", overflowWrap: "anywhere", marginBottom: 4 }}>
+                {selected.label || "<" + selected.tag + ">"}
+              </div>
+              <div style={{ color: "#d5e5e8", overflowWrap: "anywhere", font: "11px/1.4 ui-monospace, monospace" }}>
+                {"<" + selected.tag + ">"} · {selected.id}
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+                <button type="button" style={smallButtonStyle} onClick={() => copyText(selected.id, "id")}>
+                  {copyStatus === "id" ? "✓ ID copié" : "Copier l'ID"}
+                </button>
+                <button type="button" style={smallButtonStyle} onClick={() => copyText(selected.label, "label")}>
+                  {copyStatus === "label" ? "✓ Nom copié" : "Copier le nom"}
+                </button>
+                <button type="button" style={smallButtonStyle} onClick={() => copyText(selected.text, "text")}>
+                  {copyStatus === "text" ? "✓ Texte copié" : "Copier le texte"}
+                </button>
+                {copyStatus === "error" && <span role="status" style={{ color: "#fda4af" }}>Copie impossible</span>}
+              </div>
+            </div>
+          )}
+        </section>
+      ) : (
+        <div data-control-id-overlay="true" style={{
+          position: "fixed",
+          ...(panelPosition ? { left: panelPosition.left, top: panelPosition.top } : { right: 12, bottom: 12 }),
+          zIndex: 10002, display: "flex", alignItems: "center", gap: 7,
+          padding: 8, borderRadius: 9, border: "1px solid rgba(45,212,191,.7)",
+          background: "rgba(8,18,24,.98)", color: "#e7fffa",
+          boxShadow: "0 6px 22px rgba(0,0,0,.35)", font: "12px system-ui, sans-serif",
+        }}>
+          <button type="button" style={smallButtonStyle} onClick={() => setPanelOpen(true)}>Ouvrir l'inspecteur · {matches.length}</button>
+          <button type="button" style={{ ...smallButtonStyle, color: "#fda4af" }} onClick={onExit} title="Quitter le mode de sélection">Quitter</button>
+        </div>
+      )}
     </>
   );
 }

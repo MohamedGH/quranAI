@@ -44,7 +44,7 @@ export function UiElementPositionRestorer() {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["id", "data-testid", "data-debug-control-id", "name", "aria-label"],
+      attributeFilter: ["id", "data-testid", "data-debug-control-id", "name", "aria-label", "style"],
     });
 
     // Firestore hydration and app navigation can make previously missing nodes available.

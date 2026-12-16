@@ -87,7 +87,7 @@ export function UiEditToolbar() {
         </div>
         <div className="ui-edit-toolbar-actions">
           <button type="button" id="btn-ui-edit-control-ids"
-            className={\`ui-edit-tb-btn ui-edit-tb-control-ids\${showControlIds && interactionMode === "select" ? " is-teal" : ""}\`}
+            className={"ui-edit-tb-btn ui-edit-tb-control-ids" + (showControlIds && interactionMode === "select" ? " is-teal" : "")}
             aria-label="Activer le mode de sélection des éléments"
             aria-pressed={showControlIds && interactionMode === "select"}
             onClick={() => activateMode("select")}
@@ -95,7 +95,14 @@ export function UiEditToolbar() {
             🎯 Sélection ID
           </button>
           <button type="button" id="btn-ui-edit-element-move" data-testid="ui-edit-element-move"
-            className={\`ui-edit-tb-btn\${showControlIds && interactionMode === "move" ? " is-teal" : ""}\`}
+            className="ui-edit-tb-btn"
+            style={{
+              borderColor: "rgba(251,146,60,.7)",
+              background: showControlIds && interactionMode === "move" ? "rgba(251,146,60,.28)" : "rgba(251,146,60,.11)",
+              color: "#fdba74",
+              fontWeight: 800,
+              boxShadow: showControlIds && interactionMode === "move" ? "0 0 0 2px rgba(251,146,60,.2)" : "none",
+            }}
             aria-label="Activer le mode de déplacement des éléments"
             aria-pressed={showControlIds && interactionMode === "move"}
             onClick={() => activateMode("move")}
@@ -110,7 +117,7 @@ export function UiEditToolbar() {
             onClick={() => dispatch(uiActions.setAllUiElementsVisibility(true))} title="Réafficher tous les éléments">+ Tout ({stats.total})</button>
           <button type="button" id="btn-ui-edit-open-modal" className="ui-edit-tb-btn"
             onClick={() => dispatch(uiActions.setShowUiVisibilityModal(true))}
-            title={\`Ouvrir la liste complète des \${stats.total} éléments\`}>🎛️ Liste</button>
+            title={"Ouvrir la liste complète des " + stats.total + " éléments"}>🎛️ Liste</button>
           <button type="button" id="btn-ui-edit-done" className="ui-edit-tb-done"
             onClick={() => {
               exitSelection();

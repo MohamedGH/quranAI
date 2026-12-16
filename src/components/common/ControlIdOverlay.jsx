@@ -401,11 +401,21 @@ export function ControlIdOverlay({
       }
     };
 
+    const suppressMoveClick = (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      const element = target?.closest("*");
+      if (!element || excluded(element)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation?.();
+    };
+
     if (interactionMode === "move") {
       document.addEventListener("pointerdown", onMovePointerDown, true);
       document.addEventListener("pointermove", onMovePointerMove, true);
       document.addEventListener("pointerup", finishMove, true);
       document.addEventListener("pointercancel", finishMove, true);
+      document.addEventListener("click", suppressMoveClick, true);
     } else {
       document.addEventListener("click", onSelectClick, true);
     }
@@ -416,6 +426,7 @@ export function ControlIdOverlay({
       document.removeEventListener("pointermove", onMovePointerMove, true);
       document.removeEventListener("pointerup", finishMove, true);
       document.removeEventListener("pointercancel", finishMove, true);
+      document.removeEventListener("click", suppressMoveClick, true);
       const pending = moveDragRef.current;
       if (pending) {
         if (pending.originalCursor) pending.element.style.setProperty("cursor", pending.originalCursor, pending.originalCursorPriority);

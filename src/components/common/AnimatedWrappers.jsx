@@ -4,19 +4,20 @@ import { sel } from "../../store.js";
 
 export function AnimatedPage({ children, pageKey }) {
   const enableAnim = useSelector(sel.enableAnimations);
+  const contentHeightPage = pageKey === "revision" || pageKey === "revision-metadata";
   return (
     <div
       key={pageKey}
-      className={`page-container${enableAnim ? " page-anim" : ""}`}
+      className={`page-container${enableAnim ? " page-anim" : ""}${contentHeightPage ? " page-container-content-height" : ""}`}
       style={{
-        flex: 1,
+        flex: contentHeightPage ? "0 0 auto" : 1,
         display: "flex",
         flexDirection: "column",
-        overflow: "hidden",
+        overflow: contentHeightPage ? "visible" : "hidden",
         minWidth: 0,
-        minHeight: 0,
+        minHeight: contentHeightPage ? "auto" : 0,
         width: "100%",
-        height: "100%",
+        height: contentHeightPage ? "auto" : "100%",
       }}
     >
       {children}

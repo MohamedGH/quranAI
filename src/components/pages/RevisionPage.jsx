@@ -380,7 +380,7 @@ export function RevisionPage({ learnData, surahs, setLData, activity = {}, goals
           <div key={sn} className="rev-surah-block" style={{ marginBottom: 12 }}>
             {/* Surah header */}
             <EditableUiSlot elementId="revSurahHeaders" inline={false} showRemove={snIdx === 0} showPlaceholder={snIdx === 0}>
-              <button type="button" className="rev-surah-header" onClick={() => toggleSurah(sn)} aria-expanded={isOpen} aria-controls={`rev-surah-content-${sn}`} title={isOpen ? "Replier cette sourate" : "Déplier cette sourate"}>
+              <div className="rev-surah-header" role="button" tabIndex={0} onClick={() => toggleSurah(sn)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleSurah(sn); } }} aria-expanded={isOpen} aria-controls={`rev-surah-content-${sn}`} title={isOpen ? "Replier cette sourate" : "Déplier cette sourate"}>
                 <div className="rev-surah-num">{sn}</div>
                 <div className="rev-surah-name">
                   <div className="rev-surah-name-ar">{surahInfo?.name ?? `Sourate ${sn}`}</div>
@@ -411,7 +411,7 @@ export function RevisionPage({ learnData, surahs, setLData, activity = {}, goals
                   {perfectCnt}/{ayatItems.length} PARFAIT{perfectCnt!==1?"S":""}
                 </div>
                 <span className="rev-surah-chevron" aria-hidden="true">{isOpen ? "−" : "+"}</span>
-              </button>
+              </div>
             </EditableUiSlot>
 
             {/* Surah Ayats Mastery Ribbon - Displaying all ayats numbers with color depending on level of reviser */}

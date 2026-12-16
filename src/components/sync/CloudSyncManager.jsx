@@ -184,7 +184,9 @@ export function CloudSyncManager({ uid }) {
       // Keep local storage and Redux aligned when another device contributed
       // word events since this device's last cloud read.
       const hasNewWordEvents = Object.entries(mergedLearnData).some(([key, entry]) => {
-        const localEvents = localLearnData[key]?.wordRevisionHistory || [];
+        const localEvents = Array.isArray(localLearnData[key]?.wordRevisionHistory)
+          ? localLearnData[key].wordRevisionHistory
+          : [];
         const localIds = new Set(localEvents.map((event) =>
           event.id || [event.wordIndex, event.action, event.date, event.cycle ?? ""].join("|")
         ));

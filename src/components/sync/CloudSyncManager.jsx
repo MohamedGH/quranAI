@@ -328,7 +328,9 @@ export function CloudSyncManager({ uid }) {
     };
 
     pull();
+    if (typeof window !== "undefined") window.addEventListener("online", pull);
     return () => {
+      if (typeof window !== "undefined") window.removeEventListener("online", pull);
       cancelled = true;
       cloudReadyRef.current = false;
     };

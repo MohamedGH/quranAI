@@ -167,3 +167,113 @@ export function useToRevise(ld, surahNum, ayatNum, setLData) {
     togglePart,
   };
 }
+
+
+/**
+ * Removes one word from an active revision selection.
+ *
+ * When an entire ayat is marked (toRevise === true), the selection is first
+ * expanded to its word indices so that removing one word leaves every other
+ * word selected. Existing per-word dates are retained; legacy "all" dates are
+ * copied to the surviving words before the shared date is removed.
+ */
+export function removeWordFromRevision(
+  learnEntry = {},
+  wordIndex,
+  wordCount = 0,
+  now = new Date().toISOString()
+) {
+  const current = learnEntry?.toRevise;
+  const index = Number(wordIndex);
+  if (!current || !Number.isInteger(index) || index < 0) return learnEntry;
+
+  const wasAll = current === true;
+  const safeWordCount = Math.max(0, Math.floor(Number(wordCount) || 0));
+  const currentWords = wasAll
+    ? Array.from({ length: safeWordCount }, (_, i) => i)
+    : (Array.isArray(current.words) ? current.words.map(Number).filter(Number.isInteger) : []);
+  const currentParts = wasAll
+    ? []
+    : (Array.isArray(current.parts) ? [...current.parts] : []);
+  const currentChars = wasAll ? {} : { ...(current.chars || {}) };
+  const hasWord = currentWords.includes(index);
+  const hasChars = Object.prototype.hasOwnProperty.call(currentChars, index)
+    || Object.prototype.hasOwnProperty.call(currentChars, String(index));
+
+  if (!hasWord && !hasChars) return learnEntry;
+
+  const nextWords = currentWords.filter((word) => word !== index);
+  const nextChars = { ...currentChars };
+  delete nextChars[index];
+  delete nextChars[String(index)];
+  const hasRemainingChars = Object.values(nextChars).some(
+    (letters) => Array.isArray(letters) && letters.length > 0
+  );
+  const remainsActive = nextWords.length > 0 || currentParts.length > 0 || hasRemainingChars;
+  const nextRevise = remainsActive
+    ? {
+        ...(wasAll ? {} : current),
+        words: nextWords,
+        parts: currentParts,
+        chars: nextChars,
+      }
+    : false;
+
+  const history = Array.isArray(learnEntry.reviseHistory)
+    ? [...learnEntry.reviseHistory]
+    : [];
+  let openSessionIndex = -1;
+  for (let i = history.length - 1; i >= 0; i -= 1) {
+    if (!history[i]?.endDate) {
+      openSessionIndex = i;
+      break;
+    }
+  }
+  const openSession = openSessionIndex >= 0 ? history[openSessionIndex] : null;
+
+  const wordDates = { ...(learnEntry.wordsReviseDates || {}) };
+  if (wasAll) {
+    const fallbackDate = wordDates.all
+      || openSession?.startDate
+      || learnEntry.lastRevisedAt
+      || learnEntry.firstRevisedAt
+      || now;
+    currentWords.forEach((word) => {
+      if (word !== index && !wordDates[word]) wordDates[word] = fallbackDate;
+    });
+    delete wordDates.all;
+  }
+  delete wordDates[index];
+  delete wordDates[String(index)];
+
+  if (openSessionIndex >= 0) {
+    if (remainsActive) {
+      history[openSessionIndex] = {
+        ...history[openSessionIndex],
+        words: nextWords,
+        parts: currentParts,
+        chars: nextChars,
+      };
+    } else {
+      history[openSessionIndex] = {
+        ...history[openSessionIndex],
+        endDate: now,
+      };
+    }
+  } else if (remainsActive) {
+    history.push({
+      startDate: now,
+      endDate: null,
+      words: nextWords,
+      parts: currentParts,
+      chars: nextChars,
+    });
+  }
+
+  return {
+    ...learnEntry,
+    toRevise: nextRevise,
+    reviseHistory: history,
+    wordsReviseDates: wordDates,
+  };
+}

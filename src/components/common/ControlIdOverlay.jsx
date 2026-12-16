@@ -48,6 +48,8 @@ export function ControlIdOverlay({ active, onExit }) {
   const [panelPosition, setPanelPosition] = useState(null);
   const [panelOpen, setPanelOpen] = useState(true);
   const [copyStatus, setCopyStatus] = useState("");
+  const [selectedOutlineColor, setSelectedOutlineColor] = useState("#ff4d4f");
+  const [selectedOutlineWidth, setSelectedOutlineWidth] = useState(5);
   const idsRef = useRef(new WeakMap());
   const nextIdRef = useRef(1);
   const temporaryStylesRef = useRef(new Map());
@@ -136,9 +138,9 @@ export function ControlIdOverlay({ active, onExit }) {
 
     if (selected?.element?.isConnected) {
       captureOriginalStyles(selected.element);
-      selected.element.style.setProperty("outline", "4px solid " + selected.color, "important");
-      selected.element.style.setProperty("outline-offset", "3px", "important");
-      selected.element.style.setProperty("box-shadow", "0 0 0 5px " + selected.color + "66, 0 0 22px " + selected.color + "aa", "important");
+      selected.element.style.setProperty("outline", selectedOutlineWidth + "px solid " + selectedOutlineColor, "important");
+      selected.element.style.setProperty("outline-offset", Math.max(2, selectedOutlineWidth - 1) + "px", "important");
+      selected.element.style.setProperty("box-shadow", "0 0 0 " + (selectedOutlineWidth + 2) + "px " + selectedOutlineColor + "55, 0 0 22px " + selectedOutlineColor + "99", "important");
       selected.element.style.setProperty("background-color", "rgba(255, 255, 255, .18)", "important");
       selected.element.style.setProperty("color", "#ffffff", "important");
     }
@@ -169,7 +171,7 @@ export function ControlIdOverlay({ active, onExit }) {
       document.removeEventListener("click", onClick, true);
       restoreTemporaryStyles();
     };
-  }, [active, tagFilter, nameFilter, selected]);
+  }, [active, tagFilter, nameFilter, selected, selectedOutlineColor, selectedOutlineWidth]);
 
   const startDragging = (event) => {
     if (event.target.closest("button")) return;
@@ -280,8 +282,8 @@ export function ControlIdOverlay({ active, onExit }) {
       {selected && (
         <span data-control-id-overlay="true" title={selected.id} style={{
           position: "fixed", top: 8, left: 8, zIndex: 10003, pointerEvents: "none",
-          padding: "6px 10px", borderRadius: 6, border: "2px solid " + selected.color,
-          background: "rgba(8,24,25,.97)", color: selected.color,
+          padding: "6px 10px", borderRadius: 6, border: selectedOutlineWidth + "px solid " + selectedOutlineColor,
+          background: "rgba(8,24,25,.97)", color: selectedOutlineColor,
           boxShadow: "0 2px 12px rgba(0,0,0,.35)",
           font: "800 12px/1.4 ui-monospace, monospace",
         }}>{selected.tag} · {selected.id}</span>
@@ -356,6 +358,30 @@ export function ControlIdOverlay({ active, onExit }) {
               </div>
               <div style={{ color: "#d5e5e8", overflowWrap: "anywhere", font: "11px/1.4 ui-monospace, monospace" }}>
                 {"<" + selected.tag + ">"} · {selected.id}
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr auto", alignItems: "center", gap: "7px 10px", marginTop: 10, paddingTop: 9, borderTop: "1px solid rgba(255,255,255,.12)" }}>
+                <label htmlFor="dom-inspector-selected-border-color" style={{ color: "#d5e5e8" }}>Couleur du contour sélectionné</label>
+                <input
+                  id="dom-inspector-selected-border-color"
+                  aria-label="Couleur du contour sélectionné"
+                  type="color"
+                  value={selectedOutlineColor}
+                  onChange={(event) => setSelectedOutlineColor(event.target.value)}
+                  style={{ width: 42, height: 28, padding: 2, border: "1px solid rgba(255,255,255,.3)", borderRadius: 5, background: "#17252c", cursor: "pointer" }}
+                />
+                <label htmlFor="dom-inspector-selected-border-width" style={{ color: "#d5e5e8" }}>Épaisseur du contour</label>
+                <span style={{ color: selectedOutlineColor, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{selectedOutlineWidth} px</span>
+                <input
+                  id="dom-inspector-selected-border-width"
+                  aria-label="Épaisseur du contour sélectionné"
+                  type="range"
+                  min="1"
+                  max="10"
+                  step="1"
+                  value={selectedOutlineWidth}
+                  onChange={(event) => setSelectedOutlineWidth(Number(event.target.value))}
+                  style={{ gridColumn: "1 / -1", width: "100%", accentColor: selectedOutlineColor, cursor: "pointer" }}
+                />
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
                 <button type="button" style={smallButtonStyle} onClick={() => copyText(selected.id, "id")}>

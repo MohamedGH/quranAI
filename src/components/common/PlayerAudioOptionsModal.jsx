@@ -226,7 +226,6 @@ export function PlayerAudioOptionsModal({
             WebkitOverflowScrolling: "touch",
             borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
             background: "rgba(255, 255, 255, 0.02)",
-            flexWrap: "wrap",
           }}
         >
           {[

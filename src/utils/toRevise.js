@@ -205,7 +205,7 @@ export function appendWordRevisionEvents({
     const state = getWordEventState(history, wordIndex);
     const cycle = action === "added" ? state.cycle + 1 : Math.max(1, state.cycle);
     history.push({
-      id: "word-" + wordIndex + "-" + action + "-" + now + "-" + history.length,
+      id: "word-" + wordIndex + "-" + action + "-" + now + "-" + history.length + "-" + Math.random().toString(36).slice(2, 10),
       wordIndex,
       action,
       date: now,

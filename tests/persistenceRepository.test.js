@@ -60,14 +60,30 @@ describe("Unified Persistence Repository", () => {
 
   it("merges and restores account-scoped display preferences from cloud", () => {
     PersistenceRepository.setLocal(DATA_KEYS.OPTIONS, {
-      ui: { ayatFontSize: 30, pageMode: true },
+      ui: {
+        ayatFontSize: 30,
+        pageMode: true,
+        uiElementPositions: {
+          "/quran|#local-card": { selector: "#local-card", x: 14, y: 8, updatedAt: "2026-12-10T10:00:00.000Z" },
+          "/quran|#shared-card": { selector: "#shared-card", x: 2, y: 3, updatedAt: "2026-12-10T09:00:00.000Z" },
+        },
+      },
       player: { silenceMode: "mute" },
       quran: { book2DSpread: 12, lastSelectedSurah: 2 },
     });
     const merged = PersistenceRepository.mergeCloudData({
       [DATA_KEYS.OPTIONS]: {
         schemaVersion: 1,
-        ui: { ayatFontSize: 34, hizbMode: true, activeHizbCoran: 19, autoPageFollow: false },
+        ui: {
+          ayatFontSize: 34,
+          hizbMode: true,
+          activeHizbCoran: 19,
+          autoPageFollow: false,
+          uiElementPositions: {
+            "/quran|#remote-card": { selector: "#remote-card", x: 24, y: 18, updatedAt: "2026-12-11T10:00:00.000Z" },
+            "/quran|#shared-card": { selector: "#shared-card", x: 40, y: 50, updatedAt: "2026-12-12T10:00:00.000Z" },
+          },
+        },
         player: { silenceMode: "skip", customSilencedWordsMap: { "2:255": [1, 3] } },
         quran: { book2DSpread: 24, book2DBookmark: 42, lastSelectedSurah: 18, reciterId: "ar.mishary", book3DViewMode: "2d", book3DReciter: "mishary" },
       },
@@ -75,6 +91,10 @@ describe("Unified Persistence Repository", () => {
 
     expect(merged.options.ui).toMatchObject({ ayatFontSize: 34, pageMode: true, hizbMode: true, activeHizbCoran: 19, autoPageFollow: false });
     expect(merged.options.player.silenceMode).toBe("skip");
+    expect(merged.options.ui.uiElementPositions["/quran|#local-card"].x).toBe(14);
+    expect(merged.options.ui.uiElementPositions["/quran|#remote-card"].x).toBe(24);
+    expect(merged.options.ui.uiElementPositions["/quran|#shared-card"]).toMatchObject({ x: 40, y: 50 });
+    expect(PersistenceRepository.getLocal("quran_uiElementPositions")["/quran|#remote-card"].x).toBe(24);
     expect(PersistenceRepository.getLocal("quran_book2d_spread")).toBe(24);
     expect(PersistenceRepository.getLocal("quran_book2d_bookmark")).toBe(42);
     expect(PersistenceRepository.getLocal("quran_recitator")).toBe("ar.mishary");
@@ -85,22 +105,44 @@ describe("Unified Persistence Repository", () => {
     store.dispatch(playerActions.restorePersistentPreferencesFromCloud(merged.options.player));
     expect(store.getState().ui.activeHizbCoran).toBe(19);
     expect(store.getState().ui.autoPageFollow).toBe(false);
+    expect(store.getState().ui.uiElementPositions["/quran|#shared-card"].x).toBe(40);
     expect(store.getState().player.silenceMode).toBe("skip");
     expect(store.getState().player.customSilencedWordsMap["2:255"]).toEqual([1, 3]);
   });
 
   it("serializes only durable Redux preferences, not transient audio playback state", () => {
     const serialized = serializeCloudPreferences({
-      ui: { pageMode: true, activePageCoran: 88, autoPageFollow: false, sidebarOpen: true },
+      ui: {
+        pageMode: true,
+        activePageCoran: 88,
+        autoPageFollow: false,
+        sidebarOpen: true,
+        uiElementPositions: { "/quran|#card": { selector: "#card", x: 12, y: -4, updatedAt: "2026-12-12T10:00:00.000Z" } },
+      },
       player: { playbackRate: 1.25, silenceMode: "skip", isMainPlaying: true, mainCurrentMs: 1200 },
       quran: { selectedSurah: { number: 36 } },
     });
     expect(serialized.ui).toMatchObject({ pageMode: true, activePageCoran: 88, autoPageFollow: false });
     expect(serialized.ui.sidebarOpen).toBeUndefined();
+    expect(serialized.ui.uiElementPositions["/quran|#card"].x).toBe(12);
     expect(serialized.player).toMatchObject({ playbackRate: 1.25, silenceMode: "skip" });
     expect(serialized.player.isMainPlaying).toBeUndefined();
     expect(serialized.player.mainCurrentMs).toBeUndefined();
     expect(serialized.quran.lastSelectedSurah).toBe(36);
+  });
+
+  it("persists UI element positions locally with a bounded coordinate range", () => {
+    store.dispatch(uiActions.setUiElementPosition({
+      key: "/quran|#persisted-card",
+      selector: "#persisted-card",
+      x: 31.5,
+      y: -12,
+      updatedAt: "2026-12-13T10:00:00.000Z",
+    }));
+    expect(store.getState().ui.uiElementPositions["/quran|#persisted-card"]).toMatchObject({ x: 31.5, y: -12 });
+    expect(PersistenceRepository.getLocal("quran_uiElementPositions")["/quran|#persisted-card"].x).toBe(31.5);
+    store.dispatch(uiActions.setUiElementPosition({ key: "/quran|#persisted-card", remove: true }));
+    expect(store.getState().ui.uiElementPositions["/quran|#persisted-card"]).toBeUndefined();
   });
 
   it("handles getLocal and setLocal with safe serialization", () => {

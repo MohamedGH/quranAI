@@ -4,7 +4,7 @@ import { sel } from "../../store.js";
 
 export function AnimatedPage({ children, pageKey }) {
   const enableAnim = useSelector(sel.enableAnimations);
-  const contentHeightPage = pageKey === "revision" || pageKey === "revision-metadata";
+  const contentHeightPage = pageKey === "revision" || pageKey === "revision-metadata" || pageKey === "maitrise-ayat";
   return (
     <div
       key={pageKey}

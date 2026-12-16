@@ -65,6 +65,7 @@ import { CollectionModal } from "./components/collections/CollectionModal.jsx";
 import { CollectionsPage } from "./components/pages/CollectionsPage.jsx";
 import { DashboardPage } from "./components/pages/DashboardPage.jsx";
 import { RevisionMetadataPage } from "./components/pages/RevisionMetadataPage.jsx";
+import { AyatMasteryGuidePage } from "./components/pages/AyatMasteryGuidePage.jsx";
 import { TrainingPage } from "./components/pages/TrainingPage.jsx";
 import { RevisionPage } from "./components/pages/RevisionPage.jsx";
 import { LearningMapPage } from "./components/pages/LearningMapPage.jsx";
@@ -2824,7 +2825,7 @@ function AppInner({ currentUser, onSignOut }) {
     <>
       <StyleTag />
       <div
-        className={`app ${getAppRootClassNames(uxMode, compactMode)}${uiEditMode ? ' is-ui-edit-mode' : ''}${activePage === "revision" || activePage === "revision-metadata" ? ' content-height-page' : ''}`}
+        className={`app ${getAppRootClassNames(uxMode, compactMode)}${uiEditMode ? ' is-ui-edit-mode' : ''}${activePage === "revision" || activePage === "revision-metadata" || activePage === "maitrise-ayat" ? ' content-height-page' : ''}`}
         data-compact-mode={compactMode ? "true" : "false"}
         onDrop={handleDrop}
         onDragOver={e => e.preventDefault()}
@@ -2913,6 +2914,18 @@ function AppInner({ currentUser, onSignOut }) {
               >
                 <span className="nav-icon">📚</span>
                 <span className="nav-label">RÉVISIONS</span>
+              </button>
+              <button
+                id="header-nav-ayat-mastery"
+                type="button"
+                className={`header-nav-btn${activePage === "maitrise-ayat" ? " active-ayat-mastery" : ""}`}
+                onClick={() => { navigate("/maitrise-ayat"); setSidebarOpen(false); }}
+                title="Comprendre le calcul de maîtrise d'un ayat"
+                aria-label="Comprendre la maîtrise d'un ayat"
+                aria-current={activePage === "maitrise-ayat" ? "page" : undefined}
+              >
+                <span className="nav-icon">🎯</span>
+                <span className="nav-label">MAÎTRISE</span>
               </button>
               {isChild && !isQuranUnlocked && (
                 <button
@@ -3373,6 +3386,7 @@ function AppInner({ currentUser, onSignOut }) {
             <Route path="/prononciation" element={<AnimatedPage pageKey="prononciation"><PrononciationPage /></AnimatedPage>} />
             <Route path="/glossaire/:termId?" element={<AnimatedPage pageKey="glossaire"><GlossairePage /></AnimatedPage>} />
             <Route path="/revision-metadata" element={<AnimatedPage pageKey="revision-metadata"><RevisionMetadataPage learnData={learnData} surahs={surahs} surahTextCache={surahTextCache} onBack={() => navigate("/dashboard")} onNavigate={(surahNum, ayatNum) => { navigate(`/quran/${surahNum}/${ayatNum || ""}`); const s = surahs.find(x => x.number === surahNum); if (s) setSelectedSurah(s); }} /></AnimatedPage>} />
+            <Route path="/maitrise-ayat" element={<AnimatedPage pageKey="maitrise-ayat"><AyatMasteryGuidePage onOpenRevision={() => navigate("/revision")} /></AnimatedPage>} />
             <Route path="/dashboard" element={
               <AnimatedPage pageKey="dashboard"><DashboardPage
                 learnData={learnData}

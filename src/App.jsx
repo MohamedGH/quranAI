@@ -2902,6 +2902,18 @@ function AppInner({ currentUser, onSignOut }) {
                   <span className="nav-label">{label}</span>
                 </button>
               ))}
+              <button
+                id="header-nav-revision-metadata"
+                type="button"
+                className={`header-nav-btn${activePage === "revision-metadata" ? " active-revision-metadata" : ""}`}
+                onClick={() => { navigate("/revision-metadata"); setSidebarOpen(false); }}
+                title="Ouvrir les métadonnées historiques et les révisions"
+                aria-label="Métadonnées historiques et révisions"
+                aria-current={activePage === "revision-metadata" ? "page" : undefined}
+              >
+                <span className="nav-icon">📚</span>
+                <span className="nav-label">RÉVISIONS</span>
+              </button>
               {isChild && !isQuranUnlocked && (
                 <button
                   id="btn-child-nav-locked-quran"
@@ -3149,7 +3161,6 @@ function AppInner({ currentUser, onSignOut }) {
 
           {/* Sidebar — always rendered, accessible via ☰ from any page */}
           <aside className={`sidebar${sidebarOpen ? ' open' : ''}${activePage !== 'quran' ? ' sidebar-floating' : ''}`}>
-            <button type="button" onClick={() => { navigate("/revision-metadata"); setSidebarOpen(false); }} style={{ margin: "10px 12px 4px", padding: "10px 12px", borderRadius: 8, border: `1px solid ${activePage === "revision-metadata" ? "var(--gold)" : "var(--border2)"}`, background: activePage === "revision-metadata" ? "rgba(201,168,76,.14)" : "var(--surface2)", color: activePage === "revision-metadata" ? "var(--gold2)" : "var(--text2)", cursor: "pointer", textAlign: "left", fontSize: 10, fontWeight: 700, letterSpacing: .5, display: "flex", alignItems: "center", gap: 8 }}><span>📚</span><span>MÉTADONNÉES HISTORIQUES & RÉVISIONS</span></button>
             <EditableUiSlot elementId="sidebarSearch" inline={false}>
               <div className="sidebar-search" style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                 <input

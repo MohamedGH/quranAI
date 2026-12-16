@@ -346,14 +346,14 @@ export function RevisionPage({ learnData, surahs, setLData, activity = {}, goals
         />
       )}
 
-      {filter !== "questions" && filter !== "carte" && filter !== "evolution" && totalLearned === 0 && (
+      {filter !== "questions" && filter !== "carte" && filter !== "evolution" && totalLearned === 0 && !(filter === "toRevise" && totalToRevise > 0) && (
         <div className="rev-empty">
           Aucun ayat appris.<br />
           Marquez des ayats comme appris dans l'onglet CORAN ou consultez la CARTE DE MAÎTRISE pour explorer tous les versets.
         </div>
       )}
 
-      {filter !== "questions" && filter !== "carte" && filter !== "evolution" && totalLearned > 0 && filteredSurahNums.length === 0 && (
+      {filter !== "questions" && filter !== "carte" && filter !== "evolution" && filteredSurahNums.length === 0 && (
         <div className="rev-empty">{surahSearchQuery.trim() ? "Aucune sourate ne correspond à cette recherche." : "Aucun verset dans ce filtre."}</div>
       )}
 

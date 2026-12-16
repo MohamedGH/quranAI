@@ -25,6 +25,20 @@ export function ControlIdOverlay({ active }) {
         const seenIds = new Map();
         document.querySelectorAll(selector).forEach((element) => {
           if (element.closest("#ui-edit-floating-toolbar, [data-control-id-overlay]")) return;
+
+          // Do not display locator badges on controls whose purpose is removing UI/items.
+          const removeIntent = [
+            element.id,
+            element.getAttribute("data-testid"),
+            element.getAttribute("aria-label"),
+            element.getAttribute("title"),
+            element.getAttribute("name"),
+            element.className?.baseVal || element.className,
+            element.textContent,
+          ].filter(Boolean).join(" ").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+          if (/(^|[\\s_-])(remove|delete|destroy|supprimer|supprime|retirer|enlever|effacer)([\\s_-]|$)/.test(removeIntent) ||
+              /(?:^|\\b)(remove|delete|supprimer|retirer|enlever|effacer)(?:\\b|$)/.test(removeIntent)) return;
+
           const rect = element.getBoundingClientRect();
           if (!rect.width || !rect.height || rect.bottom < 0 || rect.top > window.innerHeight ||
               rect.right < 0 || rect.left > window.innerWidth) return;

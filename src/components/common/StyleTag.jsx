@@ -3630,6 +3630,13 @@ export const CSS = `
 
   .ui-edit-toolbar {
     position: fixed;
+    max-height: min(46dvh, 360px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--teal) rgba(255,255,255,.06);
+    -webkit-overflow-scrolling: touch;
     left: 50%;
     bottom: calc(env(safe-area-inset-bottom, 0px) + 76px);
     transform: translateX(-50%);

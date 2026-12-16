@@ -156,7 +156,10 @@ export const PersistenceRepository = {
             ...asRecord(localOptions.ui),
             ...asRecord(incoming.ui),
             uiElementPositions: mergeUiElementPositions(
-              localOptions.ui?.uiElementPositions,
+              mergeUiElementPositions(
+                localOptions.ui?.uiElementPositions,
+                safeGetItem("quran_uiElementPositions", {})
+              ),
               incoming.ui?.uiElementPositions
             ),
           },

@@ -3679,8 +3679,28 @@ export const CSS = `
     display: flex;
     align-items: center;
     gap: 6px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    flex: 1 1 100%;
+    width: 100%;
     max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 2px 1px 5px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--teal) rgba(255,255,255,.06);
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+  .ui-edit-toolbar-actions .ui-edit-tb-btn,
+  .ui-edit-toolbar-actions .ui-edit-tb-done {
+    flex: 0 0 auto;
+  }
+  .ui-edit-tb-control-ids {
+    border-color: rgba(62, 184, 160, 0.65);
+    background: rgba(62, 184, 160, 0.12);
+    color: var(--teal2);
+    font-weight: 800;
   }
   .ui-edit-tb-btn {
     min-height: 36px;
@@ -3918,8 +3938,11 @@ export const CSS = `
     }
     .ui-edit-toolbar-actions {
       width: 100%;
-      justify-content: space-between;
-      gap: 4px;
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      gap: 6px;
+      overflow-x: auto;
+      overflow-y: hidden;
     }
     .ui-edit-tb-btn,
     .ui-edit-tb-done {

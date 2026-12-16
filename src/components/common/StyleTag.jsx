@@ -1880,7 +1880,8 @@ export const CSS = `
   .loop-count-badge span{color:var(--teal);}
 
   /* ── DASHBOARD PAGE ──────────────────────────────────────────────── */
-  .dash-page{flex:1;overflow-y:auto;padding:24px 28px 60px;display:flex;flex-direction:column;gap:24px;}
+  .dash-page{flex:1;min-height:0;min-width:0;overflow-y:auto;overscroll-behavior-y:contain;padding:24px 28px 60px;display:flex;flex-direction:column;gap:24px;}
+  .dash-widget-cell{min-width:0;min-height:0;}
   .dash-kpi-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;}
   .dash-kpi{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:18px 16px;display:flex;flex-direction:column;gap:6px;position:relative;overflow:hidden;transition:border-color .2s;}
   .dash-kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--kpi-color,var(--gold));}

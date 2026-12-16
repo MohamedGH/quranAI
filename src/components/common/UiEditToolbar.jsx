@@ -53,6 +53,17 @@ export function UiEditToolbar() {
       <div className="ui-edit-toolbar-actions">
         <button
           type="button"
+          id="btn-ui-edit-control-ids"
+          className={`ui-edit-tb-btn ui-edit-tb-control-ids${showControlIds ? " is-teal" : ""}`}
+          aria-label={showControlIds ? "Masquer les identifiants des contrôles" : "Afficher les identifiants des contrôles"}
+          aria-pressed={showControlIds}
+          onClick={() => setShowControlIds((value) => !value)}
+          title="Afficher ou masquer les identifiants des contrôles"
+        >
+          🆔 IDs
+        </button>
+        <button
+          type="button"
           id="btn-ui-edit-preset-zen"
           className="ui-edit-tb-btn"
           onClick={() => dispatch(uiActions.applyUiVisibilityPreset("zen"))}
@@ -86,16 +97,6 @@ export function UiEditToolbar() {
           title={`Ouvrir la liste complète des ${stats.total} éléments`}
         >
           🎛️ Liste
-        </button>
-        <button
-          type="button"
-          id="btn-ui-edit-control-ids"
-          className={`ui-edit-tb-btn${showControlIds ? " is-teal" : ""}`}
-          aria-pressed={showControlIds}
-          onClick={() => setShowControlIds((value) => !value)}
-          title="Afficher ou masquer les identifiants des boutons, champs et autres contrôles"
-        >
-          {showControlIds ? "🆔 IDs ON" : "🆔 IDs"}
         </button>
         <button
           type="button"

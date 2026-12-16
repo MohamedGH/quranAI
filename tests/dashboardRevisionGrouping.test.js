@@ -184,6 +184,35 @@ describe("Dashboard Revision Grouping Engine", () => {
       expect(g112.count).toBe(1);
     });
 
+    it("sorts surah groups by their oldest or newest revision date", () => {
+      const oldestFirst = groupBySurah(mockQueue, mockSurahs, { surahSortOrder: "oldest" });
+      expect(oldestFirst.map((group) => group.groupKey)).toEqual([1, 112, 2]);
+
+      const newestFirst = groupBySurah(mockQueue, mockSurahs, { surahSortOrder: "newest" });
+      expect(newestFirst.map((group) => group.groupKey)).toEqual([1, 2, 112]);
+    });
+
+    it("sorts verses within each surah by revision date in either direction", () => {
+      const oldestFirst = groupBySurah(mockQueue, mockSurahs, { verseSortOrder: "oldest" });
+      expect(oldestFirst.find((group) => group.groupKey === 1).items.map((item) => item.key))
+        .toEqual(["1:2", "1:1"]);
+
+      const newestFirst = groupBySurah(mockQueue, mockSurahs, { verseSortOrder: "newest" });
+      expect(newestFirst.find((group) => group.groupKey === 1).items.map((item) => item.key))
+        .toEqual(["1:1", "1:2"]);
+    });
+
+    it("sorts surahs and their verses together when dispatched through groupRevisionQueue", () => {
+      const groups = groupRevisionQueue(mockQueue, REVISION_GROUP_MODES.SURAH, {
+        surahs: mockSurahs,
+        surahSortOrder: "oldest",
+        verseSortOrder: "newest",
+      });
+
+      expect(groups.map((group) => group.groupKey)).toEqual([1, 112, 2]);
+      expect(groups[0].items.map((item) => item.key)).toEqual(["1:1", "1:2"]);
+    });
+
     it("returns empty array safely when queue is empty or invalid", () => {
       expect(groupBySurah([], mockSurahs)).toEqual([]);
       expect(groupBySurah(null, mockSurahs)).toEqual([]);

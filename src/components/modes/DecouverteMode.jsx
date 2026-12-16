@@ -18,7 +18,7 @@ import { useSyncedAudioPlaybackRate } from "../../hooks/useSyncedAudioPlaybackRa
 import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 export function DecouverteMode({ ayat, surahNum, ld, setLData, audioUrl, timestamps }) {
-  const words = ayat.text ? ayat.text.split(' ').filter(Boolean) : [];
+  const words = ayat.text ? ayat.text.split(/\s+/).filter(Boolean) : [];
   const [revealedUpTo, setRevealedUpTo] = React.useState(-1); // index of last revealed word
   const [markMode, setMarkMode]         = React.useState(false); // toggles 🔖 marking UI
   const [expandedWord, setExpandedWord] = React.useState(null);  // letter drill-down

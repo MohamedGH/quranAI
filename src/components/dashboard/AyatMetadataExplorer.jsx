@@ -1098,6 +1098,7 @@ export function AyatMetadataExplorer({
                       border: "1px solid var(--border)",
                       borderRadius: 8,
                       overflow: "hidden",
+                      flex: "0 0 auto",
                       transition: "border-color .15s",
                     }}
                   >

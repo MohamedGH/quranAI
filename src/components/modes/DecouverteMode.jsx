@@ -50,7 +50,7 @@ export function DecouverteMode({ ayat, surahNum, ld, setLData, audioUrl, timesta
 
   const hasToRevise = !!setLData;
   const { revise, isActive, selWords, selParts, selChars, toggleAll, toggleWord: toggleWordBase, toggleChar, togglePart } =
-    useToRevise(ld, surahNum, ayat.numberInSurah, setLData);
+    useToRevise(ld, surahNum, ayat.numberInSurah, setLData, words.length);
 
   const parts = ld?.parts || [];
 

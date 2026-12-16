@@ -445,7 +445,8 @@ export function AyatMetadataExplorer({
   const [aggLevel, setAggLevel] = useState("surahs"); // "surahs" | "hizbs" | "juzs"
   const [selectedAyatKey, setSelectedAyatKey] = useState(null); // "surahNum:ayatNum"
   const [searchQuery, setSearchQuery] = useState("");
-  const [sortOrder, setSortOrder] = useState("date_asc"); // "date_asc" | "date_desc" | "surah"
+  const [surahSortOrder, setSurahSortOrder] = useState("quran");
+  const [verseSortOrder, setVerseSortOrder] = useState("quran");
   const [categoryWrapMode, setCategoryWrapMode] = useState(false);
   const [fullListHeight, setFullListHeight] = useState(false);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -583,23 +584,16 @@ export function AyatMetadataExplorer({
   const rawRevQueue = useMemo(() => computeRevisionQueue(learnData, surahs, surahTextCache), [learnData, surahs, surahTextCache]);
   const revisionGroups = useMemo(() => {
     return trySync(
-      () => groupRevisionQueue(rawRevQueue, groupBy, { surahs, referenceDate: new Date() }),
+      () => groupRevisionQueue(rawRevQueue, groupBy, {
+        surahs,
+        referenceDate: new Date(),
+        surahSortOrder,
+        verseSortOrder,
+      }),
       [],
       { code: ERROR_CODES.UNKNOWN_ERROR, feature: "groupRevisionQueue", groupBy }
     ).value;
-  }, [rawRevQueue, groupBy, surahs]);
-
-  const revisionQueue = useMemo(() => {
-    const list = [...rawRevQueue];
-    if (sortOrder === "date_asc") {
-      list.sort((a, b) => (a.reviseDate > b.reviseDate ? 1 : -1));
-    } else if (sortOrder === "date_desc") {
-      list.sort((a, b) => (a.reviseDate < b.reviseDate ? 1 : -1));
-    } else if (sortOrder === "surah") {
-      list.sort((a, b) => a.surahNum - b.surahNum || a.ayatNum - b.ayatNum);
-    }
-    return list;
-  }, [rawRevQueue, sortOrder]);
+  }, [rawRevQueue, groupBy, surahs, surahSortOrder, verseSortOrder]);
 
   // 2. Aggregations (Sourate, Hizb, Juz)
   const aggregations = useMemo(() => computeQuranAggregations(learnData, surahs, surahTextCache), [learnData, surahs, surahTextCache]);
@@ -790,6 +784,45 @@ export function AyatMetadataExplorer({
 
               {/* View mode toggle & Expand / Collapse All Controls */}
               <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                {groupBy === REVISION_GROUP_MODES.SURAH && (
+                  <div
+                    data-testid="revision-chronological-sort-controls"
+                    style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, padding: "3px 6px", border: "1px solid rgba(255,159,67,.25)", borderRadius: 6, background: "rgba(255,159,67,.05)" }}
+                  >
+                    <label htmlFor="revision-surah-sort" style={{ fontSize: 7.5, color: "var(--text3)", letterSpacing: .7, whiteSpace: "nowrap" }}>
+                      SOURATES
+                    </label>
+                    <select
+                      id="revision-surah-sort"
+                      data-testid="revision-surah-sort"
+                      aria-label="Classer les sourates par date de révision"
+                      title="Trier les sourates selon la date de révision de leurs versets"
+                      value={surahSortOrder}
+                      onChange={(event) => setSurahSortOrder(event.target.value)}
+                      style={{ fontSize: 8, padding: "4px 6px", minWidth: 132, borderRadius: 4, border: "1px solid var(--border2)", background: "var(--surface3)", color: "var(--text2)" }}
+                    >
+                      <option value="quran">Ordre du Coran</option>
+                      <option value="oldest">Date la plus ancienne</option>
+                      <option value="newest">Date la plus récente</option>
+                    </select>
+                    <label htmlFor="revision-verse-sort" style={{ fontSize: 7.5, color: "var(--text3)", letterSpacing: .7, whiteSpace: "nowrap" }}>
+                      VERSETS
+                    </label>
+                    <select
+                      id="revision-verse-sort"
+                      data-testid="revision-verse-sort"
+                      aria-label="Classer les versets par date de révision"
+                      title="Trier les versets de chaque sourate selon leur date de mise à réviser"
+                      value={verseSortOrder}
+                      onChange={(event) => setVerseSortOrder(event.target.value)}
+                      style={{ fontSize: 8, padding: "4px 6px", minWidth: 132, borderRadius: 4, border: "1px solid var(--border2)", background: "var(--surface3)", color: "var(--text2)" }}
+                    >
+                      <option value="quran">Ordre des versets</option>
+                      <option value="oldest">Date la plus ancienne</option>
+                      <option value="newest">Date la plus récente</option>
+                    </select>
+                  </div>
+                )}
                 <button
                   onClick={() => setCategoryWrapMode((v) => !v)}
                   style={{

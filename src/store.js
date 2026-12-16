@@ -113,6 +113,7 @@ const uiSlice = createSlice({
       ...getDefaultUiVisibility(),
       ...(load("quran_uiElementsVisibility", {}) || {}),
     },
+    uiElementPositions: load("quran_uiElementPositions", {}) || {},
     showUiVisibilityModal: false,
     uiEditMode:          false,
     quranReadingTier:    initQuranReadingTier,
@@ -299,6 +300,19 @@ const uiSlice = createSlice({
       for (const [field, storageKey] of Object.entries(UI_PREFERENCE_STORAGE_KEYS)) {
         if (!Object.prototype.hasOwnProperty.call(values, field)) continue;
         const value = values[field];
+        if (field === "uiElementPositions") {
+          if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+          const safePositions = Object.entries(value).filter(([key, position]) =>
+            typeof key === "string" && key.length <= 4096 &&
+            position && typeof position === "object" && !Array.isArray(position) &&
+            typeof position.selector === "string" && position.selector.length > 0 && position.selector.length <= 2048 &&
+            Number.isFinite(Number(position.x)) && Number.isFinite(Number(position.y)) &&
+            Math.abs(Number(position.x)) <= 4000 && Math.abs(Number(position.y)) <= 4000
+          ).slice(-300);
+          s[field] = Object.fromEntries(safePositions);
+          save(storageKey, s[field]);
+          continue;
+        }
         if (typeof s[field] === "boolean" && typeof value !== "boolean") continue;
         if (typeof s[field] === "number" && !Number.isFinite(Number(value))) continue;
         if (Array.isArray(s[field]) && !Array.isArray(value)) continue;
@@ -652,6 +666,31 @@ const uiSlice = createSlice({
     resetUiElementsVisibility: (s) => {
       s.uiElementsVisibility = { ...getDefaultUiVisibility() };
       save("quran_uiElementsVisibility", s.uiElementsVisibility);
+    },
+    setUiElementPosition: (s, a) => {
+      const payload = a.payload || {};
+      const { key, selector, x, y, updatedAt, remove } = payload;
+      if (typeof key !== "string" || !key || key.length > 4096) return;
+      const next = { ...(s.uiElementPositions || {}) };
+      if (remove) {
+        delete next[key];
+      } else {
+        const posX = Number(x);
+        const posY = Number(y);
+        if (typeof selector !== "string" || !selector || selector.length > 2048) return;
+        if (!Number.isFinite(posX) || !Number.isFinite(posY) || Math.abs(posX) > 4000 || Math.abs(posY) > 4000) return;
+        next[key] = {
+          selector,
+          x: Math.round(posX * 100) / 100,
+          y: Math.round(posY * 100) / 100,
+          updatedAt: typeof updatedAt === "string" ? updatedAt : new Date().toISOString(),
+        };
+      }
+      const limited = Object.entries(next)
+        .sort((a, b) => String(b[1]?.updatedAt || "").localeCompare(String(a[1]?.updatedAt || "")))
+        .slice(0, 300);
+      s.uiElementPositions = Object.fromEntries(limited);
+      save("quran_uiElementPositions", s.uiElementPositions);
     },
     setShowUiVisibilityModal: (s, a) => {
       s.showUiVisibilityModal = Boolean(a.payload);

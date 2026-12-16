@@ -17,13 +17,19 @@ export function UiEditToolbar() {
   const stats = useMemo(() => getVisibilityStats(visibilityMap), [visibilityMap]);
 
   useEffect(() => {
-    if (!uiEditMode) return;
+    if (!uiEditMode) {
+      setShowControlIds(false);
+      return;
+    }
     const onKeyDown = (e) => {
-      if (e.key === "Escape") dispatch(uiActions.setUiEditMode(false));
+      if (e.key === "Escape") {
+        if (showControlIds) setShowControlIds(false);
+        else dispatch(uiActions.setUiEditMode(false));
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [uiEditMode, dispatch]);
+  }, [uiEditMode, showControlIds, dispatch]);
 
   if (!uiEditMode) return null;
 
@@ -60,7 +66,7 @@ export function UiEditToolbar() {
             aria-label="Terminer l'édition de l'interface">✓ Terminer</button>
         </div>
       </div>
-      <ControlIdOverlay active={showControlIds} />
+      <ControlIdOverlay active={showControlIds} onExit={() => setShowControlIds(false)} />
     </>
   );
 }

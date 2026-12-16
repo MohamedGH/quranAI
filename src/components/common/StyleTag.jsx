@@ -4325,6 +4325,57 @@ export const CSS = `
     .rev-ayat-text-preview { font-size:14px; }
   }
 
+
+  /* Revision routes use natural document height instead of a viewport-locked app shell. */
+  .app.content-height-page {
+    height: auto !important;
+    min-height: 100dvh;
+    overflow: visible !important;
+  }
+  .app.content-height-page > .body {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    align-items: stretch;
+  }
+  .app.content-height-page .page-container-content-height {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  .app.content-height-page .rev-page {
+    flex: 0 0 auto !important;
+    width: 100%;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    overscroll-behavior: auto;
+    touch-action: auto;
+    padding-bottom: 110px;
+  }
+  .app.content-height-page .revision-metadata-explorer {
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  .app.content-height-page .revision-groups-container,
+  .app.content-height-page [data-testid="ayat-history-results-scroll"] {
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    overscroll-behavior: auto !important;
+    touch-action: auto !important;
+    scrollbar-gutter: auto !important;
+  }
+  .app.content-height-page [data-testid="ayat-history-results-scroll"] {
+    display: grid;
+  }
+
 `;
 
 export const StyleTag = () => {

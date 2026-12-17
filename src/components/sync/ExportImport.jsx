@@ -1,8 +1,19 @@
 import { OfflineLoader } from "../common/OfflineLoader.jsx";
 import { firebaseAuth, firebaseDb, isFirebaseConfigured } from "../../firebase.js";
-import { doc, setDoc, getDoc } from "firebase/firestore";
-import { getDeviceId, mergeLearnData, mergeActivity, mergeCollections, DATA_KEYS } from "../../utils/syncUtils.js";
-import { safeJsonParse, safeGetItem, safeSetItem } from "../../utils/safeStorage.js";
+import { doc, getDoc, runTransaction } from "firebase/firestore";
+import {
+  getDeviceId, mergeLearnData, mergeActivity, mergeCollections, DATA_KEYS,
+  CLOUD_SYNC_KEYS, GOAL_STORAGE_TO_STATE, UI_PREFERENCE_STORAGE_KEYS,
+  PLAYER_PREFERENCE_STORAGE_KEYS, QURAN_PREFERENCE_STORAGE_KEYS, serializeCloudPreferences,
+} from "../../utils/syncUtils.js";
+import { safeJsonParse, safeGetItem, safeSetItem, safeRemoveItem } from "../../utils/safeStorage.js";
+import { store } from "../../store.js";
+import { PersistenceRepository } from "../../utils/persistenceRepository.js";
+import {
+  getTrainingStorageKey, mergeCloudTrainingState, persistTrainingState,
+  serializeTrainingStateForCloud, TRAINING_CLOUD_FIELD, TRAINING_LEGACY_STORAGE_KEY,
+} from "../../utils/trainingEngine.js";
+import { buildCloudComparisonRows, summarizeCloudComparison } from "../../utils/cloudDataComparison.js";
 import React, { useState } from "react";
 
 export function ExportImport({ embedded = false }) {
@@ -12,10 +23,88 @@ export function ExportImport({ embedded = false }) {
   const [cloudStatus, setCloudStatus] = React.useState(null);
   const [cloudSaving,   setCloudSaving]   = React.useState(false);
   const [cloudRestoring, setCloudRestoring] = React.useState(false);
+  const [comparison, setComparison] = React.useState(null);
+  const [compareLoading, setCompareLoading] = React.useState(false);
+  const [compareError, setCompareError] = React.useState(null);
   const fileRef = React.useRef();
 
   // ── helpers ──────────────────────────────────────────────────────────
   const getCurrentUserId = () => firebaseAuth.currentUser?.uid || null;
+
+  // Mirror the same payload written by CloudSyncManager to users/{uid}.
+  const getLocalCloudData = () => {
+    const currentState = store.getState();
+    const data = Object.fromEntries(CLOUD_SYNC_KEYS
+      .filter((key) => key !== DATA_KEYS.OPTIONS)
+      .map((key) => {
+        const goalStateKey = GOAL_STORAGE_TO_STATE[key];
+        const value = goalStateKey
+          ? currentState.goals?.[goalStateKey]
+          : safeGetItem(key, null);
+        return [key, value ?? null];
+      }));
+    data[DATA_KEYS.OPTIONS] = serializeCloudPreferences({
+      ui: currentState.ui,
+      player: currentState.player,
+      quran: currentState.quran,
+    });
+    data[TRAINING_CLOUD_FIELD] = serializeTrainingStateForCloud();
+    return data;
+  };
+
+  const downloadJsonFile = (payload, filename) => {
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const handleCloudCompare = async () => {
+    if (!isFirebaseConfigured) {
+      setCompareError("Firebase n'est pas configuré : comparaison cloud indisponible.");
+      setComparison(null);
+      return;
+    }
+    const uid = getCurrentUserId();
+    if (!uid) {
+      setCompareError("Connectez-vous pour comparer les données locales et cloud.");
+      setComparison(null);
+      return;
+    }
+
+    setCompareLoading(true);
+    setCompareError(null);
+    try {
+      const localData = getLocalCloudData();
+      const snapshot = await getDoc(doc(firebaseDb, "users", uid));
+      const cloudExists = snapshot.exists();
+      const cloudData = cloudExists ? (snapshot.data() || {}) : {};
+      const rows = buildCloudComparisonRows(localData, cloudData);
+      setComparison({
+        localData,
+        cloudData,
+        cloudExists,
+        rows,
+        summary: summarizeCloudComparison(rows),
+        comparedAt: new Date().toISOString(),
+      });
+      if (!cloudExists) {
+        setCloudStatus({ type: "err", msg: "Aucun document cloud trouvé pour ce compte. Vous pouvez initialiser le cloud avec « Sauvegarder »." });
+      }
+    } catch (error) {
+      setCompareError("Comparaison impossible : " + (error?.message || "erreur inconnue"));
+      setComparison(null);
+    } finally {
+      setCompareLoading(false);
+    }
+  };
+
+  React.useEffect(() => {
+    if (embedded) handleCloudCompare();
+  }, [embedded]);
 
   const handleExport = () => {
     const payload = {
@@ -97,7 +186,7 @@ export function ExportImport({ embedded = false }) {
     e.target.value = "";
   };
 
-  // ── Cloud Sync ──────────────────────────────────────────────────────
+  // ── Cloud Sync: use the same users/{uid} document as automatic sync ──
   const handleCloudSave = async () => {
     if (!isFirebaseConfigured) {
       setCloudStatus({ type:"err", msg:"Mode hors-ligne : les données sont enregistrées localement sur cet appareil." });
@@ -108,71 +197,91 @@ export function ExportImport({ embedded = false }) {
     setCloudSaving(true);
     setCloudStatus(null);
     try {
-      const data = {};
-      for (const key of DATA_KEYS) {
-        const val = safeGetItem(key, null);
-        if (val !== null) data[key] = val;
-      }
-      const docRef = doc(firebaseDb, "userData", uid);
-      await setDoc(docRef, {
-        data,
-        savedAt: new Date().toISOString(),
-        deviceId: getDeviceId(),
-        version: 2,
+      const localData = getLocalCloudData();
+      const userRef = doc(firebaseDb, "users", uid);
+      await runTransaction(firebaseDb, async (transaction) => {
+        const snapshot = await transaction.get(userRef);
+        const remoteData = snapshot.exists() ? snapshot.data() || {} : {};
+        const mergedLearnData = mergeLearnData(remoteData[DATA_KEYS.LEARN] || {}, localData[DATA_KEYS.LEARN] || {});
+        transaction.set(userRef, {
+          ...localData,
+          [DATA_KEYS.LEARN]: mergedLearnData,
+          updatedAt: new Date().toISOString(),
+          deviceId: getDeviceId(),
+        }, { merge: true });
       });
-      setCloudStatus({ type:"ok", msg:"Sauvegardé sur le cloud ✓ — " + new Date().toLocaleTimeString("fr-FR") });
+      setCloudStatus({ type:"ok", msg:"Données locales sauvegardées sur le document de synchronisation QuranAI ✓" });
+      await handleCloudCompare();
     } catch(err) {
       setCloudStatus({ type:"err", msg:"Erreur cloud : " + err.message });
+    } finally {
+      setCloudSaving(false);
     }
-    setCloudSaving(false);
   };
 
-  const handleCloudRestore = async () => {
-    if (!isFirebaseConfigured) {
-      setCloudStatus({ type:"err", msg:"Mode hors-ligne : les données sont gérées localement." });
-      return;
-    }
-    const uid = getCurrentUserId();
-    if (!uid) { setCloudStatus({ type:"err", msg:"Non connecté." }); return; }
+  const handleCloudMerge = async () => {
+    if (!comparison?.cloudExists || !comparison.cloudData) return;
     setCloudRestoring(true);
     setCloudStatus(null);
     try {
-      const docRef = doc(firebaseDb, "userData", uid);
-      const snap   = await getDoc(docRef);
-      if (!snap.exists()) {
-        setCloudStatus({ type:"err", msg:"Aucune sauvegarde cloud trouvée pour ce compte." });
-        setCloudRestoring(false);
-        return;
+      PersistenceRepository.mergeCloudData(comparison.cloudData);
+      if (comparison.cloudData[TRAINING_CLOUD_FIELD]) {
+        mergeCloudTrainingState(comparison.cloudData[TRAINING_CLOUD_FIELD]);
       }
-      const { data, savedAt } = snap.data();
-      if (!data) throw new Error("Données cloud invalides.");
-
-      let merged = 0;
-      for (const key of DATA_KEYS) {
-        const incoming = data[key];
-        if (incoming == null) continue;
-        const base = safeGetItem(key, null);
-        let result;
-        if (key === "quran_learnData") {
-          result = mergeLearnData(base || {}, incoming);
-        } else if (key === "quran_activity") {
-          result = mergeActivity(base || {}, incoming);
-        } else if (key === "quran_collections") {
-          result = mergeCollections(base || [], incoming);
-        } else if (key === "quran_lastAyatBySurah" || key === "quran_loopBySurah") {
-          result = { ...(base||{}), ...incoming };
-        } else {
-          result = incoming ?? base;
-        }
-        safeSetItem(key, result);
-        merged++;
-      }
-      setCloudStatus({ type:"ok", msg:`Restauré depuis le cloud ✓ (sauvegarde du ${savedAt?.slice(0,10) || "?"})` });
-      setTimeout(() => window.location.reload(), 1500);
-    } catch(err) {
-      setCloudStatus({ type:"err", msg:"Erreur cloud : " + err.message });
+      setCloudStatus({ type:"ok", msg:"Fusion locale + cloud préparée. Rechargement pour appliquer et synchroniser le résultat…" });
+      window.setTimeout(() => window.location.reload(), 1200);
+    } catch (error) {
+      setCloudStatus({ type:"err", msg:"Fusion impossible : " + (error?.message || "erreur inconnue") });
+      setCloudRestoring(false);
     }
-    setCloudRestoring(false);
+  };
+
+  const handleCloudRestore = async () => {
+    if (!comparison?.cloudExists || !comparison.cloudData) return;
+    const confirmed = window.confirm(
+      "Remplacer les données de cet appareil par la sauvegarde cloud ? Les données locales actuelles seront d'abord téléchargées dans un fichier de sécurité."
+    );
+    if (!confirmed) return;
+
+    setCloudRestoring(true);
+    setCloudStatus(null);
+    try {
+      const uid = getCurrentUserId();
+      const localBackup = {
+        version: 3,
+        deviceId: getDeviceId(),
+        exportedAt: new Date().toISOString(),
+        isBackup: true,
+        data: getLocalCloudData(),
+      };
+      downloadJsonFile(
+        localBackup,
+        `quran_BACKUP_avant_restauration_${getDeviceId()}_${new Date().toISOString().slice(0,10)}.json`
+      );
+
+      // Clear all local sync fields first: this makes restore a true cloud snapshot
+      // replacement, unlike merge which preserves local-only records.
+      for (const key of DATA_KEYS) safeRemoveItem(key);
+      safeRemoveItem(DATA_KEYS.OPTIONS);
+      for (const key of Object.values(UI_PREFERENCE_STORAGE_KEYS)) safeRemoveItem(key);
+      for (const key of Object.values(PLAYER_PREFERENCE_STORAGE_KEYS)) safeRemoveItem(key);
+      for (const key of Object.values(QURAN_PREFERENCE_STORAGE_KEYS)) safeRemoveItem(key);
+      safeRemoveItem(getTrainingStorageKey());
+      safeRemoveItem(TRAINING_LEGACY_STORAGE_KEY);
+
+      PersistenceRepository.mergeCloudData(comparison.cloudData);
+      persistTrainingState(comparison.cloudData[TRAINING_CLOUD_FIELD] || {
+        version: 2, attempts: {}, schedules: {}, ayatReviews: {}, reviewHistory: [], plans: {}, updatedAt: null,
+      });
+      setCloudStatus({
+        type:"ok",
+        msg:`Restauration cloud appliquée pour le compte ${uid ? "connecté" : "actuel"}. Sauvegarde locale de sécurité téléchargée.`,
+      });
+      window.setTimeout(() => window.location.reload(), 1500);
+    } catch(err) {
+      setCloudStatus({ type:"err", msg:"Erreur de restauration : " + (err?.message || "erreur inconnue") });
+      setCloudRestoring(false);
+    }
   };
 
   const history = React.useMemo(() => {
@@ -223,26 +332,108 @@ export function ExportImport({ embedded = false }) {
             )}
           </div>
 
-          {/* ── Cloud sync ── */}
-          <div style={{ display:"flex", flexDirection:"column", gap:8, paddingTop:8, borderTop:"1px solid var(--border)" }}>
-            <div style={{ fontSize:8, letterSpacing:1.5, color:"var(--text3)" }}>☁ SAUVEGARDE CLOUD (FIRESTORE)</div>
-            <div style={{ fontSize:8, color:"var(--text3)", letterSpacing:.5, lineHeight:1.6 }}>
-              Sauvegarde liée à votre compte · <span style={{ color:"var(--gold2)", fontFamily:"monospace" }}>{firebaseAuth.currentUser?.email || "—"}</span>
+          {/* ── Local / cloud comparison and safe actions ── */}
+          <div style={{ display:"flex", flexDirection:"column", gap:10, paddingTop:12, borderTop:"1px solid var(--border)" }}>
+            <div style={{ fontSize:9, letterSpacing:1.5, color:"var(--text3)" }}>☁ COMPARATEUR LOCAL ↔ CLOUD</div>
+            <div style={{ fontSize:9, color:"var(--text3)", lineHeight:1.6 }}>
+              Compte · <span style={{ color:"var(--gold2)", fontFamily:"monospace" }}>{firebaseAuth.currentUser?.email || "—"}</span>
+              <br />Document Firestore · <span style={{ color:"var(--gold2)", fontFamily:"monospace" }}>users/{getCurrentUserId() || "uid"}</span>
             </div>
-            <div style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
-              <button onClick={handleCloudSave} disabled={cloudSaving || cloudRestoring} style={{
-                padding:"9px 20px", fontSize:9, letterSpacing:2, fontFamily:"'Cinzel',serif",
+
+            <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+              <button type="button" onClick={handleCloudCompare} disabled={compareLoading || cloudSaving || cloudRestoring} style={{
+                minHeight:38, padding:"8px 12px", fontSize:9, letterSpacing:1, fontFamily:"'Cinzel',serif",
+                background:"rgba(62,184,160,.12)", border:"1px solid var(--teal)", color:"var(--teal2)",
+                borderRadius:8, cursor:"pointer", opacity:(compareLoading||cloudSaving||cloudRestoring)? .6:1
+              }}>{compareLoading ? "COMPARAISON…" : "↻ COMPARER / ACTUALISER"}</button>
+              <button type="button" onClick={handleCloudSave} disabled={cloudSaving || cloudRestoring || compareLoading} style={{
+                minHeight:38, padding:"8px 12px", fontSize:9, letterSpacing:1, fontFamily:"'Cinzel',serif",
                 background:"rgba(100,120,255,.1)", border:"1px solid #6478ff", color:"#8fa0ff",
-                borderRadius:8, cursor:"pointer", opacity: (cloudSaving||cloudRestoring) ? .6 : 1
-              }}>{cloudSaving ? "…" : "☁ SAUVEGARDER"}</button>
-              <button onClick={handleCloudRestore} disabled={cloudSaving || cloudRestoring} style={{
-                padding:"9px 20px", fontSize:9, letterSpacing:2, fontFamily:"'Cinzel',serif",
-                background:"rgba(255,160,80,.1)", border:"1px solid #ffa050", color:"#ffb870",
-                borderRadius:8, cursor:"pointer", opacity: (cloudSaving||cloudRestoring) ? .6 : 1
-              }}>{cloudRestoring ? "…" : "⬇ RESTAURER"}</button>
+                borderRadius:8, cursor:"pointer", opacity:(cloudSaving||cloudRestoring||compareLoading)? .6:1
+              }}>{cloudSaving ? "SAUVEGARDE…" : "☁ SAUVEGARDER LE LOCAL"}</button>
             </div>
+
+            {compareError && (
+              <div role="alert" style={{ fontSize:9, padding:"9px 11px", borderRadius:8, background:"rgba(224,90,90,.1)", border:"1px solid var(--red)", color:"var(--red)" }}>
+                {compareError}
+              </div>
+            )}
+
+            {comparison && (
+              <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+                <div style={{ padding:"10px 12px", borderRadius:9, background:"var(--surface2)", border:"1px solid var(--border2)" }}>
+                  <div style={{ fontSize:10, fontWeight:700, color:"var(--text)" }}>
+                    {comparison.cloudExists
+                      ? (comparison.summary.differences === 0 ? "Les deux sauvegardes sont identiques" : `${comparison.summary.differences} écarts détectés dans ${comparison.summary.sectionsWithDifferences} catégories`)
+                      : "Aucune sauvegarde cloud trouvée"}
+                  </div>
+                  <div style={{ display:"flex", flexWrap:"wrap", gap:12, marginTop:8, fontSize:8, color:"var(--text3)" }}>
+                    <span>Local : <strong style={{ color:"var(--teal2)" }}>{comparison.summary.localRecords}</strong> éléments</span>
+                    <span>Cloud : <strong style={{ color:"var(--gold2)" }}>{comparison.summary.cloudRecords}</strong> éléments</span>
+                    <span>Local seul : <strong>{comparison.summary.localOnly}</strong></span>
+                    <span>Cloud seul : <strong>{comparison.summary.cloudOnly}</strong></span>
+                    <span>Modifiés : <strong>{comparison.summary.modified}</strong></span>
+                  </div>
+                  <div style={{ marginTop:6, fontSize:8, color:"var(--text3)" }}>
+                    Comparaison du {new Date(comparison.comparedAt).toLocaleString("fr-FR")}
+                    {comparison.cloudData.updatedAt ? ` · Cloud mis à jour le ${new Date(comparison.cloudData.updatedAt).toLocaleString("fr-FR")}` : ""}
+                  </div>
+                </div>
+
+                <div style={{ overflowX:"auto", border:"1px solid var(--border)", borderRadius:8 }}>
+                  <table style={{ width:"100%", minWidth:520, borderCollapse:"collapse", fontSize:8, textAlign:"left" }}>
+                    <thead>
+                      <tr style={{ background:"var(--surface2)", color:"var(--text3)" }}>
+                        <th style={{ padding:"8px 9px" }}>CATÉGORIE</th>
+                        <th style={{ padding:"8px 6px", textAlign:"right" }}>LOCAL</th>
+                        <th style={{ padding:"8px 6px", textAlign:"right" }}>CLOUD</th>
+                        <th style={{ padding:"8px 6px", textAlign:"right" }}>LOCAL SEUL</th>
+                        <th style={{ padding:"8px 6px", textAlign:"right" }}>CLOUD SEUL</th>
+                        <th style={{ padding:"8px 9px", textAlign:"right" }}>MODIFIÉS</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {comparison.rows.filter((row) => row.localCount || row.cloudCount || row.differences).map((row) => (
+                        <tr key={row.id} style={{ borderTop:"1px solid var(--border)", color:"var(--text2)" }}>
+                          <td style={{ padding:"8px 9px", lineHeight:1.4 }}>{row.label}</td>
+                          <td style={{ padding:"8px 6px", textAlign:"right", fontVariantNumeric:"tabular-nums" }}>{row.localCount}</td>
+                          <td style={{ padding:"8px 6px", textAlign:"right", fontVariantNumeric:"tabular-nums" }}>{row.cloudCount}</td>
+                          <td style={{ padding:"8px 6px", textAlign:"right", color:row.localOnly ? "var(--teal2)" : "var(--text3)" }}>{row.localOnly}</td>
+                          <td style={{ padding:"8px 6px", textAlign:"right", color:row.cloudOnly ? "var(--gold2)" : "var(--text3)" }}>{row.cloudOnly}</td>
+                          <td style={{ padding:"8px 9px", textAlign:"right", color:row.modified ? "var(--red)" : "var(--text3)" }}>{row.modified}</td>
+                        </tr>
+                      ))}
+                      {comparison.rows.every((row) => !row.localCount && !row.cloudCount && !row.differences) && (
+                        <tr><td colSpan={6} style={{ padding:12, color:"var(--text3)", textAlign:"center" }}>Aucune donnée à comparer pour le moment.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div style={{ fontSize:8, color:"var(--text3)", lineHeight:1.5 }}>
+                  « Local seul » et « Cloud seul » indiquent les éléments présents d'un seul côté. « Modifiés » indique les enregistrements existants des deux côtés mais différents. La comparaison ne modifie aucune donnée.
+                </div>
+
+                <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+                  <button type="button" onClick={handleCloudMerge} disabled={!comparison.cloudExists || cloudSaving || cloudRestoring || compareLoading || comparison.summary.differences === 0} style={{
+                    flex:"1 1 190px", minHeight:42, padding:"9px 12px", fontSize:9, letterSpacing:1, fontFamily:"'Cinzel',serif",
+                    background:"rgba(62,184,160,.12)", border:"1px solid var(--teal)", color:"var(--teal2)",
+                    borderRadius:8, cursor:"pointer", opacity:(!comparison.cloudExists || cloudSaving || cloudRestoring || compareLoading || comparison.summary.differences === 0)? .45:1
+                  }}>{cloudRestoring ? "TRAITEMENT…" : "⇄ FUSIONNER LOCAL + CLOUD"}</button>
+                  <button type="button" onClick={handleCloudRestore} disabled={!comparison.cloudExists || cloudSaving || cloudRestoring || compareLoading} style={{
+                    flex:"1 1 190px", minHeight:42, padding:"9px 12px", fontSize:9, letterSpacing:1, fontFamily:"'Cinzel',serif",
+                    background:"rgba(255,160,80,.1)", border:"1px solid #ffa050", color:"#ffb870",
+                    borderRadius:8, cursor:"pointer", opacity:(!comparison.cloudExists || cloudSaving || cloudRestoring || compareLoading)? .45:1
+                  }}>{cloudRestoring ? "RESTAURATION…" : "⬇ REMPLACER LE LOCAL PAR LE CLOUD"}</button>
+                </div>
+                <div style={{ fontSize:8, color:"var(--text3)", lineHeight:1.5 }}>
+                  La fusion conserve les données des deux côtés selon les règles QuranAI. La restauration remplace les données de cet appareil ; une sauvegarde JSON de sécurité est téléchargée avant l'opération.
+                </div>
+              </div>
+            )}
+
             {cloudStatus && (
-              <div style={{ fontSize:8, letterSpacing:1, padding:"8px 12px", borderRadius:6,
+              <div role="status" style={{ fontSize:8, letterSpacing:.3, padding:"8px 12px", borderRadius:6,
                 background: cloudStatus.type==="ok" ? "rgba(76,175,129,.1)" : "rgba(224,90,90,.1)",
                 border: "1px solid " + (cloudStatus.type==="ok" ? "var(--green)" : "var(--red)"),
                 color: cloudStatus.type==="ok" ? "var(--green)" : "var(--red)" }}>

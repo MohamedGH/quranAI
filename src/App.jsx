@@ -140,7 +140,7 @@ import {
   fetchSurahs, fetchSurahTranslation, fetchSurahWbw, fetchAyats, fetchSurahSimple, fetchSurahDefault,
   fetchSurahMeta, fetchAyahMeta, fetchQuranPage, fetchPageMeta,
   loadTimestampsForSurah, fixChars, getAudioBase, getReciterBitrate, getGlobalRecitator, setGlobalRecitator,
-  fetchOfficialBitrates, markBitrateBad, setReciterBitrate, bitrateOrderFor, quranMemCache, parseTimestampsFile
+  fetchOfficialBitrates, markBitrateBad, setReciterBitrate, bitrateOrderFor, quranMemCache, parseTimestampsFile, importAyatTimestampsFile
 } from "./utils/reciterAudio.js";
 import { DATA_KEYS, getDeviceId, mergeLearnData, mergeActivity, mergeCollections } from "./utils/syncUtils.js";
 import { useToRevise } from "./utils/toRevise.js";
@@ -5834,11 +5834,23 @@ function AppInner({ currentUser, onSignOut }) {
                               collections={collections}
                               ayatInCollections={ayatInCollections(ayatSurahNum, ayat.numberInSurah)}
                               onOpenCollModal={() => setCollModal({ surahNum: ayatSurahNum, surahEn: ayat.surahEnglishName || selectedSurah.englishName, ayatNum: ayat.numberInSurah, text: ayat.text, number: ayat.number })}
-                              onLoadTimestamps={data => {
-                                const parsed = parseTimestampsFile(data, ayatSurahNum, recitatorId);
-                                if (Object.keys(parsed).length === 0 && data.words)
-                                  setTimestampsMap({ ...timestampsMap, [tskey(ayatSurahNum, ayat.numberInSurah)]: { words: data.words } });
-                                else setTimestampsMap({ ...timestampsMap, ...parsed });
+                              onLoadTimestamps={async data => {
+                                const imported = await importAyatTimestampsFile(
+                                  data,
+                                  ayatSurahNum,
+                                  ayat.numberInSurah,
+                                  recitatorId
+                                );
+                                updateTimestamps(imported.allTimestamps);
+                                console.info("[QuranAI][LectureMode][Timestamps] File imported.", {
+                                  filename: data?.name || null,
+                                  surahNum: ayatSurahNum,
+                                  ayatNum: ayat.numberInSurah,
+                                  recitatorId,
+                                  wordCount: imported.wordCount,
+                                  loadedAyats: imported.loadedAyats,
+                                });
+                                return imported;
                               }}
                               onUpdateTimestamps={data => {
                                 setTimestampsMap({ ...timestampsMap, [tskey(ayatSurahNum, ayat.numberInSurah)]: data });
@@ -6294,11 +6306,15 @@ function AppInner({ currentUser, onSignOut }) {
               submenuMode={submenuMode}
               setSubmenuMode={setSubmenuMode}
               audioUrl={audioUrl(currentAyat)}
-              onLoadTimestamps={data => {
-                const parsed = parseTimestampsFile(data, selectedSurah.number, recitatorId);
-                if (Object.keys(parsed).length === 0 && data.words)
-                  setTimestampsMap({ ...timestampsMap, [tskey(selectedSurah.number, currentAyat.numberInSurah)]: { words: data.words } });
-                else setTimestampsMap({ ...timestampsMap, ...parsed });
+              onLoadTimestamps={async data => {
+                const imported = await importAyatTimestampsFile(
+                  data,
+                  selectedSurah.number,
+                  currentAyat.numberInSurah,
+                  recitatorId
+                );
+                updateTimestamps(imported.allTimestamps);
+                return imported;
               }}
               onUpdateTimestamps={data => {
                 setTimestampsMap({ ...timestampsMap, [tskey(selectedSurah.number, currentAyat.numberInSurah)]: data });

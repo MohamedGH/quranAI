@@ -13,6 +13,7 @@ import {
   parseTimestampsFile,
   stripBasmalaFromAyah,
   loadTimestampsForSurah,
+  importAyatTimestampsFile,
   tsMemCache,
 } from "../src/utils/reciterAudio.js";
 
@@ -54,6 +55,39 @@ describe("Reciter & Audio Utilities", () => {
     const parsed = parseTimestampsFile(data, 1, "test");
     expect(parsed["test:1:1"]).toBeDefined();
     expect(parsed["test:1:1"].words.length).toBe(1);
+  });
+
+  it("assigns the app's standalone { words } export to the currently selected ayat", () => {
+    const data = {
+      words: [
+        { text: "قُلْ", start: 0, end: 420 },
+        { text: "هُوَ", start: 430, end: 700 },
+      ],
+    };
+    const parsed = parseTimestampsFile(data, 112, "ar.test", 1);
+    expect(parsed["ar.test:112:1"]?.words).toHaveLength(2);
+  });
+
+  it("accepts ayah aliases in full-surah timestamp files", () => {
+    const parsed = parseTimestampsFile([
+      { surah: "112", ayah: "1", words: [{ text: "قُلْ", start: 0, end: 420 }] },
+      { surah: 112, ayat: 2, words: [{ text: "اللَّهُ", start: 0, end: 500 }] },
+    ], 112, "ar.test");
+    expect(Object.keys(parsed)).toEqual(["ar.test:112:1", "ar.test:112:2"]);
+  });
+
+  it("imports, validates and persists standalone ayat files in the reciter cache", async () => {
+    const reciter = "ar.test-file-import";
+    delete tsMemCache[`${reciter}:112`];
+    const imported = await importAyatTimestampsFile({
+      words: [{ text: "قُلْ", start: 10, end: 450 }],
+    }, 112, 1, reciter);
+
+    expect(imported.ok).toBe(true);
+    expect(imported.wordCount).toBe(1);
+    expect(imported.allTimestamps[`${reciter}:112:1`].words[0].start).toBe(10);
+    expect(tsMemCache[`${reciter}:112`][`${reciter}:112:1`]).toBeDefined();
+    delete tsMemCache[`${reciter}:112`];
   });
 
   it("handles verse and surah caching with multi-tier storage", async () => {

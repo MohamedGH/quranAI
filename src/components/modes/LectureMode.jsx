@@ -17,6 +17,9 @@ export function LectureMode({ ayat, surahNum, audioUrl, isMainPlaying, timestamp
   const [currentMs, setCurrentMs]   = useState(0);
   const [showEditor, setShowEditor] = useState(false);
   const [editTs, setEditTs] = useState(null);
+  const [isFileImporting, setIsFileImporting] = useState(false);
+  const [fileImportStatus, setFileImportStatus] = useState(null);
+  const fileInputRef = useRef(null);
   useEffect(() => {
     if (timestamps) {
       try { setEditTs(JSON.parse(JSON.stringify(timestamps))); } catch { setEditTs(null); }
@@ -39,11 +42,83 @@ export function LectureMode({ ayat, surahNum, audioUrl, isMainPlaying, timestamp
   const onPause = () => stop();
   const onEnded = () => { stop(); setCurrentMs(0); };
 
-  const handleFile = e => {
-    const f = e.target.files[0]; if (!f) return;
-    const r = new FileReader();
-    r.onload = ev => { try { onLoadTimestamps(JSON.parse(ev.target.result)); } catch { alert("JSON invalide"); } };
-    r.readAsText(f);
+  const handleFile = async (e) => {
+    const input = e.currentTarget;
+    const file = input.files?.[0];
+    // Reset so the exact same file can be selected again after a correction.
+    input.value = "";
+    if (!file) return;
+
+    setIsFileImporting(true);
+    setFileImportStatus({ type: "loading", message: `Lecture de ${file.name}…` });
+    console.info("[QuranAI][LectureMode][Timestamps] File selected.", {
+      filename: file.name,
+      size: file.size,
+      surahNum: surahNum,
+      ayatNum: ayat?.numberInSurah,
+    });
+
+    try {
+      if (!/\.json$/i.test(file.name || "")) {
+        throw new Error("Sélectionnez un fichier JSON (.json).");
+      }
+      if (file.size > 25 * 1024 * 1024) {
+        throw new Error("Le fichier dépasse la limite de 25 Mo.");
+      }
+
+      let rawText;
+      if (typeof file.text === "function") {
+        rawText = await file.text();
+      } else {
+        rawText = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(reader.error || new Error("Impossible de lire le fichier."));
+          reader.readAsText(file);
+        });
+      }
+
+      let data;
+      try {
+        data = JSON.parse(rawText);
+      } catch (error) {
+        throw new Error(`JSON invalide : ${error?.message || "syntaxe incorrecte"}`);
+      }
+      if (!data || typeof data !== "object") {
+        throw new Error("Le fichier doit contenir un objet ou un tableau JSON.");
+      }
+      if (typeof onLoadTimestamps !== "function") {
+        throw new Error("Le chargement de timestamps n’est pas disponible pour cet ayat.");
+      }
+
+      const result = await onLoadTimestamps(data, file);
+      if (result?.ok === false) {
+        throw new Error(result.message || "Le fichier n’a pas pu être associé à cet ayat.");
+      }
+      const wordCount = result?.wordCount ?? data.words?.length ?? null;
+      const message = wordCount
+        ? `✓ ${wordCount} mots horodatés chargés pour la sourate ${surahNum}, ayat ${ayat.numberInSurah}.`
+        : `✓ Fichier ${file.name} chargé pour la sourate ${surahNum}, ayat ${ayat.numberInSurah}.`;
+      setFileImportStatus({ type: "success", message });
+      console.info("[QuranAI][LectureMode][Timestamps] File imported successfully.", {
+        filename: file.name,
+        surahNum,
+        ayatNum: ayat?.numberInSurah,
+        wordCount,
+        loadedAyats: result?.loadedAyats ?? 1,
+      });
+    } catch (error) {
+      const message = error?.message || "Erreur inconnue pendant l’import des timestamps.";
+      setFileImportStatus({ type: "error", message });
+      console.error("[QuranAI][LectureMode][Timestamps] File import failed.", {
+        filename: file.name,
+        surahNum,
+        ayatNum: ayat?.numberInSurah,
+        error,
+      });
+    } finally {
+      setIsFileImporting(false);
+    }
   };
 
   const isDiacritic = ch => /[\u064B-\u065F\u0670]/.test(ch);
@@ -239,18 +314,38 @@ export function LectureMode({ ayat, surahNum, audioUrl, isMainPlaying, timestamp
                 testId="lecture-playback-rate-select"
               />
 
-              {/* TS load if none */}
-              {!timestamps && (
-                <label style={{ cursor:"pointer" }}>
-                  <input type="file" accept=".json" onChange={handleFile} style={{ display:"none" }} />
-                  <span style={{ fontSize:7, letterSpacing:1, padding:"3px 10px",
-                    border:"1px solid var(--border2)", borderRadius:4, color:"var(--text3)",
-                    fontFamily:"'Cinzel',serif", whiteSpace:"nowrap" }}>📂 TS</span>
-                </label>
-              )}
-              {timestamps && <div style={{ fontSize:7, color:"var(--teal2)", letterSpacing:1 }}>⚡ TS</div>}
+              {/* Always allow loading or replacing timestamps from a JSON file. */}
+              <label
+                title={timestamps ? "Importer ou remplacer les timestamps de cet ayat" : "Charger les timestamps depuis un fichier JSON"}
+                style={{ cursor: isFileImporting ? "wait" : "pointer", opacity: isFileImporting ? .65 : 1 }}
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={handleFile}
+                  disabled={isFileImporting}
+                  style={{ display:"none" }}
+                />
+                <span style={{ fontSize:7, letterSpacing:1, padding:"5px 9px",
+                  border:"1px solid var(--border2)", borderRadius:4,
+                  color: timestamps ? "var(--teal2)" : "var(--text3)",
+                  background: timestamps ? "rgba(62,184,160,.08)" : "transparent",
+                  fontFamily:"'Cinzel',serif", whiteSpace:"nowrap" }}>
+                  {isFileImporting ? "⏳ CHARGEMENT…" : timestamps ? "📂 REMPLACER TS" : "📂 CHARGER TS"}
+                </span>
+              </label>
             </div>
           </div>
+
+          {fileImportStatus && (
+            <div role="status" aria-live="polite" style={{
+              padding:"8px 10px", borderRadius:7, fontSize:9, lineHeight:1.55,
+              color: fileImportStatus.type === "error" ? "#fecaca" : fileImportStatus.type === "success" ? "var(--teal2)" : "var(--text2)",
+              background: fileImportStatus.type === "error" ? "rgba(239,68,68,.10)" : fileImportStatus.type === "success" ? "rgba(62,184,160,.10)" : "var(--surface3)",
+              border: `1px solid ${fileImportStatus.type === "error" ? "rgba(239,68,68,.35)" : fileImportStatus.type === "success" ? "rgba(62,184,160,.25)" : "var(--border)"}`,
+            }}>{fileImportStatus.message}</div>
+          )}
 
           {/* TS editor */}
           {showEditor && editTs?.words && (

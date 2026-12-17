@@ -450,19 +450,94 @@ export function _stripBasmalaWords(words, sn) {
   return words;
 }
 
-export function parseTimestampsFile(data, surahNum, keyPrefix) {
+export function parseTimestampsFile(data, surahNum, keyPrefix, defaultAyatNum = null) {
   const result = {};
-  const pfx = keyPrefix ? `${keyPrefix}:` : '';
-  const addEntry = (sn, ayatNum, words) => {
+  const pfx = keyPrefix ? `${keyPrefix}:` : "";
+  // Accept the app's one-ayat export ({ words }), the full-surah array format,
+  // and common field aliases used by timestamp exporters.
+  let source = data;
+  if (source && !Array.isArray(source) && typeof source === "object") {
+    if (source.timestamps && (Array.isArray(source.timestamps) || source.timestamps.words)) {
+      source = source.timestamps;
+    } else if (source.data && (Array.isArray(source.data) || source.data.words)) {
+      source = source.data;
+    }
+  }
+
+  const records = Array.isArray(source) ? source : [source];
+  records.forEach((item) => {
+    if (!item || typeof item !== "object") return;
+    const words = item.words || item.wordTimings || item.word_timestamps || item.word_timings;
+    if (!Array.isArray(words) || words.length === 0) return;
+
+    const rawSurah = item.surah ?? item.surahNum ?? item.chapter ?? surahNum;
+    const rawAyat = item.ayat ?? item.ayah ?? item.verse ?? item.numberInSurah ?? defaultAyatNum;
+    const sn = Number(rawSurah);
+    const ayatNum = Number(rawAyat);
+    if (!Number.isInteger(sn) || sn < 1 || sn > 114) return;
+    if (!Number.isInteger(ayatNum) || ayatNum < 1) return;
+
     const processedWords = ayatNum === 1 ? _stripBasmalaWords(words, sn) : words;
     result[`${pfx}${sn}:${ayatNum}`] = { words: processedWords };
-  };
-  if (Array.isArray(data)) {
-    data.forEach(item => { if (item.ayat && item.words) addEntry(item.surah || surahNum, item.ayat, item.words); });
-  } else if (data && data.ayat && data.words) {
-    addEntry(data.surah || surahNum, data.ayat, data.words);
-  }
+  });
   return result;
+}
+
+const hasUsableTimestampWord = (word) => {
+  if (!word || typeof word !== "object") return false;
+  if (Number.isFinite(Number(word.start)) && Number.isFinite(Number(word.end)) && Number(word.end) > Number(word.start)) {
+    return true;
+  }
+  const chars = Array.isArray(word.chars) ? word.chars : [];
+  if (!chars.length) return false;
+  const firstStart = Number(chars[0]?.start);
+  const lastEnd = Number(chars[chars.length - 1]?.end);
+  return Number.isFinite(firstStart) && Number.isFinite(lastEnd) && lastEnd > firstStart;
+};
+
+/**
+ * Imports an uploaded JSON file for the currently open ayat.
+ * A one-ayat export without surah/ayat metadata is bound to the selected ayat.
+ * Imported data is merged into the reciter/surah cache and persisted in IndexedDB.
+ */
+export async function importAyatTimestampsFile(data, surahNum, ayatNum, recitatorId = "ar.alafasy") {
+  const surah = Number(surahNum);
+  const ayat = Number(ayatNum);
+  const reciter = String(recitatorId || "ar.alafasy");
+  if (!Number.isInteger(surah) || surah < 1 || surah > 114 || !Number.isInteger(ayat) || ayat < 1) {
+    throw new Error("Sourate ou ayat sélectionné invalide : impossible d’associer le fichier.");
+  }
+
+  const parsed = parseTimestampsFile(data, surah, reciter, ayat);
+  const currentKey = `${reciter}:${surah}:${ayat}`;
+  const currentTimestamps = parsed[currentKey];
+  if (!currentTimestamps?.words?.length) {
+    const found = Object.keys(parsed);
+    throw new Error(found.length
+      ? `Le fichier contient des timestamps pour ${found.join(", ")}, mais pas pour l’ayat ${surah}:${ayat} sélectionné.`
+      : "Format JSON non reconnu : aucun tableau words contenant les timings n’a été trouvé.");
+  }
+  if (!currentTimestamps.words.some(hasUsableTimestampWord)) {
+    throw new Error("Le fichier contient des mots, mais aucun timestamp de début/fin valide. Vérifiez les champs start/end ou chars[].start/end (en millisecondes).");
+  }
+
+  const memKey = `${reciter}:${surah}`;
+  const cacheKey = `ts:${reciter}:${surah}`;
+  const cached = tsMemCache[memKey] || await idbGet(cacheKey) || {};
+  const merged = { ...cached, ...parsed };
+  tsMemCache[memKey] = merged;
+  await idbSet(cacheKey, merged);
+
+  return {
+    ok: true,
+    timestamps: currentTimestamps,
+    allTimestamps: merged,
+    loadedAyats: Object.keys(parsed).length,
+    wordCount: currentTimestamps.words.length,
+    surahNum: surah,
+    ayatNum: ayat,
+    recitatorId: reciter,
+  };
 }
 
 // ─── IndexedDB timestamps cache ───────────────────────────────────────────────

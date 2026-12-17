@@ -766,6 +766,7 @@ function AppInner({ currentUser, onSignOut }) {
   }, [recitatorId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [renderLimit, setRenderLimit] = useState(30);
+  const [hizbNavigatorUnit, setHizbNavigatorUnit] = useState("page");
   const preserveHizbRef = useRef(null);
   const preserveQuarterHizbRef = useRef(null);
   const prevMainAyatIdxRef = useRef(0);
@@ -3923,6 +3924,68 @@ function AppInner({ currentUser, onSignOut }) {
                       }
                     }
                   };
+                  const getHizbAyatSurahNum = (a) => Number(a?.surahNumber ?? a?.surah?.number ?? selectedSurah.number);
+                  const scrollContainerRect = ayatScrollRef.current?.getBoundingClientRect?.();
+                  const viewportHizbAyat = scrollContainerRect
+                    ? hizbAyats.find(a => {
+                        const sn = getHizbAyatSurahNum(a);
+                        const key = sn === selectedSurah.number ? a.numberInSurah : `${sn}:${a.numberInSurah}`;
+                        const el = ayatRefs.current[key];
+                        if (!el?.getBoundingClientRect) return false;
+                        const rect = el.getBoundingClientRect();
+                        return rect.bottom >= scrollContainerRect.top + 24 && rect.top <= scrollContainerRect.bottom;
+                      })
+                    : null;
+                  const localCurrentAyat = ayats[mainAyatIdx];
+                  const currentHizbPositionAyat = viewportHizbAyat
+                    || hizbAyats.find(a => getHizbAyatSurahNum(a) === selectedSurah.number && a.numberInSurah === localCurrentAyat?.numberInSurah)
+                    || hizbAyats[0];
+                  const hizbPageSteps = [...new Set(hizbAyats.map(a => Number(a.page)).filter(Number.isFinite))].sort((a,b) => a-b);
+                  const hizbQuarterSteps = [...new Set(hizbAyats.map(a => getAyatQuarterHizb(a)).filter(Boolean))].sort((a,b) => a-b);
+                  const hizbStepValues = hizbNavigatorUnit === "page" ? hizbPageSteps : hizbQuarterSteps;
+                  const currentHizbStepValue = hizbNavigatorUnit === "page"
+                    ? Number(currentHizbPositionAyat?.page)
+                    : getAyatQuarterHizb(currentHizbPositionAyat);
+                  const hizbStepIndex = Math.max(0, hizbStepValues.indexOf(currentHizbStepValue));
+                  const goToHizbStep = (offset) => {
+                    const targetValue = hizbStepValues[hizbStepIndex + offset];
+                    if (targetValue == null) return;
+                    const targetAyat = hizbAyats.find(a => (
+                      hizbNavigatorUnit === "page"
+                        ? Number(a.page) === targetValue
+                        : getAyatQuarterHizb(a) === targetValue
+                    ));
+                    if (!targetAyat) return;
+                    const targetSurahNum = getHizbAyatSurahNum(targetAyat);
+                    const targetAyatNum = Number(targetAyat.numberInSurah);
+                    setCrossPlayingAyat(null);
+                    if (targetSurahNum !== selectedSurah.number) {
+                      const targetSurahObj = surahs.find(s => s.number === targetSurahNum) || {
+                        number: targetSurahNum,
+                        name: targetAyat.surahName || `Sourate ${targetSurahNum}`,
+                        englishName: targetAyat.surahEnglishName || `Surah ${targetSurahNum}`,
+                        numberOfAyahs: targetAyat.segmentTotalInSurah || targetAyatNum,
+                      };
+                      pendingExplicitAyatRef.current = { surahNum: targetSurahNum, ayatNum: targetAyatNum };
+                      pendingSwipeScrollRef.current = targetAyatNum;
+                      preserveHizbRef.current = curHizb;
+                      setActiveHizbCoran(curHizb);
+                      setOpenAyatNum(targetAyatNum);
+                      setSelectedSurah(targetSurahObj);
+                      navigate(buildQuranRoute({ surahNum: targetSurahNum, ayatNum: targetAyatNum, mode: "hizb", hizb: curHizb }));
+                      return;
+                    }
+                    const targetLocalIdx = ayats.findIndex(a => a.numberInSurah === targetAyatNum);
+                    if (targetLocalIdx >= 0) {
+                      setMainAyatIdx(targetLocalIdx);
+                      prevMainAyatIdxRef.current = targetLocalIdx;
+                    }
+                    requestAnimationFrame(() => {
+                      requestAnimationFrame(() => {
+                        ayatRefs.current[targetAyatNum]?.scrollIntoView({ behavior: "smooth", block: "start" });
+                      });
+                    });
+                  };
                   return (
                     <EditableUiSlot elementId="partNavigatorBar" inline={false} className="ui-edit-header-container">
                       <div style={{ position:'sticky', top:0, zIndex:10, background:'var(--surface2)', borderBottom:'1px solid var(--border)' }}>
@@ -4062,6 +4125,47 @@ function AppInner({ currentUser, onSignOut }) {
                                   cursor: curHizb < 60 ? 'pointer' : 'default', lineHeight:1 }}>⏭</button>
                             </div>
                           </EditableUiSlot>
+                        </div>
+                        <div
+                          className="hizb-page-step-navigator"
+                          role="navigation"
+                          aria-label="Navigation dans le Hizb par page ou quart"
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            flexWrap: "wrap",
+                            gap: 7,
+                            padding: "7px 10px",
+                            borderBottom: "1px solid var(--border)",
+                            background: "rgba(255,255,255,.018)",
+                          }}
+                        >
+                          <span style={{ fontSize: 7.5, letterSpacing: 1, color: "var(--text3)", fontFamily: "'Cinzel',serif", fontWeight: 700 }}>PARCOURS :</span>
+                          <div style={{ display: "inline-flex", gap: 3, padding: 2, borderRadius: 7, background: "var(--surface3)", border: "1px solid var(--border)" }}>
+                            <button type="button" aria-pressed={hizbNavigatorUnit === "page"} onClick={() => setHizbNavigatorUnit("page")}
+                              style={{ border: "1px solid " + (hizbNavigatorUnit === "page" ? "#c878ff" : "transparent"), borderRadius: 5, padding: "4px 8px", background: hizbNavigatorUnit === "page" ? "rgba(200,120,255,.16)" : "transparent", color: hizbNavigatorUnit === "page" ? "#d9a8ff" : "var(--text3)", fontSize: 8, fontWeight: 700, cursor: "pointer" }}>PAGE</button>
+                            <button type="button" aria-pressed={hizbNavigatorUnit === "quarter"} onClick={() => setHizbNavigatorUnit("quarter")}
+                              style={{ border: "1px solid " + (hizbNavigatorUnit === "quarter" ? "#ffd166" : "transparent"), borderRadius: 5, padding: "4px 8px", background: hizbNavigatorUnit === "quarter" ? "rgba(255,209,102,.14)" : "transparent", color: hizbNavigatorUnit === "quarter" ? "#ffd166" : "var(--text3)", fontSize: 8, fontWeight: 700, cursor: "pointer" }}>¼ HIZB</button>
+                          </div>
+                          <button type="button" className="page-nav-btn" onClick={() => goToHizbStep(-1)} disabled={hizbStepIndex <= 0}
+                            aria-label={hizbNavigatorUnit === "page" ? "Page précédente du Hizb" : "Quart de Hizb précédent"}
+                            title={hizbNavigatorUnit === "page" ? "Page précédente dans ce Hizb" : "Quart précédent dans ce Hizb"}
+                            style={{ border: "1px solid var(--border2)", borderRadius: 6, background: "transparent", color: hizbStepIndex > 0 ? "var(--text2)" : "var(--text3)", padding: "4px 9px", cursor: hizbStepIndex > 0 ? "pointer" : "default", fontSize: 11 }}>←</button>
+                          <strong aria-live="polite" style={{ minWidth: 105, textAlign: "center", color: hizbNavigatorUnit === "page" ? "#d9a8ff" : "#ffd166", fontSize: 9, letterSpacing: .3 }}>
+                            {hizbNavigatorUnit === "page"
+                              ? `PAGE ${currentHizbStepValue || "—"} · ${hizbStepIndex + 1}/${hizbStepValues.length}`
+                              : (() => {
+                                  const meta = getQuarterFractionMeta(currentHizbStepValue);
+                                  return meta ? `QUART ${meta.quarterInHizb}/4 · ${hizbStepIndex + 1}/${hizbStepValues.length}` : "QUART —";
+                                })()}
+                          </strong>
+                          <button type="button" className="page-nav-btn" onClick={() => goToHizbStep(1)}
+                            disabled={hizbStepIndex < 0 || hizbStepIndex >= hizbStepValues.length - 1}
+                            aria-label={hizbNavigatorUnit === "page" ? "Page suivante du Hizb" : "Quart de Hizb suivant"}
+                            title={hizbNavigatorUnit === "page" ? "Page suivante dans ce Hizb" : "Quart suivant dans ce Hizb"}
+                            style={{ border: "1px solid var(--border2)", borderRadius: 6, background: "transparent", color: hizbStepIndex < hizbStepValues.length - 1 ? "var(--text2)" : "var(--text3)", padding: "4px 9px", cursor: hizbStepIndex < hizbStepValues.length - 1 ? "pointer" : "default", fontSize: 11 }}>→</button>
+                          <span style={{ fontSize: 7, color: "var(--text3)" }}>{hizbNavigatorUnit === "page" ? "Défilement page par page" : "Défilement quart par quart"}</span>
                         </div>
                         {/* Cross-Surah quick navigation strip when Hizb spans multiple Surahs */}
                         <EditableUiSlot elementId="partNavCrossStrip" condition={isMultiSurah} inline={false}>

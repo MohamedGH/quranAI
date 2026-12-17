@@ -1,5 +1,5 @@
 import { fetchSurahDefault } from "../../utils/reciterAudio.js";
-import React, { useState, useMemo, useCallback, useEffect } from "react";
+import React, { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { useSelector } from "react-redux";
 import { sel } from "../../store.js";
 import { getTrainingProfileConfig, readTrainingState } from "../../utils/trainingEngine.js";
@@ -11,6 +11,8 @@ import { REVISION_LEVEL_LEGEND } from "../../utils/ayatRevisionLevel.js";
 
 export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavigate, setLData = null }) {
   const [selectedSns, setSelectedSns] = useState(new Set()); // selected / expanded surahs
+  const [mapCollapsed, setMapCollapsed] = useState(false);
+  const selectedSurahDetailRef = useRef(null);
   const [pageData, setPageData] = useState({}); // sn -> [{numberInSurah, page, text}]
   const [filterMode, setFilterMode] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -82,6 +84,17 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
       return { ...stats, status: getSurahLearningStatus(stats) };
     });
   }, [surahs, learnData, surahTextCache, pageData]);
+
+  useEffect(() => {
+    if (!mapCollapsed || selectedSns.size === 0) return;
+    const frame = requestAnimationFrame(() => {
+      const node = selectedSurahDetailRef.current;
+      if (!node) return;
+      const top = node.getBoundingClientRect().top + window.scrollY - 96;
+      window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [mapCollapsed, selectedSns]);
 
   const toggleSn = (sn) => setSelectedSns(prev => {
     const next = new Set(prev);
@@ -389,10 +402,14 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
             <div>
               <h3 style={{ margin: 0, fontSize: 15 }}>Carte d'apprentissage</h3>
-              <p style={{ margin: "3px 0 0", color: "var(--text3)", fontSize: 11 }}>Chaque tuile représente une sourate. La couleur indique son état.</p>
+              <p style={{ margin: "3px 0 0", color: "var(--text3)", fontSize: 11 }}>{mapCollapsed ? "Carte masquée · le détail des ayats reste accessible ci-dessous." : "Chaque tuile représente une sourate. La couleur indique son état."}</p>
             </div>
-            <span style={{ fontSize: 10, color: "var(--text3)" }}>{displayedSurahs.length} / {surahs.length} sourates affichées</span>
+            <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+              <span style={{ fontSize: 10, color: "var(--text3)" }}>{displayedSurahs.length} / {surahs.length} sourates affichées</span>
+              <button type="button" onClick={() => setMapCollapsed(value => !value)} aria-expanded={!mapCollapsed} aria-controls="learning-map-content" style={{ border: "1px solid var(--border2)", borderRadius: 7, padding: "6px 10px", background: mapCollapsed ? "rgba(62,184,160,.12)" : "var(--surface3)", color: "var(--text2)", fontSize: 10, fontWeight: 700, cursor: "pointer" }}>{mapCollapsed ? "Afficher la carte ▾" : "Masquer la carte ▴"}</button>
+            </div>
           </div>
+          {!mapCollapsed && <div id="learning-map-content">
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 12px" }}>
             {["mastered", "inProgress", "toRevise", "notStarted"].map(id => {
               const meta = LEARNING_MAP_STATUS_META[id];
@@ -413,6 +430,7 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
                   onClick={() => {
                     setSelectedSns(new Set([surah.sn]));
                     ensurePageData(surah.sn);
+                    setMapCollapsed(true);
                   }}
                   style={{
                     display: "flex",
@@ -454,11 +472,13 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
             <div style={{ padding: 24, textAlign: "center", color: "var(--text3)", fontSize: 12 }}>Aucune sourate ne correspond à cette recherche.</div>
           )}
 
+          </div>}
+
           {selectedSns.size > 0 && surahStats.filter(s => selectedSns.has(s.sn)).map((surah) => {
             const si = surahs.find(s => s.number === surah.sn);
             const meta = LEARNING_MAP_STATUS_META[surah.status] || LEARNING_MAP_STATUS_META.notStarted;
             return (
-              <article key={surah.sn} style={{ padding: "12px", borderRadius: 11, border: "1px solid " + meta.border, background: "rgba(0,0,0,.08)", display: "flex", flexDirection: "column", gap: 9 }}>
+              <article key={surah.sn} ref={selectedSurahDetailRef} style={{ padding: "12px", borderRadius: 11, border: "1px solid " + meta.border, background: "rgba(0,0,0,.08)", display: "flex", flexDirection: "column", gap: 9 }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
                   <div>
                     <div style={{ color: "var(--text3)", fontSize: 10 }}>Sourate {surah.sn} · {surah.total} ayats</div>

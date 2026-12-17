@@ -14,6 +14,9 @@ import {
   serializeTrainingStateForCloud, TRAINING_CLOUD_FIELD, TRAINING_LEGACY_STORAGE_KEY,
 } from "../../utils/trainingEngine.js";
 import { buildCloudComparisonRows, summarizeCloudComparison } from "../../utils/cloudDataComparison.js";
+import {
+  mergeSyncOperationHistory, readSyncOperationHistory, saveSyncOperationHistory,
+} from "../../utils/syncOperationHistory.js";
 import React, { useState } from "react";
 
 export function ExportImport({ embedded = false }) {
@@ -27,10 +30,101 @@ export function ExportImport({ embedded = false }) {
   const [expandedComparisonRows, setExpandedComparisonRows] = React.useState({});
   const [compareLoading, setCompareLoading] = React.useState(false);
   const [compareError, setCompareError] = React.useState(null);
+  const [syncOperationsHistory, setSyncOperationsHistory] = React.useState(() => readSyncOperationHistory());
   const fileRef = React.useRef();
 
   // ── helpers ──────────────────────────────────────────────────────────
   const getCurrentUserId = () => firebaseAuth.currentUser?.uid || null;
+
+  const getDeviceLabel = () => {
+    if (typeof navigator === "undefined") return "Appareil inconnu";
+    const agent = navigator.userAgent || "";
+    const platform = navigator.userAgentData?.platform || navigator.platform || (
+      /Android/i.test(agent) ? "Android" :
+      /iPhone|iPad|iPod/i.test(agent) ? "iOS" :
+      /Windows/i.test(agent) ? "Windows" :
+      /Macintosh|Mac OS/i.test(agent) ? "macOS" :
+      /Linux/i.test(agent) ? "Linux" : "Appareil"
+    );
+    const browser = /Edg\//.test(agent) ? "Edge" :
+      /Firefox\//.test(agent) ? "Firefox" :
+      /Chrome\//.test(agent) ? "Chrome" :
+      /Safari\//.test(agent) ? "Safari" : "Navigateur";
+    return `${platform} · ${browser}`;
+  };
+
+  const countPayloadRecords = (data = {}) => {
+    const count = (value) => {
+      if (value == null) return 0;
+      if (Array.isArray(value)) return value.length;
+      if (typeof value === "object") return Object.keys(value).length;
+      return 1;
+    };
+    let total = Object.values(data).reduce((sum, value) => sum + count(value), 0);
+    const training = data[TRAINING_CLOUD_FIELD];
+    if (training && typeof training === "object") {
+      total += Object.values(training.attempts || {}).reduce((sum, value) => sum + count(value), 0);
+      total += count(training.schedules) + count(training.ayatReviews) + count(training.reviewHistory) + count(training.plans);
+    }
+    return total;
+  };
+
+  const persistOperationInCloud = async (event) => {
+    const uid = getCurrentUserId();
+    if (!uid || !isFirebaseConfigured) return false;
+    const userRef = doc(firebaseDb, "users", uid);
+    await runTransaction(firebaseDb, async (transaction) => {
+      const snapshot = await transaction.get(userRef);
+      const cloudHistory = snapshot.exists()
+        ? (snapshot.data()?.syncOperationsHistory || [])
+        : [];
+      transaction.set(userRef, {
+        syncOperationsHistory: mergeSyncOperationHistory(
+          Array.isArray(cloudHistory) ? cloudHistory : [],
+          [event]
+        ),
+      }, { merge: true });
+    });
+    return true;
+  };
+
+  const recordSyncOperation = async ({
+    operation, direction, affectedCount = 0, result = "success", message = "",
+  }) => {
+    const event = {
+      id: `${getDeviceId()}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
+      date: new Date().toISOString(),
+      deviceId: getDeviceId(),
+      deviceLabel: getDeviceLabel(),
+      operation,
+      direction,
+      affectedCount: Math.max(0, Number(affectedCount) || 0),
+      result,
+      message: String(message || "").slice(0, 500),
+      source: "quranai-options",
+      cloudSynced: false,
+    };
+
+    let saved = saveSyncOperationHistory([event]);
+    setSyncOperationsHistory(saved);
+    const uid = getCurrentUserId();
+    if (!uid || !isFirebaseConfigured) return event;
+
+    try {
+      await persistOperationInCloud(event);
+      return event;
+    } catch (error) {
+      const partialEvent = {
+        ...event,
+        result: result === "success" ? "partial" : result,
+        message: [event.message, `Historique cloud non synchronisé : ${error?.message || "erreur inconnue"}`]
+          .filter(Boolean).join(" · ").slice(0, 500),
+      };
+      saved = saveSyncOperationHistory([partialEvent]);
+      setSyncOperationsHistory(saved);
+      return partialEvent;
+    }
+  };
 
   // Mirror the same payload written by CloudSyncManager to users/{uid}.
   const getLocalCloudData = () => {
@@ -92,6 +186,12 @@ export function ExportImport({ embedded = false }) {
         summary: summarizeCloudComparison(rows),
         comparedAt: new Date().toISOString(),
       });
+      const mergedHistory = mergeSyncOperationHistory(
+        readSyncOperationHistory(),
+        Array.isArray(cloudData.syncOperationsHistory) ? cloudData.syncOperationsHistory : []
+      );
+      saveSyncOperationHistory(mergedHistory);
+      setSyncOperationsHistory(mergedHistory);
       setExpandedComparisonRows({});
       if (!cloudExists) {
         setCloudStatus({ type: "err", msg: "Aucun document cloud trouvé pour ce compte. Vous pouvez initialiser le cloud avec « Sauvegarder »." });
@@ -134,11 +234,16 @@ export function ExportImport({ embedded = false }) {
     const file = e.target.files?.[0];
     if (!file) return;
     setImporting(true);
+    let affectedCount = 0;
+    let importedKeys = 0;
+    let sourceDeviceId = "?";
     try {
       const text = await file.text();
       const payload = JSON.parse(text);
-      if (!payload?.data) throw new Error("Format invalide");
+      if (!payload?.data || typeof payload.data !== "object" || Array.isArray(payload.data)) throw new Error("Format invalide");
 
+      affectedCount = countPayloadRecords(payload.data);
+      sourceDeviceId = payload.deviceId || "?";
       const myId = getDeviceId();
       let merged = 0;
 
@@ -179,10 +284,25 @@ export function ExportImport({ embedded = false }) {
       history.push({ from: payload.deviceId || "?", importedAt: new Date().toISOString(), myId, keys: merged });
       safeSetItem("quran_import_history", history.slice(-20));
 
+      importedKeys = merged;
       setStatus({ type:"ok", msg: `Fusion OK — ${merged} clés importées depuis ${payload.deviceId || "?"} (${payload.exportedAt?.slice(0,10) || "?"})` });
+      await recordSyncOperation({
+        operation: "Fusion depuis un fichier JSON",
+        direction: "Fichier → Local",
+        affectedCount,
+        result: "success",
+        message: `${importedKeys} clés traitées depuis l'appareil ${sourceDeviceId}`,
+      });
       setTimeout(() => window.location.reload(), 1200);
     } catch(err) {
       setStatus({ type:"err", msg: "Erreur : " + err.message });
+      await recordSyncOperation({
+        operation: "Fusion depuis un fichier JSON",
+        direction: "Fichier → Local",
+        affectedCount,
+        result: importedKeys > 0 ? "partial" : "error",
+        message: err?.message || "Échec de l'import",
+      });
     }
     setImporting(false);
     e.target.value = "";
@@ -230,9 +350,28 @@ export function ExportImport({ embedded = false }) {
       if (comparison.cloudData[TRAINING_CLOUD_FIELD]) {
         mergeCloudTrainingState(comparison.cloudData[TRAINING_CLOUD_FIELD]);
       }
-      setCloudStatus({ type:"ok", msg:"Fusion locale + cloud préparée. Rechargement pour appliquer et synchroniser le résultat…" });
+      const event = await recordSyncOperation({
+        operation: "Fusion des données locales et cloud",
+        direction: "Cloud → Local (fusion)",
+        affectedCount: comparison.summary.differences,
+        result: "success",
+        message: "Fusion appliquée localement ; la synchronisation automatique reprendra après rechargement.",
+      });
+      setCloudStatus({
+        type: event.result === "partial" ? "err" : "ok",
+        msg: event.result === "partial"
+          ? "Fusion appliquée localement, mais journal cloud non synchronisé."
+          : "Fusion locale + cloud préparée. Rechargement pour appliquer et synchroniser le résultat…",
+      });
       window.setTimeout(() => window.location.reload(), 1200);
     } catch (error) {
+      await recordSyncOperation({
+        operation: "Fusion des données locales et cloud",
+        direction: "Cloud → Local (fusion)",
+        affectedCount: comparison.summary.differences,
+        result: "error",
+        message: error?.message || "Échec de la fusion",
+      });
       setCloudStatus({ type:"err", msg:"Fusion impossible : " + (error?.message || "erreur inconnue") });
       setCloudRestoring(false);
     }
@@ -247,6 +386,8 @@ export function ExportImport({ embedded = false }) {
 
     setCloudRestoring(true);
     setCloudStatus(null);
+    let restoreStarted = false;
+    const affectedCount = comparison.summary.cloudRecords;
     try {
       const uid = getCurrentUserId();
       const localBackup = {
@@ -263,6 +404,7 @@ export function ExportImport({ embedded = false }) {
 
       // Clear all local sync fields first: this makes restore a true cloud snapshot
       // replacement, unlike merge which preserves local-only records.
+      restoreStarted = true;
       for (const key of DATA_KEYS) safeRemoveItem(key);
       safeRemoveItem(DATA_KEYS.OPTIONS);
       for (const key of Object.values(UI_PREFERENCE_STORAGE_KEYS)) safeRemoveItem(key);
@@ -275,12 +417,28 @@ export function ExportImport({ embedded = false }) {
       persistTrainingState(comparison.cloudData[TRAINING_CLOUD_FIELD] || {
         version: 2, attempts: {}, schedules: {}, ayatReviews: {}, reviewHistory: [], plans: {}, updatedAt: null,
       });
+      const event = await recordSyncOperation({
+        operation: "Restauration depuis le cloud",
+        direction: "Cloud → Local (remplacement)",
+        affectedCount,
+        result: "success",
+        message: "Données cloud restaurées ; sauvegarde JSON de sécurité téléchargée.",
+      });
       setCloudStatus({
-        type:"ok",
-        msg:`Restauration cloud appliquée pour le compte ${uid ? "connecté" : "actuel"}. Sauvegarde locale de sécurité téléchargée.`,
+        type: event.result === "partial" ? "err" : "ok",
+        msg: event.result === "partial"
+          ? "Restauration appliquée, mais journal cloud non synchronisé."
+          : `Restauration cloud appliquée pour le compte ${uid ? "connecté" : "actuel"}. Sauvegarde locale de sécurité téléchargée.`,
       });
       window.setTimeout(() => window.location.reload(), 1500);
     } catch(err) {
+      await recordSyncOperation({
+        operation: "Restauration depuis le cloud",
+        direction: "Cloud → Local (remplacement)",
+        affectedCount,
+        result: restoreStarted ? "partial" : "error",
+        message: err?.message || "Échec de la restauration",
+      });
       setCloudStatus({ type:"err", msg:"Erreur de restauration : " + (err?.message || "erreur inconnue") });
       setCloudRestoring(false);
     }
@@ -493,6 +651,57 @@ export function ExportImport({ embedded = false }) {
           </div>
 
           {!embedded && <OfflineLoader />}
+
+          <div style={{ display:"flex", flexDirection:"column", gap:8, paddingTop:12, borderTop:"1px solid var(--border)" }}>
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8 }}>
+              <div style={{ fontSize:9, letterSpacing:1.5, color:"var(--text3)" }}>HISTORIQUE DES FUSIONS & RESTAURATIONS</div>
+              <span style={{ fontSize:8, color:"var(--text3)" }}>{syncOperationsHistory.length} / 200</span>
+            </div>
+            {syncOperationsHistory.length === 0 ? (
+              <div style={{ padding:"10px 12px", borderRadius:8, background:"var(--surface2)", color:"var(--text3)", fontSize:9 }}>
+                Aucune fusion ou restauration enregistrée sur cet appareil ou dans le cloud.
+              </div>
+            ) : (
+              <div style={{ overflowX:"auto", border:"1px solid var(--border)", borderRadius:8 }}>
+                <table style={{ width:"100%", minWidth:680, borderCollapse:"collapse", fontSize:8, textAlign:"left" }}>
+                  <thead>
+                    <tr style={{ background:"var(--surface2)", color:"var(--text3)" }}>
+                      <th style={{ padding:"8px" }}>DATE</th>
+                      <th style={{ padding:"8px" }}>APPAREIL</th>
+                      <th style={{ padding:"8px" }}>SENS</th>
+                      <th style={{ padding:"8px", textAlign:"right" }}>ÉLÉMENTS</th>
+                      <th style={{ padding:"8px" }}>RÉSULTAT</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {syncOperationsHistory.slice(0, 50).map((event) => (
+                      <tr key={event.id} style={{ borderTop:"1px solid var(--border)", color:"var(--text2)" }}>
+                        <td style={{ padding:"8px", whiteSpace:"nowrap" }}>{new Date(event.date).toLocaleString("fr-FR")}</td>
+                        <td style={{ padding:"8px", minWidth:120 }}>
+                          <div>{event.deviceLabel || "Appareil"}</div>
+                          <div style={{ color:"var(--text3)", fontFamily:"monospace", fontSize:7 }}>{event.deviceId || "—"}</div>
+                        </td>
+                        <td style={{ padding:"8px", minWidth:150 }}>
+                          <div>{event.operation || "Synchronisation"}</div>
+                          <div style={{ color:"var(--text3)", marginTop:3 }}>{event.direction || "—"}</div>
+                        </td>
+                        <td style={{ padding:"8px", textAlign:"right", fontVariantNumeric:"tabular-nums" }}>{Number(event.affectedCount) || 0}</td>
+                        <td style={{ padding:"8px", minWidth:120 }}>
+                          <span style={{
+                            display:"inline-flex", padding:"3px 7px", borderRadius:12, fontWeight:700,
+                            color:event.result === "success" ? "var(--green)" : event.result === "partial" ? "var(--gold2)" : "var(--red)",
+                            background:event.result === "success" ? "rgba(76,175,129,.1)" : event.result === "partial" ? "rgba(201,168,76,.12)" : "rgba(224,90,90,.1)",
+                          }}>{event.result === "success" ? "SUCCÈS" : event.result === "partial" ? "PARTIEL" : "ÉCHEC"}</span>
+                          {event.message && <div style={{ color:"var(--text3)", marginTop:4, lineHeight:1.4 }}>{event.message}</div>}
+                          {event.cloudSynced === false && <div style={{ color:"var(--gold2)", marginTop:3 }}>Historique conservé localement</div>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
 
           {history.length > 0 && (
             <div style={{ display:"flex", flexDirection:"column", gap:4 }}>

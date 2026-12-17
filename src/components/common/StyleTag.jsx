@@ -4326,6 +4326,50 @@ export const CSS = `
   }
 
 
+  /* Consistent, immediate feedback for every interactive control. */
+  :where(button, [role="button"], input[type="checkbox"], input[type="radio"], select) {
+    -webkit-tap-highlight-color: transparent;
+  }
+  :where(button, [role="button"]) {
+    transition-property: transform, filter, box-shadow, border-color, background-color, color;
+    transition-duration: 140ms;
+    transition-timing-function: ease-out;
+  }
+  :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"])):hover {
+    filter: brightness(1.09);
+  }
+  :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"])):active {
+    transform: scale(.97);
+    filter: brightness(.94);
+    transition-duration: 65ms;
+  }
+  :where(button, [role="button"], input, select, textarea):focus-visible {
+    outline: 2px solid var(--teal2, #55cdb5);
+    outline-offset: 3px;
+  }
+  :where(button, [role="button"])[aria-pressed="true"],
+  :where(button, [role="button"])[aria-expanded="true"] {
+    box-shadow: inset 0 0 0 1px currentColor, 0 0 0 2px rgba(62,184,160,.13);
+  }
+  :where(button:disabled, [role="button"][aria-disabled="true"]) {
+    cursor: not-allowed !important;
+    filter: saturate(.55);
+    opacity: .52;
+  }
+  :where(input[type="checkbox"], input[type="radio"]) {
+    accent-color: var(--teal2, #3eb8a0);
+    cursor: pointer;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :where(button, [role="button"]) {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+    :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"])):active {
+      transform: none;
+    }
+  }
+
   /* Revision routes use natural document height instead of a viewport-locked app shell. */
   .app.content-height-page {
     height: auto !important;

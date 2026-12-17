@@ -15,7 +15,7 @@ const actionStyle = (active, tone = "gold") => ({
   fontSize: 9, fontWeight: active ? 700 : 500, cursor: "pointer",
 });
 
-export function AudioMuteQuizControl({ timestamps = null, surahNum = null, ayatNum = null, onLoadTimestamps = null }) {
+export function AudioMuteQuizControl({ timestamps = null, surahNum = null, ayatNum = null, onLoadTimestamps = null, loadStatus = null }) {
   const dispatch = useDispatch();
   const mode = useSelector(sel.audioQuizMode) || "off";
   const selectedMap = useSelector(sel.audioQuizSelectedWordsMap) || {};
@@ -30,6 +30,9 @@ export function AudioMuteQuizControl({ timestamps = null, surahNum = null, ayatN
   }), [wordTimings.length, randomWordCount, randomSeed, ayatKey]);
   const maskedIndices = mode === "random" ? randomIndices : selectedIndices;
   const preview = maskedIndices.map((index) => wordTimings[index]?.text).filter(Boolean).join(" ");
+  const currentLoadStatus = loadStatus?.verseKey && loadStatus.verseKey !== `${surahNum}:${ayatNum}` ? null : loadStatus;
+  const isLoadingTimestamps = currentLoadStatus?.status === "loading" || currentLoadStatus?.status === "attempt";
+
 
   return (
     <section aria-label="Quiz de récitation audio" style={{
@@ -65,7 +68,25 @@ export function AudioMuteQuizControl({ timestamps = null, surahNum = null, ayatN
           <div style={{ color: "var(--text3)", fontSize: 9, lineHeight: 1.5 }}>
             Le mode quiz ne coupe le son que lorsque l'alignement audio de cet ayat est disponible. Aucune durée approximative n'est utilisée.
           </div>
-          {onLoadTimestamps && <button type="button" onClick={onLoadTimestamps} style={{ ...actionStyle(false), alignSelf: "flex-start" }}>CHARGER LES TIMESTAMPS</button>}
+          {onLoadTimestamps && <button
+            type="button"
+            disabled={isLoadingTimestamps}
+            onClick={async () => {
+              try { await onLoadTimestamps(); }
+              catch (error) { console.error("[QuranAI][Timestamps] UI load action failed:", error); }
+            }}
+            style={{ ...actionStyle(false), alignSelf: "flex-start", opacity: isLoadingTimestamps ? .6 : 1, cursor: isLoadingTimestamps ? "wait" : "pointer" }}
+          >{isLoadingTimestamps ? "CHARGEMENT…" : "CHARGER / RÉESSAYER"}</button>}
+          {currentLoadStatus?.message && <div
+            role="status"
+            aria-live="polite"
+            style={{
+              padding: 9, borderRadius: 7, fontSize: 9, lineHeight: 1.55,
+              color: currentLoadStatus.status === "error" ? "#fecaca" : currentLoadStatus.status === "loaded" ? "var(--teal2)" : "var(--text2)",
+              background: currentLoadStatus.status === "error" ? "rgba(239,68,68,.10)" : currentLoadStatus.status === "loaded" ? "rgba(62,184,160,.10)" : "var(--surface3)",
+              border: `1px solid ${currentLoadStatus.status === "error" ? "rgba(239,68,68,.35)" : currentLoadStatus.status === "loaded" ? "rgba(62,184,160,.25)" : "var(--border)"}`,
+            }}
+          >{currentLoadStatus.message}</div>}
         </div>
       ) : (
         <>

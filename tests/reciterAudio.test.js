@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   API,
   AUDIO_CDN_ROOT,
@@ -12,6 +12,8 @@ import {
   _stripBasmalaWords,
   parseTimestampsFile,
   stripBasmalaFromAyah,
+  loadTimestampsForSurah,
+  tsMemCache,
 } from "../src/utils/reciterAudio.js";
 
 describe("Reciter & Audio Utilities", () => {
@@ -86,5 +88,52 @@ describe("Reciter & Audio Utilities", () => {
       { chars: [{ char: "ا" }, { char: "لٓ" }, { char: "مٓ" }] },
     ];
     expect(_stripBasmalaWords(tsWords, 2)).toHaveLength(1);
+  });
+});
+
+
+describe("Timestamp loading diagnostics", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("reports Firebase HTML fallback instead of silently treating it as missing JSON", async () => {
+    const reciter = "ar.test-html-fallback";
+    delete tsMemCache[`${reciter}:114`];
+    const fetchMock = vi.fn(async () => new Response(
+      "<!doctype html><html><body>Firebase app shell</body></html>",
+      { status: 200, headers: { "content-type": "text/html; charset=utf-8" } }
+    ));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const onStatus = vi.fn();
+
+    const result = await loadTimestampsForSurah(114, reciter, { onStatus });
+
+    expect(result).toBeNull();
+    expect(fetchMock).toHaveBeenCalled();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("localhost"))).toBe(false);
+    const finalStatus = onStatus.mock.calls.map(([status]) => status).findLast((status) => status.status === "error");
+    expect(finalStatus).toBeDefined();
+    expect(finalStatus.message).toMatch(/Firebase|HTML|JSON/i);
+    expect(finalStatus.attempts.length).toBeGreaterThan(0);
+  });
+
+  it("loads and reports a valid timestamp JSON source", async () => {
+    const reciter = "ar.test-valid-source";
+    delete tsMemCache[`${reciter}:114`];
+    const data = [{ surah: 114, ayat: 1, words: [{ text: "قُلْ", start: 0, end: 420 }] }];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(data), {
+      status: 200, headers: { "content-type": "application/json" },
+    })));
+    const onStatus = vi.fn();
+
+    const result = await loadTimestampsForSurah(114, reciter, { onStatus });
+
+    expect(result).toBeDefined();
+    expect(result[`${reciter}:114:1`].words).toHaveLength(1);
+    expect(onStatus).toHaveBeenCalledWith(expect.objectContaining({ status: "loaded", count: 1 }));
   });
 });

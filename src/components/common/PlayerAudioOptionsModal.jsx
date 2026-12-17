@@ -18,6 +18,7 @@ export function PlayerAudioOptionsModal({
   mainCurrentMs,
   isPlaying,
   onLoadTimestamps,
+  timestampLoadStatus = null,
   loopActive,
   setLoopActive,
   loopStart,
@@ -449,6 +450,7 @@ export function PlayerAudioOptionsModal({
               surahNum={selectedSurah?.number}
               ayatNum={currentAyatNum}
               onLoadTimestamps={onLoadTimestamps}
+              loadStatus={timestampLoadStatus}
             />
           )}
 

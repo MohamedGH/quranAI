@@ -753,6 +753,7 @@ function AppInner({ currentUser, onSignOut }) {
   const playbackRate = useSyncedAudioPlaybackRate(mainAudioRef);
   useSyncedAudioPlaybackRate(partAudioRef);
   const tsLoadGenRef = useRef(0); // incremented on each surah change to cancel stale ts loads
+  const [audioQuizTimestampLoadStatus, setAudioQuizTimestampLoadStatus] = useState({ status: "idle", message: "" });
 
   // Re-run timestamp auto-load when the reciter changes (without redoing the whole
   // surah-load effect below, which also restores scroll position, loop, etc.)
@@ -2642,6 +2643,53 @@ function AppInner({ currentUser, onSignOut }) {
       }
     }
   }, [spawnRecognition]);
+
+  // Explicit timestamp loader for the Audio Quiz tab: return visible feedback and keep diagnostics in console.
+  const handleLoadAudioQuizTimestamps = useCallback(async () => {
+    const surahNum = currentMainAyat?.surah?.number || currentMainAyat?.surahNumber || selectedSurah?.number;
+    const ayatNum = currentMainAyat?.numberInSurah;
+    const verseKey = surahNum && ayatNum ? `${surahNum}:${ayatNum}` : null;
+    if (!surahNum || !ayatNum) {
+      const message = "Impossible d’identifier la sourate et l’ayat en cours.";
+      setAudioQuizTimestampLoadStatus({ status: "error", verseKey, message });
+      console.error("[QuranAI][Timestamps] Cannot load timestamps: current ayat is missing.", { surahNum, ayatNum, currentMainAyat });
+      return { ok: false, message };
+    }
+
+    setAudioQuizTimestampLoadStatus({ status: "loading", verseKey, message: `Chargement des timestamps pour l’ayat ${verseKey}…` });
+    console.info("[QuranAI][Timestamps] Manual load requested.", { surahNum, ayatNum, recitatorId });
+    try {
+      const parsed = await loadTimestampsForSurah(surahNum, recitatorId, {
+        onStatus: (detail) => setAudioQuizTimestampLoadStatus({ ...detail, verseKey }),
+      });
+      if (!parsed || Object.keys(parsed).length === 0) {
+        const message = "Aucun timestamp n’a été chargé. Consultez le diagnostic affiché ici et la console.";
+        setAudioQuizTimestampLoadStatus((previous) => ({
+          ...previous, status: "error", verseKey, message: previous?.message || message,
+        }));
+        return { ok: false, message: audioQuizTimestampLoadStatus?.message || message };
+      }
+
+      updateTimestamps(parsed);
+      const currentTs = parsed[tskey(surahNum, ayatNum)];
+      if (!hasAyatTimestamps(currentTs)) {
+        const message = `La sourate ${surahNum} a été chargée, mais aucun alignement valide n’existe pour l’ayat ${verseKey} et le récitateur ${recitatorId}.`;
+        setAudioQuizTimestampLoadStatus({ status: "error", verseKey, message });
+        console.warn("[QuranAI][Timestamps] Surah loaded but current ayat alignment is missing.", { surahNum, ayatNum, recitatorId, loadedEntries: Object.keys(parsed).length });
+        return { ok: false, message };
+      }
+
+      const message = `Timestamps prêts pour l’ayat ${verseKey} (${Object.keys(parsed).length} ayats chargés).`;
+      setAudioQuizTimestampLoadStatus({ status: "loaded", verseKey, message });
+      console.info("[QuranAI][Timestamps] Current ayat timestamps are ready.", { surahNum, ayatNum, recitatorId, wordCount: currentTs.words.length });
+      return { ok: true, message };
+    } catch (error) {
+      const message = `Erreur lors du chargement des timestamps : ${error?.message || String(error)}`;
+      setAudioQuizTimestampLoadStatus({ status: "error", verseKey, message });
+      console.error("[QuranAI][Timestamps] Unexpected load error.", { surahNum, ayatNum, recitatorId, error });
+      return { ok: false, message };
+    }
+  }, [currentMainAyat, selectedSurah, recitatorId, updateTimestamps]);
 
   // Timestamps
   const handleTimestampsFiles = useCallback(async (files) => {
@@ -6038,13 +6086,8 @@ function AppInner({ currentUser, onSignOut }) {
             learnData={learnData}
             mainCurrentMs={mainCurrentMsRef.current}
             isPlaying={isMainPlaying}
-            onLoadTimestamps={() => {
-              if (selectedSurah?.number) {
-                loadTimestampsForSurah(selectedSurah.number, recitatorId).then(parsed => {
-                  if (parsed && Object.keys(parsed).length > 0) updateTimestamps(parsed);
-                });
-              }
-            }}
+            onLoadTimestamps={handleLoadAudioQuizTimestamps}
+            timestampLoadStatus={audioQuizTimestampLoadStatus}
             loopActive={loopActive}
             setLoopActive={setLoopActive}
             loopStart={loopStart}

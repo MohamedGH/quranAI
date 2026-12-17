@@ -398,6 +398,51 @@ export function SurahHeader({
               </button>
             </EditableUiSlot>
 
+            {/* Word-timestamp coverage for the currently selected reciter and surah. */}
+            {(() => {
+              const timestampTotal = totalAyahs || ayats.length || 0;
+              const timestampComplete = timestampTotal > 0 && loadedCount >= timestampTotal;
+              const timestampPartial = loadedCount > 0 && !timestampComplete;
+              const timestampColor = timestampComplete ? "#55c78a" : timestampPartial ? "#f0b45a" : "var(--text3)";
+              const timestampStatus = timestampComplete ? "loaded" : timestampPartial ? "partial" : "empty";
+              const timestampMessage = timestampComplete
+                ? `Tous les timestamps sont chargés pour cette sourate : ${loadedCount}/${timestampTotal} ayats.`
+                : timestampPartial
+                ? `Timestamps partiellement chargés : ${loadedCount}/${timestampTotal} ayats pour cette sourate.`
+                : "Aucun timestamp chargé pour cette sourate et ce récitateur.";
+              return (
+                <button
+                  type="button"
+                  data-testid="surah-timestamps-status"
+                  data-status={timestampStatus}
+                  aria-label={timestampMessage}
+                  title={`${timestampMessage} Cliquer pour ouvrir le panneau de chargement.`}
+                  onClick={() => setShowTsBar?.(true)}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 4,
+                    minHeight: 28,
+                    padding: "3px 7px",
+                    borderRadius: 8,
+                    border: `1px solid ${timestampColor}66`,
+                    background: timestampComplete ? "rgba(85,199,138,.12)" : timestampPartial ? "rgba(240,180,90,.10)" : "rgba(255,255,255,.035)",
+                    color: timestampColor,
+                    fontSize: 9,
+                    fontWeight: 700,
+                    whiteSpace: "nowrap",
+                    cursor: "pointer",
+                    flexShrink: 0,
+                  }}
+                >
+                  <span aria-hidden="true" style={{ fontSize: 14, lineHeight: 1 }}>⏱</span>
+                  <span aria-hidden="true" style={{ fontSize: 10 }}>{timestampComplete ? "✓" : timestampPartial ? "◔" : "—"}</span>
+                  <span>{loadedCount}/{timestampTotal}</span>
+                </button>
+              );
+            })()}
+
             {/* Next Surah */}
             <EditableUiSlot elementId="surahNavigation" inline={true} showPlaceholder={false}>
               <button

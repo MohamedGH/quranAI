@@ -2880,7 +2880,9 @@ function AppInner({ currentUser, onSignOut }) {
   }, [learnData, enableHeavyCompute, ayats, selectedSurah, currentHizbCrossAyats]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const loadedCount = useMemo(() => selectedSurah
-    ? ayats.filter(a => timestampsMapRef.current[tskey(selectedSurah.number, a.numberInSurah)]).length : 0,
+    ? ayats.filter(a => hasAyatTimestamps(
+        timestampsMapRef.current[tskey(selectedSurah.number, a.numberInSurah)]
+      )).length : 0,
   [tsVersion, ayats, selectedSurah, recitatorId]);
 
   const loopStartNum = ayats[loopStart]?.numberInSurah || 1;

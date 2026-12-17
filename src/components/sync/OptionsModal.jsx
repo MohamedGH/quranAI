@@ -4,6 +4,7 @@ import { sel, act, uiActions } from "../../store.js";
 import { RECITATORS, TRANS_EDITIONS, TRANS_LABELS, setGlobalRecitator, getGlobalRecitator } from "../../utils/reciterAudio.js";
 import { UX_MODES, getAvailableUxProfiles, getUxProfile } from "../../utils/uxProfileManager.js";
 import { PlaybackSpeedControl } from "../audio/PlaybackSpeedControl.jsx";
+import { ExportImport } from "./ExportImport.jsx";
 
 export function OptionsModal({ onClose, onOpenReminders }) {
   const [activeTab, setActiveTab] = useState("ux"); // "ux" | "settings"
@@ -89,6 +90,7 @@ export function OptionsModal({ onClose, onOpenReminders }) {
           {[
             { id: "ux", icon: "🧭", label: "MODE & PROFIL" },
             { id: "settings", icon: "⚙️", label: "RÉGLAGES D'AFFICHAGE" },
+            { id: "backup", icon: "💾", label: "IMPORT / EXPORT" },
           ].map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -200,6 +202,16 @@ export function OptionsModal({ onClose, onOpenReminders }) {
                 color="var(--gold)"
               />
             </>
+          )}
+
+          {activeTab === "backup" && (
+            <div style={{ paddingTop: 12 }}>
+              <Section title="SAUVEGARDE & TRANSFERT DES DONNÉES" />
+              <p style={{ margin: "8px 0 12px", color: "var(--text3)", fontSize: 9, lineHeight: 1.6 }}>
+                Exportez une copie de vos données, importez une sauvegarde existante ou restaurez les données associées à votre compte cloud.
+              </p>
+              <ExportImport embedded />
+            </div>
           )}
 
           {activeTab === "settings" && (

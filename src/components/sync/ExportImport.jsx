@@ -5,8 +5,8 @@ import { getDeviceId, mergeLearnData, mergeActivity, mergeCollections, DATA_KEYS
 import { safeJsonParse, safeGetItem, safeSetItem } from "../../utils/safeStorage.js";
 import React, { useState } from "react";
 
-export function ExportImport() {
-  const [open,      setOpen]      = React.useState(false);
+export function ExportImport({ embedded = false }) {
+  const [open,      setOpen]      = React.useState(embedded);
   const [status,    setStatus]    = React.useState(null);
   const [importing, setImporting] = React.useState(false);
   const [cloudStatus, setCloudStatus] = React.useState(null);
@@ -180,17 +180,19 @@ export function ExportImport() {
   }, [open]);
 
   return (
-    <div style={{ border:"1px solid var(--border)", borderRadius:10, overflow:"hidden" }}>
-      <button onClick={() => setOpen(v => !v)} style={{
-        width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between",
-        padding:"10px 14px", background:"var(--surface2)", border:"none", cursor:"pointer", fontFamily:"'Cinzel',serif"
-      }}>
-        <span style={{ fontSize:9, letterSpacing:2, color:"var(--text3)" }}>💾 EXPORT / IMPORT / CLOUD</span>
-        <span style={{ fontSize:10, color:"var(--text3)", display:"inline-block", transform: open?"rotate(180deg)":"rotate(0deg)", transition:"transform .2s" }}>▾</span>
-      </button>
+    <div style={{ border: embedded ? "none" : "1px solid var(--border)", borderRadius: embedded ? 0 : 10, overflow: embedded ? "visible" : "hidden" }}>
+      {!embedded && (
+        <button onClick={() => setOpen(v => !v)} style={{
+          width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between",
+          padding:"10px 14px", background:"var(--surface2)", border:"none", cursor:"pointer", fontFamily:"'Cinzel',serif"
+        }}>
+          <span style={{ fontSize:9, letterSpacing:2, color:"var(--text3)" }}>💾 EXPORT / IMPORT / CLOUD</span>
+          <span style={{ fontSize:10, color:"var(--text3)", display:"inline-block", transform: open?"rotate(180deg)":"rotate(0deg)", transition:"transform .2s" }}>▾</span>
+        </button>
+      )}
 
       {open && (
-        <div style={{ padding:"16px", display:"flex", flexDirection:"column", gap:14 }}>
+        <div style={{ padding: embedded ? "8px 0 16px" : "16px", display:"flex", flexDirection:"column", gap:14 }}>
           <div style={{ fontSize:8, letterSpacing:1, color:"var(--text3)" }}>
             APPAREIL · <span style={{ color:"var(--gold2)", fontFamily:"monospace" }}>{getDeviceId()}</span>
           </div>
@@ -249,7 +251,7 @@ export function ExportImport() {
             )}
           </div>
 
-          <OfflineLoader />
+          {!embedded && <OfflineLoader />}
 
           {history.length > 0 && (
             <div style={{ display:"flex", flexDirection:"column", gap:4 }}>

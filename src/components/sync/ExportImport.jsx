@@ -24,6 +24,7 @@ export function ExportImport({ embedded = false }) {
   const [cloudSaving,   setCloudSaving]   = React.useState(false);
   const [cloudRestoring, setCloudRestoring] = React.useState(false);
   const [comparison, setComparison] = React.useState(null);
+  const [expandedComparisonRows, setExpandedComparisonRows] = React.useState({});
   const [compareLoading, setCompareLoading] = React.useState(false);
   const [compareError, setCompareError] = React.useState(null);
   const fileRef = React.useRef();
@@ -91,6 +92,7 @@ export function ExportImport({ embedded = false }) {
         summary: summarizeCloudComparison(rows),
         comparedAt: new Date().toISOString(),
       });
+      setExpandedComparisonRows({});
       if (!cloudExists) {
         setCloudStatus({ type: "err", msg: "Aucun document cloud trouvé pour ce compte. Vous pouvez initialiser le cloud avec « Sauvegarder »." });
       }
@@ -381,7 +383,7 @@ export function ExportImport({ embedded = false }) {
                 </div>
 
                 <div style={{ overflowX:"auto", border:"1px solid var(--border)", borderRadius:8 }}>
-                  <table style={{ width:"100%", minWidth:520, borderCollapse:"collapse", fontSize:8, textAlign:"left" }}>
+                  <table style={{ width:"100%", minWidth:590, borderCollapse:"collapse", fontSize:8, textAlign:"left" }}>
                     <thead>
                       <tr style={{ background:"var(--surface2)", color:"var(--text3)" }}>
                         <th style={{ padding:"8px 9px" }}>CATÉGORIE</th>
@@ -390,21 +392,69 @@ export function ExportImport({ embedded = false }) {
                         <th style={{ padding:"8px 6px", textAlign:"right" }}>LOCAL SEUL</th>
                         <th style={{ padding:"8px 6px", textAlign:"right" }}>CLOUD SEUL</th>
                         <th style={{ padding:"8px 9px", textAlign:"right" }}>MODIFIÉS</th>
+                        <th style={{ padding:"8px 9px", textAlign:"center" }}>DÉTAIL</th>
                       </tr>
                     </thead>
                     <tbody>
                       {comparison.rows.filter((row) => row.localCount || row.cloudCount || row.differences).map((row) => (
-                        <tr key={row.id} style={{ borderTop:"1px solid var(--border)", color:"var(--text2)" }}>
-                          <td style={{ padding:"8px 9px", lineHeight:1.4 }}>{row.label}</td>
-                          <td style={{ padding:"8px 6px", textAlign:"right", fontVariantNumeric:"tabular-nums" }}>{row.localCount}</td>
-                          <td style={{ padding:"8px 6px", textAlign:"right", fontVariantNumeric:"tabular-nums" }}>{row.cloudCount}</td>
-                          <td style={{ padding:"8px 6px", textAlign:"right", color:row.localOnly ? "var(--teal2)" : "var(--text3)" }}>{row.localOnly}</td>
-                          <td style={{ padding:"8px 6px", textAlign:"right", color:row.cloudOnly ? "var(--gold2)" : "var(--text3)" }}>{row.cloudOnly}</td>
-                          <td style={{ padding:"8px 9px", textAlign:"right", color:row.modified ? "var(--red)" : "var(--text3)" }}>{row.modified}</td>
-                        </tr>
+                        <React.Fragment key={row.id}>
+                          <tr style={{ borderTop:"1px solid var(--border)", color:"var(--text2)" }}>
+                            <td style={{ padding:"8px 9px", lineHeight:1.4 }}>{row.label}</td>
+                            <td style={{ padding:"8px 6px", textAlign:"right", fontVariantNumeric:"tabular-nums" }}>{row.localCount}</td>
+                            <td style={{ padding:"8px 6px", textAlign:"right", fontVariantNumeric:"tabular-nums" }}>{row.cloudCount}</td>
+                            <td style={{ padding:"8px 6px", textAlign:"right", color:row.localOnly ? "var(--teal2)" : "var(--text3)" }}>{row.localOnly}</td>
+                            <td style={{ padding:"8px 6px", textAlign:"right", color:row.cloudOnly ? "var(--gold2)" : "var(--text3)" }}>{row.cloudOnly}</td>
+                            <td style={{ padding:"8px 9px", textAlign:"right", color:row.modified ? "var(--red)" : "var(--text3)" }}>{row.modified}</td>
+                            <td style={{ padding:"5px 7px", textAlign:"center" }}>
+                              <button type="button" onClick={() => setExpandedComparisonRows((previous) => ({ ...previous, [row.id]: !previous[row.id] }))}
+                                style={{ padding:"4px 7px", borderRadius:6, border:"1px solid var(--border2)", background:expandedComparisonRows[row.id] ? "var(--surface3)" : "transparent", color:"var(--text2)", fontSize:8, cursor:"pointer" }}>
+                                {expandedComparisonRows[row.id] ? "MASQUER" : "VOIR"}
+                              </button>
+                            </td>
+                          </tr>
+                          {expandedComparisonRows[row.id] && (
+                            <tr style={{ background:"var(--surface2)" }}>
+                              <td colSpan={7} style={{ padding:"9px 10px", color:"var(--text2)" }}>
+                                <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(180px, 1fr))", gap:10 }}>
+                                  <div>
+                                    <div style={{ color:"var(--teal2)", fontWeight:700, marginBottom:4 }}>Présents uniquement en local ({row.localOnly})</div>
+                                    <div style={{ color:"var(--text3)", lineHeight:1.5, overflowWrap:"anywhere" }}>
+                                      {row.localOnlyKeys.length ? row.localOnlyKeys.slice(0, 12).map((key) => <div key={key}>• {String(key).replace(/^(id:|ayat:|word-event:)/, "")}</div>) : "Aucun"}
+                                      {row.localOnlyKeys.length > 12 ? <div>… et {row.localOnlyKeys.length - 12} autres</div> : null}
+                                    </div>
+                                  </div>
+                                  <div>
+                                    <div style={{ color:"var(--gold2)", fontWeight:700, marginBottom:4 }}>Présents uniquement dans le cloud ({row.cloudOnly})</div>
+                                    <div style={{ color:"var(--text3)", lineHeight:1.5, overflowWrap:"anywhere" }}>
+                                      {row.cloudOnlyKeys.length ? row.cloudOnlyKeys.slice(0, 12).map((key) => <div key={key}>• {String(key).replace(/^(id:|ayat:|word-event:)/, "")}</div>) : "Aucun"}
+                                      {row.cloudOnlyKeys.length > 12 ? <div>… et {row.cloudOnlyKeys.length - 12} autres</div> : null}
+                                    </div>
+                                  </div>
+                                  <div>
+                                    <div style={{ color:"var(--red)", fontWeight:700, marginBottom:4 }}>Enregistrements modifiés ({row.modified})</div>
+                                    <div style={{ color:"var(--text3)", lineHeight:1.5, overflowWrap:"anywhere" }}>
+                                      {row.modifiedRecords.length ? row.modifiedRecords.slice(0, 8).map((item) => {
+                                        const localPreview = JSON.stringify(item.local);
+                                        const cloudPreview = JSON.stringify(item.cloud);
+                                        return (
+                                          <div key={item.key} style={{ padding:"4px 0", borderTop:"1px solid var(--border)" }}>
+                                            <strong style={{ color:"var(--text2)" }}>{String(item.key).replace(/^(id:|ayat:|word-event:)/, "")}</strong>
+                                            <div>Local : {(localPreview || "—").slice(0, 180)}{localPreview?.length > 180 ? "…" : ""}</div>
+                                            <div>Cloud : {(cloudPreview || "—").slice(0, 180)}{cloudPreview?.length > 180 ? "…" : ""}</div>
+                                          </div>
+                                        );
+                                      }) : "Aucun"}
+                                      {row.modifiedRecords.length > 8 ? <div>… et {row.modifiedRecords.length - 8} autres</div> : null}
+                                    </div>
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
                       ))}
                       {comparison.rows.every((row) => !row.localCount && !row.cloudCount && !row.differences) && (
-                        <tr><td colSpan={6} style={{ padding:12, color:"var(--text3)", textAlign:"center" }}>Aucune donnée à comparer pour le moment.</td></tr>
+                        <tr><td colSpan={7} style={{ padding:12, color:"var(--text3)", textAlign:"center" }}>Aucune donnée à comparer pour le moment.</td></tr>
                       )}
                     </tbody>
                   </table>

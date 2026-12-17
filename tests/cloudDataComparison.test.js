@@ -13,7 +13,11 @@ describe("QuranAI local/cloud data comparison", () => {
     expect(compareDataSection(
       { "1:1": { learned: true }, "1:2": { learned: false }, "2:1": { learned: true } },
       { "1:1": { learned: false }, "3:1": { learned: true } }
-    )).toEqual({ localCount: 3, cloudCount: 2, localOnly: 2, cloudOnly: 1, modified: 1, differences: 4 });
+    )).toMatchObject({ localCount: 3, cloudCount: 2, localOnly: 2, cloudOnly: 1, modified: 1, differences: 4 });
+    expect(compareDataSection(
+      { "1:1": { learned: true }, "1:2": { learned: false }, "2:1": { learned: true } },
+      { "1:1": { learned: false }, "3:1": { learned: true } }
+    ).localOnlyKeys).toEqual(["1:2", "2:1"]);
   });
   it("matches array records by stable identifiers rather than array order", () => {
     const result = compareDataSection([{ id: "a", value: 1 }, { id: "b", value: 2 }], [{ id: "b", value: 2 }, { id: "a", value: 1 }]);

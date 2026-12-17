@@ -31,18 +31,23 @@ function toEntryMap(value) {
 export function compareDataSection(localValue, cloudValue) {
   const localEntries = toEntryMap(localValue);
   const cloudEntries = toEntryMap(cloudValue);
-  let localOnly = 0;
-  let cloudOnly = 0;
-  let modified = 0;
+  const localOnlyKeys = [];
+  const cloudOnlyKeys = [];
+  const modifiedRecords = [];
 
   for (const [key, value] of localEntries) {
-    if (!cloudEntries.has(key)) localOnly += 1;
-    else if (stableStringify(value) !== stableStringify(cloudEntries.get(key))) modified += 1;
+    if (!cloudEntries.has(key)) localOnlyKeys.push(key);
+    else if (stableStringify(value) !== stableStringify(cloudEntries.get(key))) {
+      modifiedRecords.push({ key, local: value, cloud: cloudEntries.get(key) });
+    }
   }
   for (const key of cloudEntries.keys()) {
-    if (!localEntries.has(key)) cloudOnly += 1;
+    if (!localEntries.has(key)) cloudOnlyKeys.push(key);
   }
 
+  const localOnly = localOnlyKeys.length;
+  const cloudOnly = cloudOnlyKeys.length;
+  const modified = modifiedRecords.length;
   return {
     localCount: localEntries.size,
     cloudCount: cloudEntries.size,
@@ -50,6 +55,9 @@ export function compareDataSection(localValue, cloudValue) {
     cloudOnly,
     modified,
     differences: localOnly + cloudOnly + modified,
+    localOnlyKeys,
+    cloudOnlyKeys,
+    modifiedRecords,
   };
 }
 

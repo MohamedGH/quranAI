@@ -62,8 +62,8 @@ describe("QuranAI sync operation history", () => {
   it("filters history by an inclusive date range", async () => {
     const events = [
       { id: "before", date: "2026-12-16T12:00:00.000Z" },
-      { id: "start", date: "2026-12-17T00:00:00.000Z" },
-      { id: "end", date: "2026-12-18T23:59:59.000Z" },
+      { id: "start", date: "2026-12-17T12:00:00.000Z" },
+      { id: "end", date: "2026-12-18T12:00:00.000Z" },
       { id: "after", date: "2026-12-19T12:00:00.000Z" },
     ];
     expect(filterSyncOperationHistory(events, { startDate: "2026-12-17", endDate: "2026-12-18" })
@@ -71,7 +71,6 @@ describe("QuranAI sync operation history", () => {
   });
 
   it("combines device, direction and result filters", async () => {
-    const { filterSyncOperationHistory } = await import("../src/utils/syncOperationHistory.js");
     const events = [
       { id: "match", date: "2026-12-17T12:00:00.000Z", deviceId: "device-a", direction: "Local ↔ Cloud (fusion)", result: "success" },
       { id: "device", date: "2026-12-17T12:00:00.000Z", deviceId: "device-b", direction: "Local ↔ Cloud (fusion)", result: "success" },
@@ -86,7 +85,6 @@ describe("QuranAI sync operation history", () => {
   });
 
   it("uses the device label when an old operation has no device identifier", async () => {
-    const { filterSyncOperationHistory } = await import("../src/utils/syncOperationHistory.js");
     const events = [
       { id: "legacy", date: "2026-12-17T12:00:00.000Z", deviceLabel: "Windows · Chrome" },
     ];

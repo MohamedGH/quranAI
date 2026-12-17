@@ -60,7 +60,9 @@ export function ExportImport({ embedded = false }) {
       if (typeof value === "object") return Object.keys(value).length;
       return 1;
     };
-    let total = Object.values(data).reduce((sum, value) => sum + count(value), 0);
+    let total = Object.entries(data)
+      .filter(([key]) => key !== TRAINING_CLOUD_FIELD)
+      .reduce((sum, [, value]) => sum + count(value), 0);
     const training = data[TRAINING_CLOUD_FIELD];
     if (training && typeof training === "object") {
       total += Object.values(training.attempts || {}).reduce((sum, value) => sum + count(value), 0);
@@ -111,8 +113,11 @@ export function ExportImport({ embedded = false }) {
     if (!uid || !isFirebaseConfigured) return event;
 
     try {
-      await persistOperationInCloud(event);
-      return event;
+      const syncedEvent = { ...event, cloudSynced: true };
+      await persistOperationInCloud(syncedEvent);
+      saved = saveSyncOperationHistory([syncedEvent]);
+      setSyncOperationsHistory(saved);
+      return syncedEvent;
     } catch (error) {
       const partialEvent = {
         ...event,

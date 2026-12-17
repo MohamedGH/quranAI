@@ -25,3 +25,49 @@ export function saveSyncOperationHistory(events) {
   safeSetItem(SYNC_OPERATIONS_HISTORY_KEY, merged);
   return merged;
 }
+
+
+export function getSyncOperationDeviceKey(event = {}) {
+  return String(event.deviceId || event.deviceLabel || "unknown");
+}
+
+function getLocalDateKey(value) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
+export function filterSyncOperationHistory(events, filters = {}) {
+  const startDate = String(filters.startDate || "");
+  const endDate = String(filters.endDate || "");
+  const deviceId = String(filters.deviceId || "");
+  const direction = String(filters.direction || "");
+  const result = String(filters.result || "");
+
+  if (startDate && endDate && startDate > endDate) return [];
+
+  return (Array.isArray(events) ? events : []).filter((event) => {
+    if (!event || typeof event !== "object") return false;
+
+    if (startDate || endDate) {
+      const eventDate = getLocalDateKey(event.date);
+      if (!eventDate) return false;
+      if (startDate && eventDate < startDate) return false;
+      if (endDate && eventDate > endDate) return false;
+    }
+
+    if (deviceId && getSyncOperationDeviceKey(event) !== deviceId) return false;
+    if (direction && String(event.direction || "—") !== direction) return false;
+
+    const eventResult = ["success", "partial"].includes(String(event.result))
+      ? String(event.result)
+      : "error";
+    if (result && eventResult !== result) return false;
+
+    return true;
+  });
+}

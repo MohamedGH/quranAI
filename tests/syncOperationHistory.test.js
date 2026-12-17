@@ -4,6 +4,7 @@ import {
   mergeSyncOperationHistory,
   readSyncOperationHistory,
   saveSyncOperationHistory,
+  filterSyncOperationHistory,
   SYNC_OPERATIONS_HISTORY_KEY,
 } from "../src/utils/syncOperationHistory.js";
 
@@ -56,6 +57,40 @@ describe("QuranAI sync operation history", () => {
     expect(result).toHaveLength(200);
     expect(result[0].id).toBe("event-204");
     expect(result.at(-1).id).toBe("event-5");
+  });
+
+  it("filters history by an inclusive date range", async () => {
+    const events = [
+      { id: "before", date: "2026-12-16T12:00:00.000Z" },
+      { id: "start", date: "2026-12-17T00:00:00.000Z" },
+      { id: "end", date: "2026-12-18T23:59:59.000Z" },
+      { id: "after", date: "2026-12-19T12:00:00.000Z" },
+    ];
+    expect(filterSyncOperationHistory(events, { startDate: "2026-12-17", endDate: "2026-12-18" })
+      .map((event) => event.id)).toEqual(["start", "end"]);
+  });
+
+  it("combines device, direction and result filters", async () => {
+    const { filterSyncOperationHistory } = await import("../src/utils/syncOperationHistory.js");
+    const events = [
+      { id: "match", date: "2026-12-17T12:00:00.000Z", deviceId: "device-a", direction: "Local ↔ Cloud (fusion)", result: "success" },
+      { id: "device", date: "2026-12-17T12:00:00.000Z", deviceId: "device-b", direction: "Local ↔ Cloud (fusion)", result: "success" },
+      { id: "direction", date: "2026-12-17T12:00:00.000Z", deviceId: "device-a", direction: "Cloud → Local (remplacement)", result: "success" },
+      { id: "result", date: "2026-12-17T12:00:00.000Z", deviceId: "device-a", direction: "Local ↔ Cloud (fusion)", result: "partial" },
+    ];
+    expect(filterSyncOperationHistory(events, {
+      deviceId: "device-a",
+      direction: "Local ↔ Cloud (fusion)",
+      result: "success",
+    }).map((event) => event.id)).toEqual(["match"]);
+  });
+
+  it("uses the device label when an old operation has no device identifier", async () => {
+    const { filterSyncOperationHistory } = await import("../src/utils/syncOperationHistory.js");
+    const events = [
+      { id: "legacy", date: "2026-12-17T12:00:00.000Z", deviceLabel: "Windows · Chrome" },
+    ];
+    expect(filterSyncOperationHistory(events, { deviceId: "Windows · Chrome" })).toEqual(events);
   });
 
   it("ignores malformed history entries", () => {

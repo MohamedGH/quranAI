@@ -16,6 +16,7 @@ import {
 import { buildCloudComparisonRows, summarizeCloudComparison } from "../../utils/cloudDataComparison.js";
 import {
   mergeSyncOperationHistory, readSyncOperationHistory, saveSyncOperationHistory,
+  filterSyncOperationHistory, getSyncOperationDeviceKey,
 } from "../../utils/syncOperationHistory.js";
 import React, { useState } from "react";
 
@@ -31,7 +32,24 @@ export function ExportImport({ embedded = false }) {
   const [compareLoading, setCompareLoading] = React.useState(false);
   const [compareError, setCompareError] = React.useState(null);
   const [syncOperationsHistory, setSyncOperationsHistory] = React.useState(() => readSyncOperationHistory());
+  const [syncHistoryFilters, setSyncHistoryFilters] = React.useState({
+    startDate: "", endDate: "", deviceId: "", direction: "", result: "",
+  });
   const fileRef = React.useRef();
+
+  const syncHistoryDevices = [...new Map(syncOperationsHistory.map((event) => {
+    const key = getSyncOperationDeviceKey(event);
+    const deviceId = String(event.deviceId || "");
+    const label = event.deviceLabel || "Appareil";
+    return [key, { key, label: deviceId ? `${label} · ${deviceId.slice(0, 8)}` : label }];
+  })).values()].sort((a, b) => a.label.localeCompare(b.label, "fr"));
+  const syncHistoryDirections = [...new Set(syncOperationsHistory.map((event) => String(event.direction || "—")))]
+    .sort((a, b) => a.localeCompare(b, "fr"));
+  const filteredSyncOperationsHistory = filterSyncOperationHistory(syncOperationsHistory, syncHistoryFilters);
+  const hasSyncHistoryFilters = Object.values(syncHistoryFilters).some(Boolean);
+  const updateSyncHistoryFilter = (key, value) => {
+    setSyncHistoryFilters((current) => ({ ...current, [key]: value }));
+  };
 
   // ── helpers ──────────────────────────────────────────────────────────
   const getCurrentUserId = () => firebaseAuth.currentUser?.uid || null;
@@ -657,14 +675,76 @@ export function ExportImport({ embedded = false }) {
 
           {!embedded && <OfflineLoader />}
 
-          <div style={{ display:"flex", flexDirection:"column", gap:8, paddingTop:12, borderTop:"1px solid var(--border)" }}>
-            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8 }}>
+          <div style={{ display:"flex", flexDirection:"column", gap:10, paddingTop:12, borderTop:"1px solid var(--border)" }}>
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, flexWrap:"wrap" }}>
               <div style={{ fontSize:9, letterSpacing:1.5, color:"var(--text3)" }}>HISTORIQUE DES FUSIONS & RESTAURATIONS</div>
-              <span style={{ fontSize:8, color:"var(--text3)" }}>{syncOperationsHistory.length} / 200</span>
+              <span style={{ fontSize:8, color:"var(--text3)", fontVariantNumeric:"tabular-nums" }}>
+                {filteredSyncOperationsHistory.length} / {syncOperationsHistory.length} · 200 max
+              </span>
             </div>
-            {syncOperationsHistory.length === 0 ? (
+
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(145px, 1fr))", gap:8, padding:10, borderRadius:8, border:"1px solid var(--border)", background:"var(--surface2)" }}>
+              <label style={{ display:"flex", flexDirection:"column", gap:5, minWidth:0 }}>
+                <span style={{ fontSize:8, color:"var(--text3)", letterSpacing:.7 }}>DATE DE DÉBUT</span>
+                <input type="date" aria-label="Date de début de l'historique" value={syncHistoryFilters.startDate}
+                  max={syncHistoryFilters.endDate || undefined}
+                  onChange={(event) => updateSyncHistoryFilter("startDate", event.target.value)}
+                  style={{ width:"100%", minWidth:0, boxSizing:"border-box", padding:"8px", borderRadius:6, border:"1px solid var(--border2)", background:"var(--surface)", color:"var(--text)", fontSize:9, colorScheme:"dark" }} />
+              </label>
+              <label style={{ display:"flex", flexDirection:"column", gap:5, minWidth:0 }}>
+                <span style={{ fontSize:8, color:"var(--text3)", letterSpacing:.7 }}>DATE DE FIN</span>
+                <input type="date" aria-label="Date de fin de l'historique" value={syncHistoryFilters.endDate}
+                  min={syncHistoryFilters.startDate || undefined}
+                  onChange={(event) => updateSyncHistoryFilter("endDate", event.target.value)}
+                  style={{ width:"100%", minWidth:0, boxSizing:"border-box", padding:"8px", borderRadius:6, border:"1px solid var(--border2)", background:"var(--surface)", color:"var(--text)", fontSize:9, colorScheme:"dark" }} />
+              </label>
+              <label style={{ display:"flex", flexDirection:"column", gap:5, minWidth:0 }}>
+                <span style={{ fontSize:8, color:"var(--text3)", letterSpacing:.7 }}>APPAREIL</span>
+                <select aria-label="Filtrer par appareil" value={syncHistoryFilters.deviceId}
+                  onChange={(event) => updateSyncHistoryFilter("deviceId", event.target.value)}
+                  style={{ width:"100%", minWidth:0, padding:"8px", borderRadius:6, border:"1px solid var(--border2)", background:"var(--surface)", color:"var(--text)", fontSize:9 }}>
+                  <option value="">Tous les appareils</option>
+                  {syncHistoryDevices.map((device) => <option key={device.key} value={device.key}>{device.label}</option>)}
+                </select>
+              </label>
+              <label style={{ display:"flex", flexDirection:"column", gap:5, minWidth:0 }}>
+                <span style={{ fontSize:8, color:"var(--text3)", letterSpacing:.7 }}>SENS DE SYNCHRONISATION</span>
+                <select aria-label="Filtrer par sens de synchronisation" value={syncHistoryFilters.direction}
+                  onChange={(event) => updateSyncHistoryFilter("direction", event.target.value)}
+                  style={{ width:"100%", minWidth:0, padding:"8px", borderRadius:6, border:"1px solid var(--border2)", background:"var(--surface)", color:"var(--text)", fontSize:9 }}>
+                  <option value="">Tous les sens</option>
+                  {syncHistoryDirections.map((direction) => <option key={direction} value={direction}>{direction}</option>)}
+                </select>
+              </label>
+              <label style={{ display:"flex", flexDirection:"column", gap:5, minWidth:0 }}>
+                <span style={{ fontSize:8, color:"var(--text3)", letterSpacing:.7 }}>RÉSULTAT</span>
+                <select aria-label="Filtrer par résultat" value={syncHistoryFilters.result}
+                  onChange={(event) => updateSyncHistoryFilter("result", event.target.value)}
+                  style={{ width:"100%", minWidth:0, padding:"8px", borderRadius:6, border:"1px solid var(--border2)", background:"var(--surface)", color:"var(--text)", fontSize:9 }}>
+                  <option value="">Tous les résultats</option>
+                  <option value="success">Succès</option>
+                  <option value="partial">Partiel</option>
+                  <option value="error">Échec</option>
+                </select>
+              </label>
+              <div style={{ display:"flex", alignItems:"end" }}>
+                <button type="button" onClick={() => setSyncHistoryFilters({ startDate:"", endDate:"", deviceId:"", direction:"", result:"" })}
+                  disabled={!hasSyncHistoryFilters}
+                  style={{ width:"100%", minHeight:34, padding:"7px 10px", borderRadius:6, border:"1px solid var(--border2)", background:"transparent", color:hasSyncHistoryFilters ? "var(--teal2)" : "var(--text3)", fontSize:8, fontWeight:700, letterSpacing:.5, cursor:hasSyncHistoryFilters ? "pointer" : "not-allowed", opacity:hasSyncHistoryFilters ? 1 : .45 }}>
+                  ↺ RÉINITIALISER
+                </button>
+              </div>
+            </div>
+
+            {syncHistoryFilters.startDate && syncHistoryFilters.endDate && syncHistoryFilters.startDate > syncHistoryFilters.endDate && (
+              <div role="alert" style={{ fontSize:8, color:"var(--red)" }}>La date de début doit être antérieure ou égale à la date de fin.</div>
+            )}
+
+            {filteredSyncOperationsHistory.length === 0 ? (
               <div style={{ padding:"10px 12px", borderRadius:8, background:"var(--surface2)", color:"var(--text3)", fontSize:9 }}>
-                Aucune fusion ou restauration enregistrée sur cet appareil ou dans le cloud.
+                {syncOperationsHistory.length === 0
+                  ? "Aucune fusion ou restauration enregistrée sur cet appareil ou dans le cloud."
+                  : "Aucune opération ne correspond aux filtres sélectionnés. Modifiez la période ou réinitialisez les filtres."}
               </div>
             ) : (
               <div style={{ overflowX:"auto", border:"1px solid var(--border)", borderRadius:8 }}>
@@ -679,7 +759,7 @@ export function ExportImport({ embedded = false }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {syncOperationsHistory.slice(0, 50).map((event) => (
+                    {filteredSyncOperationsHistory.map((event) => (
                       <tr key={event.id} style={{ borderTop:"1px solid var(--border)", color:"var(--text2)" }}>
                         <td style={{ padding:"8px", whiteSpace:"nowrap" }}>{new Date(event.date).toLocaleString("fr-FR")}</td>
                         <td style={{ padding:"8px", minWidth:120 }}>

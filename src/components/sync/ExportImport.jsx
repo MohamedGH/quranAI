@@ -357,7 +357,7 @@ export function ExportImport({ embedded = false }) {
       }
       const event = await recordSyncOperation({
         operation: "Fusion des données locales et cloud",
-        direction: "Cloud → Local (fusion)",
+        direction: "Local ↔ Cloud (fusion)",
         affectedCount: comparison.summary.differences,
         result: "success",
         message: "Fusion appliquée localement ; la synchronisation automatique reprendra après rechargement.",
@@ -372,7 +372,7 @@ export function ExportImport({ embedded = false }) {
     } catch (error) {
       await recordSyncOperation({
         operation: "Fusion des données locales et cloud",
-        direction: "Cloud → Local (fusion)",
+        direction: "Local ↔ Cloud (fusion)",
         affectedCount: comparison.summary.differences,
         result: "error",
         message: error?.message || "Échec de la fusion",

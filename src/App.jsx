@@ -3937,9 +3937,13 @@ function AppInner({ currentUser, onSignOut }) {
                       })
                     : null;
                   const localCurrentAyat = ayats[mainAyatIdx];
-                  const currentHizbPositionAyat = viewportHizbAyat
-                    || hizbAyats.find(a => getHizbAyatSurahNum(a) === selectedSurah.number && a.numberInSurah === localCurrentAyat?.numberInSurah)
-                    || hizbAyats[0];
+                  // The selected ayat is authoritative immediately after a direct jump.
+                  // The viewport can still intersect the previous page while smooth scrolling.
+                  const selectedHizbAyat = hizbAyats.find(a =>
+                    getHizbAyatSurahNum(a) === selectedSurah.number
+                    && Number(a.numberInSurah) === Number(localCurrentAyat?.numberInSurah)
+                  );
+                  const currentHizbPositionAyat = selectedHizbAyat || viewportHizbAyat || hizbAyats[0];
                   const hizbPageSteps = [...new Set(hizbAyats.map(a => Number(a.page)).filter(Number.isFinite))].sort((a,b) => a-b);
                   const hizbQuarterSteps = [...new Set(hizbAyats.map(a => getAyatQuarterHizb(a)).filter(Boolean))].sort((a,b) => a-b);
                   const hizbStepValues = hizbNavigatorUnit === "page" ? hizbPageSteps : hizbQuarterSteps;

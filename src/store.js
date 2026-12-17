@@ -867,6 +867,10 @@ const playerSlice = createSlice({
     silenceWordsToRevise: load("quran_silenceWordsToRevise", false),
     silenceMode:          load("quran_silenceMode", "mute"), // "mute" | "skip"
     customSilencedWordsMap: load("quran_customSilencedWordsMap", {}), // { [surahNum:ayatNum]: [wordIndex, ...] }
+    audioQuizMode: load("quran_audioQuizMode", "off"), // "off" | "selected" | "random"
+    audioQuizSelectedWordsMap: load("quran_audioQuizSelectedWordsMap", {}), // { [surahNum:ayatNum]: [wordIndex, ...] }
+    audioQuizRandomWordCount: load("quran_audioQuizRandomWordCount", 3),
+    audioQuizRandomSeed: load("quran_audioQuizRandomSeed", 1),
     // Tajweed Audio Coach (pause & voice announcement before tajweed rules)
     tajweedCoachEnabled: load("quran_tajweedCoachEnabled", false),
     tajweedCoachLang: load("quran_tajweedCoachLang", "fr"), // "fr" | "ar" | "both"
@@ -951,14 +955,52 @@ const playerSlice = createSlice({
       }
       save("quran_customSilencedWordsMap", s.customSilencedWordsMap);
     },
+    setAudioQuizMode: (s, a) => {
+      const mode = ["off", "selected", "random"].includes(a.payload) ? a.payload : "off";
+      s.audioQuizMode = mode;
+      save("quran_audioQuizMode", mode);
+    },
+    toggleAudioQuizSelectedWord: (s, a) => {
+      const { key, wordIndex } = a.payload || {};
+      if (!key || !Number.isInteger(wordIndex) || wordIndex < 0) return;
+      const current = s.audioQuizSelectedWordsMap[key] || [];
+      const next = current.includes(wordIndex)
+        ? current.filter((index) => index !== wordIndex)
+        : [...current, wordIndex].sort((left, right) => left - right);
+      s.audioQuizSelectedWordsMap = { ...s.audioQuizSelectedWordsMap, [key]: next };
+      save("quran_audioQuizSelectedWordsMap", s.audioQuizSelectedWordsMap);
+    },
+    clearAudioQuizSelectedWords: (s, a) => {
+      const key = a.payload;
+      if (!key) s.audioQuizSelectedWordsMap = {};
+      else {
+        const copy = { ...s.audioQuizSelectedWordsMap };
+        delete copy[key];
+        s.audioQuizSelectedWordsMap = copy;
+      }
+      save("quran_audioQuizSelectedWordsMap", s.audioQuizSelectedWordsMap);
+    },
+    setAudioQuizRandomWordCount: (s, a) => {
+      const count = Number(a.payload);
+      if (!Number.isFinite(count)) return;
+      s.audioQuizRandomWordCount = Math.min(20, Math.max(1, Math.round(count)));
+      save("quran_audioQuizRandomWordCount", s.audioQuizRandomWordCount);
+    },
+    rerollAudioQuiz: (s) => {
+      s.audioQuizRandomSeed = (Number(s.audioQuizRandomSeed) || 0) + 1;
+      save("quran_audioQuizRandomSeed", s.audioQuizRandomSeed);
+    },
     restorePersistentPreferencesFromCloud: (s, a) => {
       const values = a.payload && typeof a.payload === "object" ? a.payload : {};
       for (const [field, storageKey] of Object.entries(PLAYER_PREFERENCE_STORAGE_KEYS)) {
         if (!Object.prototype.hasOwnProperty.call(values, field)) continue;
         const value = values[field];
         if (field === "silenceMode" && !["mute", "skip"].includes(value)) continue;
+        if (field === "audioQuizMode" && !["off", "selected", "random"].includes(value)) continue;
+        if (field === "audioQuizRandomWordCount" && (!Number.isInteger(Number(value)) || Number(value) < 1 || Number(value) > 20)) continue;
+        if (field === "audioQuizRandomSeed" && (!Number.isFinite(Number(value)) || Number(value) < 0)) continue;
         if (field === "playbackRate" && (!Number.isFinite(Number(value)) || Number(value) < 0.5 || Number(value) > 2)) continue;
-        if ((field === "customSilencedWordsMap" || field === "tajweedCoachRulesEnabled") && (!value || typeof value !== "object" || Array.isArray(value))) continue;
+        if (["customSilencedWordsMap", "audioQuizSelectedWordsMap", "tajweedCoachRulesEnabled"].includes(field) && (!value || typeof value !== "object" || Array.isArray(value))) continue;
         if (typeof s[field] === "boolean" && typeof value !== "boolean") continue;
         s[field] = value;
         save(storageKey, value);

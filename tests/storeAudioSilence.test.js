@@ -6,6 +6,9 @@ describe("Redux State Manager - Audio Silence & Revision Slice", () => {
     store.dispatch(playerActions.setSilenceWordsToRevise(false));
     store.dispatch(playerActions.setSilenceMode("mute"));
     store.dispatch(playerActions.clearCustomSilencedWords(null)); // clear all
+    store.dispatch(playerActions.setAudioQuizMode("off"));
+    store.dispatch(playerActions.clearAudioQuizSelectedWords(null));
+    store.dispatch(playerActions.setAudioQuizRandomWordCount(3));
   });
 
   it("toggles silenceWordsToRevise flag", () => {
@@ -26,6 +29,29 @@ describe("Redux State Manager - Audio Silence & Revision Slice", () => {
 
     store.dispatch(playerActions.setSilenceMode("mute"));
     expect(sel.silenceMode(store.getState())).toBe("mute");
+  });
+
+  it("manages audio quiz mode, selected words, random length and rerolls", () => {
+    const key = "2:255";
+    expect(sel.audioQuizMode(store.getState())).toBe("off");
+    store.dispatch(playerActions.setAudioQuizMode("selected"));
+    expect(sel.audioQuizMode(store.getState())).toBe("selected");
+
+    store.dispatch(playerActions.toggleAudioQuizSelectedWord({ key, wordIndex: 2 }));
+    store.dispatch(playerActions.toggleAudioQuizSelectedWord({ key, wordIndex: 4 }));
+    expect(sel.audioQuizSelectedWordsMap(store.getState())[key]).toEqual([2, 4]);
+    store.dispatch(playerActions.toggleAudioQuizSelectedWord({ key, wordIndex: 2 }));
+    expect(sel.audioQuizSelectedWordsMap(store.getState())[key]).toEqual([4]);
+
+    store.dispatch(playerActions.setAudioQuizMode("random"));
+    store.dispatch(playerActions.setAudioQuizRandomWordCount(6));
+    expect(sel.audioQuizRandomWordCount(store.getState())).toBe(6);
+    const seedBefore = sel.audioQuizRandomSeed(store.getState());
+    store.dispatch(playerActions.rerollAudioQuiz());
+    expect(sel.audioQuizRandomSeed(store.getState())).toBe(seedBefore + 1);
+
+    store.dispatch(playerActions.clearAudioQuizSelectedWords(key));
+    expect(sel.audioQuizSelectedWordsMap(store.getState())[key]).toBeUndefined();
   });
 
   it("manages custom silenced words per ayat key", () => {

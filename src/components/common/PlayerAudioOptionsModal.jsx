@@ -5,6 +5,7 @@ import { TajweedAudioCoachControl } from "../audio/TajweedAudioCoachControl.jsx"
 import { SilenceReviseControl } from "../audio/SilenceReviseControl.jsx";
 import { detectSheetDismissGesture, detectTabSwipeGesture } from "../../utils/swipeNavigation.js";
 import { PlaybackSpeedControl } from "../audio/PlaybackSpeedControl.jsx";
+import { AudioMuteQuizControl } from "../audio/AudioMuteQuizControl.jsx";
 
 export function PlayerAudioOptionsModal({
   isOpen,
@@ -12,6 +13,7 @@ export function PlayerAudioOptionsModal({
   currentMainAyat,
   selectedSurah,
   timestampsMap,
+  currentTimestamps = null,
   learnData,
   mainCurrentMs,
   isPlaying,
@@ -34,7 +36,7 @@ export function PlayerAudioOptionsModal({
   const [activeTab, setActiveTab] = useState("tajweed"); // "tajweed" | "silence" | "loop" | "reciter"
   const dispatch = useDispatch();
   const touchStartRef = useRef(null);
-  const MODAL_TABS = ["tajweed", "silence", "loop", "reciter"];
+  const MODAL_TABS = ["tajweed", "silence", "quiz", "loop", "reciter"];
 
   const handleTouchStart = (e) => {
     if (!e.touches || e.touches.length !== 1) return;
@@ -231,6 +233,7 @@ export function PlayerAudioOptionsModal({
           {[
             { id: "tajweed", icon: "🎙️", label: "COACH TAJWID" },
             { id: "silence", icon: "🔇", label: "SILENCES / MOTS" },
+            { id: "quiz", icon: "🎧", label: "QUIZ AUDIO" },
             { id: "loop", icon: "↺", label: "BOUCLE" },
             { id: "reciter", icon: "👤", label: "RÉCITATEUR" },
           ].map((tab) => {
@@ -439,7 +442,17 @@ export function PlayerAudioOptionsModal({
             </div>
           )}
 
-          {/* TAB 3: BOUCLE DE RÉPÉTITION */}
+          {/* TAB 3: AUDIO MUTE QUIZ */}
+          {activeTab === "quiz" && (
+            <AudioMuteQuizControl
+              timestamps={currentTimestamps}
+              surahNum={selectedSurah?.number}
+              ayatNum={currentAyatNum}
+              onLoadTimestamps={onLoadTimestamps}
+            />
+          )}
+
+          {/* TAB 4: BOUCLE DE RÉPÉTITION */}
           {activeTab === "loop" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               <div

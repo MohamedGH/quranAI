@@ -10,6 +10,7 @@ import {
   calculateNextPlaybackTime,
   toggleWordInList,
   formatSilenceStatus,
+  generateRandomPassageWordIndices,
 } from "../src/utils/audioSilenceManager.js";
 
 describe("audioSilenceManager - Functional Audio Masking & Silence Engine", () => {
@@ -43,6 +44,24 @@ describe("audioSilenceManager - Functional Audio Masking & Silence Engine", () =
       },
     ],
   };
+
+  describe("generateRandomPassageWordIndices", () => {
+    it("returns a stable contiguous passage for the same ayat and seed", () => {
+      const options = { totalWords: 12, wordCount: 4, seed: 7, key: "2:255" };
+      const first = generateRandomPassageWordIndices(options);
+      expect(generateRandomPassageWordIndices(options)).toEqual(first);
+      expect(first).toHaveLength(4);
+      expect(first).toEqual([first[0], first[0] + 1, first[0] + 2, first[0] + 3]);
+    });
+
+    it("changes the passage when the seed changes and clamps to available words", () => {
+      const first = generateRandomPassageWordIndices({ totalWords: 20, wordCount: 5, seed: 1, key: "2:255" });
+      const second = generateRandomPassageWordIndices({ totalWords: 20, wordCount: 5, seed: 2, key: "2:255" });
+      expect(second).not.toEqual(first);
+      expect(generateRandomPassageWordIndices({ totalWords: 2, wordCount: 9 })).toEqual([0, 1]);
+      expect(generateRandomPassageWordIndices({ totalWords: 0, wordCount: 3 })).toEqual([]);
+    });
+  });
 
   describe("hasAyatTimestamps", () => {
     it("returns false when timestamps is null, undefined or empty", () => {

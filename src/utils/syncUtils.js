@@ -55,7 +55,10 @@ export const UI_PREFERENCE_STORAGE_KEYS = Object.freeze({
 });
 export const PLAYER_PREFERENCE_STORAGE_KEYS = Object.freeze({
   silenceWordsToRevise: "quran_silenceWordsToRevise", silenceMode: "quran_silenceMode",
-  customSilencedWordsMap: "quran_customSilencedWordsMap", tajweedCoachEnabled: "quran_tajweedCoachEnabled",
+  customSilencedWordsMap: "quran_customSilencedWordsMap",
+  audioQuizMode: "quran_audioQuizMode", audioQuizSelectedWordsMap: "quran_audioQuizSelectedWordsMap",
+  audioQuizRandomWordCount: "quran_audioQuizRandomWordCount", audioQuizRandomSeed: "quran_audioQuizRandomSeed",
+  tajweedCoachEnabled: "quran_tajweedCoachEnabled",
   tajweedCoachLang: "quran_tajweedCoachLang", tajweedCoachAutoResume: "quran_tajweedCoachAutoResume",
   tajweedCoachDelay: "quran_tajweedCoachDelay", tajweedCoachSound: "quran_tajweedCoachSound",
   tajweedCoachRulesEnabled: "quran_tajweedCoachRulesEnabled", playbackRate: "quran_playbackRate",

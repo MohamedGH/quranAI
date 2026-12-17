@@ -346,3 +346,35 @@ export const formatSilenceStatus = ({
     requiresTimestampsNotice: false,
   });
 };
+
+
+/**
+ * Deterministically selects one contiguous passage of words to mask for an audio quiz.
+ * The seed and ayat key keep the selection stable while the player rerenders or resumes.
+ * Exact silence timing is still derived from the ayat's forced-alignment timestamps.
+ */
+export const generateRandomPassageWordIndices = ({
+  totalWords = 0,
+  wordCount = 3,
+  seed = 1,
+  key = "",
+} = {}) => {
+  const total = Number.isFinite(Number(totalWords)) ? Math.max(0, Math.floor(Number(totalWords))) : 0;
+  if (!total) return Object.freeze([]);
+  const requested = Number.isFinite(Number(wordCount)) ? Math.floor(Number(wordCount)) : 3;
+  const count = Math.min(total, Math.max(1, requested));
+  const availableStarts = total - count + 1;
+  const source = `${String(seed)}|${String(key)}|${total}|${count}`;
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < source.length; index += 1) {
+    hash ^= source.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  hash ^= hash >>> 16;
+  hash = Math.imul(hash, 0x7feb352d);
+  hash ^= hash >>> 15;
+  hash = Math.imul(hash, 0x846ca68b);
+  hash ^= hash >>> 16;
+  const start = (hash >>> 0) % availableStarts;
+  return Object.freeze(Array.from({ length: count }, (_, offset) => start + offset));
+};

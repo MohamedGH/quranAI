@@ -159,6 +159,7 @@ import {
   computeSilenceIntervals,
   findActiveSilenceInterval,
   calculateNextPlaybackTime,
+  generateRandomPassageWordIndices,
 } from "./utils/audioSilenceManager.js";
 import {
   detectSwipeGesture,
@@ -1257,13 +1258,20 @@ function AppInner({ currentUser, onSignOut }) {
   const silenceWordsToRevise   = useSelector(sel.silenceWordsToRevise);
   const silenceMode            = useSelector(sel.silenceMode);
   const customSilencedWordsMap = useSelector(sel.customSilencedWordsMap);
+  const audioQuizMode = useSelector(sel.audioQuizMode) || "off";
+  const audioQuizSelectedWordsMap = useSelector(sel.audioQuizSelectedWordsMap) || {};
+  const audioQuizRandomWordCount = useSelector(sel.audioQuizRandomWordCount) || 3;
+  const audioQuizRandomSeed = useSelector(sel.audioQuizRandomSeed) || 1;
 
-  const silenceWordsToReviseRef    = useRef(silenceWordsToRevise);
-  const silenceModeRef             = useRef(silenceMode);
+  const silenceWordsToReviseRef = useRef(silenceWordsToRevise);
+  const silenceModeRef = useRef(silenceMode);
   const currentSilenceIntervalsRef = useRef([]);
+  const audioQuizModeRef = useRef(audioQuizMode);
+  const currentQuizMuteIntervalsRef = useRef([]);
 
   useEffect(() => { silenceWordsToReviseRef.current = silenceWordsToRevise; }, [silenceWordsToRevise]);
   useEffect(() => { silenceModeRef.current = silenceMode; }, [silenceMode]);
+  useEffect(() => { audioQuizModeRef.current = audioQuizMode; }, [audioQuizMode]);
 
   // Tajweed Audio Coach (Pause prédictive & annonce vocale des règles)
   const isCoachEnabled        = useSelector(sel.tajweedCoachEnabled);
@@ -1383,28 +1391,23 @@ function AppInner({ currentUser, onSignOut }) {
           }
         }
 
-        // Audio Silence / Masking on Words to Revise (strictly requires timestamps)
-        if (silenceWordsToReviseRef.current && currentSilenceIntervalsRef.current?.length > 0) {
-          const activeInterval = findActiveSilenceInterval(ms, currentSilenceIntervalsRef.current);
-          if (activeInterval) {
-            if (silenceModeRef.current === "skip") {
-              const nextTime = calculateNextPlaybackTime(ms, currentSilenceIntervalsRef.current, 20);
-              mainAudioRef.current.currentTime = nextTime / 1000;
-            } else {
-              // Mute mode: silence audio during the word
-              if (!mainAudioRef.current.muted) {
-                mainAudioRef.current.muted = true;
-              }
-            }
-          } else {
-            if (mainAudioRef.current.muted) {
-              mainAudioRef.current.muted = false;
-            }
-          }
-        } else {
-          if (mainAudioRef.current.muted) {
-            mainAudioRef.current.muted = false;
-          }
+        // Revision masking and audio quiz masking are independent timestamp-based layers.
+        const revisionInterval = silenceWordsToReviseRef.current
+          ? findActiveSilenceInterval(ms, currentSilenceIntervalsRef.current)
+          : null;
+        const quizInterval = audioQuizModeRef.current !== "off"
+          ? findActiveSilenceInterval(ms, currentQuizMuteIntervalsRef.current)
+          : null;
+
+        if (revisionInterval && silenceModeRef.current === "skip") {
+          const nextTime = calculateNextPlaybackTime(ms, currentSilenceIntervalsRef.current, 20);
+          mainAudioRef.current.currentTime = nextTime / 1000;
+        }
+
+        // The quiz always mutes (never skips) so the listener keeps the recitation tempo.
+        const shouldMute = Boolean(quizInterval || (revisionInterval && silenceModeRef.current !== "skip"));
+        if (mainAudioRef.current.muted !== shouldMute) {
+          mainAudioRef.current.muted = shouldMute;
         }
 
         const now = performance.now();
@@ -2735,27 +2738,42 @@ function AppInner({ currentUser, onSignOut }) {
 
   const audioUrl = a => a ? `${getAudioBase()}/${a.number}.mp3` : "";
 
-  // Calcul dynamique des intervalles de silence pour le verset en cours
+  // Calculate timestamp-exact intervals for the current ayat (revision + audio quiz).
   useEffect(() => {
     if (!currentMainAyat || !selectedSurah) {
       currentSilenceIntervalsRef.current = [];
+      currentQuizMuteIntervalsRef.current = [];
       return;
     }
-    const ayatSurahNum = currentMainAyat.surah?.number || selectedSurah.number;
+    const ayatSurahNum = currentMainAyat.surah?.number || currentMainAyat.surahNumber || selectedSurah.number;
     const tsKey = tskey(ayatSurahNum, currentMainAyat.numberInSurah);
     const ts = timestampsMapRef.current[tsKey] || timestampsMap[tsKey];
     if (!hasAyatTimestamps(ts)) {
       currentSilenceIntervalsRef.current = [];
+      currentQuizMuteIntervalsRef.current = [];
       return;
     }
+
     const ldKey = `${ayatSurahNum}:${currentMainAyat.numberInSurah}`;
+    const totalWords = ts.words?.length || splitArabicWords(currentMainAyat.text || "").length;
     const ld = learnData[ldKey];
     const custom = customSilencedWordsMap[ldKey] || [];
-    const totalWords = ts.words?.length || splitArabicWords(currentMainAyat.text || "").length;
-    const silencedIndices = resolveSilencedWordIndices({ ld, customIndices: custom, totalWords });
-    const intervals = computeSilenceIntervals(ts, silencedIndices);
-    currentSilenceIntervalsRef.current = intervals;
-  }, [currentMainAyat, selectedSurah, tsVersion, learnData, customSilencedWordsMap, timestampsMap]);
+    const revisionIndices = resolveSilencedWordIndices({ ld, customIndices: custom, totalWords });
+    currentSilenceIntervalsRef.current = computeSilenceIntervals(ts, revisionIndices);
+
+    let quizIndices = [];
+    if (audioQuizMode === "selected") {
+      quizIndices = audioQuizSelectedWordsMap[ldKey] || [];
+    } else if (audioQuizMode === "random") {
+      quizIndices = generateRandomPassageWordIndices({
+        totalWords, wordCount: audioQuizRandomWordCount, seed: audioQuizRandomSeed, key: ldKey,
+      });
+    }
+    currentQuizMuteIntervalsRef.current = computeSilenceIntervals(ts, quizIndices);
+  }, [
+    currentMainAyat, selectedSurah, tsVersion, learnData, customSilencedWordsMap, timestampsMap,
+    audioQuizMode, audioQuizSelectedWordsMap, audioQuizRandomWordCount, audioQuizRandomSeed,
+  ]);
 
   const playPartInlineCommon = useCallback((targetAyat, targetTs, part, loop = false) => {
     if (!targetTs?.words || !part?.wordIndices?.length) return;
@@ -6013,6 +6031,10 @@ function AppInner({ currentUser, onSignOut }) {
             currentMainAyat={currentMainAyat}
             selectedSurah={selectedSurah}
             timestampsMap={timestampsMapRef.current || timestampsMap}
+            currentTimestamps={currentMainAyat && selectedSurah
+              ? (timestampsMapRef.current[tskey(currentMainAyat.surah?.number || currentMainAyat.surahNumber || selectedSurah.number, currentMainAyat.numberInSurah)] ||
+                timestampsMap[tskey(currentMainAyat.surah?.number || currentMainAyat.surahNumber || selectedSurah.number, currentMainAyat.numberInSurah)])
+              : null}
             learnData={learnData}
             mainCurrentMs={mainCurrentMsRef.current}
             isPlaying={isMainPlaying}
@@ -6461,7 +6483,7 @@ function AppInner({ currentUser, onSignOut }) {
                       aria-label="Ouvrir les options audio et Tajwid"
                     >
                       <span style={{ fontSize: 14 }}>🎨</span>
-                      {(isCoachEnabled || silenceWordsToRevise) && (
+                      {(isCoachEnabled || silenceWordsToRevise || audioQuizMode !== "off") && (
                         <span style={{
                           position: "absolute",
                           top: 2,

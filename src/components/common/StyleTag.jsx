@@ -28,6 +28,37 @@ export const CSS = `
   ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
   .app{display:flex;flex-direction:column;height:100dvh;overflow:hidden;}
 
+  /* ── GLOBAL BUTTON FEEDBACK ───────────────────────────────────────── */
+  button:not(:disabled) {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  button:active:not(:disabled) {
+    filter: brightness(1.18) saturate(1.08);
+    box-shadow: inset 0 2px 6px rgba(0,0,0,.22);
+  }
+  button:focus-visible {
+    outline: 2px solid var(--teal2);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 4px rgba(86,212,188,.16);
+    position: relative;
+    z-index: 1;
+  }
+  button:disabled,
+  button[aria-disabled="true"] {
+    cursor: not-allowed !important;
+    opacity: .48;
+    filter: saturate(.55);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button, button::before, button::after {
+      scroll-behavior: auto !important;
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important;
+    }
+  }
+
   /* ── HEADER ──────────────────────────────────────────────────────── */
   .header{
     background:linear-gradient(180deg,rgba(16,19,30,0.92) 0%,rgba(10,12,20,0.97) 100%);

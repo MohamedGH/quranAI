@@ -3947,13 +3947,13 @@ function AppInner({ currentUser, onSignOut }) {
                     ? Number(currentHizbPositionAyat?.page)
                     : getAyatQuarterHizb(currentHizbPositionAyat);
                   const hizbStepIndex = Math.max(0, hizbStepValues.indexOf(currentHizbStepValue));
-                  const goToHizbStep = (offset) => {
-                    const targetValue = hizbStepValues[hizbStepIndex + offset];
-                    if (targetValue == null) return;
+                  const goToHizbStepValue = (targetValue) => {
+                    if (targetValue == null || !hizbStepValues.includes(Number(targetValue))) return;
+                    const numericTarget = Number(targetValue);
                     const targetAyat = hizbAyats.find(a => (
                       hizbNavigatorUnit === "page"
-                        ? Number(a.page) === targetValue
-                        : getAyatQuarterHizb(a) === targetValue
+                        ? Number(a.page) === numericTarget
+                        : getAyatQuarterHizb(a) === numericTarget
                     ));
                     if (!targetAyat) return;
                     const targetSurahNum = getHizbAyatSurahNum(targetAyat);
@@ -3985,6 +3985,10 @@ function AppInner({ currentUser, onSignOut }) {
                         ayatRefs.current[targetAyatNum]?.scrollIntoView({ behavior: "smooth", block: "start" });
                       });
                     });
+                  };
+                  const goToHizbStep = (offset) => {
+                    const targetValue = hizbStepValues[hizbStepIndex + offset];
+                    if (targetValue != null) goToHizbStepValue(targetValue);
                   };
                   return (
                     <EditableUiSlot elementId="partNavigatorBar" inline={false} className="ui-edit-header-container">
@@ -4148,6 +4152,34 @@ function AppInner({ currentUser, onSignOut }) {
                             <button type="button" aria-pressed={hizbNavigatorUnit === "quarter"} onClick={() => setHizbNavigatorUnit("quarter")}
                               style={{ border: "1px solid " + (hizbNavigatorUnit === "quarter" ? "#ffd166" : "transparent"), borderRadius: 5, padding: "4px 8px", background: hizbNavigatorUnit === "quarter" ? "rgba(255,209,102,.14)" : "transparent", color: hizbNavigatorUnit === "quarter" ? "#ffd166" : "var(--text3)", fontSize: 8, fontWeight: 700, cursor: "pointer" }}>¼ HIZB</button>
                           </div>
+                          <select
+                            id="hizb-page-quarter-select"
+                            aria-label={hizbNavigatorUnit === "page" ? "Choisir une page du Hizb" : "Choisir un quart de Hizb"}
+                            value={currentHizbStepValue != null && hizbStepValues.includes(Number(currentHizbStepValue)) ? String(currentHizbStepValue) : ""}
+                            onChange={e => goToHizbStepValue(e.target.value)}
+                            style={{
+                              minWidth: 105,
+                              maxWidth: 150,
+                              padding: "5px 7px",
+                              borderRadius: 6,
+                              border: "1px solid " + (hizbNavigatorUnit === "page" ? "rgba(200,120,255,.55)" : "rgba(255,209,102,.55)"),
+                              background: "var(--surface3)",
+                              color: "var(--text)",
+                              fontSize: 9,
+                              fontWeight: 700,
+                              cursor: "pointer",
+                            }}
+                          >
+                            {hizbStepValues.map((value, index) => {
+                              const label = hizbNavigatorUnit === "page"
+                                ? `Page ${value}`
+                                : (() => {
+                                    const meta = getQuarterFractionMeta(value);
+                                    return meta ? `Quart ${meta.quarterInHizb}/4 · H.${meta.hizb}` : `Quart ${index + 1}`;
+                                  })();
+                              return <option key={value} value={String(value)}>{label}</option>;
+                            })}
+                          </select>
                           <button type="button" className="page-nav-btn" onClick={() => goToHizbStep(-1)} disabled={hizbStepIndex <= 0}
                             aria-label={hizbNavigatorUnit === "page" ? "Page précédente du Hizb" : "Quart de Hizb précédent"}
                             title={hizbNavigatorUnit === "page" ? "Page précédente dans ce Hizb" : "Quart précédent dans ce Hizb"}

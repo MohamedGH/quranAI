@@ -680,6 +680,13 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
         "learningMapLegend",
       ].forEach((id) => {
         expect(document.querySelector(`[data-testid="ui-edit-slot-${id}"]`)).toBeTruthy();
+      });
+      // Header containers expose the persistent Visible/Masqué switch.
+      ["learningMapOverview", "learningMapFilters"].forEach((id) => {
+        expect(document.querySelector(`[data-testid="ui-edit-toggle-${id}"]`)).toBeTruthy();
+      });
+      // Ordinary sections expose the inline remove (+ restore) control.
+      ["learningMapProgress", "learningMapCanvas", "learningMapLegend"].forEach((id) => {
         expect(document.querySelector(`[data-testid="ui-edit-remove-${id}"]`)).toBeTruthy();
       });
 

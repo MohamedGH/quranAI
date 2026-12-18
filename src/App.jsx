@@ -4103,6 +4103,30 @@ function AppInner({ currentUser, onSignOut }) {
                     ? Number(currentHizbPositionAyat?.page)
                     : getAyatQuarterHizb(currentHizbPositionAyat);
                   const hizbStepIndex = Math.max(0, hizbStepValues.indexOf(currentHizbStepValue));
+                  const currentHizbPositionKey = currentHizbPositionAyat
+                    ? `${getHizbAyatSurahNum(currentHizbPositionAyat)}:${Number(currentHizbPositionAyat.numberInSurah)}`
+                    : null;
+                  const currentStepAyats = hizbStepValues.length > 0
+                    ? hizbAyats.filter(a => (
+                        hizbNavigatorUnit === "page"
+                          ? Number(a.page) === Number(currentHizbStepValue)
+                          : getAyatQuarterHizb(a) === currentHizbStepValue
+                      ))
+                    : [];
+                  const currentStepVerseIndex = currentStepAyats.findIndex(a =>
+                    `${getHizbAyatSurahNum(a)}:${Number(a.numberInSurah)}` === currentHizbPositionKey
+                  );
+                  const currentStepFraction = currentStepAyats.length === 0 || currentStepVerseIndex < 0
+                    ? 0
+                    : currentStepAyats.length === 1
+                    ? 1
+                    : currentStepVerseIndex / (currentStepAyats.length - 1);
+                  const journeyProgressPercent = hizbStepValues.length > 0
+                    ? Math.max(0, Math.min(100, ((hizbStepIndex + currentStepFraction) / hizbStepValues.length) * 100))
+                    : 0;
+                  const currentHizbAyatIndex = currentHizbPositionKey
+                    ? hizbAyats.findIndex(a => `${getHizbAyatSurahNum(a)}:${Number(a.numberInSurah)}` === currentHizbPositionKey)
+                    : -1;
                   const goToHizbStepValue = (targetValue) => {
                     if (targetValue == null || !hizbStepValues.includes(Number(targetValue))) return;
                     const numericTarget = Number(targetValue);
@@ -4354,6 +4378,77 @@ function AppInner({ currentUser, onSignOut }) {
                             title={hizbNavigatorUnit === "page" ? "Page suivante dans ce Hizb" : "Quart suivant dans ce Hizb"}
                             style={{ border: "1px solid var(--border2)", borderRadius: 6, background: "transparent", color: hizbStepIndex < hizbStepValues.length - 1 ? "var(--text2)" : "var(--text3)", padding: "4px 9px", cursor: hizbStepIndex < hizbStepValues.length - 1 ? "pointer" : "default", fontSize: 11 }}>→</button>
                           <span style={{ fontSize: 7, color: "var(--text3)" }}>{hizbNavigatorUnit === "page" ? "Défilement page par page" : "Défilement quart par quart"}</span>
+                        </div>
+                        <div
+                          className="hizb-journey-progress"
+                          style={{
+                            padding: "1px 12px 8px",
+                            background: "rgba(255,255,255,.018)",
+                            borderBottom: "1px solid var(--border)",
+                          }}
+                        >
+                          <div style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 8,
+                            marginBottom: 5,
+                            fontSize: 7,
+                            letterSpacing: .65,
+                            fontFamily: "'Cinzel',serif",
+                            color: "var(--text3)",
+                          }}>
+                            <span>PROGRESSION DU HIZB {curHizb}</span>
+                            <span style={{ color: hizbNavigatorUnit === "page" ? "#d9a8ff" : "#ffd166", fontWeight: 700, whiteSpace: "nowrap" }}>
+                              {Math.round(journeyProgressPercent)}% · {currentHizbAyatIndex >= 0 ? currentHizbAyatIndex + 1 : "—"}/{hizbAyats.length} versets
+                            </span>
+                          </div>
+                          <div
+                            role="progressbar"
+                            aria-label={`Progression du Hizb ${curHizb} en ${hizbNavigatorUnit === "page" ? "pages" : "quarts de Hizb"}`}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={Math.round(journeyProgressPercent)}
+                            aria-valuetext={`${Math.round(journeyProgressPercent)}% du parcours, ${hizbNavigatorUnit === "page" ? "page" : "quart"} ${hizbStepIndex + 1} sur ${hizbStepValues.length}`}
+                            style={{
+                              position: "relative",
+                              height: 6,
+                              width: "100%",
+                              overflow: "hidden",
+                              borderRadius: 999,
+                              background: "rgba(255,255,255,.09)",
+                              boxShadow: "inset 0 1px 2px rgba(0,0,0,.22)",
+                            }}
+                          >
+                            <div style={{
+                              position: "absolute",
+                              inset: "0 auto 0 0",
+                              width: `${journeyProgressPercent}%`,
+                              borderRadius: 999,
+                              background: hizbNavigatorUnit === "page"
+                                ? "linear-gradient(90deg, #8652b8, #d9a8ff)"
+                                : "linear-gradient(90deg, #a87920, #ffd166)",
+                              boxShadow: hizbNavigatorUnit === "page"
+                                ? "0 0 8px rgba(200,120,255,.38)"
+                                : "0 0 8px rgba(255,209,102,.34)",
+                              transition: "width .22s ease-out",
+                            }} />
+                            {hizbStepValues.slice(1).map((value, index) => (
+                              <span
+                                key={value}
+                                aria-hidden="true"
+                                style={{
+                                  position: "absolute",
+                                  zIndex: 1,
+                                  left: `${((index + 1) / hizbStepValues.length) * 100}%`,
+                                  top: 0,
+                                  bottom: 0,
+                                  width: 1,
+                                  background: "rgba(18,18,24,.55)",
+                                }}
+                              />
+                            ))}
+                          </div>
                         </div>
                         {/* Cross-Surah quick navigation strip when Hizb spans multiple Surahs */}
                         <EditableUiSlot elementId="partNavCrossStrip" condition={isMultiSurah} inline={false}>

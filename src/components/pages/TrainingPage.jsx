@@ -6,6 +6,7 @@ import { getUxProfile } from "../../utils/uxProfileManager.js";
 import { QUESTION_TYPES } from "../../utils/questionTypes.js";
 import { getTrainingOverview, getTrainingProfileConfig, getTrainingRecommendation, readTrainingState } from "../../utils/trainingEngine.js";
 import { MemorizationPlanPanel } from "./MemorizationPlanPanel.jsx";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 const PROFILE_COPY = {
   beginner: { title: "Apprendre pas à pas", intro: "Choisissez un exercice : QuranAI vous accompagne progressivement.", primary: "Commencer" },
@@ -75,6 +76,7 @@ export function TrainingPage() {
 
   return (
     <main style={styles.page} className={"training-page ux-training-" + (uxMode || "standard")}>
+      <EditableUiSlot elementId="trainingHero" inline={false} className="ui-edit-header-container">
       <section style={{ ...styles.hero, borderColor: profile.colorTheme?.cardBorder || "var(--border2)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 14, flexWrap: "wrap" }}>
           <div style={{ minWidth: 0, flex: "1 1 300px" }}>
@@ -96,7 +98,9 @@ export function TrainingPage() {
           ].map((item) => <div key={item.label} style={{ borderRadius: 10, background: "rgba(0,0,0,.13)", padding: "10px 12px" }}><div style={{ fontSize: 20, fontWeight: 800 }}>{item.value}</div><div style={styles.muted}>{item.label}</div></div>)}
         </div>
       </section>
+      </EditableUiSlot>
 
+      <EditableUiSlot elementId="trainingTypeControls" inline={false} className="ui-edit-header-container">
       <section style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
         <div><h2 style={{ margin: 0, fontSize: 20 }}>Entraînement par type</h2><p style={{ ...styles.muted, margin: "4px 0 0" }}>Chaque exercice possède son propre historique, son niveau et son calendrier de révision.</p></div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -104,7 +108,9 @@ export function TrainingPage() {
           <button type="button" onClick={() => { setRefreshKey((value) => value + 1); setDueOnly(false); }} style={{ ...styles.button, borderColor: "var(--border2)", color: "var(--text2)", background: "transparent" }}>Actualiser</button>
         </div>
       </section>
+      </EditableUiSlot>
 
+      <EditableUiSlot elementId="trainingActivities" inline={false}>
       {visibleTypes.length === 0 ? <div style={{ ...styles.hero, textAlign: "center" }}><div style={{ fontSize: 28 }}>🌱</div><strong>Aucun exercice à réviser pour le moment.</strong><p style={styles.muted}>Continuez votre entraînement : les prochaines révisions apparaîtront ici automatiquement.</p></div> : (
         <div style={{ display: "flex", flexDirection: "column", gap: 22 }} aria-label="Activités indépendantes">
           {visibleGroups.map((category) => (
@@ -130,9 +136,13 @@ export function TrainingPage() {
           ))}
         </div>
       )}
+      </EditableUiSlot>
 
-      <MemorizationPlanPanel />
+      <EditableUiSlot elementId="trainingMemorizationPlan" inline={false}>
+        <MemorizationPlanPanel />
+      </EditableUiSlot>
 
+      <EditableUiSlot elementId="trainingQuickLinks" inline={false}>
       <section style={{ ...styles.hero, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
         <div style={{ minWidth: 0, flex: "1 1 280px" }}><h2 style={{ margin: "0 0 5px", fontSize: 19 }}>Mémorisation et maîtrise des ayats</h2><p style={{ ...styles.muted, margin: 0 }}>Retrouvez la carte de maîtrise, les révisions classiques et les exercices d’écriture déjà présents dans QuranAI.</p></div>
         <button type="button" onClick={() => navigate("/revision")} style={{ ...styles.button, borderColor: "var(--border2)", background: "transparent" }}>Ouvrir la révision</button>
@@ -142,6 +152,7 @@ export function TrainingPage() {
         <div style={{ minWidth: 0, flex: "1 1 280px" }}><h2 style={{ margin: "0 0 5px", fontSize: 19 }}>Quiz général</h2><p style={{ ...styles.muted, margin: 0 }}>Un mode d'évaluation distinct pour mesurer vos connaissances, sans mélanger ses résultats avec les historiques d'entraînement par exercice.</p></div>
         <button type="button" onClick={() => navigate("/revision/questions")} style={styles.button}>Lancer une évaluation</button>
       </section>
+      </EditableUiSlot>
     </main>
   );
 }

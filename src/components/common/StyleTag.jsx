@@ -1277,8 +1277,14 @@ export const CSS = `
   }
   .ayat-row{border-bottom:1px solid rgba(42,47,64,.4);transition:background var(--transition);content-visibility:auto;contain-intrinsic-size:0 80px;}
   .ayat-row.page-start,.ayat-row.hizb-start,.ayat-row.quarter-start,.ayat-row.juz-start,.ayat-row.page-end,.ayat-row.hizb-end,.ayat-row.quarter-end,.ayat-row.juz-end{content-visibility:visible;scroll-margin-top:36px;}
-  .ayat-row.verse-even:not(.playing):not(.learned){background:rgba(86,212,188,.035);}
-  .ayat-row.verse-multiple-ten:not(.playing):not(.learned){background:rgba(201,168,76,.095);box-shadow:inset 3px 0 0 rgba(201,168,76,.42);}
+  .ayat-row.page-odd:not(.playing):not(.learned){background-color:rgba(201,168,76,.025);}
+  .ayat-row.page-even:not(.playing):not(.learned){background-color:rgba(86,212,188,.025);}
+  .ayat-row.verse-odd:not(.playing):not(.learned){background-color:rgba(255,255,255,.012);}
+  .ayat-row.verse-even:not(.playing):not(.learned){background-color:rgba(86,212,188,.045);}
+  .ayat-row.verse-multiple-five:not(.playing):not(.learned){box-shadow:inset 3px 0 0 rgba(201,168,76,.5);}
+  .ayat-row.verse-multiple-ten:not(.playing):not(.learned){background-color:rgba(201,168,76,.07);box-shadow:inset 3px 0 0 rgba(201,168,76,.72);}
+  .ayat-row.page-first-verse:not(.playing):not(.learned){border-top:2px solid rgba(200,120,255,.55);}
+  .ayat-row.page-last-verse:not(.playing):not(.learned){border-bottom:2px solid rgba(200,120,255,.55);}
   .ayat-row.playing{background:var(--highlight);}
   .ayat-row.playing .ayat-main{background:var(--highlight);}
   .ayat-row.current .ayat-number-badge{border-color:var(--gold);color:var(--gold);}

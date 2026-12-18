@@ -203,6 +203,37 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
       expect(document.querySelector('[data-testid="logo-inner"]')).toBeTruthy();
     });
 
+    it("keeps a hidden header container visible as a dimmed preview only while editing", () => {
+      store.dispatch(uiActions.setUiEditMode(true));
+
+      const { queryByTestId } = render(
+        React.createElement(
+          Provider,
+          { store },
+          React.createElement(
+            EditableUiSlot,
+            { elementId: "headerBar", inline: false, className: "ui-edit-header-container" },
+            React.createElement("div", { "data-testid": "header-container-preview" }, "En-tête exemple")
+          )
+        )
+      );
+
+      const toggle = queryByTestId("ui-edit-toggle-headerBar");
+      expect(toggle).toBeTruthy();
+      expect(queryByTestId("header-container-preview")).toBeTruthy();
+
+      fireEvent.click(toggle);
+      const slot = document.querySelector('[data-testid="ui-edit-slot-headerBar"]');
+      expect(toggle.getAttribute("aria-checked")).toBe("false");
+      expect(slot.classList.contains("is-content-hidden")).toBe(true);
+      expect(slot.getAttribute("data-ui-edit-visibility-state")).toBe("hidden-preview");
+      expect(queryByTestId("header-container-preview")).toBeTruthy();
+
+      // The preview is editor-only: the hidden wrapper disappears in normal mode.
+      store.dispatch(uiActions.setUiEditMode(false));
+      expect(queryByTestId("header-container-preview")).toBeNull();
+    });
+
     it("respects condition={false} and showPlaceholder={false}", () => {
       store.dispatch(uiActions.setUiEditMode(true));
       store.dispatch(uiActions.setUiElementVisibility({ id: "ayatPageBadge", visible: false }));
@@ -466,6 +497,9 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
       expect(CSS).toContain(".ui-edit-slot.is-block > .ui-edit-remove-btn");
       expect(CSS).toContain(".ui-edit-header-visibility-toggle");
       expect(CSS).toContain(".ui-edit-slot.ui-edit-header-container");
+      expect(CSS).toContain(".ui-edit-slot.ui-edit-header-container.is-content-hidden > :not(.ui-edit-header-visibility-toggle)");
+      expect(CSS).toContain("opacity: .46 !important;");
+      expect(CSS).toContain("pointer-events: none !important;");
       expect(CSS).toMatch(/\.ui-edit-toolbar-actions\s*\{[^}]*flex-wrap:\s*nowrap;/);
       expect(CSS).toMatch(/\.ui-edit-toolbar-actions\s*\{[^}]*overflow-x:\s*auto;/);
       expect(CSS).toMatch(/\.edge-pills-bar\s*\{[^}]*flex-wrap:\s*wrap;/);
@@ -510,10 +544,18 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
       expect(studyHeaderToggle).toBeTruthy();
       expect(studyHeaderToggle.getAttribute("aria-checked")).toBe("true");
       fireEvent.click(studyHeaderToggle);
-      expect(document.querySelector(".submenu-header-wrapper")).toBeNull();
+      const hiddenStudyHeader = document.querySelector(".submenu-header-wrapper");
+      expect(hiddenStudyHeader).toBeTruthy();
+      expect(hiddenStudyHeader.classList.contains("is-content-hidden")).toBe(true);
       expect(document.querySelector('[data-testid="ui-edit-toggle-studyHeaderWrapper"]').getAttribute("aria-checked")).toBe("false");
+
+      // Hidden content stays identifiable in the editor, but is absent from the normal UI.
+      store.dispatch(uiActions.setUiEditMode(false));
+      expect(document.querySelector(".submenu-header-wrapper")).toBeNull();
+      store.dispatch(uiActions.setUiEditMode(true));
       fireEvent.click(document.querySelector('[data-testid="ui-edit-toggle-studyHeaderWrapper"]'));
       expect(document.querySelector(".submenu-header-wrapper")).toBeTruthy();
+      expect(document.querySelector(".submenu-header-wrapper").classList.contains("is-content-hidden")).toBe(false);
       unmountSubmenu();
 
       // 2. PrononciationPage header & tabs

@@ -772,6 +772,8 @@ function AppInner({ currentUser, onSignOut }) {
   }, [recitatorId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [renderLimit, setRenderLimit] = useState(30);
+  // Current verse under the reader viewport; independent from the audio/selected verse.
+  const [scrollCurrentHizbAyatKey, setScrollCurrentHizbAyatKey] = useState(null);
   const [hizbNavigatorUnit, setHizbNavigatorUnit] = useState("page");
   const preserveHizbRef = useRef(null);
   const preserveQuarterHizbRef = useRef(null);
@@ -1255,16 +1257,33 @@ function AppInner({ currentUser, onSignOut }) {
         const rect = container.getBoundingClientRect();
         const anchorY = rect.top + Math.min(110, Math.max(48, rect.height * 0.22));
         let current = null;
+        let currentKey = null;
         let bestDistance = Infinity;
-        for (const ayat of ayats) {
-          const node = ayatRefs.current[ayat.numberInSurah];
+        const scrollCandidates = hizbMode && currentHizbCrossAyats.length > 0
+          ? currentHizbCrossAyats
+          : quarterHizbMode && currentQuarterCrossAyats.length > 0
+          ? currentQuarterCrossAyats
+          : ayats;
+        for (const ayat of scrollCandidates) {
+          const surahNum = Number(ayat.surahNumber ?? ayat.surah?.number ?? selectedSurah?.number);
+          const ayatNum = Number(ayat.numberInSurah ?? ayat.number);
+          if (!Number.isFinite(surahNum) || !Number.isFinite(ayatNum)) continue;
+          const key = `${surahNum}:${ayatNum}`;
+          const node = ayatRefs.current[key] || (
+            surahNum === Number(selectedSurah?.number) ? ayatRefs.current[ayatNum] : null
+          );
           if (!node) continue;
           const row = node.getBoundingClientRect();
           if (row.bottom <= rect.top + 8 || row.top >= rect.bottom) continue;
           const distance = Math.abs(row.top - anchorY);
-          if (distance < bestDistance) { bestDistance = distance; current = ayat; }
+          if (distance < bestDistance) {
+            bestDistance = distance;
+            current = ayat;
+            currentKey = key;
+          }
         }
         if (!current) return;
+        if (currentKey) setScrollCurrentHizbAyatKey(currentKey);
         if (current.page != null) {
           const visiblePage = Number(current.page);
           if (programmaticPageTargetRef.current != null) {
@@ -1292,7 +1311,7 @@ function AppInner({ currentUser, onSignOut }) {
         container.scrollHeight - container.scrollTop - container.clientHeight < 650) {
       setRenderLimit(prev => prev >= ayats.length ? prev : Math.min(prev + 35, ayats.length));
     }
-  }, [pageMode, hizbMode, quarterHizbMode, juzMode, ayats, activePageCoran, activeHizbCoran, getAyatHizb, setactivePageCoran, setActiveHizbCoran]);
+  }, [pageMode, hizbMode, quarterHizbMode, juzMode, ayats, selectedSurah?.number, currentHizbCrossAyats, currentQuarterCrossAyats, activePageCoran, activeHizbCoran, getAyatHizb, setactivePageCoran, setActiveHizbCoran]);
 
   // Keep renderLimit ahead of current active ayat during playback
   useEffect(() => {
@@ -4071,7 +4090,12 @@ function AppInner({ currentUser, onSignOut }) {
                     getHizbAyatSurahNum(a) === selectedSurah.number
                     && Number(a.numberInSurah) === Number(localCurrentAyat?.numberInSurah)
                   );
-                  const currentHizbPositionAyat = selectedHizbAyat || viewportHizbAyat || hizbAyats[0];
+                  // Scroll position is authoritative for the PAGE / ¼ HIZB journey indicator.
+                  // mainAyatIdx tracks audio/selection and can legitimately remain unchanged while reading by scrolling.
+                  const scrollPositionHizbAyat = scrollCurrentHizbAyatKey
+                    ? hizbAyats.find(a => `${getHizbAyatSurahNum(a)}:${Number(a.numberInSurah)}` === scrollCurrentHizbAyatKey)
+                    : null;
+                  const currentHizbPositionAyat = scrollPositionHizbAyat || viewportHizbAyat || selectedHizbAyat || hizbAyats[0];
                   const hizbPageSteps = [...new Set(hizbAyats.map(a => Number(a.page)).filter(Number.isFinite))].sort((a,b) => a-b);
                   const hizbQuarterSteps = [...new Set(hizbAyats.map(a => getAyatQuarterHizb(a)).filter(Boolean))].sort((a,b) => a-b);
                   const hizbStepValues = hizbNavigatorUnit === "page" ? hizbPageSteps : hizbQuarterSteps;

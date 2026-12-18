@@ -55,7 +55,7 @@ describe("Child Mode Wizard & Letter Validation to Unlock Quran Menu", () => {
       const ids = tabs.map((t) => t.id);
       expect(ids).not.toContain("quran");
       expect(ids).toContain("prononciation");
-      expect(ids).toContain("revision");
+      expect(ids).toContain("training");
 
       const lettersTab = tabs.find((t) => t.id === "prononciation");
       expect(lettersTab.label).toBe("LETTRES");
@@ -69,7 +69,7 @@ describe("Child Mode Wizard & Letter Validation to Unlock Quran Menu", () => {
       const ids = tabs.map((t) => t.id);
       expect(ids).toContain("quran");
       expect(ids).toContain("prononciation");
-      expect(ids).toContain("revision");
+      expect(ids).toContain("training");
 
       const quranTab = tabs.find((t) => t.id === "quran");
       expect(quranTab.label).toBe("LECTURE");

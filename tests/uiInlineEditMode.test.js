@@ -26,6 +26,9 @@ import { BeginnerGuideBanner } from "../src/components/common/BeginnerGuideBanne
 import { Submenu } from "../src/components/modes/Submenu.jsx";
 import { PrononciationPage } from "../src/components/pages/PrononciationPage.jsx";
 import { CollectionsPage } from "../src/components/pages/CollectionsPage.jsx";
+import { LearningMapPage } from "../src/components/pages/LearningMapPage.jsx";
+import { TrainingPage } from "../src/components/pages/TrainingPage.jsx";
+import { RevisionMetadataPage } from "../src/components/pages/RevisionMetadataPage.jsx";
 
 describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
   beforeEach(() => {
@@ -646,7 +649,85 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
     });
   });
 
-  describe("6. Persisted DOM positions while UI editor wrappers are mounted", () => {
+  describe("6. Recent learning, training and history pages in the UI editor", () => {
+    beforeEach(() => {
+      store.dispatch(uiActions.setUiEditMode(true));
+    });
+
+    it("exposes the learning map overview, progress, filters and active view as editable UI slots", () => {
+      render(
+        React.createElement(
+          Provider,
+          { store },
+          React.createElement(
+            LearningMapPage,
+            {
+              surahs: [{ number: 1, name: "الفاتحة", englishName: "Al-Fatiha", numberOfAyahs: 7 }],
+              learnData: {},
+              surahTextCache: {},
+              onNavigate: () => {},
+              setLData: () => {},
+            }
+          )
+        )
+      );
+
+      [
+        "learningMapOverview",
+        "learningMapProgress",
+        "learningMapFilters",
+        "learningMapCanvas",
+        "learningMapLegend",
+      ].forEach((id) => {
+        expect(document.querySelector(`[data-testid="ui-edit-slot-${id}"]`)).toBeTruthy();
+        expect(document.querySelector(`[data-testid="ui-edit-remove-${id}"]`)).toBeTruthy();
+      });
+    });
+
+    it("exposes the training hero, filters, exercise cards, memorization plan and quick links", () => {
+      render(
+        React.createElement(
+          Provider,
+          { store },
+          React.createElement(MemoryRouter, null, React.createElement(TrainingPage))
+        )
+      );
+
+      [
+        "trainingHero",
+        "trainingTypeControls",
+        "trainingActivities",
+        "trainingMemorizationPlan",
+        "trainingQuickLinks",
+      ].forEach((id) => {
+        expect(document.querySelector(`[data-testid="ui-edit-slot-${id}"]`)).toBeTruthy();
+      });
+      expect(document.querySelector('[data-testid="ui-edit-toggle-trainingHero"]')).toBeTruthy();
+    });
+
+    it("exposes the standalone metadata history header, explorer, tabs and summary", () => {
+      render(
+        React.createElement(
+          Provider,
+          { store },
+          React.createElement(RevisionMetadataPage, {
+            learnData: {},
+            surahs: [],
+            surahTextCache: {},
+            onBack: () => {},
+            onNavigate: () => {},
+          })
+        )
+      );
+
+      expect(document.querySelector('[data-testid="ui-edit-toggle-revisionMetadataHeader"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="ui-edit-remove-revisionMetadataExplorer"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="ui-edit-toggle-revisionMetadataExplorerTabs"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="ui-edit-remove-revisionMetadataExplorerSummary"]')).toBeTruthy();
+    });
+  });
+
+  describe("7. Persisted DOM positions while UI editor wrappers are mounted", () => {
     it("pauses nth-of-type position restoration in edit mode and reapplies it after wrappers are removed", () => {
       const selector = "[data-ui-position-host] > div:nth-of-type(2)";
       const key = window.location.pathname + "::" + selector;

@@ -121,6 +121,8 @@ import { OptionsModal } from "../src/components/sync/OptionsModal.jsx";
 describe("3D Quran Mode: Camera Translation, Particle Glow Texture & Volumetric Aura", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Each 3D reader mount persists its view mode; isolate tests from prior runs.
+    window.localStorage.clear();
     resetBook3DWebGLCache();
     mockRendererState.rendererName = "NVIDIA GeForce RTX 4070";
     mockRendererState.shaderMaterials.length = 0;

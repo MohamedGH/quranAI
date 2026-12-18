@@ -744,6 +744,8 @@ function AppInner({ currentUser, onSignOut }) {
   const ayatScrollRef = useRef(null);
   const scrollSyncedPageRef = useRef(null);
   const scrollSyncedHizbRef = useRef(null);
+  const programmaticPageTargetRef = useRef(null);
+  const programmaticHizbTargetRef = useRef(null);
   const scrollSyncRafRef = useRef(0);
   const touchStartRef = useRef(null);
   const pinchStartRef = useRef(null);
@@ -953,6 +955,7 @@ function AppInner({ currentUser, onSignOut }) {
     }
     const firstOfPage = ayats.find(a => Number(a.page) === Number(activePageCoran));
     if (!firstOfPage) return;
+    programmaticPageTargetRef.current = Number(activePageCoran);
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const container = ayatScrollRef.current;
       const target = ayatRefs.current[firstOfPage.numberInSurah];
@@ -1077,6 +1080,7 @@ function AppInner({ currentUser, onSignOut }) {
       ? `${firstCross.surahNumber}:${firstCross.numberInSurah}`
       : firstLocal?.numberInSurah;
     if (!targetKey) return;
+    programmaticHizbTargetRef.current = Number(activeHizbCoran);
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const container = ayatScrollRef.current;
       const target = ayatRefs.current[targetKey] || (firstLocal ? ayatRefs.current[firstLocal.numberInSurah] : null);
@@ -1261,14 +1265,24 @@ function AppInner({ currentUser, onSignOut }) {
           if (distance < bestDistance) { bestDistance = distance; current = ayat; }
         }
         if (!current) return;
-        if (current.page != null && Number(current.page) !== Number(activePageCoran)) {
-          scrollSyncedPageRef.current = Number(current.page);
-          setactivePageCoran(Number(current.page));
+        if (current.page != null) {
+          const visiblePage = Number(current.page);
+          if (programmaticPageTargetRef.current != null) {
+            if (visiblePage === programmaticPageTargetRef.current) programmaticPageTargetRef.current = null;
+          } else if (visiblePage !== Number(activePageCoran)) {
+            scrollSyncedPageRef.current = visiblePage;
+            setactivePageCoran(visiblePage);
+          }
         }
         const visibleHizb = getAyatHizb(current);
-        if (visibleHizb != null && Number(visibleHizb) !== Number(activeHizbCoran)) {
-          scrollSyncedHizbRef.current = Number(visibleHizb);
-          setActiveHizbCoran(Number(visibleHizb));
+        if (visibleHizb != null) {
+          const visibleHizbNumber = Number(visibleHizb);
+          if (programmaticHizbTargetRef.current != null) {
+            if (visibleHizbNumber === programmaticHizbTargetRef.current) programmaticHizbTargetRef.current = null;
+          } else if (visibleHizbNumber !== Number(activeHizbCoran)) {
+            scrollSyncedHizbRef.current = visibleHizbNumber;
+            setActiveHizbCoran(visibleHizbNumber);
+          }
         }
       });
     }

@@ -464,7 +464,8 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
       expect(ayatScrollRule).not.toContain("will-change:transform");
       expect(CSS).toContain(".ui-edit-slot.is-block > .ui-edit-remove-btn");
       expect(CSS).toContain(".ui-edit-slot.ui-edit-header-container > .ui-edit-remove-btn");
-      expect(CSS).toMatch(/\.ui-edit-toolbar-actions\s*\{[^}]*flex-wrap:\s*wrap;/);
+      expect(CSS).toMatch(/\.ui-edit-toolbar-actions\s*\{[^}]*flex-wrap:\s*nowrap;/);
+      expect(CSS).toMatch(/\.ui-edit-toolbar-actions\s*\{[^}]*overflow-x:\s*auto;/);
       expect(CSS).toMatch(/\.edge-pills-bar\s*\{[^}]*flex-wrap:\s*wrap;/);
     });
 

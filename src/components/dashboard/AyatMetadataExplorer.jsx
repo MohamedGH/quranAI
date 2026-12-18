@@ -22,6 +22,7 @@ import { masteryColor } from "../common/Mastery.jsx";
 import { SURAH_INFO } from "../../utils/arabicUtils.js";
 import { getReviseTimeColor, getWordReviseDate } from "../../utils/reviseColorGradient.js";
 import { removeWordFromRevision } from "../../utils/toRevise.js";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 /**
  * AyatHistoryModal — Detailed lifecycle inspector for a specific Ayat.
@@ -777,8 +778,10 @@ export function AyatMetadataExplorer({
   };
 
   return (
+    <EditableUiSlot elementId="revisionMetadataExplorer" inline={false}>
     <div className="dash-card revision-metadata-explorer" style={{ display: "flex", flexDirection: "column", gap: 14, minHeight: 0, minWidth: 0 }}>
       {/* Widget Tabs Header */}
+      <EditableUiSlot elementId="revisionMetadataExplorerTabs" inline={false} className="ui-edit-header-container">
       <div style={{
         display: "flex",
         alignItems: "center",
@@ -855,6 +858,7 @@ export function AyatMetadataExplorer({
         </div>
 
         {/* Global Summary Mini pill */}
+        <EditableUiSlot elementId="revisionMetadataExplorerSummary" inline={true}>
         <div style={{
           fontSize: 8,
           fontFamily: "'Cinzel',serif",
@@ -867,7 +871,9 @@ export function AyatMetadataExplorer({
           <span>· Appris: <strong style={{ color: "var(--green2)" }}>{aggregations.global.learnedAyahs}</strong></span>
           <span>· Lectures: <strong style={{ color: "var(--teal2)" }}>{aggregations.global.totalRead}</strong></span>
         </div>
+        </EditableUiSlot>
       </div>
+      </EditableUiSlot>
 
       {/* ──────────────── TAB 1: REVISIONS CHRONOLOGIQUES ET PAR GROUPES ──────────────── */}
       {activeTab === "revisions" && (
@@ -1945,5 +1951,6 @@ export function AyatMetadataExplorer({
         />
       )}
     </div>
+    </EditableUiSlot>
   );
 }

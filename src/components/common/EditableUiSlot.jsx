@@ -96,9 +96,10 @@ export function EditableUiSlot({
       className={`ui-edit-slot ${inline ? "is-inline" : "is-block"}${className ? ` ${className}` : ""}${isHeaderContainer && !slot.isVisible ? " is-content-hidden" : ""}`}
       data-testid={`ui-edit-slot-${elementId}`}
       data-element-id={elementId}
+      data-ui-edit-visibility-state={isHeaderContainer ? (slot.isVisible ? "visible" : "hidden-preview") : undefined}
       style={style}
     >
-      {(!isHeaderContainer || slot.isVisible) && children}
+      {children}
       {isHeaderContainer ? (
         <button
           type="button"

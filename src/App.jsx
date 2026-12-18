@@ -742,6 +742,9 @@ function AppInner({ currentUser, onSignOut }) {
 
   const ayatRefs     = useRef({});
   const ayatScrollRef = useRef(null);
+  const scrollSyncedPageRef = useRef(null);
+  const scrollSyncedHizbRef = useRef(null);
+  const scrollSyncRafRef = useRef(0);
   const touchStartRef = useRef(null);
   const pinchStartRef = useRef(null);
   const playerTouchStartRef = useRef(null);
@@ -941,16 +944,24 @@ function AppInner({ currentUser, onSignOut }) {
     }
   }, [mainAyatIdx, pageMode, autoPageFollow, ayats, setactivePageCoran]);
 
-  // pageMode: when page changes manually, scroll to first ayat of that page
+  // pageMode: scroll only for an explicit/manual selection; scroll-derived updates must not jump back.
   useEffect(() => {
     if (!pageMode || !activePageCoran || !ayats || ayats.length === 0) return;
-    const firstOfPage = ayats.find(a => a.page === activePageCoran);
+    if (scrollSyncedPageRef.current === activePageCoran) {
+      scrollSyncedPageRef.current = null;
+      return;
+    }
+    const firstOfPage = ayats.find(a => Number(a.page) === Number(activePageCoran));
     if (!firstOfPage) return;
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        ayatRefs.current[firstOfPage.numberInSurah]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-    });
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const container = ayatScrollRef.current;
+      const target = ayatRefs.current[firstOfPage.numberInSurah];
+      if (!container || !target) return;
+      const containerRect = container.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      const top = container.scrollTop + targetRect.top - containerRect.top - 14;
+      container.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    }));
   }, [activePageCoran, pageMode, ayats]);
 
   // hizbMode: load all Surahs that belong to the active Hizb when the Hizb crosses multiple Surahs
@@ -1053,21 +1064,28 @@ function AppInner({ currentUser, onSignOut }) {
     }
   }, [mainAyatIdx, hizbMode, autoPageFollow, ayats, getAyatHizb, setActiveHizbCoran]);
 
-  // hizbMode: when hizb changes manually, scroll to first ayat of that hizb
+  // hizbMode: scroll for manual changes, but never undo a value inferred from scrolling.
   useEffect(() => {
     if (!hizbMode || !activeHizbCoran) return;
+    if (scrollSyncedHizbRef.current === activeHizbCoran) {
+      scrollSyncedHizbRef.current = null;
+      return;
+    }
     const firstCross = currentHizbCrossAyats[0];
     const firstLocal = ayats?.find(a => getAyatHizb(a) === activeHizbCoran);
     const targetKey = firstCross
       ? `${firstCross.surahNumber}:${firstCross.numberInSurah}`
       : firstLocal?.numberInSurah;
     if (!targetKey) return;
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        const el = ayatRefs.current[targetKey] || (firstLocal ? ayatRefs.current[firstLocal.numberInSurah] : null);
-        el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-    });
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const container = ayatScrollRef.current;
+      const target = ayatRefs.current[targetKey] || (firstLocal ? ayatRefs.current[firstLocal.numberInSurah] : null);
+      if (!container || !target) return;
+      const containerRect = container.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      const top = container.scrollTop + targetRect.top - containerRect.top - 14;
+      container.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    }));
   }, [activeHizbCoran, hizbMode, currentHizbCrossAyats, ayats, getAyatHizb]);
 
   // quarterHizbMode: load all Surahs that belong to the active Quarter-of-Hizb when it crosses multiple Surahs
@@ -1223,15 +1241,44 @@ function AppInner({ currentUser, onSignOut }) {
 
   // Infinite scroll pagination — progressively load ayats on demand instead of loading 286 verses at once
   const handleAyatScroll = useCallback((e) => {
-    if (pageMode || hizbMode || quarterHizbMode || juzMode || !ayats || ayats.length === 0) return;
-    const el = e.currentTarget;
-    if (el.scrollHeight - el.scrollTop - el.clientHeight < 650) {
-      setRenderLimit(prev => {
-        if (prev >= ayats.length) return prev;
-        return Math.min(prev + 35, ayats.length);
+    const container = e.currentTarget;
+    if (!ayats || ayats.length === 0) return;
+
+    // Keep page and Hizb indicators synchronized with the verse nearest the top of the reader.
+    if (!scrollSyncRafRef.current) {
+      scrollSyncRafRef.current = requestAnimationFrame(() => {
+        scrollSyncRafRef.current = 0;
+        const rect = container.getBoundingClientRect();
+        const anchorY = rect.top + Math.min(110, Math.max(48, rect.height * 0.22));
+        let current = null;
+        let bestDistance = Infinity;
+        for (const ayat of ayats) {
+          const node = ayatRefs.current[ayat.numberInSurah];
+          if (!node) continue;
+          const row = node.getBoundingClientRect();
+          if (row.bottom <= rect.top + 8 || row.top >= rect.bottom) continue;
+          const distance = Math.abs(row.top - anchorY);
+          if (distance < bestDistance) { bestDistance = distance; current = ayat; }
+        }
+        if (!current) return;
+        if (current.page != null && Number(current.page) !== Number(activePageCoran)) {
+          scrollSyncedPageRef.current = Number(current.page);
+          setactivePageCoran(Number(current.page));
+        }
+        const visibleHizb = getAyatHizb(current);
+        if (visibleHizb != null && Number(visibleHizb) !== Number(activeHizbCoran)) {
+          scrollSyncedHizbRef.current = Number(visibleHizb);
+          setActiveHizbCoran(Number(visibleHizb));
+        }
       });
     }
-  }, [pageMode, hizbMode, quarterHizbMode, juzMode, ayats]);
+
+    // Preserve progressive loading in ordinary surah-list mode.
+    if (!pageMode && !hizbMode && !quarterHizbMode && !juzMode &&
+        container.scrollHeight - container.scrollTop - container.clientHeight < 650) {
+      setRenderLimit(prev => prev >= ayats.length ? prev : Math.min(prev + 35, ayats.length));
+    }
+  }, [pageMode, hizbMode, quarterHizbMode, juzMode, ayats, activePageCoran, activeHizbCoran, getAyatHizb, setactivePageCoran, setActiveHizbCoran]);
 
   // Keep renderLimit ahead of current active ayat during playback
   useEffect(() => {

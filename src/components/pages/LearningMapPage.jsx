@@ -8,6 +8,7 @@ import { computeMastery, masteryColor } from "../common/Mastery.jsx";
 import { filterAndSortLearningSurahs, getSurahLearningStatus, getSurahComparisonMetrics, LEARNING_MAP_STATUS_META } from "../../utils/learningMap.js";
 import { SurahAyatsMasteryRibbon } from "../common/SurahAyatsMasteryRibbon.jsx";
 import { REVISION_LEVEL_LEGEND } from "../../utils/ayatRevisionLevel.js";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavigate, setLData = null }) {
   const [selectedSns, setSelectedSns] = useState(new Set()); // selected / expanded surahs
@@ -161,6 +162,7 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
   return (
     <div style={{ display:'flex', flexDirection:'column', gap:14, padding:'12px 0' }}>
       {/* Global learning snapshot */}
+      <EditableUiSlot elementId="learningMapOverview" inline={false} className="ui-edit-header-container">
       <section style={{ display: "flex", flexDirection: "column", gap: 10, padding: "clamp(14px, 2.5vw, 20px)", borderRadius: 16, border: "1px solid var(--border2)", background: "linear-gradient(135deg, rgba(62,184,160,.08), rgba(201,168,76,.045))" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
           <div>
@@ -204,14 +206,18 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
           <span>{statusCounts.notStarted} à découvrir</span>
         </div>
       </section>
+      </EditableUiSlot>
 
       {/* Progress bar overall */}
+      <EditableUiSlot elementId="learningMapProgress" inline={false}>
       <div style={{ height:6, borderRadius:3, background:'var(--surface3)', overflow:'hidden' }}>
         <div style={{ height:'100%', width:`${globalMastery}%`,
           background: `linear-gradient(90deg, var(--teal), ${masteryColor(globalMastery)})`, borderRadius:3, transition:'width .5s' }} />
       </div>
+      </EditableUiSlot>
 
       {/* Filter Mode Buttons, Search & Selection controls */}
+      <EditableUiSlot elementId="learningMapFilters" inline={false} className="ui-edit-header-container">
       <div style={{ display:'flex', gap:8, alignItems:'center', justifyContent:'space-between', flexWrap:'wrap' }}>
         {/* Filter Pills */}
         <div style={{ display:'flex', gap:6, alignItems:'center', flexWrap:'wrap' }}>
@@ -297,8 +303,10 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
           </button>}
         </div>
       </div>
+      </EditableUiSlot>
 
       {viewMode === "compare" && (
+        <EditableUiSlot elementId="learningMapComparison" inline={false}>
         <section aria-label="Comparateur de progression des sourates" style={{ display: "flex", flexDirection: "column", gap: 13, padding: "13px", border: "1px solid var(--border2)", borderRadius: 14, background: "var(--surface2)" }}>
           <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
             <div>
@@ -395,9 +403,11 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
             </>
           )}
         </section>
+        </EditableUiSlot>
       )}
 
       {viewMode === "map" && (
+        <EditableUiSlot elementId="learningMapCanvas" inline={false}>
         <section aria-label="Carte interactive des sourates" style={{ display: "flex", flexDirection: "column", gap: 10, padding: "12px", border: "1px solid var(--border2)", borderRadius: 14, background: "var(--surface2)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
             <div>
@@ -517,9 +527,11 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
             );
           })}
         </section>
+        </EditableUiSlot>
       )}
 
       {/* Legend showing all revision levels */}
+      <EditableUiSlot elementId="learningMapLegend" inline={false}>
       <div style={{
         display:'flex',
         gap: 12,
@@ -550,9 +562,12 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
           </div>
         ))}
       </div>
+      </EditableUiSlot>
 
       {/* Detailed accordion list */}
-      {viewMode === "list" && <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
+      {viewMode === "list" && (
+        <EditableUiSlot elementId="learningMapList" inline={false}>
+        <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
         {displayedSurahs.length === 0 && (
           <div style={{ textAlign:'center', padding:'40px 20px', color:'var(--text3)', fontSize:11, letterSpacing:1 }}>
             Aucune sourate trouvée dans ce filtre.
@@ -727,7 +742,9 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
             </div>
           );
         })}
-      </div>}
+        </div>
+        </EditableUiSlot>
+      )}
     </div>
   );
 }

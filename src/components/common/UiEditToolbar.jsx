@@ -36,7 +36,7 @@ export function UiEditToolbar() {
     } else {
       editSessionSnapshotRef.current = null;
     }
-  }, [uiEditMode]);
+  }, [uiEditMode, visibilityMap, uiElementPositions]);
 
   // UI edit mode temporarily changes the height of several flex items above
   // the Quran scroller. Re-measure the complete stack after React has inserted

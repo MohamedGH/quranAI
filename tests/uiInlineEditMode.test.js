@@ -395,6 +395,48 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
       expect(sel.isUiElementVisible(store.getState(), "surahBismillah")).toBe(true);
     });
 
+    it("allows the timestamp coverage indicator to be hidden and restored in the UI editor", () => {
+      const setShowTsBar = vi.fn();
+      store.dispatch(uiActions.setUiEditMode(true));
+
+      render(
+        React.createElement(
+          Provider,
+          { store },
+          React.createElement(
+            MemoryRouter,
+            null,
+            React.createElement(SurahHeader, {
+              ...surahProps,
+              loadedCount: 2,
+              setShowTsBar,
+            })
+          )
+        )
+      );
+
+      const status = document.querySelector('[data-testid="surah-timestamps-status"]');
+      expect(status).toBeTruthy();
+      expect(status.textContent).toContain("2/7");
+      expect(document.querySelector('[data-testid="ui-edit-remove-surahTimestampsIndicator"]')).toBeTruthy();
+
+      fireEvent.click(document.querySelector('[data-testid="ui-edit-remove-surahTimestampsIndicator"]'));
+      expect(sel.isUiElementVisible(store.getState(), "surahTimestampsIndicator")).toBe(false);
+      expect(document.querySelector('[data-testid="surah-timestamps-status"]')).toBeNull();
+
+      const addButton = document.querySelector('[data-testid="ui-edit-add-surahTimestampsIndicator"]');
+      expect(addButton).toBeTruthy();
+      fireEvent.click(addButton);
+      expect(sel.isUiElementVisible(store.getState(), "surahTimestampsIndicator")).toBe(true);
+      expect(document.querySelector('[data-testid="surah-timestamps-status"]')).toBeTruthy();
+
+      // It is hidden in the normal application after the user disables it.
+      fireEvent.click(document.querySelector('[data-testid="ui-edit-remove-surahTimestampsIndicator"]'));
+      act(() => store.dispatch(uiActions.setUiEditMode(false)));
+      expect(document.querySelector('[data-testid="surah-timestamps-status"]')).toBeNull();
+      expect(document.querySelector('[data-testid="ui-edit-add-surahTimestampsIndicator"]')).toBeNull();
+    });
+
     it("enables direct remove (−) and add (+) in BeginnerGuideBanner", () => {
       store.dispatch(uiActions.setUxMode("beginner"));
       store.dispatch(uiActions.setUiEditMode(true));

@@ -42,6 +42,7 @@ export function EditableUiSlot({
   }
 
   const labelText = slot.meta?.label || slot.shortLabel;
+  const isHeaderContainer = !inline && String(className).split(/\\s+/).includes("ui-edit-header-container");
 
   const handleHide = (e) => {
     e.preventDefault();
@@ -55,8 +56,9 @@ export function EditableUiSlot({
     dispatch(uiActions.setUiElementVisibility({ id: elementId, visible: true }));
   };
 
-  // Hidden element in Edit Mode -> render lightweight "+ Ajouter" ghost trigger
-  if (slot.shouldRenderGhost) {
+  // Hidden standard elements use the lightweight "+ Ajouter" ghost trigger.
+  // Header containers keep their wrapper and switch available while hidden.
+  if (slot.shouldRenderGhost && !isHeaderContainer) {
     return (
       <button
         type="button"
@@ -74,31 +76,58 @@ export function EditableUiSlot({
     );
   }
 
-  if (!slot.shouldRenderContent) {
+  if (!slot.shouldRenderContent && !isHeaderContainer) {
     return null;
   }
 
   const ContainerTag = inline ? "span" : "div";
 
+  const handleHeaderVisibilityToggle = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dispatch(uiActions.setUiElementVisibility({
+      id: elementId,
+      visible: !slot.isVisible,
+    }));
+  };
+
   return (
     <ContainerTag
-      className={`ui-edit-slot ${inline ? "is-inline" : "is-block"}${className ? ` ${className}` : ""}`}
+      className={`ui-edit-slot ${inline ? "is-inline" : "is-block"}${className ? ` ${className}` : ""}${isHeaderContainer && !slot.isVisible ? " is-content-hidden" : ""}`}
       data-testid={`ui-edit-slot-${elementId}`}
       data-element-id={elementId}
       style={style}
     >
-      {children}
-      {slot.showRemoveControl && showRemove && (
+      {(!isHeaderContainer || slot.isVisible) && children}
+      {isHeaderContainer ? (
         <button
           type="button"
-          className="ui-edit-remove-btn"
-          data-testid={`ui-edit-remove-${elementId}`}
-          aria-label={`Masquer ${labelText}`}
-          title={`Enlever de l'interface : ${labelText}`}
-          onClick={handleHide}
+          role="switch"
+          aria-checked={slot.isVisible}
+          className={`ui-edit-header-visibility-toggle ${slot.isVisible ? "is-on" : "is-off"}`}
+          data-testid={`ui-edit-toggle-${elementId}`}
+          aria-label={`${slot.isVisible ? "Masquer" : "Afficher"} ${labelText}`}
+          title={`${slot.isVisible ? "Masquer" : "Afficher"} le contenu : ${labelText}`}
+          onClick={handleHeaderVisibilityToggle}
         >
-          −
+          <span className="ui-edit-header-toggle-track" aria-hidden="true">
+            <span className="ui-edit-header-toggle-thumb" />
+          </span>
+          <span className="ui-edit-header-toggle-label">{slot.isVisible ? "Visible" : "Masqué"}</span>
         </button>
+      ) : (
+        slot.showRemoveControl && showRemove && (
+          <button
+            type="button"
+            className="ui-edit-remove-btn"
+            data-testid={`ui-edit-remove-${elementId}`}
+            aria-label={`Masquer ${labelText}`}
+            title={`Enlever de l'interface : ${labelText}`}
+            onClick={handleHide}
+          >
+            −
+          </button>
+        )
       )}
     </ContainerTag>
   );

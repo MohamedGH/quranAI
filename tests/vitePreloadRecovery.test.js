@@ -21,8 +21,9 @@ const createHarness = () => {
     storage,
     reload,
     logger,
-    get now() { return timestamp; },
-    set now(value) { timestamp = value; },
+    now: () => timestamp,
+    get timestamp() { return timestamp; },
+    set timestamp(value) { timestamp = value; },
     emit(resource) {
       const event = {
         payload: new Error(`Failed to fetch dynamically imported module: ${resource}`),
@@ -56,7 +57,7 @@ describe("Vite dynamic-import recovery", () => {
     installVitePreloadRecovery(harness);
 
     const first = harness.emit("/assets/PrononciationPage-old.js");
-    harness.now += 5_000;
+    harness.timestamp += 5_000;
     const second = harness.emit("/assets/PrononciationPage-old.js");
 
     expect(first.preventDefault).toHaveBeenCalledOnce();
@@ -70,7 +71,7 @@ describe("Vite dynamic-import recovery", () => {
     installVitePreloadRecovery(harness);
 
     harness.emit("/assets/PrononciationPage-old.js");
-    harness.now += 45_001;
+    harness.timestamp += 45_001;
     harness.emit("/assets/PrononciationPage-old.js");
 
     expect(harness.reload).toHaveBeenCalledTimes(2);

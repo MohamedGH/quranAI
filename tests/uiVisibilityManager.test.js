@@ -47,8 +47,8 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
   });
 
   describe("1. Pure Functional Architecture & Schema Validation", () => {
-    it("defines 9 frozen UI categories with valid IDs and names", () => {
-      expect(UI_CATEGORIES).toHaveLength(9);
+    it("defines 10 frozen UI categories with valid IDs and names", () => {
+      expect(UI_CATEGORIES).toHaveLength(10);
       const catIds = UI_CATEGORIES.map((c) => c.id);
       expect(catIds).toEqual([
         "header",
@@ -60,13 +60,14 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
         "guides",
         "quran3d",
         "pageHeaders",
+        "learningSpaces",
       ]);
       expect(Object.isFrozen(UI_CATEGORIES)).toBe(true);
       UI_CATEGORIES.forEach((c) => expect(Object.isFrozen(c)).toBe(true));
     });
 
-    it("defines 100 modular UI elements across all defined categories", () => {
-      expect(UI_ELEMENTS).toHaveLength(100);
+    it("defines 119 modular UI elements across all defined categories", () => {
+      expect(UI_ELEMENTS).toHaveLength(119);
       expect(Object.isFrozen(UI_ELEMENTS)).toBe(true);
 
       const validCatIds = new Set(UI_CATEGORIES.map((c) => c.id));

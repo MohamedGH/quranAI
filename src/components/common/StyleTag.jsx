@@ -3583,6 +3583,69 @@ export const CSS = `
     box-sizing: border-box;
   }
 
+  .ui-edit-header-visibility-toggle {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    z-index: 260;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 68px;
+    min-height: 28px;
+    padding: 3px 7px;
+    border: 1px solid rgba(148, 163, 184, 0.55);
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.96);
+    color: #cbd5e1;
+    font: 800 9px/1 system-ui, sans-serif;
+    letter-spacing: 0.25px;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    pointer-events: auto;
+  }
+  .ui-edit-header-visibility-toggle.is-on {
+    border-color: rgba(45, 212, 191, 0.8);
+    color: #99f6e4;
+  }
+  .ui-edit-header-visibility-toggle.is-off {
+    border-color: rgba(248, 113, 113, 0.75);
+    color: #fecaca;
+  }
+  .ui-edit-header-toggle-track {
+    position: relative;
+    display: inline-block;
+    flex: 0 0 23px;
+    width: 23px;
+    height: 13px;
+    border-radius: 999px;
+    background: #64748b;
+    transition: background .15s ease;
+  }
+  .ui-edit-header-visibility-toggle.is-on .ui-edit-header-toggle-track {
+    background: #0f9f8f;
+  }
+  .ui-edit-header-toggle-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    transition: transform .15s ease;
+  }
+  .ui-edit-header-visibility-toggle.is-on .ui-edit-header-toggle-thumb {
+    transform: translateX(10px);
+  }
+  .ui-edit-header-visibility-toggle:focus-visible {
+    outline: 2px solid #5eead4;
+    outline-offset: 3px;
+  }
+
   .ui-edit-remove-btn {
     position: absolute;
     top: -7px;
@@ -3932,13 +3995,15 @@ export const CSS = `
   .ui-edit-slot.ui-edit-header-container {
     outline-color: rgba(62, 184, 160, 0.55);
   }
-  .ui-edit-slot.ui-edit-header-container > .ui-edit-remove-btn {
+  .ui-edit-slot.ui-edit-header-container > .ui-edit-header-visibility-toggle {
     top: 4px;
     right: 4px;
-    z-index: 260;
   }
-  .ui-edit-slot.ui-edit-header-container > :not(.ui-edit-remove-btn) {
-    padding-right: 32px !important;
+  .ui-edit-slot.ui-edit-header-container.is-content-hidden {
+    min-height: 36px;
+  }
+  .ui-edit-slot.ui-edit-header-container > :not(.ui-edit-remove-btn):not(.ui-edit-header-visibility-toggle) {
+    padding-right: 82px !important;
   }
   .ui-edit-submenu-tabs-slot {
     flex: 1 1 200px;

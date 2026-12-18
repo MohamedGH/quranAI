@@ -3730,8 +3730,29 @@ export const CSS = `
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-x: contain;
   }
+  /* Validation actions stay pinned to the left while the other tools scroll. */
+  .ui-edit-toolbar-commit-actions {
+    position: sticky;
+    left: 0;
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+    padding: 0 8px 0 1px;
+    background: rgba(16, 19, 29, .98);
+    box-shadow: 5px 0 9px rgba(0, 0, 0, .28);
+  }
+  .ui-edit-toolbar-secondary-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
   .ui-edit-toolbar-actions .ui-edit-tb-btn,
-  .ui-edit-toolbar-actions .ui-edit-tb-done {
+  .ui-edit-toolbar-actions .ui-edit-tb-done,
+  .ui-edit-toolbar-actions .ui-edit-tb-cancel {
     flex: 0 0 auto;
   }
   .ui-edit-tb-control-ids {
@@ -3762,6 +3783,29 @@ export const CSS = `
     border-color: rgba(62, 184, 160, 0.45);
     background: rgba(62, 184, 160, 0.14);
     color: var(--teal2);
+  }
+  .ui-edit-tb-cancel {
+    min-height: 36px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(251, 113, 133, .7);
+    background: rgba(190, 24, 93, .18);
+    color: #fecdd3;
+    font-family: 'Cinzel', serif;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+    flex: 0 0 auto;
+    cursor: pointer;
+    transition: transform .15s ease, filter .15s ease, background .15s ease;
+  }
+  .ui-edit-tb-cancel:hover {
+    background: rgba(190, 24, 93, .3);
+    filter: brightness(1.08);
+  }
+  .ui-edit-tb-cancel:active {
+    transform: scale(0.96);
   }
   .ui-edit-tb-done {
     min-height: 36px;
@@ -3983,10 +4027,16 @@ export const CSS = `
       overflow-y: hidden;
     }
     .ui-edit-tb-btn,
-    .ui-edit-tb-done {
-      min-height: 30px;
+    .ui-edit-tb-done,
+    .ui-edit-tb-cancel {
+      min-height: 32px;
       padding: 4px 8px;
       font-size: 9.5px;
+    }
+    .ui-edit-toolbar-commit-actions {
+      left: 0;
+      gap: 4px;
+      padding-right: 6px;
     }
     .ui-edit-add-ghost {
       min-height: 30px;

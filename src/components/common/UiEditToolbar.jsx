@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { ControlIdOverlay } from "./ControlIdOverlay.jsx";
 import { useSelector, useDispatch } from "react-redux";
 import { sel, uiActions } from "../../store.js";
@@ -19,6 +19,42 @@ export function UiEditToolbar() {
   const [interactionMode, setInteractionMode] = useState("select");
 
   const stats = useMemo(() => getVisibilityStats(visibilityMap), [visibilityMap]);
+
+  // UI edit mode temporarily changes the height of several flex items above
+  // the Quran scroller. Re-measure the complete stack after React has inserted
+  // or removed EditableUiSlot wrappers so the scroller cannot retain a stale
+  // viewport (visible as an empty dark band above .ayat-scroll).
+  useLayoutEffect(() => {
+    if (typeof window === "undefined" || typeof document === "undefined") return undefined;
+
+    let firstFrame = 0;
+    let secondFrame = 0;
+    const refreshLayout = () => {
+      const app = document.querySelector(".app");
+      const page = app?.querySelector(".page-container");
+      const main = page?.querySelector(".main");
+      const ayatScroll = main?.querySelector(".ayat-scroll");
+      // Reading the final boxes forces the browser to resolve the updated flex
+      // sizes after the edit-mode class and temporary wrappers have settled.
+      app?.getBoundingClientRect();
+      main?.getBoundingClientRect();
+      ayatScroll?.getBoundingClientRect();
+      window.dispatchEvent(new Event("quran:ui-layout-updated"));
+    };
+
+    refreshLayout();
+    if (typeof window.requestAnimationFrame === "function") {
+      firstFrame = window.requestAnimationFrame(() => {
+        refreshLayout();
+        secondFrame = window.requestAnimationFrame(refreshLayout);
+      });
+    }
+
+    return () => {
+      if (firstFrame) window.cancelAnimationFrame?.(firstFrame);
+      if (secondFrame) window.cancelAnimationFrame?.(secondFrame);
+    };
+  }, [uiEditMode]);
 
   const persistElementPosition = useCallback((position) => {
     if (!position?.key) return;

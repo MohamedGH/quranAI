@@ -327,7 +327,7 @@ export const CSS = `
   .surah-name-ar{font-family:'Amiri',serif;font-size:16px;color:var(--gold);direction:rtl;}
 
   /* ── MAIN AREA ────────────────────────────────────────────────────── */
-  .main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;min-height:0;height:100%;width:100%;position:relative;}
+  .main{flex:1 1 0;display:flex;flex-direction:column;overflow:hidden;min-width:0;min-height:0;height:auto;width:100%;position:relative;}
   .surah-header{background:linear-gradient(180deg,var(--surface),var(--bg));border-bottom:1px solid var(--border);padding:4px 12px;flex-shrink:0;text-align:center;}
   .surah-header-ornament{font-family:'Amiri Quran',serif;font-size:18px;color:var(--gold2);direction:rtl;line-height:1.15;}
   .surah-header-title{font-size:8px;letter-spacing:1.5px;color:var(--gold);margin-top:1px;opacity:.85;}
@@ -1258,7 +1258,7 @@ export const CSS = `
   .ts-status.loaded{border-color:var(--teal);color:var(--teal);}
 
   /* ── AYAT LIST ────────────────────────────────────────────────────── */
-  .ayat-scroll{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y;min-height:0;height:100%;padding:18px 0 calc(var(--player-h) + var(--player-loop-h) + env(safe-area-inset-bottom, 0px) + 24px);will-change:transform;}
+  .ayat-scroll{flex:1 1 0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y;min-height:0;height:auto;padding:18px 0 calc(var(--player-h) + var(--player-loop-h) + env(safe-area-inset-bottom, 0px) + 24px);}
   /* ── INTER-SURAH BUTTON NAVIGATION ── */
   .surah-floating-nav{position:fixed;bottom:calc(var(--player-h) + var(--player-loop-h) + 16px);right:12px;display:flex;align-items:center;gap:6px;z-index:88;pointer-events:auto;}
   .surah-floating-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:34px;padding:0 11px;border-radius:18px;background:rgba(15,20,32,0.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--border2);color:var(--text);font-size:11px;font-family:'Cinzel',serif;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.45);transition:all .2s ease;}

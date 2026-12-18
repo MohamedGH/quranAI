@@ -1,6 +1,6 @@
 import { configureStore, createSlice } from "@reduxjs/toolkit";
 import { safeJsonParse, safeGetItem, safeSetItem } from "./utils/safeStorage.js";
-import { UI_PREFERENCE_STORAGE_KEYS, PLAYER_PREFERENCE_STORAGE_KEYS } from "./utils/syncUtils.js";
+import { UI_PREFERENCE_STORAGE_KEYS, PLAYER_PREFERENCE_STORAGE_KEYS, stripUndefinedDeep } from "./utils/syncUtils.js";
 import {
   getDefaultUiVisibility,
   isElementVisible,
@@ -1074,33 +1074,36 @@ const learnSlice = createSlice({
       const prevReadDates = Array.isArray(prev.readDates) ? prev.readDates : [];
       const readCountIncreased = (nextVal.readCount || 0) > (prev.readCount || 0);
       const readDates = readCountIncreased ? [...prevReadDates.slice(-49), now] : (nextVal.readDates || prevReadDates);
-      const firstReadAt = prev.firstReadAt || (readCountIncreased || (nextVal.readCount || 0) > 0 ? (prev.createdAt || now) : undefined);
-      const lastReadAt = readCountIncreased ? now : (nextVal.lastReadAt || prev.lastReadAt || (firstReadAt ? now : undefined));
+      // Only create timestamps when this reducer observes the corresponding transition.
+      // Existing records without historical dates remain intentionally undated.
+      const hadPreviousReads = (Number(prev.readCount) || 0) > 0;
+      const firstReadAt = prev.firstReadAt || nextVal.firstReadAt || (!hadPreviousReads && readCountIncreased ? now : undefined);
+      const lastReadAt = readCountIncreased ? now : (nextVal.lastReadAt || prev.lastReadAt);
 
       // Track learning milestones (first vs last)
       const justLearned = nextVal.learned && !prev.learned;
-      const firstLearnedAt = prev.firstLearnedAt || (justLearned ? now : (nextVal.learned ? (prev.learnedAt || now) : undefined));
-      const lastLearnedAt = justLearned ? now : (nextVal.lastLearnedAt || prev.lastLearnedAt || (nextVal.learned ? (prev.learnedAt || now) : undefined));
-      const learnedAt = justLearned ? now : (prev.learnedAt || (nextVal.learned ? now : undefined));
+      const firstLearnedAt = prev.firstLearnedAt || nextVal.firstLearnedAt || (justLearned ? now : undefined);
+      const lastLearnedAt = justLearned ? now : (nextVal.lastLearnedAt || prev.lastLearnedAt);
+      const learnedAt = justLearned ? now : (nextVal.learnedAt || prev.learnedAt);
 
       // Track part cut milestones
       const prevPartsCount = (prev.parts || []).length;
       const nextPartsCount = (nextVal.parts || []).length;
       const partsIncreased = nextPartsCount > prevPartsCount;
-      const firstCutAt = prev.firstCutAt || (nextPartsCount > 0 ? (prev.firstCutAt || now) : undefined);
-      const lastCutAt = partsIncreased ? now : (nextVal.lastCutAt || prev.lastCutAt || (nextPartsCount > 0 ? now : undefined));
+      const firstCutAt = prev.firstCutAt || nextVal.firstCutAt || (prevPartsCount === 0 && nextPartsCount > 0 ? now : undefined);
+      const lastCutAt = partsIncreased ? now : (nextVal.lastCutAt || prev.lastCutAt);
 
       // Track words learned milestones
       const prevWCount = Object.keys(prev.wordsLearned || {}).filter(k => prev.wordsLearned[k]).length;
       const nextWCount = Object.keys(nextVal.wordsLearned || {}).filter(k => nextVal.wordsLearned[k]).length;
       const wordsIncreased = nextWCount > prevWCount;
-      const firstWordLearnedAt = prev.firstWordLearnedAt || (nextWCount > 0 ? (prev.firstWordLearnedAt || now) : undefined);
-      const lastWordLearnedAt = wordsIncreased ? now : (nextVal.lastWordLearnedAt || prev.lastWordLearnedAt || (nextWCount > 0 ? now : undefined));
+      const firstWordLearnedAt = prev.firstWordLearnedAt || nextVal.firstWordLearnedAt || (prevWCount === 0 && nextWCount > 0 ? now : undefined);
+      const lastWordLearnedAt = wordsIncreased ? now : (nextVal.lastWordLearnedAt || prev.lastWordLearnedAt);
 
       // Track toRevise milestones
       const justToRevise = !prev.toRevise && !!nextVal.toRevise;
-      const firstRevisedAt = prev.firstRevisedAt || (justToRevise ? now : (nextVal.toRevise ? now : undefined));
-      const lastRevisedAt = justToRevise ? now : (nextVal.lastRevisedAt || prev.lastRevisedAt || (nextVal.toRevise ? now : undefined));
+      const firstRevisedAt = prev.firstRevisedAt || nextVal.firstRevisedAt || (justToRevise ? now : undefined);
+      const lastRevisedAt = justToRevise ? now : (nextVal.lastRevisedAt || prev.lastRevisedAt);
 
       // Track recitation, writing & memorization attempts increases
       const recitIncreased = (nextVal.recitAttempts?.length || 0) > (prev.recitAttempts?.length || 0);
@@ -1128,7 +1131,7 @@ const learnSlice = createSlice({
         ? now
         : (nextVal.lastStudiedAt || prev.lastStudiedAt || resolvedPrevStudy || undefined);
 
-      const value = {
+      const value = stripUndefinedDeep({
         ...nextVal,
         updatedAt: now,
         createdAt: prev.createdAt || now,
@@ -1145,7 +1148,7 @@ const learnSlice = createSlice({
         firstRevisedAt,
         lastRevisedAt,
         lastStudiedAt,
-      };
+      });
       s.data = { ...s.data, [a.payload.key]: value };
       save("quran_learnData", s.data);
     },

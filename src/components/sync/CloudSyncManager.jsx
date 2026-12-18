@@ -3,7 +3,7 @@ import { useSelector, useDispatch, shallowEqual } from "react-redux";
 import { store, sel, uiActions, learnActions, collectionsActions, goalsActions, revisionActions, playerActions, quranActions } from "../../store.js";
 import { doc, getDoc, runTransaction } from "firebase/firestore";
 import { firebaseAuth, firebaseDb, firebaseConfig, isFirebaseConfigured } from "../../firebase.js";
-import { DATA_KEYS, CLOUD_SYNC_KEYS, GOAL_STORAGE_TO_STATE, serializeCloudPreferences, mergeLearnData, getDeviceId, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted } from "../../utils/syncUtils.js";
+import { DATA_KEYS, CLOUD_SYNC_KEYS, GOAL_STORAGE_TO_STATE, serializeCloudPreferences, mergeLearnData, getDeviceId, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted, stripUndefinedDeep } from "../../utils/syncUtils.js";
 import { safeGetItem } from "../../utils/safeStorage.js";
 import { PersistenceRepository } from "../../utils/persistenceRepository.js";
 import { restoreMissingCloudRecordings } from "../../utils/recordingsCloudSync.js";
@@ -174,10 +174,10 @@ export function CloudSyncManager({ uid }) {
         const remoteData = snapshot.exists() ? snapshot.data() || {} : {};
         const remoteLearnData = remoteData[DATA_KEYS.LEARN] || {};
         const merged = mergeLearnData(remoteLearnData, localLearnData);
-        transaction.set(userRef, {
+        transaction.set(userRef, stripUndefinedDeep({
           ...payload,
           [DATA_KEYS.LEARN]: merged,
-        }, { merge: true });
+        }), { merge: true });
         return merged;
       });
 

@@ -4,7 +4,7 @@ import { doc, getDoc, runTransaction } from "firebase/firestore";
 import {
   getDeviceId, mergeLearnData, mergeActivity, mergeCollections, DATA_KEYS,
   CLOUD_SYNC_KEYS, GOAL_STORAGE_TO_STATE, UI_PREFERENCE_STORAGE_KEYS,
-  PLAYER_PREFERENCE_STORAGE_KEYS, QURAN_PREFERENCE_STORAGE_KEYS, serializeCloudPreferences,
+  PLAYER_PREFERENCE_STORAGE_KEYS, QURAN_PREFERENCE_STORAGE_KEYS, serializeCloudPreferences, stripUndefinedDeep,
 } from "../../utils/syncUtils.js";
 import { safeJsonParse, safeGetItem, safeSetItem, safeRemoveItem } from "../../utils/safeStorage.js";
 import { store } from "../../store.js";
@@ -98,12 +98,12 @@ export function ExportImport({ embedded = false }) {
       const cloudHistory = snapshot.exists()
         ? (snapshot.data()?.syncOperationsHistory || [])
         : [];
-      transaction.set(userRef, {
+      transaction.set(userRef, stripUndefinedDeep({
         syncOperationsHistory: mergeSyncOperationHistory(
           Array.isArray(cloudHistory) ? cloudHistory : [],
           [event]
         ),
-      }, { merge: true });
+      }), { merge: true });
     });
     return true;
   };
@@ -348,12 +348,12 @@ export function ExportImport({ embedded = false }) {
         const snapshot = await transaction.get(userRef);
         const remoteData = snapshot.exists() ? snapshot.data() || {} : {};
         const mergedLearnData = mergeLearnData(remoteData[DATA_KEYS.LEARN] || {}, localData[DATA_KEYS.LEARN] || {});
-        transaction.set(userRef, {
+        transaction.set(userRef, stripUndefinedDeep({
           ...localData,
           [DATA_KEYS.LEARN]: mergedLearnData,
           updatedAt: new Date().toISOString(),
           deviceId: getDeviceId(),
-        }, { merge: true });
+        }), { merge: true });
       });
       setCloudStatus({ type:"ok", msg:"Données locales sauvegardées sur le document de synchronisation QuranAI ✓" });
       await handleCloudCompare();

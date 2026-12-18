@@ -2,6 +2,7 @@ import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage
 import { collection, doc, setDoc, getDocs, deleteDoc, query, orderBy } from "firebase/firestore";
 import { firebaseAuth, firebaseDb, firebaseStorage, isFirebaseConfigured } from "../firebase.js";
 import { ERROR_CODES, createAppError, normalizeError } from "./errorManager.js";
+import { stripUndefinedDeep } from "./syncUtils.js";
 import {
   getExtensionFromMimeType,
   normalizeRecordingRecord,
@@ -100,7 +101,7 @@ export async function uploadRecordingToCloud(rec) {
     const syncedAt = new Date().toISOString();
     const meta = buildCloudRecordingMetadata(uid, norm, { cloudUrl, storagePath, syncedAt });
 
-    await setDoc(doc(firebaseDb, "users", uid, "recordings", String(norm.id)), meta, { merge: true });
+    await setDoc(doc(firebaseDb, "users", uid, "recordings", String(norm.id)), stripUndefinedDeep(meta), { merge: true });
     await updateRecordingMeta(norm.id, { cloudUrl, storagePath, syncedAt, cloudUid: uid });
 
     return { ok: true, cloudUrl, storagePath, syncedAt, meta };

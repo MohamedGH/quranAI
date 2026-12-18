@@ -136,6 +136,30 @@ export function getDeviceId() {
   return id;
 }
 
+/**
+ * Remove undefined values from Firestore payloads without changing meaningful data.
+ * Undefined object properties are omitted; undefined array slots become null so
+ * array positions remain stable. Firebase values (Timestamp, FieldValue, Date, etc.)
+ * are left intact.
+ */
+export function stripUndefinedDeep(value) {
+  if (Array.isArray(value)) {
+    return Array.from(value, (item) =>
+      item === undefined ? null : stripUndefinedDeep(item)
+    );
+  }
+  if (!value || typeof value !== "object") return value;
+
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return value;
+
+  const cleaned = prototype === null ? Object.create(null) : {};
+  for (const [key, nested] of Object.entries(value)) {
+    if (nested !== undefined) cleaned[key] = stripUndefinedDeep(nested);
+  }
+  return cleaned;
+}
+
 const mergeWordRevisionHistory = (local = [], remote = []) => {
   if (!Array.isArray(local) && !Array.isArray(remote)) return undefined;
   const byId = new Map();
@@ -160,8 +184,12 @@ const mergeWordRevisionHistory = (local = [], remote = []) => {
 
 // Deep merge two learnData objects using updatedAt timestamps for conflict resolution
 export function mergeLearnData(base, incoming) {
-  const out = { ...base };
-  for (const [key, val] of Object.entries(incoming)) {
+  // Legacy/local/cloud records may contain explicit undefined values.
+  // Normalize both sides before merging so missing timestamps stay missing.
+  const cleanBase = stripUndefinedDeep(base || {});
+  const cleanIncoming = stripUndefinedDeep(incoming || {});
+  const out = { ...cleanBase };
+  for (const [key, val] of Object.entries(cleanIncoming)) {
     if (!out[key]) {
       out[key] = val;
       continue;
@@ -236,7 +264,7 @@ export function mergeLearnData(base, incoming) {
       wordsLearned: wl,
     };
   }
-  return out;
+  return stripUndefinedDeep(out);
 }
 
 export function mergeActivity(base, incoming) {

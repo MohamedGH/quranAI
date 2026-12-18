@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { PersistenceRepository } from "../src/utils/persistenceRepository.js";
-import { DATA_KEYS, CLOUD_SYNC_KEYS, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted, serializeCloudPreferences, mergeLearnData } from "../src/utils/syncUtils.js";
-import { store, uiActions, playerActions, quranActions } from "../src/store.js";
+import { DATA_KEYS, CLOUD_SYNC_KEYS, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted, serializeCloudPreferences, mergeLearnData, stripUndefinedDeep } from "../src/utils/syncUtils.js";
+import { store, uiActions, playerActions, quranActions, learnActions } from "../src/store.js";
 
 // Mock localStorage if running in a node environment without window.localStorage
 class MockStorage {
@@ -240,6 +240,98 @@ describe("Unified Persistence Repository", () => {
       "local-remove",
       "remote-reactivation",
     ]);
+  });
+
+
+  it("omits missing optional timestamps when merging incomplete local and cloud ayat records", () => {
+    const optionalDates = [
+      "learnedAt", "firstReadAt", "lastReadAt", "firstLearnedAt", "lastLearnedAt",
+      "firstCutAt", "lastCutAt", "firstWordLearnedAt", "lastWordLearnedAt",
+      "firstRevisedAt", "lastRevisedAt", "lastStudiedAt",
+    ];
+    const localEntry = {
+      readCount: 0,
+      learned: false,
+      parts: [],
+      wordsLearned: {},
+      nested: { missingDate: undefined, retained: true },
+    };
+    for (const field of optionalDates) localEntry[field] = undefined;
+
+    const merged = mergeLearnData(
+      { "3:165": localEntry },
+      { "3:165": { readCount: 0, updatedAt: "2026-12-18T08:00:00.000Z" } }
+    );
+
+    for (const field of optionalDates) expect(merged["3:165"]).not.toHaveProperty(field);
+    expect(merged["3:165"].nested).toEqual({ retained: true });
+  });
+
+  it("preserves known timestamps while omitting unknown timestamps from cloud merge", () => {
+    const merged = mergeLearnData(
+      {
+        "3:166": {
+          firstReadAt: "2026-12-01T10:00:00.000Z",
+          lastReadAt: "2026-12-02T10:00:00.000Z",
+        },
+      },
+      {
+        "3:166": {
+          firstReadAt: undefined,
+          lastReadAt: undefined,
+          firstLearnedAt: undefined,
+        },
+      }
+    );
+
+    expect(merged["3:166"].firstReadAt).toBe("2026-12-01T10:00:00.000Z");
+    expect(merged["3:166"].lastReadAt).toBe("2026-12-02T10:00:00.000Z");
+    expect(merged["3:166"]).not.toHaveProperty("firstLearnedAt");
+  });
+
+  it("recursively removes undefined object properties and keeps array positions stable", () => {
+    const timestamp = new Date("2026-12-18T08:00:00.000Z");
+    const cleaned = stripUndefinedDeep({
+      omitted: undefined,
+      nested: { omitted: undefined, retained: 1 },
+      values: [undefined, { omitted: undefined, retained: 2 }],
+      timestamp,
+    });
+
+    expect(cleaned).toEqual({
+      nested: { retained: 1 },
+      values: [null, { retained: 2 }],
+      timestamp,
+    });
+    expect(cleaned.timestamp).toBe(timestamp);
+  });
+
+  it("does not add unknown learning timestamps to a newly updated ayat entry", () => {
+    const key = "99:1";
+    store.dispatch(learnActions.setLearnEntry({
+      key,
+      value: { learned: false, readCount: 0, parts: [], wordsLearned: {} },
+    }));
+
+    const entry = store.getState().learn.data[key];
+    for (const field of [
+      "learnedAt", "firstReadAt", "lastReadAt", "firstLearnedAt", "lastLearnedAt",
+      "firstCutAt", "lastCutAt", "firstWordLearnedAt", "lastWordLearnedAt",
+      "firstRevisedAt", "lastRevisedAt", "lastStudiedAt",
+    ]) {
+      expect(entry).not.toHaveProperty(field);
+    }
+  });
+
+  it("stamps firstReadAt when a real read-count increase is observed", () => {
+    const key = "99:2";
+    store.dispatch(learnActions.setLearnEntry({
+      key,
+      value: { learned: false, readCount: 1, parts: [], wordsLearned: {} },
+    }));
+
+    expect(store.getState().learn.data[key].firstReadAt).toBeTruthy();
+    expect(store.getState().learn.data[key].lastReadAt).toBeTruthy();
   });
 
   it("does not replace numeric goal defaults with null from an older cloud document", () => {

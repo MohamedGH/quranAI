@@ -9,7 +9,7 @@ const firebaseHarness = vi.hoisted(() => ({
   storageDeletes: [],
 }));
 
-vi.mock("../../src/firebase.js", () => ({
+vi.mock("../src/firebase.js", () => ({
   firebaseAuth: firebaseHarness.auth,
   firebaseDb: { id: "integration-firestore" },
   firebaseStorage: { id: "integration-storage" },
@@ -56,20 +56,18 @@ import {
   getAllRecordings,
   loadRecordings,
   saveRecording,
-} from "../../src/utils/recordingsDb.js";
+} from "../src/utils/recordingsDb.js";
 import {
   deleteRecordingFromCloud,
   fetchCloudRecordingsMeta,
   restoreMissingCloudRecordings,
   uploadRecordingToCloud,
-} from "../../src/utils/recordingsCloudSync.js";
+} from "../src/utils/recordingsCloudSync.js";
 
 const RECORDING_ID = "recording-cloud-roundtrip-integration";
 
 beforeAll(() => {
-  if (typeof globalThis.indexedDB === "undefined") {
-    globalThis.indexedDB = indexedDB;
-  }
+  globalThis.indexedDB = indexedDB;
 });
 
 beforeEach(() => {

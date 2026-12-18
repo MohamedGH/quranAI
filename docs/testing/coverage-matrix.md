@@ -31,7 +31,7 @@ Périmètre : inventaire des pages, modes, utilitaires et composants présents d
 | Audio de récitation | Récitateur, URL, vitesse, cache, lecture sécurisée, silences et répétitions | `reciterAudio`, `audioCaching`, `audioPlaybackSpeed`, `safeAudioPlayer`, `audioSilenceManager`, `storeAudioSilence`, `silenceControlUI`, `routeManagerSilence` | Partiel | E2E avec média réel/factice, interruption, changement de sourate et mode hors ligne. |
 | Timestamps Ayat | Analyse JSON, import d'un Ayat, chargement d'une sourate, cache et statut utilisateur | `reciterAudio`, nouveau `timestampLoading` | Couvert au niveau utilitaire | Ajouter le test de l'indicateur UI et du flux de chargement depuis l'écran Coran. |
 | Enregistrements vocaux locaux | Normalisation, IndexedDB, filtrage, mise à jour, suppression et quota | Nouveau `recordingsDb` | Couvert au niveau dépôt | Tester les composants VoiceRecorder et RecordingsPage avec les erreurs d'accès au micro. |
-| Enregistrements cloud | Upload Storage, métadonnées Firestore, suppression et restauration locale | `recordingsCloudRestore`, `integration/recordingsCloudSync.integration` | Couvert avec SDK simulés | Ajouter Firebase Emulator Suite pour valider les règles et services cloud réels. |
+| Enregistrements cloud | Upload Storage, métadonnées Firestore, suppression et restauration locale | `recordingsCloudRestore`, `recordingsCloudSync.integration` | Couvert avec SDK simulés | Ajouter Firebase Emulator Suite pour valider les règles et services cloud réels. |
 | Authentification | Bootstrap, session, connexion Google simulée, erreurs et diagnostics | `authBootstrap`, `authManager`, `googleAuthentication`, `googleAuthDiagnostics` | Partiel | E2E navigateur réel ou environnement Firebase de test : popup/redirect, logout, session expirée. |
 | Synchronisation des données | Fusion locale/distante, préférences, comparaison, opérations et restauration initiale | `persistenceRepository`, `cloudDataComparison`, `syncOperationHistory`, `safeStorageIsolation` | Partiel | Intégration Auth + dépôt + cloud, conflit multi-appareil, interruption réseau et reprise. |
 | Collections | Création, modification, suppression, recherche et association d'Ayat | `dashboardFeatures`, tests de visibilité UI | Partiel | Suite dédiée aux opérations métier et à leur persistance/synchronisation. |
@@ -164,7 +164,7 @@ tests/uxSimplifiedMode.test.js
 tests/voiceCommand.test.js
 ```
 
-Le dépôt contenait également `src/utils/tajweedRules.test.js`, soit 76 fichiers de tests détectés avant les nouveaux ajouts. Après la première vague, les nouveaux fichiers sont `tests/scheduledNotifications.test.js`, `tests/recordingsDb.test.js` et `tests/timestampLoading.test.js`. La deuxième vague ajoute `tests/integration/recordingsCloudSync.integration.test.js` : elle utilise le vrai dépôt IndexedDB et simule les adaptateurs Firebase Storage/Firestore à la frontière. Le workflow de régression exécute désormais explicitement ces quatre nouvelles suites avant toute tentative de déploiement.
+Le dépôt contenait également `src/utils/tajweedRules.test.js`, soit 76 fichiers de tests détectés avant les nouveaux ajouts. Après la première vague, les nouveaux fichiers sont `tests/scheduledNotifications.test.js`, `tests/recordingsDb.test.js` et `tests/timestampLoading.test.js`. La deuxième vague ajoute `tests/recordingsCloudSync.integration.test.js` : elle utilise le vrai dépôt IndexedDB et simule les adaptateurs Firebase Storage/Firestore à la frontière. Le workflow de régression exécute désormais explicitement ces quatre nouvelles suites avant toute tentative de déploiement.
 
 ## 6. Commandes de validation
 
@@ -179,7 +179,7 @@ Le dépôt contenait également `src/utils/tajweedRules.test.js`, soit 76 fichie
 
 ## 7. Résultat de la deuxième vague d'intégration
 
-Le test `tests/integration/recordingsCloudSync.integration.test.js` traverse plusieurs modules réels :
+Le test `tests/recordingsCloudSync.integration.test.js` traverse plusieurs modules réels :
 - `recordingsDb` écrit et relit les Blob avec IndexedDB.
 - `recordingsCloudSync` effectue le flux d'upload, la création de métadonnées Firestore, la récupération des métadonnées et la suppression.
 - `restoreMissingCloudRecordings` orchestre la restauration du fichier absent et évite un second téléchargement si l'enregistrement existe déjà.

@@ -57,10 +57,10 @@ describe("timestamps loading lifecycle", () => {
     const loaded = await loadTimestampsForSurah(113, reciter, { onStatus });
 
     expect(loaded).toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     const statuses = onStatus.mock.calls.map(([event]) => event.status);
     expect(statuses[0]).toBe("loading");
-    expect(statuses.filter((status) => status === "attempt-failed")).toHaveLength(3);
+    expect(statuses.filter((status) => status === "attempt-failed")).toHaveLength(2);
     const finalStatus = onStatus.mock.calls.at(-1)[0];
     expect(finalStatus.status).toBe("error");
     expect(finalStatus.message).toMatch(/Firebase renvoie la page HTML/i);

@@ -5,14 +5,17 @@ import { applyPersistedUiElementPositions } from "./ControlIdOverlay.jsx";
 const EMPTY_POSITIONS = Object.freeze({});
 
 /**
- * Always-on layout restorer, mounted at the authenticated application root.
- * It never depends on the UI editor or DOM selection mode being open.
+ * Restore saved DOM positions while the normal application DOM is mounted.
+ * UI edit mode temporarily inserts EditableUiSlot wrappers, so nth-of-type
+ * fallback selectors can resolve to those wrappers instead of their content.
+ * Pause restoration until the editor closes and React has removed the wrappers.
  */
 export function UiElementPositionRestorer() {
   const positions = useSelector((state) => state?.ui?.uiElementPositions || EMPTY_POSITIONS);
+  const uiEditMode = useSelector((state) => Boolean(state?.ui?.uiEditMode));
 
   useLayoutEffect(() => {
-    if (typeof window === "undefined" || typeof document === "undefined") return undefined;
+    if (typeof window === "undefined" || typeof document === "undefined" || uiEditMode) return undefined;
 
     let disposed = false;
     let frameIds = [];
@@ -71,7 +74,7 @@ export function UiElementPositionRestorer() {
       window.removeEventListener("pageshow", scheduleApply);
       document.removeEventListener("visibilitychange", scheduleApply);
     };
-  }, [positions]);
+  }, [positions, uiEditMode]);
 
   return null;
 }

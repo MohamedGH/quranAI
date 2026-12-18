@@ -16,6 +16,7 @@ import {
 import { parseQuranRoute, buildQuranRoute } from "../src/utils/routeManager.js";
 import { EditableUiSlot } from "../src/components/common/EditableUiSlot.jsx";
 import { UiEditToolbar } from "../src/components/common/UiEditToolbar.jsx";
+import { UiElementPositionRestorer } from "../src/components/common/UiElementPositionRestorer.jsx";
 import { UiElementsVisibilityModal } from "../src/components/common/UiElementsVisibilityModal.jsx";
 import { HeaderToolsModal } from "../src/components/common/HeaderToolsModal.jsx";
 import { OptionsModal } from "../src/components/sync/OptionsModal.jsx";
@@ -557,6 +558,56 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
       expect(document.querySelector('[data-testid="ui-edit-toggle-collHeader"]')).toBeTruthy();
       expect(document.querySelector('[data-testid="ui-edit-remove-collTitle"]')).toBeTruthy();
       expect(document.querySelector('[data-testid="ui-edit-remove-collTabs"]')).toBeTruthy();
+    });
+  });
+
+  describe("6. Persisted DOM positions while UI editor wrappers are mounted", () => {
+    it("pauses nth-of-type position restoration in edit mode and reapplies it after wrappers are removed", () => {
+      const selector = "[data-ui-position-host] > div:nth-of-type(2)";
+      const key = window.location.pathname + "::" + selector;
+      const host = document.createElement("div");
+      host.setAttribute("data-ui-position-host", "true");
+
+      const firstSlot = document.createElement("div");
+      firstSlot.className = "ui-edit-slot is-block";
+      firstSlot.appendChild(document.createElement("span"));
+
+      const targetSlot = document.createElement("div");
+      targetSlot.className = "ui-edit-slot is-block";
+      const target = document.createElement("div");
+      target.textContent = "Element moved by the user";
+      targetSlot.appendChild(target);
+      host.append(firstSlot, targetSlot);
+      document.body.appendChild(host);
+
+      store.dispatch(uiActions.setUiEditMode(true));
+      store.dispatch(uiActions.setUiElementPosition({
+        key, selector, x: 18, y: 42, updatedAt: "2026-12-18T00:00:00.000Z",
+      }));
+
+      const { unmount } = render(
+        React.createElement(
+          Provider,
+          { store },
+          React.createElement(UiElementPositionRestorer)
+        )
+      );
+
+      // While wrappers exist, the old nth-of-type path resolves to targetSlot.
+      // It must not move that temporary wrapper and create a persistent blank gap.
+      expect(targetSlot.style.getPropertyValue("translate")).toBe("");
+      expect(target.style.getPropertyValue("translate")).toBe("");
+
+      // Closing UI edit mode removes the wrapper; the same path now resolves
+      // to the original content element and its saved translation is restored.
+      host.replaceChild(target, targetSlot);
+      store.dispatch(uiActions.setUiEditMode(false));
+      expect(target.style.getPropertyValue("translate")).toContain("18px");
+      expect(target.style.getPropertyValue("translate")).toContain("42px");
+
+      unmount();
+      store.dispatch(uiActions.setUiElementPosition({ key, remove: true }));
+      host.remove();
     });
   });
 });

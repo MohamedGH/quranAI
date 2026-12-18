@@ -682,6 +682,18 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
         expect(document.querySelector(`[data-testid="ui-edit-slot-${id}"]`)).toBeTruthy();
         expect(document.querySelector(`[data-testid="ui-edit-remove-${id}"]`)).toBeTruthy();
       });
+
+      const findButton = (label) => [...document.querySelectorAll("button")]
+        .find((button) => button.textContent.includes(label));
+      fireEvent.click(findButton("Comparer"));
+      expect(document.querySelector('[data-testid="ui-edit-remove-learningMapComparison"]')).toBeTruthy();
+
+      fireEvent.click(findButton("Carte"));
+      fireEvent.click(document.querySelector('[aria-label^="Sourate 1 Al-Fatiha"]'));
+      expect(document.querySelector('[data-testid="ui-edit-remove-learningMapSurahInsights"]')).toBeTruthy();
+
+      fireEvent.click(findButton("Liste"));
+      expect(document.querySelector('[data-testid="ui-edit-remove-learningMapList"]')).toBeTruthy();
     });
 
     it("exposes the training hero, filters, exercise cards, memorization plan and quick links", () => {
@@ -724,6 +736,7 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
       expect(document.querySelector('[data-testid="ui-edit-remove-revisionMetadataExplorer"]')).toBeTruthy();
       expect(document.querySelector('[data-testid="ui-edit-toggle-revisionMetadataExplorerTabs"]')).toBeTruthy();
       expect(document.querySelector('[data-testid="ui-edit-remove-revisionMetadataExplorerSummary"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="ui-edit-slot-revisionMetadataExplorer"]')).toBeTruthy();
     });
   });
 

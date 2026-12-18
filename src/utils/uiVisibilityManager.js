@@ -1020,6 +1020,22 @@ export const UI_ELEMENTS = Object.freeze([
     icon: "📊",
     defaultVisible: true,
   }),
+  Object.freeze({
+    id: "learningMapSurahInsights",
+    category: "learningSpaces",
+    label: "Indicateurs Détaillés de la Sourate",
+    desc: "Chronologie de maîtrise, révisions et projection de mémorisation de la sourate sélectionnée",
+    icon: "📉",
+    defaultVisible: true,
+  }),
+  Object.freeze({
+    id: "revisionMetadataAyatModal",
+    category: "learningSpaces",
+    label: "Fenêtre Détail Historique d'un Ayat",
+    desc: "Panneau détaillé des premières et dernières lectures, apprentissages, mots, révisions et résultats",
+    icon: "🔎",
+    defaultVisible: true,
+  }),
 ]);
 
 /**
@@ -1420,6 +1436,8 @@ const SHORT_ELEMENT_LABELS = Object.freeze({
   revisionMetadataExplorer: "Explorateur Historique",
   revisionMetadataExplorerTabs: "Onglets Historique",
   revisionMetadataExplorerSummary: "Résumé Historique",
+  learningMapSurahInsights: "Indicateurs Sourate",
+  revisionMetadataAyatModal: "Détail Historique Ayat",
 });
 
 /**

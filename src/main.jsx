@@ -4,6 +4,7 @@ import ReactDOM from "react-dom/client";
 import App from "./App.jsx";
 import { BuildVersionBadge } from "./components/common/BuildVersionBadge.jsx";
 import { installGoogleAuthDiagnostics } from "./utils/googleAuthDiagnostics.js";
+import { installVitePreloadRecovery } from "./utils/vitePreloadRecovery.js";
 
 // Clean up any stale service workers and old caches so updates load immediately
 if (typeof window !== "undefined" && "serviceWorker" in navigator) {
@@ -31,6 +32,18 @@ if (typeof window !== "undefined" && "serviceWorker" in navigator) {
         }
       }
     }).catch(() => {});
+  }
+}
+
+if (typeof window !== "undefined") {
+  try {
+    installVitePreloadRecovery({
+      target: window,
+      storage: window.sessionStorage,
+      reload: () => window.location.reload(),
+    });
+  } catch (error) {
+    console.warn("[QuranAI] Dynamic-import recovery could not be installed:", error);
   }
 }
 

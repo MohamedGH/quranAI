@@ -3,7 +3,7 @@
 
 // ─── Unicode Diacritics & Special Marks ──────────────────────────────────────
 export const SUKUN = 'ْ'; // standard sukun U+0652
-export const SUKUN_CHARS = new Set(['\u0652', '\u06DF', '\u06E1']); // standard sukun ْ, uthmani jazm ۡ, and small high head of khah
+export const SUKUN_CHARS = new Set(['\u0652', '\u06E1']); // standard sukun ْ and Uthmani jazm ۡ; rounded zero ۟ (U+06DF) is NOT sukun
 export const TANWIN = new Set(['ً', 'ٌ', 'ٍ']); // standard tanwin
 export const TANWIN_CHARS = new Set(['\u064B', '\u064C', '\u064D', '\u08F0', '\u08F1', '\u08F2']); // tanwin fath, damm, kasr & uthmani open forms
 export const SHORT_VOWELS = new Set(['\u064E', '\u064F', '\u0650', '\u064B', '\u064C', '\u064D']);

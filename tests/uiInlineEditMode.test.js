@@ -458,7 +458,7 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
       expect(CSS).toContain(".app.is-ui-edit-mode .m-surah-actions-bar");
       expect(CSS).toContain(".app.is-ui-edit-mode .submenu-header-wrapper");
       expect(CSS).toContain(".app.is-ui-edit-mode .fs-header");
-      const ayatScrollRule = CSS.match(/\\.ayat-scroll\\s*\\{([^}]*)\\}/)?.[1] || "";
+      const ayatScrollRule = CSS.match(/\.ayat-scroll\s*\{([^}]*)\}/)?.[1] || "";
       expect(ayatScrollRule).toContain("flex:1 1 0");
       expect(ayatScrollRule).toContain("height:auto");
       expect(ayatScrollRule).not.toContain("will-change:transform");

@@ -399,6 +399,7 @@ export function SurahHeader({
             </EditableUiSlot>
 
             {/* Word-timestamp coverage for the currently selected reciter and surah. */}
+            <EditableUiSlot elementId="surahTimestampsIndicator" inline={true}>
             {(() => {
               const timestampTotal = totalAyahs || ayats.length || 0;
               const timestampComplete = timestampTotal > 0 && loadedCount >= timestampTotal;
@@ -442,6 +443,7 @@ export function SurahHeader({
                 </button>
               );
             })()}
+            </EditableUiSlot>
 
             {/* Next Surah */}
             <EditableUiSlot elementId="surahNavigation" inline={true} showPlaceholder={false}>

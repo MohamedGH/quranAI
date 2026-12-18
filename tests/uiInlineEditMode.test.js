@@ -463,7 +463,8 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
       expect(ayatScrollRule).toContain("height:auto");
       expect(ayatScrollRule).not.toContain("will-change:transform");
       expect(CSS).toContain(".ui-edit-slot.is-block > .ui-edit-remove-btn");
-      expect(CSS).toContain(".ui-edit-slot.ui-edit-header-container > .ui-edit-remove-btn");
+      expect(CSS).toContain(".ui-edit-header-visibility-toggle");
+      expect(CSS).toContain(".ui-edit-slot.ui-edit-header-container");
       expect(CSS).toMatch(/\.ui-edit-toolbar-actions\s*\{[^}]*flex-wrap:\s*nowrap;/);
       expect(CSS).toMatch(/\.ui-edit-toolbar-actions\s*\{[^}]*overflow-x:\s*auto;/);
       expect(CSS).toMatch(/\.edge-pills-bar\s*\{[^}]*flex-wrap:\s*wrap;/);
@@ -504,9 +505,14 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
       fireEvent.click(document.querySelector('[data-testid="ui-edit-add-studyVerseMastery"]'));
       expect(sel.isUiElementVisible(store.getState(), "studyVerseMastery")).toBe(true);
 
-      fireEvent.click(document.querySelector('[data-testid="ui-edit-remove-studyHeaderWrapper"]'));
+      const studyHeaderToggle = document.querySelector('[data-testid="ui-edit-toggle-studyHeaderWrapper"]');
+      expect(studyHeaderToggle).toBeTruthy();
+      expect(studyHeaderToggle.getAttribute("aria-checked")).toBe("true");
+      fireEvent.click(studyHeaderToggle);
       expect(document.querySelector(".submenu-header-wrapper")).toBeNull();
-      expect(document.querySelector('[data-testid="ui-edit-add-studyHeaderWrapper"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="ui-edit-toggle-studyHeaderWrapper"]').getAttribute("aria-checked")).toBe("false");
+      fireEvent.click(document.querySelector('[data-testid="ui-edit-toggle-studyHeaderWrapper"]'));
+      expect(document.querySelector(".submenu-header-wrapper")).toBeTruthy();
       unmountSubmenu();
 
       // 2. PrononciationPage header & tabs
@@ -517,7 +523,7 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
           React.createElement(MemoryRouter, null, React.createElement(PrononciationPage))
         )
       );
-      expect(document.querySelector('[data-testid="ui-edit-remove-prononHeader"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="ui-edit-toggle-prononHeader"]')).toBeTruthy();
       expect(document.querySelector('[data-testid="ui-edit-remove-prononTabs"]')).toBeTruthy();
       fireEvent.click(document.querySelector('[data-testid="ui-edit-remove-prononTabs"]'));
       expect(document.querySelector(".pronon-nav-tabs")).toBeNull();
@@ -548,7 +554,7 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
           )
         )
       );
-      expect(document.querySelector('[data-testid="ui-edit-remove-collHeader"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="ui-edit-toggle-collHeader"]')).toBeTruthy();
       expect(document.querySelector('[data-testid="ui-edit-remove-collTitle"]')).toBeTruthy();
       expect(document.querySelector('[data-testid="ui-edit-remove-collTabs"]')).toBeTruthy();
     });

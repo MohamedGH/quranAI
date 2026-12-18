@@ -89,6 +89,7 @@ export function AyatHistoryModal({ surahNum, ayatNum, learnData, surahTextCache 
   };
 
   return (
+    <EditableUiSlot elementId="revisionMetadataAyatModal" inline={false}>
     <div style={{
       position: "fixed",
       inset: 0,
@@ -542,6 +543,7 @@ export function AyatHistoryModal({ surahNum, ayatNum, learnData, surahTextCache 
         </div>
       </div>
     </div>
+    </EditableUiSlot>
   );
 }
 

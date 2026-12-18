@@ -343,6 +343,14 @@ export const UI_ELEMENTS = Object.freeze([
     icon: "🕒",
     defaultVisible: true,
   }),
+  Object.freeze({
+    id: "surahTimestampsIndicator",
+    category: "surahHeader",
+    label: "Indicateur de Chargement des Timestamps",
+    desc: "État des timestamps chargés pour la sourate et le récitateur sélectionné",
+    icon: "⏱️",
+    defaultVisible: true,
+  }),
 
   // ── STUDY HEADER (AYAT SUBMENU, INNER MODES & FULLSCREEN) ──
   Object.freeze({
@@ -1186,6 +1194,7 @@ const SHORT_ELEMENT_LABELS = Object.freeze({
   hizbJourneyHint: "Aide Parcours",
   hizbJourneyProgress: "Progression HIZB",
   studyRecencyBar: "Ancienneté",
+  surahTimestampsIndicator: "Timestamps",
   // Study Headers
   studyHeaderWrapper: "En-tête Étude",
   studyModeTabs: "Onglets Étude",

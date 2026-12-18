@@ -276,21 +276,23 @@ export function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuM
       </EditableUiSlot>
 
       {/* Submenu Selector Modal */}
-      <Suspense fallback={null}>
-      <SubmenuSelectorModal
-        isOpen={showSelectorModal}
-        onClose={() => setShowSelectorModal(false)}
-        currentModeId={submenuMode}
-        onSelectMode={(modeId) => setSubmenuMode(modeId)}
-        ayat={ayat}
-        surahNum={surahNum}
-        ld={ld}
-        ayatInCollections={ayatInCollections}
-        ayatLoopActive={ayatLoopActive}
-        onSetLoop={onSetLoop}
-        onFullScreen={onFullScreen}
-      />
-      </Suspense>
+      {showSelectorModal && (
+        <Suspense fallback={null}>
+          <SubmenuSelectorModal
+            isOpen={showSelectorModal}
+            onClose={() => setShowSelectorModal(false)}
+            currentModeId={submenuMode}
+            onSelectMode={(modeId) => setSubmenuMode(modeId)}
+            ayat={ayat}
+            surahNum={surahNum}
+            ld={ld}
+            ayatInCollections={ayatInCollections}
+            ayatLoopActive={ayatLoopActive}
+            onSetLoop={onSetLoop}
+            onFullScreen={onFullScreen}
+          />
+        </Suspense>
+      )}
       <div className="submenu-content">
         <ErrorBoundary>
           <Suspense fallback={<div className="submenu-mode-loading" role="status">CHARGEMENT DU MODE...</div>}>

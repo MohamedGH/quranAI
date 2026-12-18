@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { ControlIdOverlay } from "./ControlIdOverlay.jsx";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ControlIdOverlay, applyPersistedUiElementPositions, restoreUiElementPosition } from "./ControlIdOverlay.jsx";
 import { useSelector, useDispatch } from "react-redux";
 import { sel, uiActions } from "../../store.js";
 import { getVisibilityStats } from "../../utils/uiVisibilityManager.js";
@@ -17,8 +17,26 @@ export function UiEditToolbar() {
   const uiElementPositions = useSelector((state) => state.ui.uiElementPositions || EMPTY_UI_ELEMENT_POSITIONS);
   const [showControlIds, setShowControlIds] = useState(false);
   const [interactionMode, setInteractionMode] = useState("select");
+  const editSessionSnapshotRef = useRef(null);
 
   const stats = useMemo(() => getVisibilityStats(visibilityMap), [visibilityMap]);
+
+  // Keep the state from the moment editing starts so Annuler can revert the
+  // whole editing session (visibility, presets and element positions).
+  useEffect(() => {
+    if (uiEditMode) {
+      if (!editSessionSnapshotRef.current) {
+        editSessionSnapshotRef.current = {
+          visibility: { ...(visibilityMap || {}) },
+          positions: Object.fromEntries(
+            Object.entries(uiElementPositions || {}).map(([key, value]) => [key, { ...value }])
+          ),
+        };
+      }
+    } else {
+      editSessionSnapshotRef.current = null;
+    }
+  }, [uiEditMode]);
 
   // UI edit mode temporarily changes the height of several flex items above
   // the Quran scroller. Re-measure the complete stack after React has inserted
@@ -68,6 +86,75 @@ export function UiEditToolbar() {
     }
   }, [dispatch]);
 
+  const exitSelection = useCallback(() => {
+    setShowControlIds(false);
+    setInteractionMode("select");
+    // Reapply after the overlay has cleaned up its temporary highlight styles.
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("quran:ui-layout-updated"));
+    }
+  }, []);
+
+  const finishEdit = useCallback(() => {
+    editSessionSnapshotRef.current = null;
+    exitSelection();
+    dispatch(uiActions.setUiEditMode(false));
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("quran:ui-layout-updated"));
+    }
+  }, [dispatch, exitSelection]);
+
+  const cancelEdit = useCallback(() => {
+    const snapshot = editSessionSnapshotRef.current;
+    if (snapshot) {
+      // Remove transient DOM translations before restoring the saved layout.
+      // This also handles elements which were moved for the first time in this session.
+      Object.values(uiElementPositions || {}).forEach((record) => {
+        if (!record?.selector || typeof document === "undefined") return;
+        try {
+          document.querySelectorAll(record.selector).forEach((element) => {
+            restoreUiElementPosition(element);
+          });
+        } catch {
+          // Ignore stale selectors from elements removed during this session.
+        }
+      });
+
+      const visibilityIds = new Set([
+        ...Object.keys(visibilityMap || {}),
+        ...Object.keys(snapshot.visibility || {}),
+      ]);
+      visibilityIds.forEach((id) => {
+        const wasVisible = Object.prototype.hasOwnProperty.call(snapshot.visibility || {}, id)
+          ? snapshot.visibility[id] !== false
+          : true;
+        dispatch(uiActions.setUiElementVisibility({ id, visible: wasVisible }));
+      });
+
+      const positionKeys = new Set([
+        ...Object.keys(uiElementPositions || {}),
+        ...Object.keys(snapshot.positions || {}),
+      ]);
+      positionKeys.forEach((key) => {
+        const previous = snapshot.positions?.[key];
+        if (previous) {
+          dispatch(uiActions.setUiElementPosition({ key, ...previous }));
+        } else {
+          dispatch(uiActions.setUiElementPosition({ key, remove: true }));
+        }
+      });
+      applyPersistedUiElementPositions(snapshot.positions || {});
+    }
+
+    editSessionSnapshotRef.current = null;
+    exitSelection();
+    dispatch(uiActions.setUiEditMode(false));
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("quran:preferences-updated"));
+      window.dispatchEvent(new Event("quran:ui-layout-updated"));
+    }
+  }, [dispatch, exitSelection, uiElementPositions, visibilityMap]);
+
   useEffect(() => {
     if (!uiEditMode) {
       setShowControlIds(false);
@@ -80,13 +167,13 @@ export function UiEditToolbar() {
           setShowControlIds(false);
           setInteractionMode("select");
         } else {
-          dispatch(uiActions.setUiEditMode(false));
+          cancelEdit();
         }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [uiEditMode, showControlIds, dispatch]);
+  }, [uiEditMode, showControlIds, cancelEdit]);
 
   if (!uiEditMode) return null;
 
@@ -94,15 +181,6 @@ export function UiEditToolbar() {
     setInteractionMode(mode);
     setShowControlIds(true);
   };
-  const exitSelection = () => {
-    setShowControlIds(false);
-    setInteractionMode("select");
-    // Reapply after the overlay has cleaned up its temporary highlight styles.
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new Event("quran:ui-layout-updated"));
-    }
-  };
-
   return (
     <>
       <div id="ui-edit-floating-toolbar" data-testid="ui-edit-toolbar" role="region"
@@ -114,6 +192,19 @@ export function UiEditToolbar() {
           </span>
         </div>
         <div className="ui-edit-toolbar-actions">
+          <div className="ui-edit-toolbar-commit-actions" role="group" aria-label="Valider ou annuler les modifications">
+            <button type="button" id="btn-ui-edit-cancel" data-testid="ui-edit-cancel"
+              className="ui-edit-tb-cancel"
+              onClick={cancelEdit}
+              aria-label="Annuler les modifications de cette session d'édition"
+              title="Annuler les changements depuis l'ouverture de l'éditeur">↶ Annuler</button>
+            <button type="button" id="btn-ui-edit-done" data-testid="ui-edit-done"
+              className="ui-edit-tb-done"
+              onClick={finishEdit}
+              aria-label="Terminer et enregistrer les modifications de l'interface"
+              title="Enregistrer les modifications et terminer l'édition">✓ Terminer</button>
+          </div>
+          <div className="ui-edit-toolbar-secondary-actions">
           <button type="button" id="btn-ui-edit-control-ids"
             className={"ui-edit-tb-btn ui-edit-tb-control-ids" + (showControlIds && interactionMode === "select" ? " is-teal" : "")}
             aria-label="Activer le mode de sélection des éléments"
@@ -146,15 +237,7 @@ export function UiEditToolbar() {
           <button type="button" id="btn-ui-edit-open-modal" className="ui-edit-tb-btn"
             onClick={() => dispatch(uiActions.setShowUiVisibilityModal(true))}
             title={"Ouvrir la liste complète des " + stats.total + " éléments"}>🎛️ Liste</button>
-          <button type="button" id="btn-ui-edit-done" className="ui-edit-tb-done"
-            onClick={() => {
-              exitSelection();
-              dispatch(uiActions.setUiEditMode(false));
-              if (typeof window !== "undefined") {
-                window.dispatchEvent(new Event("quran:ui-layout-updated"));
-              }
-            }}
-            aria-label="Terminer l'édition de l'interface">✓ Terminer</button>
+          </div>
         </div>
       </div>
       <ControlIdOverlay

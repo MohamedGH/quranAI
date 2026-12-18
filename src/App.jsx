@@ -4310,6 +4310,7 @@ function AppInner({ currentUser, onSignOut }) {
                             </div>
                           </EditableUiSlot>
                         </div>
+                        <EditableUiSlot elementId="hizbJourneyNavigator" inline={false}>
                         <div
                           className="hizb-page-step-navigator"
                           role="navigation"
@@ -4325,6 +4326,7 @@ function AppInner({ currentUser, onSignOut }) {
                             background: "rgba(255,255,255,.018)",
                           }}
                         >
+                          <EditableUiSlot elementId="hizbJourneyUnitToggle" inline={true}>
                           <span style={{ fontSize: 7.5, letterSpacing: 1, color: "var(--text3)", fontFamily: "'Cinzel',serif", fontWeight: 700 }}>PARCOURS :</span>
                           <div style={{ display: "inline-flex", gap: 3, padding: 2, borderRadius: 7, background: "var(--surface3)", border: "1px solid var(--border)" }}>
                             <button type="button" aria-pressed={hizbNavigatorUnit === "page"} onClick={() => setHizbNavigatorUnit("page")}
@@ -4332,6 +4334,8 @@ function AppInner({ currentUser, onSignOut }) {
                             <button type="button" aria-pressed={hizbNavigatorUnit === "quarter"} onClick={() => setHizbNavigatorUnit("quarter")}
                               style={{ border: "1px solid " + (hizbNavigatorUnit === "quarter" ? "#ffd166" : "transparent"), borderRadius: 5, padding: "4px 8px", background: hizbNavigatorUnit === "quarter" ? "rgba(255,209,102,.14)" : "transparent", color: hizbNavigatorUnit === "quarter" ? "#ffd166" : "var(--text3)", fontSize: 8, fontWeight: 700, cursor: "pointer" }}>¼ HIZB</button>
                           </div>
+                          </EditableUiSlot>
+                          <EditableUiSlot elementId="hizbJourneyStepSelector" inline={true}>
                           <select
                             id="hizb-page-quarter-select"
                             aria-label={hizbNavigatorUnit === "page" ? "Choisir une page du Hizb" : "Choisir un quart de Hizb"}
@@ -4360,6 +4364,8 @@ function AppInner({ currentUser, onSignOut }) {
                               return <option key={value} value={String(value)}>{label}</option>;
                             })}
                           </select>
+                          </EditableUiSlot>
+                          <EditableUiSlot elementId="hizbJourneyStepControls" inline={true}>
                           <div
                             className="hizb-step-controls"
                             style={{
@@ -4389,8 +4395,13 @@ function AppInner({ currentUser, onSignOut }) {
                               title={hizbNavigatorUnit === "page" ? "Page suivante dans ce Hizb" : "Quart suivant dans ce Hizb"}
                               style={{ border: "1px solid var(--border2)", borderRadius: 6, background: "transparent", color: hizbStepIndex < hizbStepValues.length - 1 ? "var(--text2)" : "var(--text3)", padding: "4px 9px", cursor: hizbStepIndex < hizbStepValues.length - 1 ? "pointer" : "default", fontSize: 11 }}>→</button>
                           </div>
+                          </EditableUiSlot>
+                          <EditableUiSlot elementId="hizbJourneyHint" inline={true}>
                           <span style={{ fontSize: 7, color: "var(--text3)" }}>{hizbNavigatorUnit === "page" ? "Défilement page par page" : "Défilement quart par quart"}</span>
+                          </EditableUiSlot>
                         </div>
+                        </EditableUiSlot>
+                        <EditableUiSlot elementId="hizbJourneyProgress" inline={false}>
                         <div
                           className="hizb-journey-progress"
                           style={{
@@ -4462,6 +4473,7 @@ function AppInner({ currentUser, onSignOut }) {
                             ))}
                           </div>
                         </div>
+                        </EditableUiSlot>
                         {/* Cross-Surah quick navigation strip when Hizb spans multiple Surahs */}
                         <EditableUiSlot elementId="partNavCrossStrip" condition={isMultiSurah} inline={false}>
                           <div className="hizb-cross-nav-strip" role="navigation" aria-label="Sourates du Hizb">

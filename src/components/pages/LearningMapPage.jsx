@@ -509,6 +509,7 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
                   onNavigate={onNavigate}
                   setLData={setLData}
                 />
+                <EditableUiSlot elementId="learningMapSurahInsights" inline={false}>
                 <SurahProgressInsights
                   surahNum={surah.sn}
                   surahName={surah.ename}
@@ -520,6 +521,7 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
                   defaultDailyTarget={profileConfig.dailyTarget}
                   allowCustomTargets={profileConfig.allowCustomTargets}
                 />
+                </EditableUiSlot>
                 {onNavigate && <div style={{ display: "flex", justifyContent: "flex-end" }}>
                   <button type="button" onClick={() => onNavigate(surah.sn, 1)} style={{ border: "1px solid var(--teal)", background: "rgba(62,184,160,.12)", color: "var(--teal2)", borderRadius: 8, padding: "8px 11px", fontWeight: 700, fontSize: 11, cursor: "pointer" }}>Ouvrir la sourate dans le Coran →</button>
                 </div>}
@@ -726,6 +728,7 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
                     onNavigate={onNavigate}
                     setLData={setLData}
                   />
+                  <EditableUiSlot elementId="learningMapSurahInsights" inline={false}>
                   <SurahProgressInsights
                     surahNum={sn}
                     surahName={ename}
@@ -737,6 +740,7 @@ export function LearningMapPage({ surahs, learnData, surahTextCache = {}, onNavi
                     defaultDailyTarget={profileConfig.dailyTarget}
                     allowCustomTargets={profileConfig.allowCustomTargets}
                   />
+                  </EditableUiSlot>
                 </div>
               )}
             </div>

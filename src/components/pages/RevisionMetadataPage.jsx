@@ -72,14 +72,12 @@ export function RevisionMetadataPage({
         >← Tableau de bord</button>
       </header>
       </EditableUiSlot>
-      <EditableUiSlot elementId="revisionMetadataExplorer" inline={false}>
       <AyatMetadataExplorer
         learnData={learnData}
         surahs={surahs}
         surahTextCache={surahTextCache}
         onNavigate={onNavigate}
       />
-      </EditableUiSlot>
     </main>
   );
 }

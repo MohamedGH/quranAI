@@ -14,7 +14,7 @@ describe('getMaddType word boundaries', () => {
   it('still detects a genuine Madd Lazim inside the same word', () => {
     const word = 'الضَّالِّينَ';
     const chars = [...word];
-    const alifIndex = chars.indexOf('ا');
+    const alifIndex = chars.lastIndexOf('ا');
 
     expect(getMaddType(chars, alifIndex)).toBe('madd_lazim');
   });
@@ -77,7 +77,7 @@ describe('Rounded zero (sifr mustadir) is not sukun', () => {
   it('still recognizes a genuine sukun as a cause of Madd Lazim', () => {
     const word = 'الضَّالِّينَ';
     const chars = [...word];
-    const alifIndex = chars.indexOf('ا');
+    const alifIndex = chars.lastIndexOf('ا');
     expect(getMaddType(chars, alifIndex)).toBe('madd_lazim');
   });
 });

@@ -61,3 +61,23 @@ describe('Madd classification around Hamzat al-wasl and silent alif', () => {
     }
   });
 });
+
+
+describe('Rounded zero (sifr mustadir) is not sukun', () => {
+  it('does not turn the plural alif marker in Al-Baqara 2:231 into Madd Lazim', () => {
+    // The rounded zero ۟ (U+06DF) marks the written plural alif as silent.
+    // It is not a sukun and must not create Madd Lazim on the preceding waw.
+    for (const word of ['تَعْتَدُوا۟', 'تَتَّخِذُوا۟', 'وَاذْكُرُوا۟']) {
+      const chars = [...word];
+      const wawIndex = chars.indexOf('و');
+      expect(getMaddType(chars, wawIndex)).not.toBe('madd_lazim');
+    }
+  });
+
+  it('still recognizes a genuine sukun as a cause of Madd Lazim', () => {
+    const word = 'الضَّالِّينَ';
+    const chars = [...word];
+    const alifIndex = chars.indexOf('ا');
+    expect(getMaddType(chars, alifIndex)).toBe('madd_lazim');
+  });
+});

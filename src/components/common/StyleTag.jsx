@@ -4001,6 +4001,15 @@ export const CSS = `
   }
   .ui-edit-slot.ui-edit-header-container.is-content-hidden {
     min-height: 36px;
+    outline: 2px dashed rgba(248, 113, 113, 0.82);
+    outline-offset: 3px;
+    background: rgba(248, 113, 113, 0.045);
+  }
+  .ui-edit-slot.ui-edit-header-container.is-content-hidden > :not(.ui-edit-header-visibility-toggle) {
+    opacity: .46 !important;
+    filter: grayscale(.32);
+    pointer-events: none !important;
+    user-select: none !important;
   }
   .ui-edit-slot.ui-edit-header-container > :not(.ui-edit-remove-btn):not(.ui-edit-header-visibility-toggle) {
     padding-right: 82px !important;

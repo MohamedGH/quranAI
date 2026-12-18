@@ -4360,23 +4360,35 @@ function AppInner({ currentUser, onSignOut }) {
                               return <option key={value} value={String(value)}>{label}</option>;
                             })}
                           </select>
-                          <button type="button" className="page-nav-btn" onClick={() => goToHizbStep(-1)} disabled={hizbStepIndex <= 0}
-                            aria-label={hizbNavigatorUnit === "page" ? "Page précédente du Hizb" : "Quart de Hizb précédent"}
-                            title={hizbNavigatorUnit === "page" ? "Page précédente dans ce Hizb" : "Quart précédent dans ce Hizb"}
-                            style={{ border: "1px solid var(--border2)", borderRadius: 6, background: "transparent", color: hizbStepIndex > 0 ? "var(--text2)" : "var(--text3)", padding: "4px 9px", cursor: hizbStepIndex > 0 ? "pointer" : "default", fontSize: 11 }}>←</button>
-                          <strong aria-live="polite" style={{ minWidth: 105, textAlign: "center", color: hizbNavigatorUnit === "page" ? "#d9a8ff" : "#ffd166", fontSize: 9, letterSpacing: .3 }}>
-                            {hizbNavigatorUnit === "page"
-                              ? `PAGE ${currentHizbStepValue || "—"} · ${hizbStepIndex + 1}/${hizbStepValues.length}`
-                              : (() => {
-                                  const meta = getQuarterFractionMeta(currentHizbStepValue);
-                                  return meta ? `QUART ${meta.quarterInHizb}/4 · ${hizbStepIndex + 1}/${hizbStepValues.length}` : "QUART —";
-                                })()}
-                          </strong>
-                          <button type="button" className="page-nav-btn" onClick={() => goToHizbStep(1)}
-                            disabled={hizbStepIndex < 0 || hizbStepIndex >= hizbStepValues.length - 1}
-                            aria-label={hizbNavigatorUnit === "page" ? "Page suivante du Hizb" : "Quart de Hizb suivant"}
-                            title={hizbNavigatorUnit === "page" ? "Page suivante dans ce Hizb" : "Quart suivant dans ce Hizb"}
-                            style={{ border: "1px solid var(--border2)", borderRadius: 6, background: "transparent", color: hizbStepIndex < hizbStepValues.length - 1 ? "var(--text2)" : "var(--text3)", padding: "4px 9px", cursor: hizbStepIndex < hizbStepValues.length - 1 ? "pointer" : "default", fontSize: 11 }}>→</button>
+                          <div
+                            className="hizb-step-controls"
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              gap: 5,
+                              flex: "0 0 auto",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            <button type="button" className="page-nav-btn" onClick={() => goToHizbStep(-1)} disabled={hizbStepIndex <= 0}
+                              aria-label={hizbNavigatorUnit === "page" ? "Page précédente du Hizb" : "Quart de Hizb précédent"}
+                              title={hizbNavigatorUnit === "page" ? "Page précédente dans ce Hizb" : "Quart précédent dans ce Hizb"}
+                              style={{ border: "1px solid var(--border2)", borderRadius: 6, background: "transparent", color: hizbStepIndex > 0 ? "var(--text2)" : "var(--text3)", padding: "4px 9px", cursor: hizbStepIndex > 0 ? "pointer" : "default", fontSize: 11 }}>←</button>
+                            <strong aria-live="polite" style={{ minWidth: 105, textAlign: "center", color: hizbNavigatorUnit === "page" ? "#d9a8ff" : "#ffd166", fontSize: 9, letterSpacing: .3 }}>
+                              {hizbNavigatorUnit === "page"
+                                ? `PAGE ${currentHizbStepValue || "—"} · ${hizbStepIndex + 1}/${hizbStepValues.length}`
+                                : (() => {
+                                    const meta = getQuarterFractionMeta(currentHizbStepValue);
+                                    return meta ? `QUART ${meta.quarterInHizb}/4 · ${hizbStepIndex + 1}/${hizbStepValues.length}` : "QUART —";
+                                  })()}
+                            </strong>
+                            <button type="button" className="page-nav-btn" onClick={() => goToHizbStep(1)}
+                              disabled={hizbStepIndex < 0 || hizbStepIndex >= hizbStepValues.length - 1}
+                              aria-label={hizbNavigatorUnit === "page" ? "Page suivante du Hizb" : "Quart de Hizb suivant"}
+                              title={hizbNavigatorUnit === "page" ? "Page suivante dans ce Hizb" : "Quart suivant dans ce Hizb"}
+                              style={{ border: "1px solid var(--border2)", borderRadius: 6, background: "transparent", color: hizbStepIndex < hizbStepValues.length - 1 ? "var(--text2)" : "var(--text3)", padding: "4px 9px", cursor: hizbStepIndex < hizbStepValues.length - 1 ? "pointer" : "default", fontSize: 11 }}>→</button>
+                          </div>
                           <span style={{ fontSize: 7, color: "var(--text3)" }}>{hizbNavigatorUnit === "page" ? "Défilement page par page" : "Défilement quart par quart"}</span>
                         </div>
                         <div

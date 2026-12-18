@@ -1,0 +1,28 @@
+name: Production Lighthouse audit
+
+on:
+  workflow_run:
+    workflows:
+      - Quiz regression checks
+    types:
+      - completed
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse-mobile:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Audit production with Lighthouse (mobile, 3 runs)
+        uses: treosh/lighthouse-ci-action@v12
+        with:
+          urls: |
+            https://quran-learn26.web.app/
+          runs: 3
+          uploadArtifacts: true

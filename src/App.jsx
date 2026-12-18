@@ -61,21 +61,21 @@ import { OptionsModal } from "./components/sync/OptionsModal.jsx";
 import { CloudSyncManager } from "./components/sync/CloudSyncManager.jsx";
 
 import { CollectionModal } from "./components/collections/CollectionModal.jsx";
-import { CollectionsPage } from "./components/pages/CollectionsPage.jsx";
-import { DashboardPage } from "./components/pages/DashboardPage.jsx";
-import { RevisionMetadataPage } from "./components/pages/RevisionMetadataPage.jsx";
-import { AyatMasteryGuidePage } from "./components/pages/AyatMasteryGuidePage.jsx";
-import { TrainingPage } from "./components/pages/TrainingPage.jsx";
-import { RevisionPage } from "./components/pages/RevisionPage.jsx";
-import { LearningMapPage } from "./components/pages/LearningMapPage.jsx";
-import { QuestionsModePage } from "./components/pages/QuestionsModePage.jsx";
-import { ConcordancePage } from "./components/pages/ConcordancePage.jsx";
-import { QuranBookPage } from "./components/pages/QuranBookPage.jsx";
-import { QuranBook3DPage } from "./components/pages/QuranBook3DPage.jsx";
-import { PrononciationPage } from "./components/pages/PrononciationPage.jsx";
-import { GlossairePage } from "./components/pages/GlossairePage.jsx";
-import { RecordingsPage } from "./components/pages/RecordingsPage.jsx";
-import { OfflinePage } from "./components/pages/OfflinePage.jsx";
+const CollectionsPage = lazy(() => import("./components/pages/CollectionsPage.jsx").then((m) => ({ default: m.CollectionsPage })));
+const DashboardPage = lazy(() => import("./components/pages/DashboardPage.jsx").then((m) => ({ default: m.DashboardPage })));
+const RevisionMetadataPage = lazy(() => import("./components/pages/RevisionMetadataPage.jsx").then((m) => ({ default: m.RevisionMetadataPage })));
+const AyatMasteryGuidePage = lazy(() => import("./components/pages/AyatMasteryGuidePage.jsx").then((m) => ({ default: m.AyatMasteryGuidePage })));
+const TrainingPage = lazy(() => import("./components/pages/TrainingPage.jsx").then((m) => ({ default: m.TrainingPage })));
+const RevisionPage = lazy(() => import("./components/pages/RevisionPage.jsx").then((m) => ({ default: m.RevisionPage })));
+
+
+
+const QuranBookPage = lazy(() => import("./components/pages/QuranBookPage.jsx").then((m) => ({ default: m.QuranBookPage })));
+const QuranBook3DPage = lazy(() => import("./components/pages/QuranBook3DPage.jsx").then((m) => ({ default: m.QuranBook3DPage })));
+const PrononciationPage = lazy(() => import("./components/pages/PrononciationPage.jsx").then((m) => ({ default: m.PrononciationPage })));
+const GlossairePage = lazy(() => import("./components/pages/GlossairePage.jsx").then((m) => ({ default: m.GlossairePage })));
+const RecordingsPage = lazy(() => import("./components/pages/RecordingsPage.jsx").then((m) => ({ default: m.RecordingsPage })));
+const OfflinePage = lazy(() => import("./components/pages/OfflinePage.jsx").then((m) => ({ default: m.OfflinePage })));
 
 
 import { Submenu } from "./components/modes/Submenu.jsx";
@@ -3528,6 +3528,7 @@ function AppInner({ currentUser, onSignOut }) {
             </EditableUiSlot>
           </aside>
 
+          <Suspense fallback={<div className="loading" role="status" aria-live="polite"><div className="loading-ring" /><span>CHARGEMENT DE LA PAGE...</span></div>}>
           <Routes>
             <Route path="/" element={<Navigate to="/quran" replace />} />
             <Route path="/offline" element={<AnimatedPage pageKey="offline"><OfflinePage /></AnimatedPage>} />
@@ -6219,6 +6220,7 @@ function AppInner({ currentUser, onSignOut }) {
             )} />
             <Route path="*" element={<Navigate to="/quran" replace />} />
           </Routes>
+          </Suspense>
         </div>
 
         {/* CONTEXT MENU — apparaît sur clic droit / appui long avec une sélection de texte dans un ayat */}

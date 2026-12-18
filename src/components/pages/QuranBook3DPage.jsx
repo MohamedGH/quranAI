@@ -732,6 +732,8 @@ export function QuranBook3DPage({
     return Number(saved) || null;
   });
 
+  const [reciterKey, setReciterKey] = useState(() => safeGetItem("quran_book3d_reciter", "alafasy") || "alafasy");
+
   useEffect(() => {
     safeSetItem("quran_book3d_spread", spread);
     safeSetItem("quran_book3d_view_mode", viewMode);
@@ -758,7 +760,6 @@ export function QuranBook3DPage({
   }, []);
 
   const [isPlaying, setIsPlaying] = useState(false);
-  const [reciterKey, setReciterKey] = useState(() => safeGetItem("quran_book3d_reciter", "alafasy") || "alafasy");
   const [currentAudioAyah, setCurrentAudioAyah] = useState(null);
   const [zoomPercent, setZoomPercent] = useState(100);
   const [zoom2dScale, setZoom2dScale] = useState(BOOK3D_ZOOM.default2DScale);

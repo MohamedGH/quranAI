@@ -189,11 +189,11 @@ describe("Simplified UX Mode (Child & Beginner) & Tooltip Accuracy", () => {
       const { getNavigationTabs } = await import("../src/utils/uxProfileManager.js");
       const beginnerTabs = getNavigationTabs("beginner");
       expect(beginnerTabs).toHaveLength(4);
-      expect(beginnerTabs.map(t => t.id)).toEqual(["quran", "prononciation", "dashboard", "revision"]);
+      expect(beginnerTabs.map(t => t.id)).toEqual(["quran", "prononciation", "dashboard", "training"]);
 
       // Standard & expert expose 5 core tabs in top nav; Glossaire, Recordings & Offline live in OUTILS
       const standardTabs = getNavigationTabs("standard");
-      expect(standardTabs.map(t => t.id)).toEqual(["quran", "prononciation", "dashboard", "collections", "revision"]);
+      expect(standardTabs.map(t => t.id)).toEqual(["quran", "prononciation", "dashboard", "collections", "training"]);
       expect(standardTabs.some(t => ["glossaire", "recordings", "offline"].includes(t.id))).toBe(false);
     });
 
@@ -320,7 +320,7 @@ describe("Simplified UX Mode (Child & Beginner) & Tooltip Accuracy", () => {
       const tabs = getNavigationTabs("child");
       expect(tabs).toHaveLength(3);
       const tabIds = tabs.map((t) => t.id);
-      expect(tabIds).toEqual(["quran", "prononciation", "revision"]);
+      expect(tabIds).toEqual(["quran", "prononciation", "training"]);
 
       expect(tabs[0].label).toBe("LECTURE");
       expect(tabs[1].label).toBe("LETTRES");

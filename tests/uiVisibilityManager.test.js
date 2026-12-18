@@ -65,8 +65,8 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
       UI_CATEGORIES.forEach((c) => expect(Object.isFrozen(c)).toBe(true));
     });
 
-    it("defines 94 modular UI elements across all defined categories", () => {
-      expect(UI_ELEMENTS).toHaveLength(94);
+    it("defines 100 modular UI elements across all defined categories", () => {
+      expect(UI_ELEMENTS).toHaveLength(100);
       expect(Object.isFrozen(UI_ELEMENTS)).toBe(true);
 
       const validCatIds = new Set(UI_CATEGORIES.map((c) => c.id));

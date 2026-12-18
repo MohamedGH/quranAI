@@ -553,7 +553,7 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
       // Hidden content stays identifiable in the editor, but is absent from the normal UI.
       act(() => store.dispatch(uiActions.setUiEditMode(false)));
       expect(document.querySelector(".submenu-header-wrapper")).toBeNull();
-      act(() => store.dispatch(uiActions.setUiEditMode(true));
+      act(() => store.dispatch(uiActions.setUiEditMode(true)));
       fireEvent.click(document.querySelector('[data-testid="ui-edit-toggle-studyHeaderWrapper"]'));
       expect(document.querySelector(".submenu-header-wrapper")).toBeTruthy();
       expect(document.querySelector(".submenu-header-wrapper").classList.contains("is-content-hidden")).toBe(false);

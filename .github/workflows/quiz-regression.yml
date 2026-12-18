@@ -31,8 +31,6 @@ jobs:
         run: npx vitest run tests/decouverteTajweed.test.js tests/toReviseDates.test.js tests/swipePageNavigation.test.js tests/questionTypes.test.js tests/quizEnhancements.test.js tests/trainingEngine.test.js tests/trainingPageScroll.test.jsx tests/trainingMemorization.test.js tests/learningMap.test.js tests/uxProfileManager.test.js tests/authManager.test.js tests/authBootstrap.test.js tests/googleAuthentication.test.jsx tests/safeStorageIsolation.test.js tests/persistenceRepository.test.js tests/recordingsCloudRestore.test.js tests/cloudDataComparison.test.js tests/syncOperationHistory.test.js tests/googleAuthDiagnostics.test.js tests/offlineManager.test.js tests/offlineManagerDownload.test.js tests/concordanceSearch.test.js tests/reciterAudio.test.js tests/audioSilenceManager.test.js tests/storeAudioSilence.test.js tests/uiInlineEditMode.test.js tests/quranBook3D.test.js tests/quranBook3DPanAndGlow.test.js
       - name: Build application
         run: npm run build
-      - name: Check initial JavaScript performance budget
-        run: npm run check:bundle
         env:
           VITE_FIREBASE_API_KEY: "AIzaSyCxB-g6sZ4cxVxyERFcu-zqHgITp5YB_sQ"
           VITE_BUILD_COMMIT: ${{ github.sha }}
@@ -43,6 +41,8 @@ jobs:
           VITE_FIREBASE_STORAGE_BUCKET: "quran-learn26.firebasestorage.app"
           VITE_FIREBASE_MESSAGING_SENDER_ID: "744155115870"
           VITE_FIREBASE_APP_ID: "1:744155115870:web:f8842cd8bf2f58b59c1fcf"
+      - name: Check initial JavaScript performance budget
+        run: npm run check:bundle
       - name: Validate Firebase deploy credential
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:

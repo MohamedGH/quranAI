@@ -42,7 +42,7 @@ export function EditableUiSlot({
   }
 
   const labelText = slot.meta?.label || slot.shortLabel;
-  const isHeaderContainer = !inline && String(className).split(/\\s+/).includes("ui-edit-header-container");
+  const isHeaderContainer = !inline && String(className).split(/\s+/).includes("ui-edit-header-container");
 
   const handleHide = (e) => {
     e.preventDefault();

@@ -31,7 +31,7 @@ Périmètre : inventaire des pages, modes, utilitaires et composants présents d
 | Audio de récitation | Récitateur, URL, vitesse, cache, lecture sécurisée, silences et répétitions | `reciterAudio`, `audioCaching`, `audioPlaybackSpeed`, `safeAudioPlayer`, `audioSilenceManager`, `storeAudioSilence`, `silenceControlUI`, `routeManagerSilence` | Partiel | E2E avec média réel/factice, interruption, changement de sourate et mode hors ligne. |
 | Timestamps Ayat | Analyse JSON, import d'un Ayat, chargement d'une sourate, cache et statut utilisateur | `reciterAudio`, nouveau `timestampLoading` | Couvert au niveau utilitaire | Ajouter le test de l'indicateur UI et du flux de chargement depuis l'écran Coran. |
 | Enregistrements vocaux locaux | Normalisation, IndexedDB, filtrage, mise à jour, suppression et quota | Nouveau `recordingsDb` | Couvert au niveau dépôt | Tester les composants VoiceRecorder et RecordingsPage avec les erreurs d'accès au micro. |
-| Enregistrements cloud | Upload Storage, métadonnées Firestore, suppression et restauration locale | `recordingsCloudRestore` (orchestration avec dépendances simulées) | Partiel | Test d'intégration IndexedDB + adaptateurs Firebase ; échec upload, suppression, session remplacée. |
+| Enregistrements cloud | Upload Storage, métadonnées Firestore, suppression et restauration locale | `recordingsCloudRestore`, `integration/recordingsCloudSync.integration` | Couvert avec SDK simulés | Ajouter Firebase Emulator Suite pour valider les règles et services cloud réels. |
 | Authentification | Bootstrap, session, connexion Google simulée, erreurs et diagnostics | `authBootstrap`, `authManager`, `googleAuthentication`, `googleAuthDiagnostics` | Partiel | E2E navigateur réel ou environnement Firebase de test : popup/redirect, logout, session expirée. |
 | Synchronisation des données | Fusion locale/distante, préférences, comparaison, opérations et restauration initiale | `persistenceRepository`, `cloudDataComparison`, `syncOperationHistory`, `safeStorageIsolation` | Partiel | Intégration Auth + dépôt + cloud, conflit multi-appareil, interruption réseau et reprise. |
 | Collections | Création, modification, suppression, recherche et association d'Ayat | `dashboardFeatures`, tests de visibilité UI | Partiel | Suite dédiée aux opérations métier et à leur persistance/synchronisation. |
@@ -76,7 +76,7 @@ La seconde vague doit tester des flux traversant plusieurs modules et conserver 
 
 | Flux à intégrer | Chaîne à vérifier | Scénarios minimum |
 |---|---|---|
-| Enregistrement vocal cloud | `recordingsDb` → `recordingsCloudSync` → Storage/Firestore → IndexedDB | Upload + métadonnées + suppression locale + restauration depuis le cloud ; refus non authentifié ; échec réseau |
+| Enregistrement vocal cloud | `recordingsDb` → `recordingsCloudSync` → Storage/Firestore → IndexedDB | Ajouté : upload + métadonnées + suppression locale + restauration cloud + déduplication + suppression cloud ; refus non authentifié ; échec réseau |
 | Préférences et progression | Redux/store → `PersistenceRepository` → sérialisation cloud → restauration | Persistance, fusion, priorité aux données récentes et préférences de lecture |
 | Authentification et démarrage | `authBootstrap` → `authManager` → session → restauration cloud | Premier login, session existante, logout et session remplacée |
 | Offline | `offlineManager` → audioCache/IndexedDB → lecteur | Télécharger, relire hors ligne et revenir au réseau |
@@ -164,7 +164,7 @@ tests/uxSimplifiedMode.test.js
 tests/voiceCommand.test.js
 ```
 
-Le dépôt contenait également `src/utils/tajweedRules.test.js`, soit 76 fichiers de tests détectés avant les nouveaux ajouts. Après la première vague, les nouveaux fichiers sont `tests/scheduledNotifications.test.js`, `tests/recordingsDb.test.js` et `tests/timestampLoading.test.js`.
+Le dépôt contenait également `src/utils/tajweedRules.test.js`, soit 76 fichiers de tests détectés avant les nouveaux ajouts. Après la première vague, les nouveaux fichiers sont `tests/scheduledNotifications.test.js`, `tests/recordingsDb.test.js` et `tests/timestampLoading.test.js`. La deuxième vague ajoute `tests/integration/recordingsCloudSync.integration.test.js` : elle utilise le vrai dépôt IndexedDB et simule les adaptateurs Firebase Storage/Firestore à la frontière. Le workflow de régression exécute désormais explicitement ces quatre nouvelles suites avant toute tentative de déploiement.
 
 ## 6. Commandes de validation
 
@@ -175,3 +175,14 @@ Le dépôt contenait également `src/utils/tajweedRules.test.js`, soit 76 fichie
 - Workflow `Production Lighthouse audit` : audite le site de production sur mobile.
 
 **Important :** cette matrice est exhaustive au niveau des domaines et modules détectés dans l'arborescence actuelle ; elle ne prétend pas démontrer une couverture de 100 % des lignes, branches ou comportements de chaque composant.
+
+
+## 7. Résultat de la deuxième vague d'intégration
+
+Le test `tests/integration/recordingsCloudSync.integration.test.js` traverse plusieurs modules réels :
+- `recordingsDb` écrit et relit les Blob avec IndexedDB.
+- `recordingsCloudSync` effectue le flux d'upload, la création de métadonnées Firestore, la récupération des métadonnées et la suppression.
+- `restoreMissingCloudRecordings` orchestre la restauration du fichier absent et évite un second téléchargement si l'enregistrement existe déjà.
+- Les adaptateurs du SDK Firebase Storage/Firestore sont simulés, ce qui rend le test déterministe sans compte de production.
+
+Ce test valide l'intégration applicative locale/cloud simulée. Il ne remplace pas encore un test Firebase Emulator Suite : les règles Firestore/Storage, les permissions réelles et l'authentification fournisseur doivent faire l'objet d'une suite avec émulateurs.

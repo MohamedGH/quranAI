@@ -1,20 +1,20 @@
-import { ToRevisePanel } from "../revision/ToRevisePanel.jsx";
-import { AyatCollectionsTab } from "../collections/AyatCollectionsTab.jsx";
+const ToRevisePanel = lazy(() => import("../revision/ToRevisePanel.jsx").then((m) => ({ default: m.ToRevisePanel })));
+const AyatCollectionsTab = lazy(() => import("../collections/AyatCollectionsTab.jsx").then((m) => ({ default: m.AyatCollectionsTab })));
 import { fixChars } from "../../utils/reciterAudio.js";
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useEffect, useCallback, Suspense, lazy } from "react";
 import { AnimatedSubmenu } from "../common/AnimatedWrappers.jsx";
-import { DecouverteMode } from "./DecouverteMode.jsx";
+const DecouverteMode = lazy(() => import("./DecouverteMode.jsx").then((m) => ({ default: m.DecouverteMode })));
 import { LectureMode } from "./LectureMode.jsx";
-import { ApprentissageMode } from "./ApprentissageMode.jsx";
-import { InfoMode } from "./InfoMode.jsx";
-import { AideMemoireMode } from "./AideMemoireMode.jsx";
-import { RevisionEcritureMode } from "./RevisionEcritureMode.jsx";
-import { TajweedExercice } from "./TajweedExercice.jsx";
-import { AyatMemorisationWorkflow } from "../memorisation/AyatMemorisationWorkflow.jsx";
+const ApprentissageMode = lazy(() => import("./ApprentissageMode.jsx").then((m) => ({ default: m.ApprentissageMode })));
+const InfoMode = lazy(() => import("./InfoMode.jsx").then((m) => ({ default: m.InfoMode })));
+const AideMemoireMode = lazy(() => import("./AideMemoireMode.jsx").then((m) => ({ default: m.AideMemoireMode })));
+const RevisionEcritureMode = lazy(() => import("./RevisionEcritureMode.jsx").then((m) => ({ default: m.RevisionEcritureMode })));
+const TajweedExercice = lazy(() => import("./TajweedExercice.jsx").then((m) => ({ default: m.TajweedExercice })));
+const AyatMemorisationWorkflow = lazy(() => import("../memorisation/AyatMemorisationWorkflow.jsx").then((m) => ({ default: m.AyatMemorisationWorkflow })));
 import { ErrorBoundary } from "../common/ErrorBoundary.jsx";
 import { computeMastery, masteryColor } from "../common/Mastery.jsx";
 import { scanAyatTajweed } from "../../utils/tajweedRules.js";
-import { SubmenuSelectorModal } from "../common/SubmenuSelectorModal.jsx";
+const SubmenuSelectorModal = lazy(() => import("../common/SubmenuSelectorModal.jsx").then((m) => ({ default: m.SubmenuSelectorModal })));
 import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 export function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuMode, audioUrl, isMainPlaying, timestamps, onLoadTimestamps, onUpdateTimestamps, onLocalPlay, partSelectAyat, partSelectStep, onStartPartCreate, collections, ayatInCollections, onOpenCollModal, aideMemoireClickMode, setAideMemoireClickMode, spellCheck, onSetLoop, ayatLoopActive, translationLang, ayatTranslation, wbwWords, onFullScreen }) {
@@ -276,6 +276,7 @@ export function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuM
       </EditableUiSlot>
 
       {/* Submenu Selector Modal */}
+      <Suspense fallback={null}>
       <SubmenuSelectorModal
         isOpen={showSelectorModal}
         onClose={() => setShowSelectorModal(false)}
@@ -289,8 +290,10 @@ export function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuM
         onSetLoop={onSetLoop}
         onFullScreen={onFullScreen}
       />
+      </Suspense>
       <div className="submenu-content">
         <ErrorBoundary>
+          <Suspense fallback={<div className="submenu-mode-loading" role="status">CHARGEMENT DU MODE...</div>}>
           {submenuMode === "lecture"
             ? <LectureMode ayat={ayat} surahNum={surahNum} audioUrl={audioUrl} isMainPlaying={isMainPlaying} timestamps={timestamps} onLoadTimestamps={onLoadTimestamps} onUpdateTimestamps={onUpdateTimestamps} onLocalPlay={onLocalPlay} />
             : submenuMode === "decouverte"
@@ -331,6 +334,7 @@ export function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuM
                 onOpenModal={onOpenCollModal}
               />
           }
+          </Suspense>
         </ErrorBoundary>
       </div>
 

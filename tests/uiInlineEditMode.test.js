@@ -544,9 +544,10 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
       expect(studyHeaderToggle).toBeTruthy();
       expect(studyHeaderToggle.getAttribute("aria-checked")).toBe("true");
       fireEvent.click(studyHeaderToggle);
-      const hiddenStudyHeader = document.querySelector(".submenu-header-wrapper");
-      expect(hiddenStudyHeader).toBeTruthy();
-      expect(hiddenStudyHeader.classList.contains("is-content-hidden")).toBe(true);
+      const hiddenStudyHeaderSlot = document.querySelector('[data-testid="ui-edit-slot-studyHeaderWrapper"]');
+      expect(hiddenStudyHeaderSlot).toBeTruthy();
+      expect(hiddenStudyHeaderSlot.classList.contains("is-content-hidden")).toBe(true);
+      expect(document.querySelector(".submenu-header-wrapper")).toBeTruthy();
       expect(document.querySelector('[data-testid="ui-edit-toggle-studyHeaderWrapper"]').getAttribute("aria-checked")).toBe("false");
 
       // Hidden content stays identifiable in the editor, but is absent from the normal UI.

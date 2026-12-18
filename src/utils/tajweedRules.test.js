@@ -69,8 +69,8 @@ describe('Rounded zero (sifr mustadir) is not sukun', () => {
     // It is not a sukun and must not create Madd Lazim on the preceding waw.
     for (const word of ['تَعْتَدُوا۟', 'تَتَّخِذُوا۟', 'وَاذْكُرُوا۟']) {
       const chars = [...word];
-      const wawIndex = chars.indexOf('و');
-      expect(getMaddType(chars, wawIndex)).not.toBe('madd_lazim');
+      const wawIndex = chars.lastIndexOf('و');
+      expect(getMaddType(chars, wawIndex)).toBe('normal');
     }
   });
 

@@ -1,5 +1,6 @@
 import React from "react";
 import { AyatMetadataExplorer } from "../dashboard/AyatMetadataExplorer.jsx";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 export function RevisionMetadataPage({
   learnData = {},
@@ -26,6 +27,7 @@ export function RevisionMetadataPage({
         overflow: "visible",
       }}
     >
+      <EditableUiSlot elementId="revisionMetadataHeader" inline={false} className="ui-edit-header-container">
       <header style={{
         display: "flex",
         alignItems: "center",
@@ -69,12 +71,15 @@ export function RevisionMetadataPage({
           }}
         >← Tableau de bord</button>
       </header>
+      </EditableUiSlot>
+      <EditableUiSlot elementId="revisionMetadataExplorer" inline={false}>
       <AyatMetadataExplorer
         learnData={learnData}
         surahs={surahs}
         surahTextCache={surahTextCache}
         onNavigate={onNavigate}
       />
+      </EditableUiSlot>
     </main>
   );
 }

@@ -230,7 +230,7 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
       expect(queryByTestId("header-container-preview")).toBeTruthy();
 
       // The preview is editor-only: the hidden wrapper disappears in normal mode.
-      store.dispatch(uiActions.setUiEditMode(false));
+      act(() => store.dispatch(uiActions.setUiEditMode(false)));
       expect(queryByTestId("header-container-preview")).toBeNull();
     });
 
@@ -551,9 +551,9 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
       expect(document.querySelector('[data-testid="ui-edit-toggle-studyHeaderWrapper"]').getAttribute("aria-checked")).toBe("false");
 
       // Hidden content stays identifiable in the editor, but is absent from the normal UI.
-      store.dispatch(uiActions.setUiEditMode(false));
+      act(() => store.dispatch(uiActions.setUiEditMode(false)));
       expect(document.querySelector(".submenu-header-wrapper")).toBeNull();
-      store.dispatch(uiActions.setUiEditMode(true));
+      act(() => store.dispatch(uiActions.setUiEditMode(true));
       fireEvent.click(document.querySelector('[data-testid="ui-edit-toggle-studyHeaderWrapper"]'));
       expect(document.querySelector(".submenu-header-wrapper")).toBeTruthy();
       expect(document.querySelector(".submenu-header-wrapper").classList.contains("is-content-hidden")).toBe(false);

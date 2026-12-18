@@ -16,6 +16,9 @@ export default defineConfig({
     __APP_BUILD_INFO__: JSON.stringify(buildInfo),
   },
   plugins: [react()],
+  build: {
+    manifest: true,
+  },
   optimizeDeps: {
     entries: ['index.html'],
     include: ["three", "three/examples/jsm/environments/RoomEnvironment.js"],

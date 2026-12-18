@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, fireEvent, cleanup } from "@testing-library/react";
+import { render, fireEvent, cleanup, act } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { store, sel, uiActions } from "../src/store.js";
@@ -600,8 +600,10 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
 
       // Closing UI edit mode removes the wrapper; the same path now resolves
       // to the original content element and its saved translation is restored.
-      host.replaceChild(target, targetSlot);
-      store.dispatch(uiActions.setUiEditMode(false));
+      act(() => {
+        host.replaceChild(target, targetSlot);
+        store.dispatch(uiActions.setUiEditMode(false));
+      });
       expect(target.style.getPropertyValue("translate")).toContain("18px");
       expect(target.style.getPropertyValue("translate")).toContain("42px");
 

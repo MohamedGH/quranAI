@@ -67,7 +67,7 @@ export function PartItem({
   };
 
   return (
-    <div className={`part-item${part.learned ? " part-learned" : ""}`}>
+    <div className={`part-item${part.learned ? " part-learned" : ""}`} style={part.color ? { borderColor:part.color, background:part.color + "0d" } : undefined}>
       <div className="part-header" style={part.color ? { borderLeft:"3px solid " + part.color, paddingLeft:8, background:part.color + "12" } : undefined}>
         <div className="part-label">PARTIE {pi + 1} · {part.wordIndices?.length || 0} MOTS</div>
         <div className="part-header-actions">

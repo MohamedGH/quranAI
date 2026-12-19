@@ -5303,7 +5303,7 @@ function AppInner({ currentUser, onSignOut }) {
                         }
                         if (!isSelecting) return;
                         if (partSelectStep === 'start') {
-                          if (partSelectGroupId ? wordsInParts.has(wi) : wi < nextAvail) return;
+                          if (!partSelectGroupId && wi < nextAvail) return;
                           setPartSelectStart(wi);
                           setPartSelectStep('end');
                         } else if (partSelectStep === 'end') {
@@ -5313,7 +5313,31 @@ function AppInner({ currentUser, onSignOut }) {
                           const clampedFrom = partSelectGroupId ? from : Math.max(from, nextAvail);
                           const indices = [];
                           for (let i = clampedFrom; i <= to; i++) indices.push(i);
-                          if (indices.length === 0 || (partSelectGroupId && indices.some(i => wordsInParts.has(i)))) return;
+                          if (indices.length === 0) return;
+                          if (partSelectGroupId) {
+                            const selectedIndices = new Set(indices);
+                            const intersectingParts = (ld?.parts || []).filter(part =>
+                              part.wordIndices?.some(index => selectedIndices.has(index))
+                            );
+                            if (intersectingParts.length) {
+                              const allPartsSelected = intersectingParts.every(part =>
+                                (part.wordIndices || []).length > 0 &&
+                                part.wordIndices.every(index => selectedIndices.has(index))
+                              );
+                              const coveredIndices = new Set(intersectingParts.flatMap(part => part.wordIndices || []));
+                              if (!allPartsSelected || indices.some(index => !coveredIndices.has(index))) return;
+                              const selectedPartIds = new Set(intersectingParts.map(part => part.id));
+                              setLData(selectedSurah.number, ayat.numberInSurah, d => ({
+                                ...d,
+                                parts: (d.parts || []).map(part =>
+                                  selectedPartIds.has(part.id) ? { ...part, groupId: partSelectGroupId } : part
+                                )
+                              }));
+                              setPartSelectStart(null);
+                              setPartSelectStep('start');
+                              return;
+                            }
+                          }
                           const ayatTransText = translationLang && translations[`${translationLang}:${selectedSurah.number}`]
                             ? (translations[`${translationLang}:${selectedSurah.number}`].find(t => t.numberInSurah === ayat.numberInSurah)?.text || "")
                             : "";

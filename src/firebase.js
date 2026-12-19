@@ -7,14 +7,16 @@ import {
   browserSessionPersistence,
   browserPopupRedirectResolver,
   GoogleAuthProvider,
+  connectAuthEmulator,
 } from "firebase/auth";
 import { Capacitor } from "@capacitor/core";
 import {
   initializeFirestore,
   setLogLevel,
   disableNetwork,
+  connectFirestoreEmulator,
 } from "firebase/firestore";
-import { getStorage } from "firebase/storage";
+import { getStorage, connectStorageEmulator } from "firebase/storage";
 import { resolveFirebaseAuthDomain } from "./utils/firebaseConfig.js";
 import { logGoogleAuthDiagnostic, getGoogleAuthErrorDetails } from "./utils/googleAuthDiagnostics.js";
 
@@ -22,14 +24,16 @@ import { logGoogleAuthDiagnostic, getGoogleAuthErrorDetails } from "./utils/goog
 const envApiKey = import.meta.env.VITE_FIREBASE_API_KEY;
 const envProjectId = import.meta.env.VITE_FIREBASE_PROJECT_ID;
 const envAppId = import.meta.env.VITE_FIREBASE_APP_ID;
+const useFirebaseEmulators = import.meta.env.VITE_USE_FIREBASE_EMULATORS === "true";
+const firebaseEmulatorHost = import.meta.env.VITE_FIREBASE_EMULATOR_HOST || "127.0.0.1";
 
 export const isFirebaseConfigured = Boolean(
-  envApiKey &&
+  useFirebaseEmulators || (envApiKey &&
   envProjectId &&
   envAppId &&
   !String(envApiKey).includes("Dummy") &&
   !String(envProjectId).includes("demo") &&
-  !String(envAppId).includes("demo")
+  !String(envAppId).includes("demo"))
 );
 
 export const firebaseConfig = {
@@ -74,6 +78,11 @@ export const firebaseAuth = (() => {
   }
 })();
 
+if (useFirebaseEmulators) {
+  // Emulator mode is opt-in at build time and must never be enabled in production.
+  connectAuthEmulator(firebaseAuth, `http://${firebaseEmulatorHost}:9099`, { disableWarnings: true });
+}
+
 export { browserPopupRedirectResolver };
 
 logGoogleAuthDiagnostic("firebase-auth-initialized", {
@@ -90,6 +99,11 @@ export const firebaseDb = initializeFirestore(firebaseApp, {
 });
 
 export const firebaseStorage = getStorage(firebaseApp);
+
+if (useFirebaseEmulators) {
+  connectFirestoreEmulator(firebaseDb, firebaseEmulatorHost, 8080);
+  connectStorageEmulator(firebaseStorage, firebaseEmulatorHost, 9199);
+}
 
 // Suppress internal Firestore connection warnings when offline or unconfigured
 setLogLevel("silent");

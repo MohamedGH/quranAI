@@ -2,6 +2,7 @@
 import React from "react";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { render, fireEvent, cleanup, act } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
@@ -528,7 +529,7 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
     });
 
     it("includes overflow-safe responsive CSS containment for desktop-only labels, toolbar wrapping, edge pills, and ui-edit-mode containers", async () => {
-      const CSS = readFileSync(new URL("../src/components/common/app.css", import.meta.url), "utf8");
+      const CSS = readFileSync(resolve(process.cwd(), "src/components/common/app.css"), "utf8");
       expect(CSS).toContain(".desktop-only { display:none !important; }");
       expect(CSS).toContain(".app.is-ui-edit-mode .header");
       expect(CSS).toContain(".app.is-ui-edit-mode .header-actions");

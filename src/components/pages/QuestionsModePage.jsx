@@ -286,7 +286,7 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
     };
     const allTypesSelected = [...selectedQTypes].length === ALL_Q_TYPES.length;
     return (
-      <div style={{ display:"flex", flexDirection:"column", gap:16, padding:"20px 0" }}>
+      <div className="quiz-setup-stage quiz-setup-resume" style={{ display:"flex", flexDirection:"column", gap:16, padding:"20px 0" }}>
         {savedMistakesPanel}
         <div style={{ textAlign:"center", display:"flex", flexDirection:"column", gap:6 }}>
           <div style={{ fontSize:8, letterSpacing:3, color:"var(--text3)" }}>SESSION PRÉCÉDENTE</div>
@@ -502,7 +502,7 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
         .filter(sn => !isNaN(sn))
     )];
     return (
-      <div style={{ display:"flex", flexDirection:"column", gap:12, padding:"12px 0 24px" }}>
+      <div className="quiz-setup-stage quiz-setup-surah" style={{ display:"flex", flexDirection:"column", gap:12, padding:"12px 0 24px" }}>
         {savedMistakesPanel}
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
           <div style={{ display:"flex", alignItems:"center", gap:8 }}>
@@ -808,7 +808,7 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
       setMultiRanges(prev => ({ ...prev, [sn]: { ...(prev[sn] || {}), [field]: val } }));
 
     return (
-      <div style={{ display:"flex", flexDirection:"column", gap:12, padding:"20px 0" }}>
+      <div className="quiz-setup-stage quiz-setup-multi" style={{ display:"flex", flexDirection:"column", gap:12, padding:"20px 0" }}>
         <div style={{ display:"flex", alignItems:"center", gap:10 }}>
           <button onClick={() => setStage("surah")} style={{ fontSize:9, letterSpacing:1, padding:"4px 10px",
             fontFamily:"'Cinzel',serif", background:"transparent", border:"1px solid var(--border2)",
@@ -1008,7 +1008,7 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
       }, 0);
 
       return (
-        <div style={{ display:"flex", flexDirection:"column", gap:12, padding:"16px 0" }}>
+        <div className="quiz-setup-stage quiz-setup-range quiz-setup-multi-range" style={{ display:"flex", flexDirection:"column", gap:12, padding:"16px 0" }}>
           <div style={{ display:"flex", alignItems:"center", gap:10 }}>
             <button onClick={() => setStage("multi")} style={{ fontSize:9, letterSpacing:1, padding:"4px 10px",
               fontFamily:"'Cinzel',serif", background:"transparent", border:"1px solid var(--border2)",
@@ -1351,7 +1351,7 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
     });
 
     return (
-      <div style={{ display:"flex", flexDirection:"column", gap:14, padding:"20px 0" }}>
+      <div className="quiz-setup-stage quiz-setup-range" style={{ display:"flex", flexDirection:"column", gap:14, padding:"20px 0" }}>
         <div style={{ display:"flex", alignItems:"center", gap:10 }}>
           <button onClick={() => setStage(multiSns.length > 0 ? "multi" : "surah")} style={{ fontSize:9, letterSpacing:1, padding:"4px 10px",
             fontFamily:"'Cinzel',serif", background:"transparent", border:"1px solid var(--border2)",
@@ -1753,6 +1753,7 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
   // ── Reusable question type library (available without starting a quiz) ──
   if (stage === "types") {
     return (
+      <div className="quiz-setup-stage quiz-setup-types">
       <QuestionTypeLibrary
         onBack={() => setStage("surah")}
         onPractice={(type) => {
@@ -1763,6 +1764,7 @@ export function QuestionsModePage({ surahs, learnData, setLData, initialSurahNum
           setStage(selectedSn ? "range" : "surah");
         }}
       />
+      </div>
     );
   }
 

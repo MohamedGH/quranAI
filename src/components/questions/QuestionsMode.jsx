@@ -1814,7 +1814,7 @@ export function QuestionsMode({
   const isCurrentToRevise = !!ldQ?.toRevise;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: "12px 0", maxWidth: 680, margin: "0 auto" }}>
+    <div className="quiz-session-page" style={{ display: "flex", flexDirection: "column", gap: 12, padding: "12px 0", maxWidth: 680, margin: "0 auto" }}>
       <audio
         ref={audioRef}
         onEnded={() => {
@@ -1826,6 +1826,7 @@ export function QuestionsMode({
 
       {/* Top HUD: Progress, Points, Streak & Controls */}
       <div
+        className="quiz-session-hud"
         style={{
           background: "var(--surface2)",
           border: "1px solid var(--border)",
@@ -2030,7 +2031,7 @@ export function QuestionsMode({
 
         {/* Row 2: Progress Bar & Question Counter */}
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div style={{ flex: 1, height: 4, background: "var(--surface3)", borderRadius: 2, overflow: "hidden" }}>
+          <div role="progressbar" aria-label="Progression du quiz" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPct} style={{ flex: 1, height: 6, background: "var(--surface3)", borderRadius: 99, overflow: "hidden" }}>
             <div
               style={{
                 height: "100%",
@@ -2041,7 +2042,7 @@ export function QuestionsMode({
               }}
             />
           </div>
-          <span style={{ fontSize: 9, color: "var(--text3)", fontFamily: "monospace", flexShrink: 0 }}>
+          <span aria-live="polite" style={{ fontSize: 11, color: "var(--text2)", fontFamily: "monospace", flexShrink: 0, fontWeight: 700 }}>
             {qIdx + 1}/{activeQuestions.length}
           </span>
         </div>
@@ -2073,6 +2074,7 @@ export function QuestionsMode({
 
       {/* Main Question Card with Touch Swipe Gestures */}
       <div
+        className="quiz-question-card"
         key={q.id}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
@@ -2172,7 +2174,7 @@ export function QuestionsMode({
         </div>
 
         {/* Question Title */}
-        <div style={{ textAlign: "center", width: "100%" }}>
+        <div className="quiz-question-title" style={{ textAlign: "center", width: "100%" }}>
           <div style={{ fontSize: 8, letterSpacing: 2, color: "var(--text3)", marginBottom: 4 }}>QUESTION</div>
           <div style={{ fontSize: 13, letterSpacing: 0.8, color: "var(--gold2)", fontFamily: "'Cinzel', serif", lineHeight: 1.5, fontWeight: 600 }}>
             {q.question}
@@ -2187,6 +2189,7 @@ export function QuestionsMode({
           q.type !== "revise_word" &&
           q.type !== "revise_part" && (
             <div
+              className="quiz-arabic-prompt"
               style={{
                 fontFamily: "'Amiri Quran', serif",
                 direction: "rtl",
@@ -2313,7 +2316,7 @@ export function QuestionsMode({
                 </button>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 8, width: "100%" }}>
+              <div className="quiz-choice-grid" style={{ display: "grid", gridTemplateColumns: "1fr", gap: 8, width: "100%" }}>
                 {multipleChoiceOptions.map((opt, idx) => {
                   const isSelected = selectedChoiceId === opt.id;
                   const showResult = selectedChoiceId !== null;
@@ -2336,6 +2339,7 @@ export function QuestionsMode({
 
                   return (
                     <button
+                      className="quiz-choice-option"
                       key={opt.id}
                       type="button"
                       disabled={showResult}

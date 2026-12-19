@@ -23,7 +23,7 @@ export function ProgressiveQuizHint({ question, level = 0, onRevealNext }) {
   const hints = getProgressiveQuizHints(question);
   const visibleLevel = Math.min(level, hints.length);
   return (
-    <section aria-label="Indices progressifs" style={{
+    <section className="quiz-feedback-panel quiz-feedback-hints" aria-label="Indices progressifs" style={{
       ...panelStyle, background: "rgba(62,184,160,.06)", border: "1px solid rgba(62,184,160,.28)",
     }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
@@ -41,7 +41,7 @@ export function ProgressiveQuizHint({ question, level = 0, onRevealNext }) {
           {visibleLevel === 0 ? "Essaie d'abord sans aide." : visibleLevel < hints.length ? "Un indice supplémentaire reste disponible." : "Tous les indices sont affichés."}
         </span>
         {visibleLevel < hints.length && (
-          <button type="button" onClick={onRevealNext} style={{
+          <button className="quiz-feedback-action" type="button" onClick={onRevealNext} style={{
             ...actionStyle, color: "var(--teal2)", border: "1px solid var(--teal)", background: "rgba(62,184,160,.10)", whiteSpace: "nowrap",
           }}>
             {visibleLevel === 0 ? "Afficher l'indice 1" : "Afficher l'indice 2"}
@@ -57,7 +57,7 @@ export function QuizCorrectionPanel({ question, level = 1, attempts = 1, userAns
   const showMethod = level >= 2;
   const showAnswer = level >= 3;
   return (
-    <section aria-label="Correction guidée" aria-live="polite" style={{
+    <section className="quiz-feedback-panel quiz-feedback-correction" aria-label="Correction guidée" aria-live="polite" style={{
       ...panelStyle, background: "rgba(224,90,90,.055)", border: "1px solid rgba(224,90,90,.32)",
     }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
@@ -94,21 +94,21 @@ export function QuizCorrectionPanel({ question, level = 1, attempts = 1, userAns
       )}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
         {!showMethod && (
-          <button type="button" onClick={onRevealMore} style={{
+          <button className="quiz-feedback-action" type="button" onClick={onRevealMore} style={{
             ...actionStyle, flex: "1 1 150px", color: "var(--teal2)", border: "1px solid var(--teal)", background: "rgba(62,184,160,.08)",
           }}>Obtenir un indice de correction</button>
         )}
         {!showAnswer && (
-          <button type="button" onClick={onShowAnswer} style={{
+          <button className="quiz-feedback-action" type="button" onClick={onShowAnswer} style={{
             ...actionStyle, flex: "1 1 145px", color: "var(--gold2)", border: "1px solid var(--gold)", background: "rgba(201,168,76,.08)",
           }}>Voir la correction complète</button>
         )}
         {!showAnswer && (
-          <button type="button" onClick={onRetry} style={{
+          <button className="quiz-feedback-action" type="button" onClick={onRetry} style={{
             ...actionStyle, flex: "1 1 125px", color: "var(--text2)", border: "1px solid var(--border2)", background: "transparent",
           }}>Réessayer sans la réponse</button>
         )}
-        <button type="button" onClick={onCommit} style={{
+        <button className="quiz-feedback-action" type="button" onClick={onCommit} style={{
           ...actionStyle, flex: "1 1 135px", color: "var(--text2)", border: "1px solid var(--border2)", background: "transparent",
         }}>
           {showAnswer ? "J'ai compris — continuer" : "Enregistrer l'erreur"}

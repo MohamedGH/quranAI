@@ -17,6 +17,7 @@ export function PartItem({
   onOpenDebug,
   chainMode,
   onSetChainMode,
+  groups = [],
 }) {
   const [learningStep, setLearningStep] = useState(0); // 0=idle 1=écoute(audio+texte) 2=mémo(audio sans texte) 3=récit
   const [isEditingTranslation, setIsEditingTranslation] = useState(false);
@@ -67,9 +68,20 @@ export function PartItem({
 
   return (
     <div className={`part-item${part.learned ? " part-learned" : ""}`}>
-      <div className="part-header">
+      <div className="part-header" style={part.color ? { borderLeft:"3px solid " + part.color, paddingLeft:8, background:part.color + "12" } : undefined}>
         <div className="part-label">PARTIE {pi + 1} · {part.wordIndices?.length || 0} MOTS</div>
         <div className="part-header-actions">
+          <label title="Couleur de cette partie" style={{ display:"inline-flex", alignItems:"center", gap:3, fontSize:7, color:"var(--text3)" }}>
+            <input aria-label={"Couleur de la partie " + (pi + 1)} type="color" value={part.color || "#5bc8f5"}
+              onChange={e => update(d => ({ ...d, parts:d.parts.map(p => p.id === part.id ? { ...p, color:e.target.value } : p) }))}
+              style={{ width:22, height:20, padding:0, border:0, background:"transparent", cursor:"pointer" }} />
+          </label>
+          <select aria-label={"Bloc de la partie " + (pi + 1)} value={part.groupId || ""}
+            onChange={e => update(d => ({ ...d, parts:d.parts.map(p => p.id === part.id ? { ...p, groupId:e.target.value || null } : p) }))}
+            style={{ maxWidth:105, minWidth:72, fontSize:8, padding:"3px 4px", borderRadius:5, background:"var(--surface2)", color:"var(--text2)", border:"1px solid var(--border2)" }}>
+            <option value="">Sans bloc</option>
+            {groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
+          </select>
           <button onClick={advance} style={{
             fontSize:8, letterSpacing:1, padding:'3px 8px', borderRadius:6, cursor:'pointer',
             fontFamily:"'Cinzel',serif", transition:'all .2s', whiteSpace:'nowrap',

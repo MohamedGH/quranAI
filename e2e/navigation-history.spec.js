@@ -3,8 +3,9 @@ import { test, expect } from "@playwright/test";
 const STORAGE_KEY = "quranai-navigation-history:v1:e2e";
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript((key) => localStorage.removeItem(key), STORAGE_KEY);
   await page.goto("/e2e/navigation-history.fixture.html");
+  await page.evaluate((key) => localStorage.removeItem(key), STORAGE_KEY);
+  await page.reload();
 });
 
 test("records visits, restores a previous page and persists history after reload", async ({ page }) => {

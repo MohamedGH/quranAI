@@ -426,88 +426,7 @@ function AppInner({ currentUser, onSignOut }) {
       document.addEventListener("mousedown", handleOutside);
       document.addEventListener("touchstart", handleOutside);
     }
-    
-                            const groupedAyatRuns = [];
-                            segments2.forEach((seg, index) => {
-                              const part = seg.pi !== undefined ? (ld.parts || [])[seg.pi] : null;
-                              const groupId = part?.groupId || null;
-                              const last = groupedAyatRuns[groupedAyatRuns.length - 1];
-                              if (groupId && last?.groupId === groupId) last.segments.push({ seg, index });
-                              else groupedAyatRuns.push({ groupId, segments: [{ seg, index }] });
-                            });
-const renderAyatPartSegment = (seg, si) => {
-                                const pi        = seg.pi;
-                                const hasPart   = pi !== undefined;
-                                const part      = hasPart ? (ld.parts||[])[pi] : null;
-                                const isLearned = part?.learned;
-                                const isPlaying = hasPart && playingPart?.ayatNum===ayat.numberInSurah && playingPart?.partId===part?.id;
-                                const canPlay   = hasPart && !!ts?.words;
-                                const segBg     = hasPart ? (isPlaying ? "rgba(62,184,160,.28)" : isLearned ? "rgba(76,175,129,.18)" : PART_COLORS[pi%PART_COLORS.length]) : "transparent";
-                                const segBorder = hasPart ? `1px solid ${isPlaying ? "var(--teal2)" : isLearned ? "var(--green)" : PART_BORDERS[pi%PART_BORDERS.length]}` : "none";
-                                const group = part?.groupId ? (ld.partGroups || []).find(g => g.id === part.groupId) : null;
-                                const isGroupTarget = !!partSelectGroupId;
-                                const isInTargetGroup = isGroupTarget && part?.groupId === partSelectGroupId;
-                                return (
-                                  <span key={si}
-                                    onClick={e=>{
-                                      e.stopPropagation();
-                                      if (isGroupTarget) {
-                                        if (!part) return;
-                                        setLData(ayatSurahNum, ayat.numberInSurah, d => ({
-                                          ...d,
-                                          parts: (d.parts || []).map(p => p.id === part.id ? { ...p, groupId: partSelectGroupId } : p)
-                                        }));
-                                        return;
-                                      }
-                                      if(canPlay) playPartInline(part,false);
-                                    }}
-                                    title={isGroupTarget ? (part ? (isInTargetGroup ? "Déjà dans ce bloc" : "Ajouter cette partie au bloc") : "Aucune partie à sélectionner") : (canPlay ? (isPlaying?"Stopper":"Lire cette partie") : undefined)}
-                                    style={{
-                                      display:"inline-block",
-                                      background:group ? (group.color || "#5bc8f5") + "24" : (isGroupTarget && part ? "rgba(201,168,76,.12)" : segBg),
-                                      border:group ? `2px solid ${group.color || "#5bc8f5"}` : (isGroupTarget && part ? "2px dashed var(--gold2)" : segBorder),
-                                      borderRadius:6, padding:"1px 7px", margin:"2px 2px",
-                                      cursor:isGroupTarget && part ? "pointer" : (canPlay?"pointer":"default"),
-                                      outline:isInTargetGroup ? "2px solid var(--gold2)" : "none",
-                                      transition:"all .15s",
-                                    }}>
-                                    {seg.words.map(({w,wi},wii) => {
-                                      const isUnk = _unkSet.has(wi);
-                                      const isHl  = _hlSet.has(wi);
-                                      const isRevW = revWordSet === 'all' || (revWordSet && revWordSet.has(wi));
-                                      const wRevChars = isRevW ? revChars[wi] : null;
-                                      const wRevDate = isRevW ? getWordReviseDate(ld, wi) : null;
-                                      const timeColor = isRevW ? getReviseTimeColor(wRevDate) : null;
-
-                                      const wColor  = isUnk ? "#ff7eb3" : isHl ? "#ffd166" : isRevW ? timeColor.hex : undefined;
-                                      const wShadow = isUnk ? "0 0 8px rgba(255,126,179,.5)" : isHl ? "0 0 8px rgba(255,209,102,.6)" : isRevW ? timeColor.rgbaGlow : "none";
-                                      const wDecor  = isUnk ? "underline dotted #ff7eb3" : isRevW && !wRevChars?.length ? `underline wavy ${timeColor.hex}` : "none";
-                                      const wBg     = isUnk ? "rgba(255,126,179,.15)" : isHl ? "rgba(255,209,102,.12)" : isRevW && !wRevChars?.length ? timeColor.rgbaBg : "transparent";
-                                      const renderCh = (ch,ci,arr2) => {
-                                        if(isUnk||isHl) return <span key={ci}>{ch}</span>;
-                                        const tajStyle = hasAnyTajweed ? getTajweedStyleForChar(arr2, ci, { showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab, showGhunnah, showTajweedTone }) : null;
-                                        return <span key={ci} style={tajStyle || undefined}>{ch}</span>;
-                                      };
-                                      return (
-                                        <span key={wii}
-                                          title={isRevW ? `À réviser depuis : ${timeColor.timeLabel} (${timeColor.days}j)` : undefined}
-                                          style={{
-                                          color:wColor, textShadow:wShadow,
-                                          textDecoration:wDecor,
-                                          background: wBg,
-                                          borderRadius: (isUnk||isHl||isRevW)?3:0,
-                                          padding: (isUnk||isHl||isRevW)?"0 2px":0,
-                                          borderBottom: isRevW&&!wRevChars?.length ? `2px solid ${timeColor.rgbaBorder}` : 'none',
-                                        }}>
-                                          {hasAnyTajweed
-                                            ? (() => { const arr2=[...w]; return arr2.map((ch,ci)=>renderCh(ch,ci,arr2)); })()
-                                            : w}
-                                          {wii < seg.words.length-1 ? " " : ""}
-                                        </span>
-                                      );
-                                    
-                            };
-return () => {
+    return () => {
       document.removeEventListener("mousedown", handleOutside);
       document.removeEventListener("touchstart", handleOutside);
     };
@@ -5585,24 +5504,77 @@ return () => {
                           });
                           return (
                             <div className="ayat-arabic">
-                              {groupedAyatRuns.map((run, ri) => {
-                                if (!run.groupId) return run.segments.map(({ seg, index }) => renderAyatPartSegment(seg, index));
-                                const group = (ld.partGroups || []).find(g => g.id === run.groupId);
-                                if (!group) return run.segments.map(({ seg, index }) => renderAyatPartSegment(seg, index));
+                              {segments2.map((seg, si) => {
+                                const pi        = seg.pi;
+                                const hasPart   = pi !== undefined;
+                                const part      = hasPart ? (ld.parts||[])[pi] : null;
+                                const isLearned = part?.learned;
+                                const isPlaying = hasPart && playingPart?.ayatNum===ayat.numberInSurah && playingPart?.partId===part?.id;
+                                const canPlay   = hasPart && !!ts?.words;
+                                const segBg     = hasPart ? (isPlaying ? "rgba(62,184,160,.28)" : isLearned ? "rgba(76,175,129,.18)" : PART_COLORS[pi%PART_COLORS.length]) : "transparent";
+                                const segBorder = hasPart ? `1px solid ${isPlaying ? "var(--teal2)" : isLearned ? "var(--green)" : PART_BORDERS[pi%PART_BORDERS.length]}` : "none";
+                                const group = part?.groupId ? (ld.partGroups || []).find(g => g.id === part.groupId) : null;
+                                const isGroupTarget = !!partSelectGroupId;
+                                const isInTargetGroup = isGroupTarget && part?.groupId === partSelectGroupId;
                                 return (
-                                  <span key={`ayat-group-run-${ri}`} data-testid={`ayat-group-${group.id}`} style={{
-                                    display:"inline-block", verticalAlign:"middle", margin:"3px 4px",
-                                    padding:"3px 6px", borderRadius:9,
-                                    border:`2px solid ${group.color || "#5bc8f5"}`,
-                                    background:(group.color || "#5bc8f5") + "12",
-                                  }}>
-                                    <span style={{ display:"block", fontSize:8, lineHeight:1.2, color:group.color || "#5bc8f5", fontFamily:"'Cinzel',serif", letterSpacing:1 }}>
-                                      ▦ {group.name || "Bloc"}
-                                    </span>
-                                    {run.segments.map(({ seg, index }) => renderAyatPartSegment(seg, index))}
-                                  </span>
-                                );
-                              })}
+                                  <span key={si}
+                                    onClick={e=>{
+                                      e.stopPropagation();
+                                      if (isGroupTarget) {
+                                        if (!part) return;
+                                        setLData(ayatSurahNum, ayat.numberInSurah, d => ({
+                                          ...d,
+                                          parts: (d.parts || []).map(p => p.id === part.id ? { ...p, groupId: partSelectGroupId } : p)
+                                        }));
+                                        return;
+                                      }
+                                      if(canPlay) playPartInline(part,false);
+                                    }}
+                                    title={isGroupTarget ? (part ? (isInTargetGroup ? "Déjà dans ce bloc" : "Ajouter cette partie au bloc") : "Aucune partie à sélectionner") : (canPlay ? (isPlaying?"Stopper":"Lire cette partie") : undefined)}
+                                    style={{
+                                      display:"inline-block",
+                                      background:group ? (group.color || "#5bc8f5") + "24" : (isGroupTarget && part ? "rgba(201,168,76,.12)" : segBg),
+                                      border:group ? `2px solid ${group.color || "#5bc8f5"}` : (isGroupTarget && part ? "2px dashed var(--gold2)" : segBorder),
+                                      borderRadius:6, padding:"1px 7px", margin:"2px 2px",
+                                      cursor:isGroupTarget && part ? "pointer" : (canPlay?"pointer":"default"),
+                                      outline:isInTargetGroup ? "2px solid var(--gold2)" : "none",
+                                      transition:"all .15s",
+                                    }}>
+                                    {seg.words.map(({w,wi},wii) => {
+                                      const isUnk = _unkSet.has(wi);
+                                      const isHl  = _hlSet.has(wi);
+                                      const isRevW = revWordSet === 'all' || (revWordSet && revWordSet.has(wi));
+                                      const wRevChars = isRevW ? revChars[wi] : null;
+                                      const wRevDate = isRevW ? getWordReviseDate(ld, wi) : null;
+                                      const timeColor = isRevW ? getReviseTimeColor(wRevDate) : null;
+
+                                      const wColor  = isUnk ? "#ff7eb3" : isHl ? "#ffd166" : isRevW ? timeColor.hex : undefined;
+                                      const wShadow = isUnk ? "0 0 8px rgba(255,126,179,.5)" : isHl ? "0 0 8px rgba(255,209,102,.6)" : isRevW ? timeColor.rgbaGlow : "none";
+                                      const wDecor  = isUnk ? "underline dotted #ff7eb3" : isRevW && !wRevChars?.length ? `underline wavy ${timeColor.hex}` : "none";
+                                      const wBg     = isUnk ? "rgba(255,126,179,.15)" : isHl ? "rgba(255,209,102,.12)" : isRevW && !wRevChars?.length ? timeColor.rgbaBg : "transparent";
+                                      const renderCh = (ch,ci,arr2) => {
+                                        if(isUnk||isHl) return <span key={ci}>{ch}</span>;
+                                        const tajStyle = hasAnyTajweed ? getTajweedStyleForChar(arr2, ci, { showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab, showGhunnah, showTajweedTone }) : null;
+                                        return <span key={ci} style={tajStyle || undefined}>{ch}</span>;
+                                      };
+                                      return (
+                                        <span key={wii}
+                                          title={isRevW ? `À réviser depuis : ${timeColor.timeLabel} (${timeColor.days}j)` : undefined}
+                                          style={{
+                                          color:wColor, textShadow:wShadow,
+                                          textDecoration:wDecor,
+                                          background: wBg,
+                                          borderRadius: (isUnk||isHl||isRevW)?3:0,
+                                          padding: (isUnk||isHl||isRevW)?"0 2px":0,
+                                          borderBottom: isRevW&&!wRevChars?.length ? `2px solid ${timeColor.rgbaBorder}` : 'none',
+                                        }}>
+                                          {hasAnyTajweed
+                                            ? (() => { const arr2=[...w]; return arr2.map((ch,ci)=>renderCh(ch,ci,arr2)); })()
+                                            : w}
+                                          {wii < seg.words.length-1 ? " " : ""}
+                                        </span>
+                                      );
+                                    })}
                                   </span>
                                 );
                               })}

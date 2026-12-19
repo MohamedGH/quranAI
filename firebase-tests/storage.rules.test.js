@@ -1,74 +1,112 @@
-import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { deleteApp, initializeApp } from "firebase/app";
 import {
-  assertFails,
-  assertSucceeds,
-  initializeTestEnvironment,
-} from "@firebase/rules-unit-testing";
-import { deleteObject, getBytes, ref, uploadBytes } from "firebase/storage";
+  connectAuthEmulator,
+  createUserWithEmailAndPassword,
+  getAuth,
+  signInWithEmailAndPassword,
+  signOut,
+} from "firebase/auth";
+import {
+  connectStorageEmulator,
+  deleteObject,
+  getBytes,
+  getStorage,
+  ref,
+  uploadBytes,
+} from "firebase/storage";
 
 const PROJECT_ID = "demo-quranai-test";
-let testEnv;
+const PASSWORD = "QuranAI-Storage-Emulator-2026!";
+let app;
+let auth;
+let storage;
+let alice;
+let bob;
+
+const audioBlob = (text = "voice recording") =>
+  new Blob([text], { type: "audio/webm" });
+
+const expectStorageDenied = async (operation) => {
+  await expect(operation).rejects.toMatchObject({ code: "storage/unauthorized" });
+};
 
 beforeAll(async () => {
-  testEnv = await initializeTestEnvironment({
+  app = initializeApp({
+    apiKey: "demo-api-key",
+    authDomain: `${PROJECT_ID}.firebaseapp.com`,
     projectId: PROJECT_ID,
-    storage: {
-      host: "127.0.0.1",
-      port: 9199,
-      rules: readFileSync(new URL("../storage.rules", import.meta.url), "utf8"),
-    },
-  });
+    storageBucket: `${PROJECT_ID}.appspot.com`,
+    appId: "1:123456789:web:storage-rules",
+  }, `storage-rules-${Date.now()}`);
+
+  auth = getAuth(app);
+  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+  storage = getStorage(app);
+  connectStorageEmulator(storage, "127.0.0.1", 9199);
+
+  const aliceCredential = await createUserWithEmailAndPassword(
+    auth,
+    `alice-${Date.now()}@example.test`,
+    PASSWORD
+  );
+  alice = { email: aliceCredential.user.email, uid: aliceCredential.user.uid };
+  await signOut(auth);
+
+  const bobCredential = await createUserWithEmailAndPassword(
+    auth,
+    `bob-${Date.now()}@example.test`,
+    PASSWORD
+  );
+  bob = { email: bobCredential.user.email, uid: bobCredential.user.uid };
+  await signOut(auth);
 });
 
 afterAll(async () => {
-  await testEnv?.cleanup();
+  if (auth?.currentUser) await signOut(auth);
+  if (app) await deleteApp(app);
 });
 
 describe("Storage security rules — private voice recordings", () => {
   it("allows the owner to upload, read and delete an audio recording", async () => {
-    const storage = testEnv.authenticatedContext("alice").storage();
-    const fileRef = ref(storage, "users/alice/recordings/voice-owner.webm");
+    await signInWithEmailAndPassword(auth, alice.email, PASSWORD);
+    const fileRef = ref(storage, `users/${alice.uid}/recordings/voice-owner.webm`);
 
-    await assertSucceeds(uploadBytes(
-      fileRef,
-      new Blob(["voice recording"], { type: "audio/webm" }),
-      { contentType: "audio/webm" }
-    ));
-    const bytes = await assertSucceeds(getBytes(fileRef));
+    await expect(uploadBytes(fileRef, audioBlob(), { contentType: "audio/webm" })).resolves.toBeTruthy();
+    const bytes = await getBytes(fileRef);
     expect(new TextDecoder().decode(bytes)).toBe("voice recording");
-    await assertSucceeds(deleteObject(fileRef));
+    await expect(deleteObject(fileRef)).resolves.toBeUndefined();
+    await signOut(auth);
   });
 
   it("rejects cross-user access, unauthenticated uploads and non-audio content", async () => {
-    const aliceStorage = testEnv.authenticatedContext("alice").storage();
-    const bobStorage = testEnv.authenticatedContext("bob").storage();
-    const ownerFile = ref(aliceStorage, "users/alice/recordings/private.webm");
-    const wrongOwnerPath = ref(aliceStorage, "users/bob/recordings/intrusion.webm");
-    const anonymousFile = ref(testEnv.unauthenticatedContext().storage(), "users/alice/recordings/anonymous.webm");
-    const imageFile = ref(aliceStorage, "users/alice/recordings/not-audio.png");
+    await signInWithEmailAndPassword(auth, alice.email, PASSWORD);
+    const privateFile = ref(storage, `users/${alice.uid}/recordings/private.webm`);
+    await uploadBytes(privateFile, audioBlob("private"), { contentType: "audio/webm" });
+    await signOut(auth);
 
-    await assertSucceeds(uploadBytes(
-      ownerFile,
-      new Blob(["private"], { type: "audio/webm" }),
+    await signInWithEmailAndPassword(auth, bob.email, PASSWORD);
+    await expectStorageDenied(getBytes(privateFile));
+    await expectStorageDenied(uploadBytes(
+      ref(storage, `users/${alice.uid}/recordings/intrusion.webm`),
+      audioBlob("intrusion"),
       { contentType: "audio/webm" }
     ));
-    await assertFails(getBytes(ref(bobStorage, "users/alice/recordings/private.webm")));
-    await assertFails(uploadBytes(
-      wrongOwnerPath,
-      new Blob(["intrusion"], { type: "audio/webm" }),
+    await signOut(auth);
+
+    await expectStorageDenied(uploadBytes(
+      ref(storage, `users/${alice.uid}/recordings/anonymous.webm`),
+      audioBlob("anonymous"),
       { contentType: "audio/webm" }
     ));
-    await assertFails(uploadBytes(
-      anonymousFile,
-      new Blob(["anonymous"], { type: "audio/webm" }),
-      { contentType: "audio/webm" }
-    ));
-    await assertFails(uploadBytes(
-      imageFile,
+
+    await signInWithEmailAndPassword(auth, alice.email, PASSWORD);
+    await expectStorageDenied(uploadBytes(
+      ref(storage, `users/${alice.uid}/recordings/not-audio.png`),
       new Blob(["not audio"], { type: "image/png" }),
       { contentType: "image/png" }
     ));
-    await assertFails(getBytes(ref(bobStorage, "users/alice/recordings/private.webm")));
+    await deleteObject(privateFile);
+    await signOut(auth);
   });
 });

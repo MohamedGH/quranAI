@@ -5301,6 +5301,8 @@ function AppInner({ currentUser, onSignOut }) {
                           setLData(ayatSurahNum, ayat.numberInSurah, d => ({ ...d, unknownWords: next }));
                           return;
                         }
+                        // En mode ajout au bloc, seules les parties existantes sont sélectionnables.
+                        if (partSelectGroupId) return;
                         if (!isSelecting) return;
                         if (partSelectStep === 'start') {
                           if (!partSelectGroupId && wi < nextAvail) return;
@@ -5511,15 +5513,31 @@ function AppInner({ currentUser, onSignOut }) {
                                 const canPlay   = hasPart && !!ts?.words;
                                 const segBg     = hasPart ? (isPlaying ? "rgba(62,184,160,.28)" : isLearned ? "rgba(76,175,129,.18)" : PART_COLORS[pi%PART_COLORS.length]) : "transparent";
                                 const segBorder = hasPart ? `1px solid ${isPlaying ? "var(--teal2)" : isLearned ? "var(--green)" : PART_BORDERS[pi%PART_BORDERS.length]}` : "none";
+                                const group = part?.groupId ? (ld.partGroups || []).find(g => g.id === part.groupId) : null;
+                                const isGroupTarget = !!partSelectGroupId;
+                                const isInTargetGroup = isGroupTarget && part?.groupId === partSelectGroupId;
                                 return (
                                   <span key={si}
-                                    onClick={e=>{ e.stopPropagation(); if(canPlay) playPartInline(part,false); }}
-                                    title={canPlay ? (isPlaying?"Stopper":"Lire cette partie") : undefined}
+                                    onClick={e=>{
+                                      e.stopPropagation();
+                                      if (isGroupTarget) {
+                                        if (!part) return;
+                                        setLData(ayatSurahNum, ayat.numberInSurah, d => ({
+                                          ...d,
+                                          parts: (d.parts || []).map(p => p.id === part.id ? { ...p, groupId: partSelectGroupId } : p)
+                                        }));
+                                        return;
+                                      }
+                                      if(canPlay) playPartInline(part,false);
+                                    }}
+                                    title={isGroupTarget ? (part ? (isInTargetGroup ? "Déjà dans ce bloc" : "Ajouter cette partie au bloc") : "Aucune partie à sélectionner") : (canPlay ? (isPlaying?"Stopper":"Lire cette partie") : undefined)}
                                     style={{
                                       display:"inline-block",
-                                      background:segBg, border:segBorder,
+                                      background:group ? (group.color || "#5bc8f5") + "24" : (isGroupTarget && part ? "rgba(201,168,76,.12)" : segBg),
+                                      border:group ? `2px solid ${group.color || "#5bc8f5"}` : (isGroupTarget && part ? "2px dashed var(--gold2)" : segBorder),
                                       borderRadius:6, padding:"1px 7px", margin:"2px 2px",
-                                      cursor:canPlay?"pointer":"default",
+                                      cursor:isGroupTarget && part ? "pointer" : (canPlay?"pointer":"default"),
+                                      outline:isInTargetGroup ? "2px solid var(--gold2)" : "none",
                                       transition:"all .15s",
                                     }}>
                                     {seg.words.map(({w,wi},wii) => {
@@ -5797,7 +5815,7 @@ function AppInner({ currentUser, onSignOut }) {
                           {isSelecting && (
                             <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 22px 2px", background: "rgba(201,168,76,.05)" }}>
                               <span style={{ fontSize: 9, letterSpacing: 1.5, color: partSelectStep === 'start' ? "var(--gold2)" : "var(--teal2)", fontFamily: "'Cinzel',serif" }}>
-                                {partSelectGroupId ? (partSelectStep === 'start' ? "① AJOUT AU BLOC — CLIQUEZ LE PREMIER MOT" : "② AJOUT AU BLOC — CLIQUEZ LE DERNIER MOT") : (partSelectStep === 'start' ? "① CLIQUEZ LE PREMIER MOT" : `② CLIQUEZ LE DERNIER MOT — début : `)}
+                                {partSelectGroupId ? "AJOUT AU BLOC — CLIQUEZ DIRECTEMENT SUR LES PARTIES DANS L’AYAT" : (partSelectStep === 'start' ? "① CLIQUEZ LE PREMIER MOT" : `② CLIQUEZ LE DERNIER MOT — début : `)}
                                 {partSelectStep === 'end' && partSelectStart !== null && (
                                   <span style={{ fontFamily: "'Amiri Quran',serif", fontSize: 15, color: "var(--gold2)", marginRight: 4 }}>{ayatWords[partSelectStart]}</span>
                                 )}

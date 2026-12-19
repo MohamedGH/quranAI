@@ -47,6 +47,7 @@ import {
   calculateAudioClueDuration,
   detectSwipeDirection,
   getAccuracyBadge,
+  canSelectQuizChoice,
 } from "../../utils/quizUtils.js";
 import { getPlayableAudioUrl } from "../../utils/offlineManager.js";
 import { ERROR_CODES, createAppError } from "../../utils/errorManager.js";
@@ -942,7 +943,15 @@ export function QuestionsMode({
   }, [currentQId]);
 
   const handleSelectChoice = (opt) => {
-    if (!q || selectedChoiceId || revealed || pendingCorrection || answerLockRef.current === q.id || choicePendingRef.current === q.id) return;
+    if (!canSelectQuizChoice({
+      questionId: q?.id,
+      selectedChoiceId,
+      revealed,
+      pendingCorrectionQuestionId: pendingCorrection?.qId,
+      correctionLevel,
+      answerLock: answerLockRef.current,
+      choicePending: choicePendingRef.current,
+    })) return;
     // Selecting an option only records the local choice. The learner must
     // explicitly confirm it before it can be scored or advance the question.
     choicePendingRef.current = q.id;

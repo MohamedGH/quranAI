@@ -612,3 +612,24 @@ export const generateMultipleChoiceOptions = ({
   const shuffled = [...validOptions].sort((a, b) => hash(a.text) - hash(b.text));
   return Object.freeze(shuffled);
 };
+
+
+/**
+ * Keeps choice answers locked while the correction panel is visible, but
+ * allows a fresh selection after the learner chooses to retry. The pending
+ * correction itself remains available so attempt counts are preserved.
+ */
+export const canSelectQuizChoice = ({
+  questionId,
+  selectedChoiceId = null,
+  revealed = false,
+  pendingCorrectionQuestionId = null,
+  correctionLevel = 0,
+  answerLock = null,
+  choicePending = null,
+} = {}) => {
+  if (questionId === null || questionId === undefined || questionId === "") return false;
+  const correctionIsVisible = pendingCorrectionQuestionId === questionId && Number(correctionLevel) > 0;
+  return !selectedChoiceId && !revealed && !correctionIsVisible &&
+    answerLock !== questionId && choicePending !== questionId;
+};

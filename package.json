@@ -12,7 +12,9 @@
     "lint": "eslint .",
     "cap:sync": "npx cap sync",
     "build:cap": "npm run build && npx cap sync",
-    "check:bundle": "node scripts/check-initial-bundle.mjs"
+    "check:bundle": "node scripts/check-initial-bundle.mjs",
+    "test:rules": "vitest run --config vitest.firebase.config.js",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^8.3.0",
@@ -43,6 +45,9 @@
     "typescript": "^6.0.3",
     "vite": "^7.3.6",
     "vitest": "^4.1.11",
-    "@testing-library/dom": "^10.4.1"
+    "@testing-library/dom": "^10.4.1",
+    "@firebase/rules-unit-testing": "^5.0.0",
+    "@playwright/test": "^1.57.0",
+    "firebase-tools": "^14.22.0"
   }
 }

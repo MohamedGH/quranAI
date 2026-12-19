@@ -5833,7 +5833,7 @@ return (
                           </EditableUiSlot>
 
                           {/* Selection hint bar shown above the ayat when selecting */}
-                          {isSelecting && (
+                          {(isSelecting || partGroupSelectionId) && (
                             <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 22px 2px", background: "rgba(201,168,76,.05)" }}>
                               <span style={{ fontSize: 9, letterSpacing: 1.5, color: partSelectStep === 'start' ? "var(--gold2)" : "var(--teal2)", fontFamily: "'Cinzel',serif" }}>
                                 {partGroupSelectionId ? "AJOUT AU BLOC — CLIQUEZ UNE PARTIE EXISTANTE DANS L’AYAT" : (partSelectStep === 'start' ? "① CLIQUEZ LE PREMIER MOT" : `② CLIQUEZ LE DERNIER MOT — début : `)}
@@ -6606,10 +6606,18 @@ return (
               partSelectAyat={partSelectAyat}
               partSelectStep={partSelectStep}
               onStartPartCreate={(groupId = null) => {
-                setPartSelectGroupId(groupId);
+                setPartSelectGroupId(null);
+                setPartGroupSelectionId(null);
                 setPartSelectAyat(currentAyat.numberInSurah);
                 setPartSelectStep('start');
                 setPartSelectStart(null);
+              }}
+              onStartPartGroupSelection={(groupId) => {
+                setPartSelectGroupId(null);
+                setPartSelectAyat(null);
+                setPartSelectStep(null);
+                setPartSelectStart(null);
+                setPartGroupSelectionId(groupId);
               }}
               collections={collections}
               ayatInCollections={ayatInCollections(selectedSurah.number, currentAyat.numberInSurah)}

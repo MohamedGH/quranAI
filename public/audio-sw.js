@@ -6,7 +6,7 @@
 // 3. Audio caching & Range 206 responses via IndexedDB (Islamic Network & EveryAyah)
 // 4. Runtime APIs & Fonts Stale-While-Revalidate caching
 
-const APP_SHELL_CACHE = "quran-app-shell-v4";
+const APP_SHELL_CACHE = "quran-app-shell-v5";
 const RUNTIME_CACHE   = "quran-runtime-v4";
 const IDB_NAME        = "quran-ts-cache";
 const IDB_VERSION     = 4;
@@ -190,7 +190,8 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(
       (async () => {
         try {
-          const fresh = await fetch(e.request);
+          // Bypass the browser HTTP cache so a deployment cannot keep serving an old app shell.
+          const fresh = await fetch(new Request(e.request, { cache: "reload" }));
           if (fresh && fresh.ok) {
             const cache = await caches.open(APP_SHELL_CACHE);
             cache.put(e.request, fresh.clone()).catch(() => {});

@@ -30,6 +30,7 @@ import {
 import { initNotificationScheduler } from "./utils/scheduledNotifications.js";
 import { OfflineLoader } from "./components/common/OfflineLoader.jsx";
 import { PWAInstallButton } from "./components/common/PWAInstallButton.jsx";
+import { NavigationHistory } from "./components/common/NavigationHistory.jsx";
 import { OfflineIndicator } from "./components/common/OfflineIndicator.jsx";
 import { getPlayableAudioUrl, getStorageUsage, getAllSurahsOfflineStatus } from "./utils/offlineManager.js";
 const ArchitecturePdfModal = lazy(() => import("./components/common/ArchitecturePdfModal.jsx").then(m => ({ default: m.ArchitecturePdfModal })));
@@ -3105,6 +3106,7 @@ function AppInner({ currentUser, onSignOut }) {
 
           {/* Right Action buttons & Compact Modal Hub */}
           <div className="header-actions">
+            <NavigationHistory storageScope={currentUser?.uid || "guest"} />
             {/* In-app PWA install button */}
             <PWAInstallButton />
 

@@ -33,6 +33,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run real browser missing-word retry flow
         run: npx playwright test e2e/quiz-missing-word-retry.spec.js
+      - name: Run real browser navigation history regressions
+        run: npx playwright test e2e/navigation-history.spec.js
       - name: Build application
         run: npm run build
         env:

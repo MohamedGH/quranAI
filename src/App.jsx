@@ -14,13 +14,6 @@ import { ArabicKeyboard, ArabicKeyboardContext, useArabicKeyboard } from "./comp
 import { AnimatedPage, AnimatedSubmenu } from "./components/common/AnimatedWrappers.jsx";
 import { ArabicHighlighted, PlayingArabicHighlighted } from "./components/common/ArabicHighlighted.jsx";
 import { MasteryBar, MasteryBadge, MasteryDebug, computeMastery, computeDisplayedPartMastery } from "./components/common/Mastery.jsx";
-import { RappelWidget } from "./components/common/RappelWidget.jsx";
-import { ScheduledRemindersModal } from "./components/common/ScheduledRemindersModal.jsx";
-import { HeaderToolsModal } from "./components/common/HeaderToolsModal.jsx";
-import { UxModeSelectorModal } from "./components/common/UxModeSelectorModal.jsx";
-import { UxLevelWizardModal } from "./components/common/UxLevelWizardModal.jsx";
-import { ChildUnlockQuranCelebrationModal } from "./components/common/ChildUnlockQuranCelebrationModal.jsx";
-import { PlayerAudioOptionsModal } from "./components/common/PlayerAudioOptionsModal.jsx";
 import { BeginnerGuideBanner } from "./components/common/BeginnerGuideBanner.jsx";
 import {
   getUxProfile,
@@ -34,18 +27,14 @@ import {
   resolveQuranEntryNavigation,
   QURAN_READING_TIERS,
 } from "./utils/uxProfileManager.js";
-import { NotificationToast } from "./components/common/NotificationToast.jsx";
 import { initNotificationScheduler } from "./utils/scheduledNotifications.js";
 import { OfflineLoader } from "./components/common/OfflineLoader.jsx";
 import { PWAInstallButton } from "./components/common/PWAInstallButton.jsx";
 import { OfflineIndicator } from "./components/common/OfflineIndicator.jsx";
 import { getPlayableAudioUrl, getStorageUsage, getAllSurahsOfflineStatus } from "./utils/offlineManager.js";
-import { AyatFullScreenModal } from "./components/common/AyatFullScreenModal.jsx";
 const ArchitecturePdfModal = lazy(() => import("./components/common/ArchitecturePdfModal.jsx").then(m => ({ default: m.ArchitecturePdfModal })));
 import { SurahHeader } from "./components/common/SurahHeader.jsx";
-import { UiElementsVisibilityModal } from "./components/common/UiElementsVisibilityModal.jsx";
 import { EditableUiSlot } from "./components/common/EditableUiSlot.jsx";
-import { UiEditToolbar } from "./components/common/UiEditToolbar.jsx";
 import { UiElementPositionRestorer } from "./components/common/UiElementPositionRestorer.jsx";
 import { isElementVisible } from "./utils/uiVisibilityManager.js";
 import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
@@ -57,10 +46,7 @@ import { nativeSignOut } from "./utils/nativeAuth.js";
 
 import { LoginScreen } from "./components/sync/LoginScreen.jsx";
 import { SyncConsole } from "./components/sync/SyncConsole.jsx";
-import { OptionsModal } from "./components/sync/OptionsModal.jsx";
-import { CloudSyncManager } from "./components/sync/CloudSyncManager.jsx";
 
-import { CollectionModal } from "./components/collections/CollectionModal.jsx";
 const CollectionsPage = lazy(() => import("./components/pages/CollectionsPage.jsx").then((m) => ({ default: m.CollectionsPage })));
 const DashboardPage = lazy(() => import("./components/pages/DashboardPage.jsx").then((m) => ({ default: m.DashboardPage })));
 const RevisionMetadataPage = lazy(() => import("./components/pages/RevisionMetadataPage.jsx").then((m) => ({ default: m.RevisionMetadataPage })));
@@ -76,6 +62,21 @@ const PrononciationPage = lazy(() => import("./components/pages/PrononciationPag
 const GlossairePage = lazy(() => import("./components/pages/GlossairePage.jsx").then((m) => ({ default: m.GlossairePage })));
 const RecordingsPage = lazy(() => import("./components/pages/RecordingsPage.jsx").then((m) => ({ default: m.RecordingsPage })));
 const OfflinePage = lazy(() => import("./components/pages/OfflinePage.jsx").then((m) => ({ default: m.OfflinePage })));
+
+const AyatFullScreenModal = lazy(() => import("./components/common/AyatFullScreenModal.jsx").then((m) => ({ default: m.AyatFullScreenModal })));
+const HeaderToolsModal = lazy(() => import("./components/common/HeaderToolsModal.jsx").then((m) => ({ default: m.HeaderToolsModal })));
+const ScheduledRemindersModal = lazy(() => import("./components/common/ScheduledRemindersModal.jsx").then((m) => ({ default: m.ScheduledRemindersModal })));
+const UxModeSelectorModal = lazy(() => import("./components/common/UxModeSelectorModal.jsx").then((m) => ({ default: m.UxModeSelectorModal })));
+const UxLevelWizardModal = lazy(() => import("./components/common/UxLevelWizardModal.jsx").then((m) => ({ default: m.UxLevelWizardModal })));
+const ChildUnlockQuranCelebrationModal = lazy(() => import("./components/common/ChildUnlockQuranCelebrationModal.jsx").then((m) => ({ default: m.ChildUnlockQuranCelebrationModal })));
+const PlayerAudioOptionsModal = lazy(() => import("./components/common/PlayerAudioOptionsModal.jsx").then((m) => ({ default: m.PlayerAudioOptionsModal })));
+const UiElementsVisibilityModal = lazy(() => import("./components/common/UiElementsVisibilityModal.jsx").then((m) => ({ default: m.UiElementsVisibilityModal })));
+const UiEditToolbar = lazy(() => import("./components/common/UiEditToolbar.jsx").then((m) => ({ default: m.UiEditToolbar })));
+const RappelWidget = lazy(() => import("./components/common/RappelWidget.jsx").then((m) => ({ default: m.RappelWidget })));
+const NotificationToast = lazy(() => import("./components/common/NotificationToast.jsx").then((m) => ({ default: m.NotificationToast })));
+const OptionsModal = lazy(() => import("./components/sync/OptionsModal.jsx").then((m) => ({ default: m.OptionsModal })));
+const CloudSyncManager = lazy(() => import("./components/sync/CloudSyncManager.jsx").then((m) => ({ default: m.CloudSyncManager })));
+const CollectionModal = lazy(() => import("./components/collections/CollectionModal.jsx").then((m) => ({ default: m.CollectionModal })));
 
 
 import { Submenu } from "./components/modes/Submenu.jsx";
@@ -207,6 +208,8 @@ function AppInner({ currentUser, onSignOut }) {
   const allLettersValidated = useSelector(sel.allLettersValidated);
   const childWizardSeen = useSelector(sel.childWizardSeen);
   const showUxModeModal = useSelector(sel.showUxModeModal);
+  const showUxWizard = useSelector(sel.showUxWizard);
+  const showChildCelebrationModal = useSelector(sel.showChildCelebrationModal);
   const uiElementsVisibility = useSelector(sel.uiElementsVisibility);
   const showUiVisibilityModal = useSelector(sel.showUiVisibilityModal);
   const uiEditMode      = useSelector(sel.uiEditMode);
@@ -6328,7 +6331,7 @@ return (
 
         {/* HEADER TOOLS & ACCOUNT MODAL */}
         {showHeaderToolsModal && (
-          <HeaderToolsModal
+          <Suspense fallback={null}><HeaderToolsModal
             isOpen={showHeaderToolsModal}
             onClose={() => setShowHeaderToolsModal(false)}
             currentUser={currentUser}
@@ -6344,31 +6347,31 @@ return (
             selectedSurah={selectedSurah}
             activeHizb={resolvedActiveHizb || activeHizbCoran}
             initialTab={headerToolsInitialTab}
-          />
+          /></Suspense>
         )}
 
         {/* UX MODE SELECTOR MODAL */}
         {showUxModeModal && (
-          <UxModeSelectorModal
+          <Suspense fallback={null}><UxModeSelectorModal
             isOpen={showUxModeModal}
             onClose={() => dispatch(uiActions.setShowUxModeModal(false))}
-          />
+          /></Suspense>
         )}
 
         {/* UI ELEMENTS VISIBILITY MODAL */}
         {showUiVisibilityModal && (
-          <UiElementsVisibilityModal
+          <Suspense fallback={null}><UiElementsVisibilityModal
             isOpen={showUiVisibilityModal}
             onClose={() => dispatch(uiActions.setShowUiVisibilityModal(false))}
-          />
+          /></Suspense>
         )}
 
         {/* DIRECT INLINE UI EDITING FLOATING TOOLBAR */}
-        <UiEditToolbar />
+        {uiEditMode && <Suspense fallback={null}><UiEditToolbar /></Suspense>}
 
         {/* PLAYER AUDIO & TAJWEED OPTIONS MODAL */}
         {showPlayerAudioModal && (
-          <PlayerAudioOptionsModal
+          <Suspense fallback={null}><PlayerAudioOptionsModal
             isOpen={showPlayerAudioModal}
             onClose={() => setShowPlayerAudioModal(false)}
             currentMainAyat={currentMainAyat}
@@ -6400,7 +6403,7 @@ return (
               setShowPlayerAudioModal(false);
             }}
             totalAyahs={ayats.length}
-          />
+          /></Suspense>
         )}
 
         {/* AYAT FULL SCREEN (FOCUS) MODAL */}
@@ -6493,7 +6496,7 @@ return (
           };
 
           return (
-            <AyatFullScreenModal
+            <Suspense fallback={null}><AyatFullScreenModal
               isOpen={true}
               onClose={() => {
                 pendingExplicitAyatRef.current = null;
@@ -6626,38 +6629,38 @@ return (
               setAideMemoireClickMode={(m)=>setAideMemoireClickModes(prev=>({...prev,[currentAyat.numberInSurah]:m}))}
               spellCheck={spellCheck}
               wbwWords={wbwTranslations[`${translationLang}:${selectedSurah.number}`]?.[currentAyat.numberInSurah] || null}
-            />
+            /></Suspense>
           );
         })()}
 
         {/* OPTIONS & SETTINGS MODAL */}
         {showOptionsModal && (
-          <OptionsModal
+          <Suspense fallback={null}><OptionsModal
             onClose={() => setShowOptionsModal(false)}
             onOpenReminders={() => setShowScheduledReminders(true)}
-          />
+          /></Suspense>
         )}
         {showScheduledReminders && (
-          <ScheduledRemindersModal
+          <Suspense fallback={null}><ScheduledRemindersModal
             surahs={surahs}
             onClose={() => setShowScheduledReminders(false)}
             onNavigate={(path) => {
               setShowScheduledReminders(false);
               navigate(path);
             }}
-          />
+          /></Suspense>
         )}
         {activeReminderToast && (
-          <NotificationToast
+          <Suspense fallback={null}><NotificationToast
             payload={activeReminderToast}
             onClose={() => setActiveReminderToast(null)}
             onNavigate={(path) => {
               navigate(path);
             }}
-          />
+          /></Suspense>
         )}
         {collModal && (
-          <CollectionModal
+          <Suspense fallback={null}><CollectionModal
             ayat={collModal}
             collections={collections}
             onToggle={toggleAyatInCollection}
@@ -6665,13 +6668,11 @@ return (
               dispatch(collectionsActions.createCollectionWithAyat({ name, ayatEntry: collModal }));
             }}
             onClose={() => setCollModal(null)}
-          />
+          /></Suspense>
         )}
 
         {/* RAPPEL WIDGET GLOBAL */}
-        <div style={{ display: showRappel ? 'block' : 'none' }}>
-          <RappelWidget onClose={() => setShowRappel(false)} />
-        </div>
+        {showRappel && <Suspense fallback={null}><RappelWidget onClose={() => setShowRappel(false)} /></Suspense>}
 
         {/* AUDIO PERSISTANTS — toujours montés pour ne jamais interrompre la lecture en changeant de page */}
         <audio ref={silentAudioRef} src={SILENT_WAV} loop style={{ display:"none" }} />
@@ -7097,8 +7098,8 @@ return (
           />
         </Suspense>
       )}
-      <UxLevelWizardModal />
-      <ChildUnlockQuranCelebrationModal />
+      {showUxWizard && <Suspense fallback={null}><UxLevelWizardModal /></Suspense>}
+      {showChildCelebrationModal && <Suspense fallback={null}><ChildUnlockQuranCelebrationModal /></Suspense>}
     </>
     </ArabicKeyboardContext.Provider>
   );
@@ -7254,7 +7255,7 @@ export default function App() {
       <HashRouter>
         {/* Synchro cloud réservée aux vraies sessions Firebase : un profil
             local, invité ou démo a un uid fictif (users/<uid> devinable). */}
-        {isCloudSyncEligible(user) && <CloudSyncManager uid={user.uid} />}
+        {isCloudSyncEligible(user) && <Suspense fallback={null}><CloudSyncManager uid={user.uid} /></Suspense>}
         <SyncConsole />
         <UiElementPositionRestorer />
         <ErrorBoundary>

@@ -9,7 +9,7 @@ import { segmentAyatTranslation } from "../../utils/translationUtils.js";
 import { safeGetItem, safeSetItem } from "../../utils/safeStorage.js";
 import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
-export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, audioUrl, isSelectingThisAyat, partSelectStep, onStartPartCreate, clickMode, setClickMode, translationLang, ayatTranslation, wbwWords }) {
+export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, audioUrl, isSelectingThisAyat, partSelectStep, onStartPartCreate, onStartPartGroupSelection, clickMode, setClickMode, translationLang, ayatTranslation, wbwWords }) {
   const words  = ayat.text ? ayat.text.split(" ").filter(Boolean) : [];
   const update = fn => setLData(surahNum, ayat.numberInSurah, fn);
   const allWordsLearned = words.length > 0 && words.every((_, i) => ld.wordsLearned?.[i]);
@@ -32,7 +32,7 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
   };
   const startPartInGroup = groupId => {
     setPartsOpen(true);
-    onStartPartCreate?.(groupId);
+    onStartPartGroupSelection?.(groupId);
   };
   const setGroupColor = (groupId, color) => update(d => ({
     ...d, partGroups: (d.partGroups || []).map(g => g.id === groupId ? { ...g, color } : g)

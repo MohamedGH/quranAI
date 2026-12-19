@@ -5,6 +5,9 @@ test("Firebase Auth Emulator registers a user and restores the session after rel
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
   await page.goto("/");
+  // Firebase Auth deliberately has a bounded 12-second bootstrap window;
+  // wait for that UI transition before asserting the login screen.
+  await expect(page.locator("#root")).not.toContainText("CHARGEMENT…", { timeout: 25_000 });
   await expect(page.getByText("CONNEXION", { exact: true })).toBeVisible();
 
   await page.getByText("S'inscrire", { exact: true }).click();
@@ -29,6 +32,9 @@ test("Firebase Auth Emulator registers a user and restores the session after rel
 test("offline guest can enter QuranAI on a mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  // Do not mistake the intentional Firebase auth bootstrap screen for a
+  // missing offline-login control.
+  await expect(page.locator("#root")).not.toContainText("CHARGEMENT…", { timeout: 25_000 });
   const guestButton = page.getByRole("button", { name: "CONTINUER SANS COMPTE (HORS-LIGNE)" });
   await expect(guestButton).toBeVisible();
   await guestButton.click();

@@ -5,10 +5,11 @@ test("Firebase Auth Emulator registers a user and restores the session after rel
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
   await page.goto("/");
-  // Firebase Auth deliberately has a bounded 12-second bootstrap window;
-  // wait for that UI transition before asserting the login screen.
-  await expect(page.locator("#root")).not.toContainText("CHARGEMENT…", { timeout: 25_000 });
-  await expect(page.getByText("CONNEXION", { exact: true })).toBeVisible();
+  // Wait for a real login control, not the absence of the loading label:
+  // #root is briefly empty while Vite/React mounts, which made the previous
+  // negative assertion pass before the application had rendered anything.
+  await expect(page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByPlaceholder("Email")).toBeVisible();
 
   await page.getByText("S'inscrire", { exact: true }).click();
   await page.getByPlaceholder("Prénom (optionnel)").fill("QuranAI E2E");
@@ -32,11 +33,10 @@ test("Firebase Auth Emulator registers a user and restores the session after rel
 test("offline guest can enter QuranAI on a mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  // Do not mistake the intentional Firebase auth bootstrap screen for a
-  // missing offline-login control.
-  await expect(page.locator("#root")).not.toContainText("CHARGEMENT…", { timeout: 25_000 });
+  // Wait for the actual guest control; a blank #root during React startup
+  // must not be interpreted as a completed auth bootstrap.
   const guestButton = page.getByRole("button", { name: "CONTINUER SANS COMPTE (HORS-LIGNE)" });
-  await expect(guestButton).toBeVisible();
+  await expect(guestButton).toBeVisible({ timeout: 30_000 });
   await guestButton.click();
 
   await expect(page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toHaveCount(0, {

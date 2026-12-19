@@ -1,6 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { HashRouter, useLocation, useNavigate } from "react-router-dom";
+import "../src/components/common/app.css";
 import { NavigationHistory } from "../src/components/common/NavigationHistory.jsx";
 
 function NavigationHistoryDemo() {

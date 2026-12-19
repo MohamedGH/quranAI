@@ -20,6 +20,23 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
   const [partsOpen, setPartsOpen] = useState(false);
   const [annotationsOpen, setAnnotationsOpen] = useState(false);
   const [showDebugModal, setShowDebugModal] = useState(false);
+  const [newGroupName, setNewGroupName] = useState("");
+  const partGroups = Array.isArray(ld.partGroups) ? ld.partGroups : [];
+  const createPartGroup = () => {
+    const name = newGroupName.trim();
+    if (!name) return;
+    update(d => ({ ...d, partGroups: [...(d.partGroups || []), { id: "group-" + Date.now(), name, color: "#5bc8f5" }] }));
+    setNewGroupName("");
+    setPartsOpen(true);
+  };
+  const setGroupColor = (groupId, color) => update(d => ({
+    ...d, partGroups: (d.partGroups || []).map(g => g.id === groupId ? { ...g, color } : g)
+  }));
+  const deletePartGroup = groupId => update(d => ({
+    ...d,
+    partGroups: (d.partGroups || []).filter(g => g.id !== groupId),
+    parts: (d.parts || []).map(p => p.groupId === groupId ? { ...p, groupId: null } : p),
+  }));
 
   // Mode d'enchaînement audio des parties ("none" | "prev" | "all")
   const [chainMode, setChainMode] = useState(() => safeGetItem("quran_part_chain_mode", "none"));
@@ -255,6 +272,13 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
                   ↺ VIDER LES PARTIES
                 </button>
               )}
+              <div style={{ display:"flex", gap:6, width:"100%", flexWrap:"wrap", alignItems:"center" }}>
+                <input aria-label="Nom du bloc" value={newGroupName} onChange={e => setNewGroupName(e.target.value)}
+                  placeholder="Nom du nouveau bloc…" style={{ flex:"1 1 130px", minWidth:0, background:"var(--surface2)", color:"var(--text)", border:"1px solid var(--border2)", borderRadius:6, padding:"6px 8px", fontSize:10 }} />
+                <button type="button" className="btn-small" onClick={createPartGroup} disabled={!newGroupName.trim() || !(ld.parts || []).length}>
+                  ＋ CRÉER UN BLOC
+                </button>
+              </div>
             </div>
 
             {isSelectingThisAyat && (
@@ -312,24 +336,36 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
               </div>
             </EditableUiSlot>
 
-            {(ld.parts || []).map((part, pi) => (
-              <PartItem
-                key={part.id}
-                part={part}
-                pi={pi}
-                allParts={ld.parts || []}
-                words={words}
-                timestamps={timestamps}
-                audioUrl={audioUrl}
-                update={update}
-                translationLang={translationLang}
-                ayatTranslation={ayatTranslation}
-                wbwWords={wbwWords}
-                onOpenDebug={() => setShowDebugModal(true)}
-                chainMode={chainMode}
-                onSetChainMode={handleSetChainMode}
-              />
-            ))}
+            {partGroups.map(group => {
+              const groupedParts = (ld.parts || []).filter(part => part.groupId === group.id);
+              if (!groupedParts.length) return null;
+              return (
+                <section key={group.id} data-testid={"part-group-" + group.id} style={{
+                  border:"1px solid " + (group.color || "#5bc8f5"), borderRadius:9, overflow:"hidden",
+                  background:(group.color || "#5bc8f5") + "12", padding:8, display:"flex", flexDirection:"column", gap:8
+                }}>
+                  <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+                    <strong style={{ color:group.color || "#5bc8f5", fontSize:10, letterSpacing:1, flex:1 }}>▦ {group.name}</strong>
+                    <label style={{ fontSize:8, color:"var(--text3)" }}>Couleur du bloc <input aria-label={"Couleur du bloc " + group.name} type="color" value={group.color || "#5bc8f5"} onChange={e => setGroupColor(group.id,e.target.value)} /></label>
+                    <button type="button" className="btn-small" onClick={() => deletePartGroup(group.id)} title="Supprimer le bloc sans supprimer ses parties">DÉGROUPER</button>
+                  </div>
+                  {groupedParts.map(part => {
+                    const pi = (ld.parts || []).findIndex(p => p.id === part.id);
+                    return <PartItem key={part.id} part={part} pi={pi} allParts={ld.parts || []} words={words}
+                      timestamps={timestamps} audioUrl={audioUrl} update={update} translationLang={translationLang}
+                      ayatTranslation={ayatTranslation} wbwWords={wbwWords} onOpenDebug={() => setShowDebugModal(true)}
+                      chainMode={chainMode} onSetChainMode={handleSetChainMode} groups={partGroups} />;
+                  })}
+                </section>
+              );
+            })}
+            {(ld.parts || []).filter(part => !part.groupId || !partGroups.some(g => g.id === part.groupId)).map(part => {
+              const pi = (ld.parts || []).findIndex(p => p.id === part.id);
+              return <PartItem key={part.id} part={part} pi={pi} allParts={ld.parts || []} words={words}
+                timestamps={timestamps} audioUrl={audioUrl} update={update} translationLang={translationLang}
+                ayatTranslation={ayatTranslation} wbwWords={wbwWords} onOpenDebug={() => setShowDebugModal(true)}
+                chainMode={chainMode} onSetChainMode={handleSetChainMode} groups={partGroups} />;
+            })}
             {ld.parts?.length === 0 && !isSelectingThisAyat && !showCreateAudio && (
               <div style={{ fontSize: 9, color: "var(--text3)", letterSpacing: 1 }}>
                 Aucune partie — utilisez ✂ DÉCOUPER PAR MOTS ou 🎵 CRÉER VIA AUDIO

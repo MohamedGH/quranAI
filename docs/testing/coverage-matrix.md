@@ -31,8 +31,8 @@ Périmètre : inventaire des pages, modes, utilitaires et composants présents d
 | Audio de récitation | Récitateur, URL, vitesse, cache, lecture sécurisée, silences et répétitions | `reciterAudio`, `audioCaching`, `audioPlaybackSpeed`, `safeAudioPlayer`, `audioSilenceManager`, `storeAudioSilence`, `silenceControlUI`, `routeManagerSilence` | Partiel | E2E avec média réel/factice, interruption, changement de sourate et mode hors ligne. |
 | Timestamps Ayat | Analyse JSON, import d'un Ayat, chargement d'une sourate, cache et statut utilisateur | `reciterAudio`, nouveau `timestampLoading` | Couvert au niveau utilitaire | Ajouter le test de l'indicateur UI et du flux de chargement depuis l'écran Coran. |
 | Enregistrements vocaux locaux | Normalisation, IndexedDB, filtrage, mise à jour, suppression et quota | Nouveau `recordingsDb` | Couvert au niveau dépôt | Tester les composants VoiceRecorder et RecordingsPage avec les erreurs d'accès au micro. |
-| Enregistrements cloud | Upload Storage, métadonnées Firestore, suppression et restauration locale | `recordingsCloudRestore`, `recordingsCloudSync.integration` | Couvert avec SDK simulés | Ajouter Firebase Emulator Suite pour valider les règles et services cloud réels. |
-| Authentification | Bootstrap, session, connexion Google simulée, erreurs et diagnostics | `authBootstrap`, `authManager`, `googleAuthentication`, `googleAuthDiagnostics` | Partiel | E2E navigateur réel ou environnement Firebase de test : popup/redirect, logout, session expirée. |
+| Enregistrements cloud | Upload Storage, métadonnées Firestore, suppression et restauration locale | `recordingsCloudRestore`, `recordingsCloudSync.integration`, tests Storage/Firestore Emulator | Couvert côté règles et orchestration | Compléter par un test de bout en bout upload/restauration dans le navigateur. |
+| Authentification | Bootstrap, session, inscription email/mot de passe et restauration de session | `authBootstrap`, `authManager`, `googleAuthentication`, `googleAuthDiagnostics`, `e2e/auth-session.spec.js`, Auth Emulator | Couvert pour email/mot de passe et restauration | Google OAuth popup/redirect réel et révocation/expiration de session restent à tester avec un fournisseur externe. |
 | Synchronisation des données | Fusion locale/distante, préférences, comparaison, opérations et restauration initiale | `persistenceRepository`, `cloudDataComparison`, `syncOperationHistory`, `safeStorageIsolation` | Partiel | Intégration Auth + dépôt + cloud, conflit multi-appareil, interruption réseau et reprise. |
 | Collections | Création, modification, suppression, recherche et association d'Ayat | `dashboardFeatures`, tests de visibilité UI | Partiel | Suite dédiée aux opérations métier et à leur persistance/synchronisation. |
 | Hors ligne | Téléchargement de sourate, cache texte/audio, état et route hors ligne | `offlineManager`, `offlineManagerDownload`, `offlineReduxAndRoute` | Partiel | Test d'un vrai cycle réseau → hors ligne → lecture → reconnexion. |
@@ -57,8 +57,8 @@ Périmètre : inventaire des pages, modes, utilitaires et composants présents d
 | Tests unitaires Vitest | Logique métier, utilitaires et composants ciblés | Mesure lignes/branches, seuils et traçabilité exigée par fonctionnalité |
 | Tests de composants | Interactions de certains composants React | Couverture homogène de tous les écrans et états d'erreur |
 | Tests d'intégration | Quelques interactions entre store, composants et dépôts | Chaînes Auth → stockage → synchronisation, enregistrements local/cloud et cache offline |
-| Tests E2E navigateur | Aucun framework E2E dédié détecté dans les dépendances | Parcours utilisateur desktop/mobile et navigateur authentifié |
-| Tests Firebase | Mocks et vérification de configuration/déploiement | Émulateurs Auth, Firestore et Storage avec règles de sécurité |
+| Tests E2E navigateur | Playwright Chromium : inscription via Auth Emulator, rechargement/restauration de session, entrée hors ligne sur viewport mobile | Parcours navigateur desktop/mobile et navigateur authentifié |
+| Tests Firebase | Firebase Emulator Suite : Auth, Firestore et Storage ; règles Firestore/Storage testées avec comptes propriétaires et non-propriétaires |
 | Tests Android/iOS | Logique partagée et tests unitaires | Compilation et parcours natifs sur appareils/émulateurs |
 | Performance | Budget JS et audit Lighthouse mobile | Seuils de régression mesurés et conservés dans le temps |
 
@@ -186,3 +186,20 @@ Le test `tests/recordingsCloudSync.integration.test.js` traverse plusieurs modul
 - Les adaptateurs du SDK Firebase Storage/Firestore sont simulés, ce qui rend le test déterministe sans compte de production.
 
 Ce test valide l'intégration applicative locale/cloud simulée. Il ne remplace pas encore un test Firebase Emulator Suite : les règles Firestore/Storage, les permissions réelles et l'authentification fournisseur doivent faire l'objet d'une suite avec émulateurs.
+
+
+## 8. Firebase Emulator Suite et Playwright
+
+La CI démarre les émulateurs Auth (9099), Firestore (8080) et Storage (9199) avec le projet isolé `demo-quranai-test`. Les tests n'utilisent ni le projet `quran-learn26`, ni un compte utilisateur de production.
+
+- `firebase-tests/firestore.rules.test.js` vérifie les lectures/écritures du profil, l'interdiction de suppression du document racine, l'isolation inter-utilisateurs et le contrôle du champ `uid` pour les métadonnées d'enregistrement.
+- `firebase-tests/storage.rules.test.js` vérifie le dépôt audio du propriétaire, le refus des autres utilisateurs/non-authentifiés, et le rejet de contenu non audio.
+- `e2e/auth-session.spec.js` crée un compte email/mot de passe dans Auth Emulator, vérifie l'entrée dans l'application, recharge la page et vérifie que la session est restaurée. Un second scénario contrôle l'accès invité sur une largeur mobile.
+- `VITE_USE_FIREBASE_EMULATORS=true` est le seul interrupteur qui connecte le client aux émulateurs. Il est absent du build de production.
+
+Commandes :
+- `npm run test:rules` (à exécuter avec les émulateurs démarrés)
+- `npm run test:e2e` (à exécuter avec Auth Emulator démarré)
+- CI complète : `npx firebase emulators:exec --project demo-quranai-test --only auth,firestore,storage "npm run test:rules && npm run test:e2e"`
+
+Limite connue : Google OAuth réel n'est pas simulé par Auth Emulator. Le scénario navigateur couvre le fournisseur email/mot de passe de l'émulateur et la persistance Firebase, pas la validation d'un compte Google externe.

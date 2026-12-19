@@ -176,7 +176,8 @@ import {
 
 function AppInner({ currentUser, onSignOut }) {
   const dispatch = useDispatch();
-  const [partSelectGroupId, setPartSelectGroupId] = useState(null);
+  const [partSelectGroupId, setPartSelectGroupId] = useState(null); // sélection de plages de mots (création de partie)
+  const [partGroupSelectionId, setPartGroupSelectionId] = useState(null); // sélection de parties existantes dans l'ayat
 
   // ── Selectors ──────────────────────────────────────────────────────
   const surahs          = useSelector(sel.surahs);
@@ -5520,8 +5521,8 @@ function AppInner({ currentUser, onSignOut }) {
                                 const segBg     = hasPart ? (isPlaying ? "rgba(62,184,160,.28)" : isLearned ? "rgba(76,175,129,.18)" : PART_COLORS[pi%PART_COLORS.length]) : "transparent";
                                 const segBorder = hasPart ? `1px solid ${isPlaying ? "var(--teal2)" : isLearned ? "var(--green)" : PART_BORDERS[pi%PART_BORDERS.length]}` : "none";
                                 const group = part?.groupId ? (ld.partGroups || []).find(g => g.id === part.groupId) : null;
-                                const isGroupTarget = !!partSelectGroupId;
-                                const isInTargetGroup = isGroupTarget && part?.groupId === partSelectGroupId;
+                                const isGroupTarget = !!partGroupSelectionId;
+                                const isInTargetGroup = isGroupTarget && part?.groupId === partGroupSelectionId;
                                 return (
                                   <span key={si}
                                     onClick={e=>{
@@ -5530,7 +5531,7 @@ function AppInner({ currentUser, onSignOut }) {
                                         if (!part) return;
                                         setLData(ayatSurahNum, ayat.numberInSurah, d => ({
                                           ...d,
-                                          parts: (d.parts || []).map(p => p.id === part.id ? { ...p, groupId: partSelectGroupId } : p)
+                                          parts: (d.parts || []).map(p => p.id === part.id ? { ...p, groupId: partGroupSelectionId } : p)
                                         }));
                                         return;
                                       }
@@ -5835,12 +5836,12 @@ return (
                           {isSelecting && (
                             <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 22px 2px", background: "rgba(201,168,76,.05)" }}>
                               <span style={{ fontSize: 9, letterSpacing: 1.5, color: partSelectStep === 'start' ? "var(--gold2)" : "var(--teal2)", fontFamily: "'Cinzel',serif" }}>
-                                {partSelectGroupId ? "AJOUT AU BLOC — CLIQUEZ DIRECTEMENT SUR LES PARTIES DANS L’AYAT" : (partSelectStep === 'start' ? "① CLIQUEZ LE PREMIER MOT" : `② CLIQUEZ LE DERNIER MOT — début : `)}
+                                {partGroupSelectionId ? "AJOUT AU BLOC — CLIQUEZ UNE PARTIE EXISTANTE DANS L’AYAT" : (partSelectStep === 'start' ? "① CLIQUEZ LE PREMIER MOT" : `② CLIQUEZ LE DERNIER MOT — début : `)}
                                 {partSelectStep === 'end' && partSelectStart !== null && (
                                   <span style={{ fontFamily: "'Amiri Quran',serif", fontSize: 15, color: "var(--gold2)", marginRight: 4 }}>{ayatWords[partSelectStart]}</span>
                                 )}
                               </span>
-                              <button onClick={e => { e.stopPropagation(); setPartSelectAyat(null); setPartSelectStep(null); setPartSelectStart(null); setPartSelectGroupId(null); }}
+                              <button onClick={e => { e.stopPropagation(); setPartSelectAyat(null); setPartSelectStep(null); setPartSelectStart(null); setPartSelectGroupId(null); setPartGroupSelectionId(null); }}
                                 style={{ marginLeft: "auto", fontSize: 9, letterSpacing: 1, padding: "3px 8px", border: "1px solid var(--border2)", background: "transparent", color: "var(--text3)", cursor: "pointer", borderRadius: 4, fontFamily: "'Cinzel',serif" }}>
                                 ANNULER
                               </button>
@@ -6099,10 +6100,18 @@ return (
                               timestamps={ts}
                               partSelectAyat={partSelectAyat} partSelectStep={partSelectStep}
                               onStartPartCreate={(groupId = null) => {
-                                setPartSelectGroupId(groupId);
+                                setPartSelectGroupId(null);
+                                setPartGroupSelectionId(null);
                                 setPartSelectAyat(ayat.numberInSurah);
                                 setPartSelectStep('start');
                                 setPartSelectStart(null);
+                              }}
+                              onStartPartGroupSelection={(groupId) => {
+                                setPartSelectGroupId(null);
+                                setPartSelectAyat(null);
+                                setPartSelectStep(null);
+                                setPartSelectStart(null);
+                                setPartGroupSelectionId(groupId);
                               }}
                               collections={collections}
                               ayatInCollections={ayatInCollections(ayatSurahNum, ayat.numberInSurah)}

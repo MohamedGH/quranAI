@@ -21,8 +21,6 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
   const [annotationsOpen, setAnnotationsOpen] = useState(false);
   const [showDebugModal, setShowDebugModal] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
-  const [pendingGroupId, setPendingGroupId] = useState(null);
-  const previousPartCount = useRef((ld.parts || []).length);
   const partGroups = Array.isArray(ld.partGroups) ? ld.partGroups : [];
   const createPartGroup = () => {
     const id = "group-" + Date.now();
@@ -33,23 +31,9 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
     return id;
   };
   const startPartInGroup = groupId => {
-    setPendingGroupId(groupId);
     setPartsOpen(true);
-    onStartPartCreate?.();
+    onStartPartCreate?.(groupId);
   };
-  useEffect(() => {
-    const count = (ld.parts || []).length;
-    if (pendingGroupId && count > previousPartCount.current) {
-      update(d => {
-        const parts = [...(d.parts || [])];
-        const index = parts.map(p => p.groupId).lastIndexOf(undefined);
-        if (index >= 0) parts[index] = { ...parts[index], groupId: pendingGroupId };
-        return { ...d, parts };
-      });
-      setPendingGroupId(null);
-    }
-    previousPartCount.current = count;
-  }, [ld.parts, pendingGroupId]);
   const setGroupColor = (groupId, color) => update(d => ({
     ...d, partGroups: (d.partGroups || []).map(g => g.id === groupId ? { ...g, color } : g)
   }));
@@ -112,7 +96,6 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
       startMs: startMs != null ? startMs : undefined,
       endMs: endMs != null ? endMs : undefined,
       learned: !!ld.learned,
-      ...(pendingGroupId ? { groupId: pendingGroupId } : {}),
     };
     const allPartsSimulated = [...existingParts, newPart];
     const autoTrans = ayatTranslation
@@ -247,36 +230,35 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
             {ayatTranslation}
           </div>
         )}
-      </div>
-
-      {partGroups.length > 0 && (
-        <div className="ayat-part-groups" style={{ display:"flex", flexDirection:"column", gap:8, marginBottom:10 }}>
-          {partGroups.map(group => {
-            const groupedParts = (ld.parts || []).filter(part => part.groupId === group.id);
-            return (
-              <section key={group.id} data-testid={"part-group-" + group.id} style={{
-                border:"1px solid " + (group.color || "#5bc8f5"), borderRadius:9, overflow:"hidden",
-                background:(group.color || "#5bc8f5") + "12", padding:8, display:"flex", flexDirection:"column", gap:8
-              }}>
-                <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-                  <strong style={{ color:group.color || "#5bc8f5", fontSize:10, letterSpacing:1, flex:1 }}>▦ {group.name || "Bloc"}</strong>
-                  <label style={{ fontSize:8, color:"var(--text3)" }}>Couleur <input aria-label={"Couleur du bloc " + (group.name || group.id)} type="color" value={group.color || "#5bc8f5"} onChange={e => setGroupColor(group.id,e.target.value)} /></label>
-                  <button type="button" className="btn-small" onClick={() => startPartInGroup(group.id)}>＋ AJOUTER UNE PARTIE</button>
-                  <button type="button" className="btn-small" onClick={() => deletePartGroup(group.id)} title="Dissoudre le bloc sans supprimer ses parties">DÉGROUPER</button>
-                </div>
-                {groupedParts.map(part => {
-                  const pi = (ld.parts || []).findIndex(p => p.id === part.id);
-                  return <PartItem key={part.id} part={part} pi={pi} allParts={ld.parts || []} words={words}
-                    timestamps={timestamps} audioUrl={audioUrl} update={update} translationLang={translationLang}
-                    ayatTranslation={ayatTranslation} wbwWords={wbwWords} onOpenDebug={() => setShowDebugModal(true)}
-                    chainMode={chainMode} onSetChainMode={handleSetChainMode} groups={partGroups} />;
+            {partGroups.length > 0 && (
+              <div className="ayat-part-groups" style={{ display:"flex", flexDirection:"column", gap:8, marginBottom:10 }}>
+                {partGroups.map(group => {
+                  const groupedParts = (ld.parts || []).filter(part => part.groupId === group.id);
+                  return (
+                    <section key={group.id} data-testid={"part-group-" + group.id} style={{
+                      border:"1px solid " + (group.color || "#5bc8f5"), borderRadius:9, overflow:"hidden",
+                      background:(group.color || "#5bc8f5") + "12", padding:8, display:"flex", flexDirection:"column", gap:8
+                    }}>
+                      <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+                        <strong style={{ color:group.color || "#5bc8f5", fontSize:10, letterSpacing:1, flex:1 }}>▦ {group.name || "Bloc"}</strong>
+                        <label style={{ fontSize:8, color:"var(--text3)" }}>Couleur <input aria-label={"Couleur du bloc " + (group.name || group.id)} type="color" value={group.color || "#5bc8f5"} onChange={e => setGroupColor(group.id,e.target.value)} /></label>
+                        <button type="button" className="btn-small" onClick={() => startPartInGroup(group.id)}>＋ AJOUTER UNE PARTIE</button>
+                        <button type="button" className="btn-small" onClick={() => deletePartGroup(group.id)} title="Dissoudre le bloc sans supprimer ses parties">DÉGROUPER</button>
+                      </div>
+                      {groupedParts.map(part => {
+                        const pi = (ld.parts || []).findIndex(p => p.id === part.id);
+                        return <PartItem key={part.id} part={part} pi={pi} allParts={ld.parts || []} words={words}
+                          timestamps={timestamps} audioUrl={audioUrl} update={update} translationLang={translationLang}
+                          ayatTranslation={ayatTranslation} wbwWords={wbwWords} onOpenDebug={() => setShowDebugModal(true)}
+                          chainMode={chainMode} onSetChainMode={handleSetChainMode} groups={partGroups} />;
+                      })}
+                      {!groupedParts.length && <div style={{ fontSize:9, color:"var(--text3)" }}>Bloc vide — ajoutez directement une partie à cet ayat.</div>}
+                    </section>
+                  );
                 })}
-                {!groupedParts.length && <div style={{ fontSize:9, color:"var(--text3)" }}>Bloc vide — ajoutez directement une partie à cet ayat.</div>}
-              </section>
-            );
-          })}
-        </div>
-      )}
+              </div>
+            )}
+      </div>
 
       <div style={{ border:"1px solid var(--border)", borderRadius:8, overflow:"hidden" }}>
         {/* Collapsible header */}

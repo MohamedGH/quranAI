@@ -176,6 +176,7 @@ import {
 
 function AppInner({ currentUser, onSignOut }) {
   const dispatch = useDispatch();
+  const [partSelectGroupId, setPartSelectGroupId] = useState(null);
 
   // ── Selectors ──────────────────────────────────────────────────────
   const surahs          = useSelector(sel.surahs);
@@ -5302,16 +5303,17 @@ function AppInner({ currentUser, onSignOut }) {
                         }
                         if (!isSelecting) return;
                         if (partSelectStep === 'start') {
-                          if (wi < nextAvail) return;
+                          if (partSelectGroupId ? wordsInParts.has(wi) : wi < nextAvail) return;
                           setPartSelectStart(wi);
                           setPartSelectStep('end');
                         } else if (partSelectStep === 'end') {
                           if (partSelectStart === null) return;
                           const from = Math.min(partSelectStart, wi);
                           const to   = Math.max(partSelectStart, wi);
-                          const clampedFrom = Math.max(from, nextAvail);
-                          const indices = []; for (let i = clampedFrom; i <= to; i++) indices.push(i);
-                          if (indices.length === 0) return;
+                          const clampedFrom = partSelectGroupId ? from : Math.max(from, nextAvail);
+                          const indices = [];
+                          for (let i = clampedFrom; i <= to; i++) indices.push(i);
+                          if (indices.length === 0 || (partSelectGroupId && indices.some(i => wordsInParts.has(i)))) return;
                           const ayatTransText = translationLang && translations[`${translationLang}:${selectedSurah.number}`]
                             ? (translations[`${translationLang}:${selectedSurah.number}`].find(t => t.numberInSurah === ayat.numberInSurah)?.text || "")
                             : "";
@@ -5320,7 +5322,8 @@ function AppInner({ currentUser, onSignOut }) {
                             id: Date.now(),
                             wordIndices: indices,
                             text: indices.map(i => ayatWords[i]).join(" "),
-                            learned: !!ld?.learned
+                            learned: !!ld?.learned,
+                            ...(partSelectGroupId ? { groupId: partSelectGroupId } : {})
                           };
                           const allPartsSimulated = [...(ld?.parts || []), newPartObj];
                           const autoTrans = ayatTransText
@@ -5337,7 +5340,7 @@ function AppInner({ currentUser, onSignOut }) {
                             setPartSelectStart(null);
                             setPartSelectStep('start');
                           } else {
-                            setPartSelectAyat(null); setPartSelectStep(null); setPartSelectStart(null);
+                            setPartSelectAyat(null); setPartSelectStep(null); setPartSelectStart(null); setPartSelectGroupId(null);
                           }
                         }
                       };
@@ -5430,7 +5433,7 @@ function AppInner({ currentUser, onSignOut }) {
                                 const inExistingPart = wordsInParts.has(wi);
                                 const pi             = wordPartMap[wi];
                                 const isLearned      = pi !== undefined && (ld.parts || [])[pi]?.learned;
-                                const isPast         = wi < nextAvail;
+                                const isPast         = !partSelectGroupId && wi < nextAvail;
                                 const isStart        = partSelectStep === 'end' && wi === partSelectStart;
                                 const isInPreview    = partSelectStep === 'end' && partSelectStart !== null && wi >= Math.min(partSelectStart, wi) && wi >= nextAvail && wi <= Math.max(partSelectStart, wi);
                                 // preview: between startIdx and current (we can't hover in React without extra state,
@@ -5770,12 +5773,12 @@ function AppInner({ currentUser, onSignOut }) {
                           {isSelecting && (
                             <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 22px 2px", background: "rgba(201,168,76,.05)" }}>
                               <span style={{ fontSize: 9, letterSpacing: 1.5, color: partSelectStep === 'start' ? "var(--gold2)" : "var(--teal2)", fontFamily: "'Cinzel',serif" }}>
-                                {partSelectStep === 'start' ? "① CLIQUEZ LE PREMIER MOT" : `② CLIQUEZ LE DERNIER MOT — début : `}
+                                {partSelectGroupId ? (partSelectStep === 'start' ? "① AJOUT AU BLOC — CLIQUEZ LE PREMIER MOT" : "② AJOUT AU BLOC — CLIQUEZ LE DERNIER MOT") : (partSelectStep === 'start' ? "① CLIQUEZ LE PREMIER MOT" : `② CLIQUEZ LE DERNIER MOT — début : `)}
                                 {partSelectStep === 'end' && partSelectStart !== null && (
                                   <span style={{ fontFamily: "'Amiri Quran',serif", fontSize: 15, color: "var(--gold2)", marginRight: 4 }}>{ayatWords[partSelectStart]}</span>
                                 )}
                               </span>
-                              <button onClick={e => { e.stopPropagation(); setPartSelectAyat(null); setPartSelectStep(null); setPartSelectStart(null); }}
+                              <button onClick={e => { e.stopPropagation(); setPartSelectAyat(null); setPartSelectStep(null); setPartSelectStart(null); setPartSelectGroupId(null); }}
                                 style={{ marginLeft: "auto", fontSize: 9, letterSpacing: 1, padding: "3px 8px", border: "1px solid var(--border2)", background: "transparent", color: "var(--text3)", cursor: "pointer", borderRadius: 4, fontFamily: "'Cinzel',serif" }}>
                                 ANNULER
                               </button>
@@ -6033,7 +6036,8 @@ function AppInner({ currentUser, onSignOut }) {
                               isMainPlaying={isMainPlaying}
                               timestamps={ts}
                               partSelectAyat={partSelectAyat} partSelectStep={partSelectStep}
-                              onStartPartCreate={() => {
+                              onStartPartCreate={(groupId = null) => {
+                                setPartSelectGroupId(groupId);
                                 setPartSelectAyat(ayat.numberInSurah);
                                 setPartSelectStep('start');
                                 setPartSelectStart(null);
@@ -6530,7 +6534,8 @@ function AppInner({ currentUser, onSignOut }) {
               onLocalPlay={(ms) => setLocalPlaying(ms != null ? { ayatNum: currentAyat.numberInSurah, currentMs: ms } : null)}
               partSelectAyat={partSelectAyat}
               partSelectStep={partSelectStep}
-              onStartPartCreate={() => {
+              onStartPartCreate={(groupId = null) => {
+                setPartSelectGroupId(groupId);
                 setPartSelectAyat(currentAyat.numberInSurah);
                 setPartSelectStep('start');
                 setPartSelectStart(null);

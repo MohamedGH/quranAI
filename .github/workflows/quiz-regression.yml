@@ -47,7 +47,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
       - name: Run Firebase rules and browser integration tests

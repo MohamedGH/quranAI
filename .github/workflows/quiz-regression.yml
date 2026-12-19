@@ -17,7 +17,7 @@ concurrency:
 jobs:
   quiz-regressions:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -43,6 +43,15 @@ jobs:
           VITE_FIREBASE_APP_ID: "1:744155115870:web:f8842cd8bf2f58b59c1fcf"
       - name: Check initial JavaScript performance budget
         run: npm run check:bundle
+      - name: Setup Java for Firebase emulators
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run Firebase rules and browser integration tests
+        run: npx firebase emulators:exec --project demo-quranai-test --only auth,firestore,storage "npm run test:rules && npm run test:e2e"
       - name: Validate Firebase deploy credential
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:

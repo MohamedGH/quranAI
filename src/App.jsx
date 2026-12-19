@@ -5502,9 +5502,15 @@ function AppInner({ currentUser, onSignOut }) {
                             if (seg2 && seg2.pi === pi) { seg2.words.push({ w, wi }); }
                             else { seg2 = { pi, words: [{ w, wi }] }; segments2.push(seg2); }
                           });
-                          return (
-                            <div className="ayat-arabic">
-                              {segments2.map((seg, si) => {
+                          const groupedAyatRuns = [];
+                            segments2.forEach((seg, index) => {
+                              const part = seg.pi !== undefined ? (ld.parts || [])[seg.pi] : null;
+                              const groupId = part?.groupId || null;
+                              const last = groupedAyatRuns[groupedAyatRuns.length - 1];
+                              if (groupId && last?.groupId === groupId) last.segments.push({ seg, index });
+                              else groupedAyatRuns.push({ groupId, segments: [{ seg, index }] });
+                            });
+                            const renderAyatPartSegment = (seg, si) => {
                                 const pi        = seg.pi;
                                 const hasPart   = pi !== undefined;
                                 const part      = hasPart ? (ld.parts||[])[pi] : null;
@@ -5577,8 +5583,22 @@ function AppInner({ currentUser, onSignOut }) {
                                     })}
                                   </span>
                                 );
-                              })}
-                            </div>
+                            };
+return (
+                            <div className="ayat-arabic">
+                              {groupedAyatRuns.map((run, ri) => {
+                                if (!run.groupId) return run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index));
+                                const group = (ld.partGroups || []).find(g => g.id === run.groupId);
+                                if (!group) return run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index));
+                                return <span key={`ayat-group-${ri}`} data-testid={`ayat-group-${group.id}`} style={{
+                                  display:"inline-block", verticalAlign:"middle", margin:"3px 4px", padding:"3px 6px",
+                                  borderRadius:9, border:`2px solid ${group.color || "#5bc8f5"}`,
+                                  background:(group.color || "#5bc8f5") + "12"
+                                }}>
+                                  <span style={{display:"block",fontSize:8,lineHeight:1.2,color:group.color || "#5bc8f5",fontFamily:"'Cinzel',serif",letterSpacing:1}}>▦ {group.name || "Bloc"}</span>
+                                  {run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index))}
+                                </span>;
+                              })}</div>
                           );
                         }
 

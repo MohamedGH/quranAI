@@ -3,8 +3,6 @@ import { useSelector } from "react-redux";
 import { sel } from "../../store.js";
 
 import "./app.css";
-import CSS from "./app.css?inline";
-export { CSS };
 
 export const StyleTag = () => {
   const ayatFontSize = useSelector(sel.ayatFontSize) || 26;

@@ -5463,7 +5463,7 @@ function AppInner({ currentUser, onSignOut }) {
                                 // preview: between startIdx and current (we can't hover in React without extra state,
                                 // so we just highlight the chosen start word)
                                 let bg = "transparent", border = "var(--border)", color = "var(--text2)", cursor = "pointer";
-                                if (isPast || inExistingPart) {
+                                if (isPast || (inExistingPart && !partSelectGroupId)) {
                                   bg = isLearned ? "rgba(76,175,129,.15)" : PART_COLORS[pi % PART_COLORS.length] ?? "rgba(62,184,160,.1)";
                                   border = isLearned ? "var(--green)" : PART_BORDERS[pi % PART_BORDERS.length] ?? "var(--teal)";
                                   color  = "var(--text2)"; cursor = "default";

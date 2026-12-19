@@ -33,9 +33,9 @@ describe("Quiz answer selection after a correction", () => {
   });
 
   it("keeps the correction-aware selection gate connected to the quiz UI", () => {
-    const handler = questionsModeSource.match(
-      /const handleSelectChoice = \(opt\) => \{([\\s\\S]*?)\\n  \};/,
-    )?.[1] || "";
+    const start = questionsModeSource.indexOf("const handleSelectChoice = (opt) => {");
+    const end = questionsModeSource.indexOf("\n  };", start);
+    const handler = start >= 0 && end >= 0 ? questionsModeSource.slice(start, end) : "";
     expect(handler).toContain("canSelectQuizChoice");
     expect(handler).toContain("pendingCorrectionQuestionId: pendingCorrection?.qId");
     expect(handler).not.toContain("|| pendingCorrection ||");

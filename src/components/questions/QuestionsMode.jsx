@@ -2237,6 +2237,7 @@ export function QuestionsMode({
         )}
 
         {/* Specific Question Type Renderers */}
+        <div className={`quiz-exercise-stage quiz-exercise-stage--${q.type}`}>
         {pendingCorrection?.qId === q.id && correctionLevel > 0 ? (
           <QuizCorrectionPanel
             question={q}
@@ -2628,6 +2629,7 @@ export function QuestionsMode({
             )}
           </div>
         )}
+        </div>
       </div>
 
       {/* Mobile Touch Swipe Guidance */}

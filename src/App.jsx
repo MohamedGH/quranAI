@@ -3106,7 +3106,7 @@ function AppInner({ currentUser, onSignOut }) {
 
           {/* Right Action buttons & Compact Modal Hub */}
           <div className="header-actions">
-            <NavigationHistory storageScope={currentUser?.uid || "guest"} />
+            <NavigationHistory key={currentUser?.uid || "guest"} storageScope={currentUser?.uid || "guest"} />
             {/* In-app PWA install button */}
             <PWAInstallButton />
 

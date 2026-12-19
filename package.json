@@ -46,8 +46,8 @@
     "vite": "^7.3.6",
     "vitest": "^4.1.11",
     "@testing-library/dom": "^10.4.1",
-    "@firebase/rules-unit-testing": "^5.0.0",
-    "@playwright/test": "^1.57.0",
-    "firebase-tools": "^14.22.0"
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@playwright/test": "^1.66.1",
+    "firebase-tools": "^16.0.1"
   }
 }

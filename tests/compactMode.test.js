@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import React from "react";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { render, fireEvent, cleanup } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
@@ -22,7 +24,7 @@ import { BeginnerGuideBanner } from "../src/components/common/BeginnerGuideBanne
 import { SurahHeader } from "../src/components/common/SurahHeader.jsx";
 import { PrononciationPage } from "../src/components/pages/PrononciationPage.jsx";
 import { GlossairePage } from "../src/components/pages/GlossairePage.jsx";
-import { CSS as APP_GLOBAL_CSS } from "../src/components/common/StyleTag.jsx";
+const APP_GLOBAL_CSS = readFileSync(resolve(process.cwd(), "src/components/common/app.css"), "utf8");
 
 describe("Global Mode Compact — State, Routing, Pure Helpers & All User Types", () => {
   beforeEach(() => {

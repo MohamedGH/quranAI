@@ -222,9 +222,8 @@ describe("Quran view tier route synchronization", () => {
   };
 
   it("preserves an explicit fullscreen route when the caller does not provide a tier", () => {
-    const result = resolveReduxToUrlSync(base);
+    const result = resolveReduxToUrlSync({ ...base, currentSearch: "" });
     expect(result.targetRoute).toBe("/quran/2/255?view=fullscreen");
-    expect(result).toBeNull();
   });
 
   it("removes fullscreen when Standard explicitly steps down to the list", () => {

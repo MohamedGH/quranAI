@@ -106,7 +106,15 @@ export function NavigationHistory({ storageScope = "guest" }) {
               <strong>Historique de navigation</strong>
               <span>{countLabel} conservées sur cet appareil</span>
             </div>
-            <button type="button" className="nav-history-close" onClick={() => setIsOpen(false)} aria-label="Fermer l’historique">×</button>
+            <div className="nav-history-header-actions">
+              <button type="button" className="nav-history-step" aria-label="Retour" title="Retour"
+                disabled={historyPosition.index <= 0}
+                onClick={() => { setIsOpen(false); window.history.back(); }}>←</button>
+              <button type="button" className="nav-history-step" aria-label="Avancer" title="Avancer"
+                disabled={historyPosition.index >= historyPosition.maxIndex}
+                onClick={() => { setIsOpen(false); window.history.forward(); }}>→</button>
+                <button type="button" className="nav-history-close" onClick={() => setIsOpen(false)} aria-label="Fermer l’historique">×</button>
+            </div>
           </div>
           {entries.length ? (
             <>

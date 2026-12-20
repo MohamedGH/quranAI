@@ -5,6 +5,9 @@ import {
   computeFullScreenLayout,
   formatFullScreenHeaderLabels,
   canNavigateFullScreenAyat,
+  resolveQuranReadingStateFromRoute,
+  isQuranReadingStateAligned,
+  resolveReduxToUrlSync,
 } from "../src/utils/fullScreenNavigation.js";
 
 describe("FullScreen Ayat Navigation & Responsive Layout Helpers", () => {
@@ -120,5 +123,87 @@ describe("FullScreen Ayat Navigation & Responsive Layout Helpers", () => {
     it("handles missing inputs safely", () => {
       expect(canNavigateFullScreenAyat({})).toBe(false);
     });
+  });
+});
+
+
+describe("Browser history Quran route restoration", () => {
+  it("restores every mutually-exclusive Quran reading mode and exact position", () => {
+    expect(resolveQuranReadingStateFromRoute({ mode: "page", page: 42 })).toMatchObject({
+      pageMode: true, hizbMode: false, quarterHizbMode: false, juzMode: false, activePageCoran: 42,
+    });
+    expect(resolveQuranReadingStateFromRoute({ mode: "hizb", hizb: 17 })).toMatchObject({
+      pageMode: false, hizbMode: true, quarterHizbMode: false, juzMode: false, activeHizbCoran: 17,
+    });
+    expect(resolveQuranReadingStateFromRoute({ mode: "quarter", quarter: 73 })).toMatchObject({
+      quarterHizbMode: true, activeQuarterHizbCoran: 73,
+    });
+    expect(resolveQuranReadingStateFromRoute({ mode: "juz", juz: 9 })).toMatchObject({
+      juzMode: true, activeJuzCoran: 9,
+    });
+    expect(resolveQuranReadingStateFromRoute({})).toMatchObject({
+      pageMode: false, hizbMode: false, quarterHizbMode: false, juzMode: false,
+    });
+  });
+
+  it("waits for Redux mode and position to match the URL before considering restoration complete", () => {
+    const route = { mode: "quarter", quarter: 73 };
+    const state = {
+      route, pageMode: false, hizbMode: false, quarterHizbMode: true, juzMode: false,
+      activeQuarterHizbCoran: 73,
+    };
+    expect(isQuranReadingStateAligned(state)).toBe(true);
+    expect(isQuranReadingStateAligned({ ...state, activeQuarterHizbCoran: 74 })).toBe(false);
+    expect(isQuranReadingStateAligned({ ...state, hizbMode: true })).toBe(false);
+  });
+
+  it("writes mode-only changes even when Surah and verse stay the same", () => {
+    const result = resolveReduxToUrlSync({
+      activePage: "quran",
+      selectedSurah: { number: 2, numberOfAyahs: 286 },
+      openAyatNum: 255,
+      urlSurahNum: 2,
+      urlAyatNum: 255,
+      pageMode: true,
+      activePageCoran: 42,
+      currentPathname: "/quran/2/255",
+      currentSearch: "",
+      currentRouteParams: {},
+    });
+    expect(result.targetRoute).toBe("/quran/2/255?mode=page&page=42");
+  });
+
+  it("preserves the full verse, reading position and fullscreen view when syncing Redux to the URL", () => {
+    const result = resolveReduxToUrlSync({
+      activePage: "quran",
+      selectedSurah: { number: 2, numberOfAyahs: 286 },
+      openAyatNum: 260,
+      urlSurahNum: 2,
+      urlAyatNum: 255,
+      pageMode: false,
+      hizbMode: true,
+      activeHizbCoran: 17,
+      quranReadingTier: "fullscreen",
+      currentPathname: "/quran/2/255",
+      currentSearch: "?mode=page&page=42&view=fullscreen",
+      currentRouteParams: { mode: "page", page: 42, view: "fullscreen" },
+    });
+    expect(result.targetRoute).toBe("/quran/2/260?mode=hizb&hizb=17&view=fullscreen");
+  });
+
+  it("does not navigate when pathname, verse, mode and position already match", () => {
+    const result = resolveReduxToUrlSync({
+      activePage: "quran",
+      selectedSurah: { number: 2, numberOfAyahs: 286 },
+      openAyatNum: 255,
+      urlSurahNum: 2,
+      urlAyatNum: 255,
+      pageMode: true,
+      activePageCoran: 42,
+      currentPathname: "/quran/2/255",
+      currentSearch: "?mode=page&page=42",
+      currentRouteParams: { mode: "page", page: 42 },
+    });
+    expect(result).toBeNull();
   });
 });

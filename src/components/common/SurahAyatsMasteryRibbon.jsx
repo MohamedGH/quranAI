@@ -192,24 +192,49 @@ export function SurahAyatsMasteryRibbon({
             </div>
           </div>
           <div style={{ width: 90 }}>
-            <div
+            <button
+              type="button"
+              disabled={!totalAyahs || (!onNavigate && !onSelectAyat)}
+              onClick={(e) => {
+                e.stopPropagation();
+                const rect = e.currentTarget.getBoundingClientRect();
+                const ratio = rect.width > 0
+                  ? Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+                  : 0;
+                const targetAyat = Math.max(1, Math.min(totalAyahs, Math.round(ratio * (totalAyahs - 1)) + 1));
+                if (onNavigate) onNavigate(sn, targetAyat);
+                else if (onSelectAyat) onSelectAyat(sn, targetAyat, ayatsData[targetAyat - 1]);
+              }}
+              aria-label="Aller au verset correspondant à la position de la barre"
+              title="Cliquer sur la barre pour faire défiler jusqu'au verset correspondant"
               style={{
-                height: 5,
-                background: "var(--surface3)",
-                borderRadius: 2.5,
-                overflow: "hidden",
+                display: "block",
+                width: "100%",
+                padding: 0,
+                border: 0,
+                background: "transparent",
+                cursor: totalAyahs && (onNavigate || onSelectAyat) ? "pointer" : "default",
+                touchAction: "manipulation",
               }}
             >
-              <div
-                style={{
+              <span style={{
+                display: "block",
+                height: 8,
+                background: "var(--surface3)",
+                borderRadius: 4,
+                overflow: "hidden",
+              }}>
+                <span style={{
+                  display: "block",
                   height: "100%",
                   width: `${stats.masteryPct}%`,
                   background: masteryColor(stats.masteryPct),
-                  borderRadius: 2.5,
+                  borderRadius: 4,
                   transition: "width .4s",
-                }}
-              />
-            </div>
+                  pointerEvents: "none",
+                }} />
+              </span>
+            </button>
             <div
               style={{
                 fontSize: 7.5,

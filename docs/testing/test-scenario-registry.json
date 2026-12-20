@@ -155,7 +155,8 @@
       ],
       "testFiles": [
         "tests/quizEnhancements.test.js",
-        "tests/questionTypes.test.js"
+        "tests/questionTypes.test.js",
+        "tests/quizExercisePresentation.test.js"
       ],
       "layers": [
         "component",
@@ -469,7 +470,10 @@
       "id": "quality.test-contract",
       "feature": "Validateur du contrat de tests",
       "sourceFiles": [
-        "scripts/check-test-contract.mjs"
+        "scripts/check-test-contract.mjs",
+        "scripts/run-registered-tests.mjs",
+        "package.json",
+        ".github/workflows/quiz-regression.yml"
       ],
       "testFiles": [
         "tests/testContractValidator.test.js"
@@ -485,12 +489,15 @@
         "src/components/questions/ReconstructQuestion.jsx",
         "src/components/questions/CompareVerseQuestion.jsx",
         "src/components/questions/MatchAyatNumberQuestion.jsx",
-        "src/components/questions/SequenceReconstructionQuestion.jsx"
+        "src/components/questions/SequenceReconstructionQuestion.jsx",
+        "src/components/common/app.css"
       ],
       "testFiles": [
-        "e2e/specialized-exercises.spec.js"
+        "e2e/specialized-exercises.spec.js",
+        "tests/quizExercisePresentation.test.js"
       ],
       "layers": [
+        "unit",
         "e2e"
       ]
     }

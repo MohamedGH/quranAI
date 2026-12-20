@@ -15,7 +15,10 @@
     "check:bundle": "node scripts/check-initial-bundle.mjs",
     "test:rules": "vitest run --config vitest.firebase.config.js",
     "test:e2e": "playwright test",
-    "check:test-contract": "node scripts/check-test-contract.mjs"
+    "check:test-contract": "node scripts/check-test-contract.mjs",
+    "test:registered:unit": "node scripts/run-registered-tests.mjs vitest",
+    "test:registered:e2e": "node scripts/run-registered-tests.mjs playwright",
+    "test:registered:firebase": "node scripts/run-registered-tests.mjs firebase"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^8.3.0",

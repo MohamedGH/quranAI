@@ -34,18 +34,10 @@ jobs:
         env:
           TEST_CONTRACT_BASE_SHA: ${{ github.event.before || github.event.pull_request.base.sha }}
           TEST_CONTRACT_HEAD_SHA: ${{ github.sha }}
-      - name: Run question and quiz regression tests
-        run: npx vitest run tests/decouverteTajweed.test.js tests/toReviseDates.test.js tests/swipePageNavigation.test.js tests/questionTypes.test.js tests/quizEnhancements.test.js tests/trainingEngine.test.js tests/trainingPageScroll.test.jsx tests/trainingMemorization.test.js tests/learningMap.test.js tests/uxProfileManager.test.js tests/authManager.test.js tests/authBootstrap.test.js tests/googleAuthentication.test.jsx tests/safeStorageIsolation.test.js tests/persistenceRepository.test.js tests/recordingsCloudRestore.test.js tests/cloudDataComparison.test.js tests/syncOperationHistory.test.js tests/googleAuthDiagnostics.test.js tests/offlineManager.test.js tests/offlineManagerDownload.test.js tests/concordanceSearch.test.js tests/reciterAudio.test.js tests/audioSilenceManager.test.js tests/storeAudioSilence.test.js tests/uiInlineEditMode.test.js tests/quranBook3D.test.js tests/quranBook3DPanAndGlow.test.js tests/scheduledNotifications.test.js tests/recordingsDb.test.js tests/timestampLoading.test.js tests/recordingsCloudSync.integration.test.js tests/vitePreloadRecovery.test.js tests/uiVisibilityManager.test.js tests/quizChoiceRetry.test.js tests/testContractValidator.test.js
+      - name: Run all registered unit, component and integration regressions
+        run: npm run test:registered:unit
       - name: Install Chromium for browser-level quiz regression
         run: npx playwright install --with-deps chromium
-      - name: Run real browser missing-word retry flow
-        run: npx playwright test e2e/quiz-missing-word-retry.spec.js
-      - name: Run real browser navigation history regressions
-        run: npx playwright test e2e/navigation-history.spec.js
-      - name: Run real browser Quran Back/Forward restoration regressions
-        run: npx playwright test e2e/quran-navigation.spec.js
-      - name: Run real browser specialized exercise UX regressions
-        run: npx playwright test e2e/specialized-exercises.spec.js
       - name: Build application
         run: npm run build
         env:
@@ -60,8 +52,8 @@ jobs:
           VITE_FIREBASE_APP_ID: "1:744155115870:web:f8842cd8bf2f58b59c1fcf"
       - name: Check initial JavaScript performance budget
         run: npm run check:bundle
-      - name: Run Firebase security rules tests (Playwright disabled)
-        run: npx firebase emulators:exec --project demo-quranai-test --only auth,firestore,storage "npm run test:rules"
+      - name: Run registered Firebase rules and browser regressions with emulators
+        run: npx firebase emulators:exec --project demo-quranai-test --only auth,firestore,storage "npm run test:registered:firebase && npm run test:registered:e2e"
       - name: Validate Firebase deploy credential
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:

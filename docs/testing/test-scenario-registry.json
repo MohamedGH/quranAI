@@ -500,6 +500,21 @@
         "unit",
         "e2e"
       ]
+    },
+    {
+      "id": "learning.ayat-part-group-selection",
+      "feature": "Transmission et sélection d'un groupe cible pour créer une partie depuis un Ayat",
+      "sourceFiles": [
+        "src/components/modes/Submenu.jsx",
+        "src/components/modes/ApprentissageMode.jsx"
+      ],
+      "testFiles": [
+        "tests/submenuPartGroupSelection.test.jsx"
+      ],
+      "layers": [
+        "unit",
+        "component"
+      ]
     }
   ]
 }

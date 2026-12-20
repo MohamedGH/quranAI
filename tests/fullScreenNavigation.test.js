@@ -207,3 +207,33 @@ describe("Browser history Quran route restoration", () => {
     expect(result).toBeNull();
   });
 });
+
+
+describe("Quran view tier route synchronization", () => {
+  const base = {
+    activePage: "quran",
+    selectedSurah: { number: 2, numberOfAyahs: 286 },
+    openAyatNum: 255,
+    urlSurahNum: 2,
+    urlAyatNum: 255,
+    currentPathname: "/quran/2/255",
+    currentSearch: "?view=fullscreen",
+    currentRouteParams: { view: "fullscreen" },
+  };
+
+  it("preserves an explicit fullscreen route when the caller does not provide a tier", () => {
+    const result = resolveReduxToUrlSync(base);
+    expect(result.targetRoute).toBe("/quran/2/255?view=fullscreen");
+    expect(result).toBeNull();
+  });
+
+  it("removes fullscreen when Standard explicitly steps down to the list", () => {
+    const result = resolveReduxToUrlSync({ ...base, quranReadingTier: "list" });
+    expect(result.targetRoute).toBe("/quran/2/255");
+  });
+
+  it("keeps the explicit list marker for Child / Beginner when stepping down", () => {
+    const result = resolveReduxToUrlSync({ ...base, uxMode: "child", quranReadingTier: "list" });
+    expect(result.targetRoute).toBe("/quran/2/255?view=list");
+  });
+});

@@ -374,7 +374,7 @@ export function resolveReduxToUrlSync({
   selectedSurah = null,
   openAyatNum = null,
   uxMode = "standard",
-  quranReadingTier = QURAN_READING_TIERS.LIST,
+  quranReadingTier = null,
   isQuranUnlocked = true,
   allow3D = true,
   urlSurahNum = NaN,
@@ -430,8 +430,10 @@ export function resolveReduxToUrlSync({
     view = QURAN_READING_TIERS.FULLSCREEN;
   } else if (quranReadingTier === QURAN_READING_TIERS.BOOK3D) {
     view = QURAN_READING_TIERS.BOOK3D;
-  } else if (view === QURAN_READING_TIERS.FULLSCREEN) {
-    view = isPriority3DProfile(uxMode) ? QURAN_READING_TIERS.LIST : null;
+  } else if (quranReadingTier === QURAN_READING_TIERS.LIST) {
+    if (view === QURAN_READING_TIERS.FULLSCREEN || view === QURAN_READING_TIERS.BOOK3D) {
+      view = isPriority3DProfile(uxMode) ? QURAN_READING_TIERS.LIST : null;
+    }
   }
 
   const targetRoute = buildQuranRoute({

@@ -62,6 +62,22 @@ describe("navigation history", () => {
     expect(next.map((entry) => entry.path)).toEqual(["/quran", "/collections"]);
   });
 
+  it("moves an existing destination to the most recent position when restoring it from history", () => {
+    const history = [
+      createNavigationHistoryEntry({ pathname: "/quran" }, 100),
+      createNavigationHistoryEntry({ pathname: "/dashboard" }, 200),
+      createNavigationHistoryEntry({ pathname: "/collections" }, 300),
+    ];
+    const next = recordNavigationHistoryEntry(
+      history,
+      createNavigationHistoryEntry({ pathname: "/dashboard" }, 400),
+      "PUSH"
+    );
+    expect(next.map((entry) => entry.path)).toEqual(["/quran", "/collections", "/dashboard"]);
+    expect(next).toHaveLength(3);
+    expect(next.at(-1).visitedAt).toBe(400);
+  });
+
   it("moves an existing destination to the most recent position for browser back/forward navigation", () => {
     const history = [
       createNavigationHistoryEntry({ pathname: "/quran" }, 100),

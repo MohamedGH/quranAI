@@ -5091,3 +5091,148 @@
     .nav-history-footer{align-items:flex-start;flex-direction:column;}
     .nav-history-footer button{width:100%;}
   }
+
+
+/* ── Focused visual system for specialized Quran exercises ── */
+.quiz-specialized{width:100%;min-width:0;display:flex;flex-direction:column;gap:16px;color:var(--text1);}
+.quiz-specialized-heading{display:flex;flex-direction:column;gap:6px;padding:15px 16px;border:1px solid var(--border2);border-radius:15px;background:linear-gradient(135deg,rgba(62,184,160,.09),rgba(201,168,76,.045));}
+.quiz-specialized-kicker{color:var(--teal2);font-size:9px;font-weight:800;letter-spacing:1.8px;line-height:1.4;}
+.quiz-specialized-title{color:var(--text1);font-size:clamp(17px,2.2vw,21px);font-weight:750;line-height:1.35;}
+.quiz-specialized-heading p{margin:0;color:var(--text2);font-size:13px;line-height:1.65;max-width:68ch;}
+.quiz-exercise-progress{display:flex;align-items:center;gap:10px;margin-top:5px;color:var(--text3);font-size:11px;font-variant-numeric:tabular-nums;}
+.quiz-exercise-progress-track{flex:1;min-width:48px;height:7px;overflow:hidden;border-radius:99px;background:var(--surface3);}
+.quiz-exercise-progress-track>span{display:block;height:100%;min-width:0;border-radius:inherit;background:linear-gradient(90deg,var(--teal),var(--gold2));transition:width .2s ease;}
+.quiz-exercise-helper{margin:0;color:var(--text3);font-size:12px;line-height:1.5;}
+.quiz-exercise-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;width:100%;}
+.quiz-exercise-actions>button{min-height:46px;}
+.quiz-exercise-primary,.quiz-exercise-secondary{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-width:0;min-height:46px;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:750;cursor:pointer;transition:background .16s ease,border-color .16s ease,transform .16s ease,box-shadow .16s ease;}
+.quiz-exercise-primary{flex:1 1 190px;border:1px solid var(--teal);background:rgba(62,184,160,.15);color:var(--teal2);}
+.quiz-exercise-primary[data-state="success"]{border-color:var(--green);background:rgba(76,175,129,.12);color:var(--green);}
+.quiz-exercise-primary[data-state="error"]{border-color:var(--red);background:rgba(224,90,90,.09);color:var(--text2);}
+.quiz-exercise-secondary{flex:0 1 auto;border:1px solid var(--border2);background:transparent;color:var(--text2);}
+.quiz-exercise-primary:disabled,.quiz-exercise-secondary:disabled{opacity:.42;cursor:not-allowed;transform:none;box-shadow:none;}
+.quiz-exercise-primary:not(:disabled):hover,.quiz-exercise-secondary:not(:disabled):hover{transform:translateY(-1px);}
+.quiz-exercise-feedback{padding:12px 14px;border:1px solid var(--border2);border-radius:12px;font-size:13px;line-height:1.6;}
+.quiz-exercise-feedback.is-error{border-color:rgba(224,90,90,.55);background:rgba(224,90,90,.07);color:var(--text2);}
+.quiz-exercise-result-heading{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:800;line-height:1.5;}
+.quiz-exercise-result-heading.is-success{color:var(--green);}
+.quiz-exercise-result-heading.is-error{color:var(--red);}
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important;}
+
+/* Reconstituer un Ayat */
+.quiz-reconstruct-composition{display:flex;flex-direction:column;gap:11px;min-height:128px;padding:14px;border:1.5px solid var(--border2);border-radius:16px;background:linear-gradient(180deg,var(--surface3),rgba(62,184,160,.035));transition:border-color .18s ease;}
+.quiz-reconstruct-composition-label{color:var(--text3);font-size:9px;font-weight:800;letter-spacing:1.6px;}
+.quiz-reconstruct-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:68px;color:var(--text3);font-size:13px;}
+.quiz-reconstruct-empty>span:first-child{color:var(--gold2);font-size:19px;}
+.quiz-reconstruct-placed{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:52px;}
+.quiz-reconstruct-token{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:5px 12px;border:1px solid var(--teal);border-radius:11px;background:rgba(62,184,160,.12);color:var(--text1);font-family:'Amiri Quran',serif;font-size:21px;line-height:1.5;cursor:pointer;}
+.quiz-reconstruct-token:disabled{cursor:default;}
+.quiz-reconstruct-token.is-correct{border-color:var(--green);background:rgba(76,175,129,.12);}
+.quiz-reconstruct-token.is-wrong{border-color:var(--red);background:rgba(224,90,90,.11);}
+.quiz-reconstruct-token-status{font-family:sans-serif;font-size:12px;}
+.quiz-reconstruct-cursor{width:3px;height:30px;border-radius:3px;background:var(--gold2);box-shadow:0 0 0 3px rgba(201,168,76,.12);}
+.quiz-reconstruct-composition-help{min-height:16px;color:var(--text3);font-size:11px;}
+.quiz-reconstruct-bank{display:flex;flex-direction:column;gap:13px;padding:14px;border:1px solid var(--border2);border-radius:15px;background:var(--surface2);}
+.quiz-reconstruct-bank-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+.quiz-reconstruct-bank-heading>div{display:flex;flex-direction:column;gap:3px;}
+.quiz-reconstruct-bank-heading strong{font-size:14px;}
+.quiz-reconstruct-bank-heading span{color:var(--text3);font-size:11px;}
+.quiz-reconstruct-search{display:flex;align-items:center;gap:5px;min-width:min(100%,180px);}
+.quiz-reconstruct-search input{width:100%;min-height:40px;padding:7px 10px;border:1px solid var(--border2);border-radius:10px;background:var(--surface3);color:var(--text1);font-size:13px;}
+.quiz-reconstruct-search button{width:34px;min-width:34px;min-height:34px;border:1px solid var(--border2);border-radius:8px;background:transparent;color:var(--text2);}
+.quiz-reconstruct-category-list{display:flex;flex-direction:column;gap:12px;}
+.quiz-reconstruct-category{display:flex;flex-direction:column;gap:7px;}
+.quiz-reconstruct-category-label{color:var(--text3);font-size:10px;font-weight:800;letter-spacing:1.4px;}
+.quiz-reconstruct-word-bank{display:flex;flex-wrap:wrap;align-items:center;gap:7px;}
+.quiz-reconstruct-bank-word{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:54px;min-height:46px;padding:6px 12px;border:1px solid var(--border2);border-radius:11px;background:var(--surface3);color:var(--text1);font-family:'Amiri Quran',serif;font-size:20px;cursor:pointer;}
+.quiz-reconstruct-bank-word:hover:not(:disabled){border-color:var(--teal);background:rgba(62,184,160,.12);}
+.quiz-reconstruct-bank-word:disabled{opacity:.35;cursor:default;}
+.quiz-reconstruct-no-results{margin:0;color:var(--text3);font-size:12px;}
+
+/* Mot manquant */
+.quiz-missing-verse{display:flex;flex-direction:column;gap:10px;padding:clamp(16px,3vw,24px);border:1px solid var(--border2);border-radius:16px;background:linear-gradient(145deg,var(--surface3),rgba(201,168,76,.035));color:var(--text1);font-family:'Amiri Quran',serif;font-size:clamp(23px,4vw,30px);line-height:2.15;text-align:center;overflow-wrap:anywhere;}
+.quiz-missing-verse-kicker{align-self:flex-start;color:var(--text3);font-family:sans-serif;font-size:9px;font-weight:800;letter-spacing:1.6px;}
+.quiz-missing-input-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;}
+.quiz-missing-input-card{display:flex;flex-direction:column;gap:7px;min-width:0;padding:12px;border:1px solid var(--border2);border-radius:13px;background:var(--surface2);}
+.quiz-missing-input-number{color:var(--text3);font-size:9px;font-weight:800;letter-spacing:1.4px;}
+.quiz-missing-input-card input{width:100%;min-height:54px;padding:10px 13px;border:1px solid var(--border2);border-radius:10px;background:var(--surface3);color:var(--text1);font-family:'Amiri Quran',serif;font-size:24px;text-align:center;}
+.quiz-missing-result{display:flex;flex-direction:column;gap:14px;padding:14px;border:1px solid var(--border2);border-radius:15px;background:var(--surface2);}
+.quiz-missing-answer-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px;}
+.quiz-missing-answer{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:11px;border:1px solid var(--border2);border-radius:11px;font-family:'Amiri Quran',serif;font-size:20px;}
+.quiz-missing-answer.is-correct{border-color:var(--green);background:rgba(76,175,129,.08);}
+.quiz-missing-answer.is-wrong{border-color:var(--red);background:rgba(224,90,90,.08);}
+.quiz-missing-answer-label{color:var(--text3);font-family:sans-serif;font-size:10px;}
+.quiz-missing-correction{display:flex;flex-direction:column;gap:5px;padding:12px;border:1px solid var(--gold);border-radius:11px;background:rgba(201,168,76,.07);}
+.quiz-missing-correction>span{color:var(--gold2);font-family:sans-serif;font-size:9px;font-weight:800;letter-spacing:1.4px;}
+.quiz-missing-correction strong{color:var(--text1);font-size:23px;font-weight:600;}
+.quiz-missing-revision-choice{display:flex;flex-direction:column;gap:8px;}
+.quiz-missing-revision-choice p{margin:0;color:var(--text2);font-size:12px;line-height:1.55;}
+
+/* Comparaison / association texte ↔ sourate */
+.quiz-compare-audio{display:none;}
+.quiz-compare-guide{padding:10px 12px;border:1px solid rgba(201,168,76,.35);border-radius:11px;background:rgba(201,168,76,.06);color:var(--text2);font-size:12px;line-height:1.5;}
+.quiz-compare-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(180px,.75fr);align-items:start;gap:12px;}
+.quiz-compare-column{display:flex;flex-direction:column;gap:9px;min-width:0;}
+.quiz-compare-column-heading{display:flex;align-items:center;gap:8px;padding:2px 2px 5px;color:var(--text2);font-size:10px;letter-spacing:1.4px;}
+.quiz-compare-column-heading>span{display:grid;place-items:center;width:24px;height:24px;border-radius:8px;background:rgba(62,184,160,.13);color:var(--teal2);font-size:9px;font-variant-numeric:tabular-nums;}
+.quiz-compare-card{position:relative;min-width:0;overflow:hidden;border:1px solid var(--border2);border-radius:13px;background:var(--surface2);}
+.quiz-compare-card.is-selected{border-color:var(--gold);box-shadow:0 0 0 2px rgba(201,168,76,.13);}
+.quiz-compare-card.is-correct{border-color:var(--green);}
+.quiz-compare-card.is-wrong{border-color:var(--red);}
+.quiz-compare-audio-control{display:flex;align-items:center;gap:9px;width:100%;min-height:42px;padding:6px 11px;border:0;border-bottom:1px solid var(--border);background:rgba(62,184,160,.055);color:var(--teal2);cursor:pointer;}
+.quiz-compare-audio-track{flex:1;height:5px;overflow:hidden;border-radius:9px;background:var(--surface3);}
+.quiz-compare-audio-track>span{display:block;height:100%;border-radius:inherit;background:var(--teal);}
+.quiz-compare-text{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%;min-height:112px;padding:12px;border:0;background:transparent;color:var(--text1);text-align:start;cursor:pointer;}
+.quiz-compare-text[aria-pressed="true"]{background:rgba(201,168,76,.08);}
+.quiz-compare-excerpt-label{color:var(--text3);font-family:sans-serif;font-size:9px;font-weight:800;letter-spacing:1.2px;}
+.quiz-compare-arabic{display:block;color:var(--text1);font-family:'Amiri Quran',serif;font-size:clamp(18px,2.4vw,22px);line-height:2;overflow-wrap:anywhere;}
+.quiz-compare-assignment{align-self:flex-start;padding:5px 9px;border:1px solid var(--teal);border-radius:8px;background:rgba(62,184,160,.08);color:var(--teal2);font-size:11px;}
+.quiz-compare-assignment[data-state="correct"]{border-color:var(--green);color:var(--green);}
+.quiz-compare-assignment[data-state="wrong"]{border-color:var(--red);color:var(--red);}
+.quiz-compare-card-status{position:absolute;top:9px;left:10px;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--surface3);color:var(--text2);font-size:12px;}
+.quiz-compare-name{display:flex;align-items:center;gap:9px;width:100%;min-height:54px;padding:10px 12px;border:1px solid var(--border2);border-radius:12px;background:var(--surface2);color:var(--text1);text-align:start;font-size:13px;font-weight:650;cursor:pointer;}
+.quiz-compare-name.is-selected{border-color:var(--gold);background:rgba(201,168,76,.11);color:var(--gold2);}
+.quiz-compare-name.is-used:not(.is-selected){border-color:var(--teal);background:rgba(62,184,160,.075);}
+.quiz-compare-name-index{color:var(--text3);font-size:10px;font-variant-numeric:tabular-nums;}
+.quiz-compare-name-check{margin-inline-start:auto;color:var(--teal2);}
+
+/* Association ayat ↔ numéro */
+.quiz-ayat-association-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:10px;}
+.quiz-ayat-association-card{display:flex;flex-direction:column;gap:10px;min-width:0;padding:13px;border:1px solid var(--border2);border-radius:14px;background:var(--surface2);}
+.quiz-ayat-association-card[data-status="correct"]{border-color:var(--green);background:rgba(76,175,129,.055);}
+.quiz-ayat-association-card[data-status="wrong"],.quiz-ayat-association-card[data-status="missing"]{border-color:var(--red);background:rgba(224,90,90,.045);}
+.quiz-ayat-association-card-heading{display:flex;align-items:center;gap:8px;}
+.quiz-ayat-association-index{color:var(--teal2);font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;}
+.quiz-ayat-association-surah{color:var(--text3);font-size:11px;}
+.quiz-ayat-association-status{margin-inline-start:auto;font-weight:800;}
+.quiz-ayat-association-verse{min-height:74px;padding:6px 2px;color:var(--text1);font-family:'Amiri Quran',serif;font-size:clamp(20px,2.5vw,23px);line-height:2;}
+.quiz-ayat-association-select-label{display:flex;flex-direction:column;gap:6px;color:var(--text3);font-size:11px;font-weight:650;}
+.quiz-ayat-association-select-label select{width:100%;min-height:48px;padding:9px 12px;border:1px solid var(--border2);border-radius:10px;background:var(--surface3);color:var(--text1);font-size:15px;}
+.quiz-ayat-association-correction{color:var(--red);font-size:11px;}
+.quiz-ayat-association-correction strong{color:var(--text1);font-variant-numeric:tabular-nums;}
+
+/* Reconstituer une page */
+.quiz-page-sequence-list{display:flex;flex-direction:column;gap:9px;}
+.quiz-page-sequence-card{min-width:0;padding:12px;border:1px solid var(--border2);border-radius:13px;background:var(--surface2);}
+.quiz-page-sequence-move{min-width:42px;min-height:42px;border:1px solid var(--border2);border-radius:10px;background:var(--surface3);color:var(--text2);font-size:16px;}
+.quiz-specialized button:focus-visible,.quiz-specialized input:focus-visible,.quiz-specialized select:focus-visible{outline:3px solid var(--teal2);outline-offset:3px;}
+@media (max-width:640px){
+ .quiz-specialized{gap:12px;}
+ .quiz-specialized-heading{padding:13px;}
+ .quiz-exercise-progress{align-items:flex-start;}
+ .quiz-exercise-progress>span{flex:0 0 auto;max-width:44%;text-align:end;}
+ .quiz-exercise-actions{align-items:stretch;}
+ .quiz-exercise-actions>button{flex:1 1 100%;}
+ .quiz-compare-grid{grid-template-columns:minmax(0,1fr);}
+ .quiz-compare-name-column{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
+ .quiz-compare-name-column .quiz-compare-column-heading{grid-column:1/-1;}
+ .quiz-compare-name{min-height:48px;padding:9px;font-size:12px;}
+ .quiz-reconstruct-bank-heading{align-items:stretch;}
+ .quiz-reconstruct-search{width:100%;}
+ .quiz-missing-input-list,.quiz-ayat-association-list{grid-template-columns:minmax(0,1fr);}
+}
+@media (prefers-reduced-motion:reduce){
+ .quiz-specialized *,.quiz-specialized *::before,.quiz-specialized *::after{
+  scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;
+ }
+}

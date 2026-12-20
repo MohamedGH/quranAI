@@ -139,7 +139,8 @@
       ],
       "testFiles": [
         "tests/quizChoiceRetry.test.js",
-        "e2e/quiz-missing-word-retry.spec.js"
+        "e2e/quiz-missing-word-retry.spec.js",
+        "e2e/specialized-exercises.spec.js"
       ],
       "layers": [
         "unit",
@@ -475,6 +476,22 @@
       ],
       "layers": [
         "unit"
+      ]
+    },
+    {
+      "id": "quiz.specialized-exercise-ux",
+      "feature": "Interfaces et interactions des exercices spécialisés",
+      "sourceFiles": [
+        "src/components/questions/ReconstructQuestion.jsx",
+        "src/components/questions/CompareVerseQuestion.jsx",
+        "src/components/questions/MatchAyatNumberQuestion.jsx",
+        "src/components/questions/SequenceReconstructionQuestion.jsx"
+      ],
+      "testFiles": [
+        "e2e/specialized-exercises.spec.js"
+      ],
+      "layers": [
+        "e2e"
       ]
     }
   ]

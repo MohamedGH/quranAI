@@ -6135,7 +6135,16 @@ return (
                               isMainPlaying={isMainPlaying}
                               timestamps={ts}
                               partSelectAyat={partSelectAyat} partSelectStep={partSelectStep}
-                              onStartPartCreate={(groupId = null) => {
+                              onStartPartCreate={() => {
+                                // Désactiver tout mode de clic concurrent : sinon highlight/unknown
+                                // intercepte les clics avant la sélection des mots pour créer une partie.
+                                setAideMemoireClickModes(prev => {
+                                  const next = { ...prev };
+                                  delete next[ayat.numberInSurah];
+                                  return next;
+                                });
+                                setSubmenuMode("apprentissage");
+                                setOpenAyatNum(ayat.numberInSurah);
                                 setPartSelectGroupId(null);
                                 setPartGroupSelectionId(null);
                                 setPartSelectAyat(ayat.numberInSurah);
@@ -6143,6 +6152,13 @@ return (
                                 setPartSelectStart(null);
                               }}
                               onStartPartGroupSelection={(groupId) => {
+                                setAideMemoireClickModes(prev => {
+                                  const next = { ...prev };
+                                  delete next[ayat.numberInSurah];
+                                  return next;
+                                });
+                                setSubmenuMode("apprentissage");
+                                setOpenAyatNum(ayat.numberInSurah);
                                 setPartSelectGroupId(null);
                                 setPartSelectAyat(null);
                                 setPartSelectStep(null);

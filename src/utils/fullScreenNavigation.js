@@ -452,7 +452,7 @@ export function resolveReduxToUrlSync({
   });
 
   const targetPath = targetRoute.split("?")[0];
-  const currentRoute = currentPathname == null ? null : \`\${currentPathname}\${currentSearch || ""}\`;
+  const currentRoute = currentPathname == null ? null : String(currentPathname) + (currentSearch || "");
   const routeDiffers = currentRoute != null
     ? currentRoute !== targetRoute
     : Number(urlSurahNum) !== surahNum ||

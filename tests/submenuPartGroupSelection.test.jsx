@@ -6,7 +6,7 @@ const readSource = (path) => readFileSync(new URL(path, import.meta.url), "utf8"
 describe("sélection d'un groupe de parties depuis l'Ayat", () => {
   it("transmet le callback de sélection de groupe de Submenu vers ApprentissageMode", () => {
     const submenu = readSource("../src/components/modes/Submenu.jsx");
-    expect(submenu).toMatch(/onStartPartGroupSelection\s*\}\s*,\s*collections/);
+    expect(submenu).toMatch(/onStartPartGroupSelection,\s*collections/);
     expect(submenu).toMatch(/<ApprentissageMode[\s\S]*?onStartPartGroupSelection=\{onStartPartGroupSelection\}/);
   });
 

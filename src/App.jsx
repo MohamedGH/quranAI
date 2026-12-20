@@ -897,6 +897,7 @@ function AppInner({ currentUser, onSignOut }) {
       urlSurahNum,
       urlAyatNum,
       currentRouteParams: parsedRoute,
+      pendingNavTarget: pendingNavTargetRef.current,
       currentPathname: location.pathname,
       currentSearch: location.search,
       pageMode,

@@ -390,8 +390,11 @@ export function resolveReduxToUrlSync({
   activeHizbCoran = null,
   activeQuarterHizbCoran = null,
   activeJuzCoran = null,
+  pendingNavTarget = null,
+  now = Date.now(),
 } = {}) {
   if (activePage !== "quran" || isBookRoute || !selectedSurah) return null;
+  if (pendingNavTarget?.path === targetPath && now < (pendingNavTarget.expiresAt || 0)) return null;
   if (
     isPriority3DProfile(uxMode) &&
     quranReadingTier === QURAN_READING_TIERS.BOOK3D &&

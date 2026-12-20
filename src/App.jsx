@@ -5605,7 +5605,7 @@ return (
                                   title={partGroupSelectionId === group.id
                                     ? `Groupe cible : ${group.name || "Bloc"} — cliquez sur une autre partie pour l’y ajouter`
                                     : `Cliquer pour choisir ${group.name || "ce groupe"} comme destination des parties`}
-                                  onClick={e => {
+                                  onClickCapture={e => {
                                     e.stopPropagation();
                                     setPartSelectGroupId(null);
                                     setPartSelectAyat(null);

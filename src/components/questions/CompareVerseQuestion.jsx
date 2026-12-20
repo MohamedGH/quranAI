@@ -3,207 +3,186 @@ import React, { useState } from "react";
 import { normalizeArabic } from "../../utils/recitationDiff.js";
 
 export function CompareVerseQuestion({ q, onAnswer, globalNums }) {
-  const { entries } = q;
+  const entries = q.entries || [];
   const [playingIdx, setPlayingIdx] = React.useState(null);
-  const [progress, setProgress]     = React.useState({});  // idx → 0..1
+  const [progress, setProgress] = React.useState({});
   const audioRef = React.useRef(null);
+  const shuffled = React.useMemo(() => {
+    const values = [...entries];
+    for (let i = values.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [values[i], values[j]] = [values[j], values[i]];
+    }
+    return values;
+  }, [q.id]);
+  const shuffledNames = React.useMemo(() => {
+    const values = entries.map(entry => ({ sn: entry.sn, name: entry.name }));
+    for (let i = values.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [values[i], values[j]] = [values[j], values[i]];
+    }
+    return values;
+  }, [q.id]);
 
-  const playEntry = (i, sn, an) => {
-    const gn = globalNums?.[`${sn}:${an}`];
-    if (!gn) return;
-    const url = `${getAudioBase()}/${gn}.mp3`;
-    if (playingIdx === i) {
-      audioRef.current?.pause();
+  const [assignments, setAssignments] = React.useState({});
+  const [selected, setSelected] = React.useState(null);
+  const [checked, setChecked] = React.useState(false);
+
+  const playEntry = (index, surahNumber, ayatNumber) => {
+    const globalNumber = globalNums?.[surahNumber + ":" + ayatNumber];
+    if (!globalNumber || !audioRef.current) return;
+    const url = getAudioBase() + "/" + globalNumber + ".mp3";
+    if (playingIdx === index) {
+      audioRef.current.pause();
       setPlayingIdx(null);
       return;
     }
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.src = url;
-      audioRef.current.play().catch(() => {});
-    }
-    setPlayingIdx(i);
+    audioRef.current.pause();
+    audioRef.current.src = url;
+    audioRef.current.currentTime = 0;
+    audioRef.current.play().catch(() => setPlayingIdx(null));
+    setPlayingIdx(index);
   };
 
   React.useEffect(() => {
-    const el = audioRef.current;
-    if (!el) return;
-    const onEnd  = () => { setPlayingIdx(null); };
+    const audio = audioRef.current;
+    if (!audio) return undefined;
+    const onEnd = () => setPlayingIdx(null);
     const onTime = () => {
-      if (el.duration) setProgress(p => ({ ...p, [playingIdx]: el.currentTime / el.duration }));
+      if (audio.duration) setProgress(previous => ({ ...previous, [playingIdx]: audio.currentTime / audio.duration }));
     };
-    el.addEventListener('ended', onEnd);
-    el.addEventListener('timeupdate', onTime);
-    return () => { el.removeEventListener('ended', onEnd); el.removeEventListener('timeupdate', onTime); };
+    audio.addEventListener("ended", onEnd);
+    audio.addEventListener("timeupdate", onTime);
+    return () => {
+      audio.removeEventListener("ended", onEnd);
+      audio.removeEventListener("timeupdate", onTime);
+    };
   }, [playingIdx]);
-
-  // Shuffle display order
-  const shuffled = React.useMemo(() => {
-    const arr = [...entries];
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    return arr;
-  }, [q.id]);
-
-  // Shuffled surah names (to match)
-  const shuffledNames = React.useMemo(() => {
-    const arr = [...entries.map(e => ({ sn: e.sn, name: e.name }))];
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    return arr;
-  }, [q.id]);
-
-  const [assignments, setAssignments] = React.useState({}); // textIndex → snAssigned
-  const [selected, setSelected] = React.useState(null); // { side: 'text'|'name', index }
-  const [checked, setChecked] = React.useState(false);
 
   const assign = (side, index) => {
     if (checked) return;
-    if (!selected) { setSelected({ side, index }); return; }
-    if (selected.side === side) { setSelected({ side, index }); return; }
-    // Cross-assign
-    if (side === 'name' && selected.side === 'text') {
-      setAssignments(prev => ({ ...prev, [selected.index]: shuffledNames[index].sn }));
-    } else if (side === 'text' && selected.side === 'name') {
-      setAssignments(prev => ({ ...prev, [index]: shuffledNames[selected.index].sn }));
+    if (!selected || selected.side === side) {
+      setSelected({ side, index });
+      return;
     }
+    const textIndex = side === "name" ? selected.index : index;
+    const nameIndex = side === "name" ? index : selected.index;
+    const chosenSurah = shuffledNames[nameIndex];
+    setAssignments(previous => {
+      const next = { ...previous };
+      Object.keys(next).forEach(key => { if (next[key] === chosenSurah.sn) delete next[key]; });
+      next[textIndex] = chosenSurah.sn;
+      return next;
+    });
     setSelected(null);
   };
 
-  const allAssigned = shuffled.every((_, i) => assignments[i] !== undefined);
-
-  const isAllCorrect = checked && shuffled.every((e, i) => assignments[i] === e.sn);
-
-  const check = () => {
-    setChecked(true);
-  };
-
-  const handleReset = () => {
-    setChecked(false);
-    setAssignments({});
-    setSelected(null);
-  };
+  const allAssigned = shuffled.length > 0 && shuffled.every((_, index) => assignments[index] !== undefined);
+  const assignedCount = Object.keys(assignments).length;
+  const isAllCorrect = checked && shuffled.every((entry, index) => assignments[index] === entry.sn);
+  const reset = () => { setChecked(false); setAssignments({}); setSelected(null); };
 
   return (
-    <div style={{ display:'flex', flexDirection:'column', gap:14, width:'100%' }}>
-      <audio ref={audioRef} style={{ display:'none' }} />
-      <div style={{ fontSize:8, color:'var(--text3)', letterSpacing:2, textAlign:'center' }}>
-        ASSOCIE CHAQUE TEXTE À SA SOURATE
-      </div>
-      <div style={{ display:'flex', gap:8 }}>
-        {/* Texts column */}
-        <div style={{ flex:1, display:'flex', flexDirection:'column', gap:6 }}>
-          {shuffled.map((e, i) => {
-            const isSelected = selected?.side === 'text' && selected.index === i;
-            const assignedSn = assignments[i];
-            const assignedName = assignedSn ? shuffledNames.find(n => n.sn === assignedSn)?.name : null;
-            const correct = checked && assignedSn === e.sn;
-            const wrong   = checked && assignedSn !== undefined && assignedSn !== e.sn;
-            const isPlaying = playingIdx === i;
-            const hasAudio  = !!(globalNums?.[`${e.sn}:${q.ayatNum}`]);
-            return (
-              <div key={i}
-                style={{ borderRadius:8, cursor:'pointer',
-                  border:`1px solid ${isSelected ? 'var(--gold)' : correct ? 'var(--green)' : wrong ? 'var(--red)' : 'var(--border2)'}`,
-                  background: isSelected ? 'rgba(201,168,76,.08)' : correct ? 'rgba(76,175,129,.08)' : wrong ? 'rgba(229,115,115,.08)' : 'var(--surface2)',
-                  overflow:'hidden' }}>
-                {/* Audio bar */}
-                {hasAudio && (
-                  <div style={{ display:'flex', alignItems:'center', gap:8, padding:'6px 10px',
-                    borderBottom:`1px solid var(--border)`, background:'rgba(0,0,0,.15)', cursor:'pointer' }}
-                    onClick={ev => { ev.stopPropagation(); playEntry(i, e.sn, q.ayatNum); }}>
-                    <span style={{ fontSize:16, color: isPlaying ? 'var(--teal2)' : 'var(--text3)', flexShrink:0 }}>
-                      {isPlaying ? '⏸' : '▶'}
-                    </span>
-                    <div style={{ flex:1, height:3, borderRadius:2, background:'var(--surface3)', overflow:'hidden' }}>
-                      <div style={{ height:'100%', borderRadius:2, background:'var(--teal)',
-                        width:`${(progress[i] ?? 0) * 100}%`,
-                        transition: isPlaying ? 'width .1s linear' : 'width .2s' }} />
-                    </div>
-                  </div>
-                )}
-                <div style={{ padding:'8px 10px' }} onClick={() => assign('text', i)}>
-                  <div style={{ direction:'rtl', fontFamily:"'Amiri Quran',serif", fontSize:15, lineHeight:1.7, color:'var(--text)' }}>
-                    {e.text}
-                  </div>
-                  {assignedName && (
-                    <div style={{ fontSize:7, color: correct ? 'var(--green)' : wrong ? 'var(--red)' : 'var(--gold)',
-                      fontFamily:"'Cinzel',serif", letterSpacing:1, direction:'ltr', marginTop:4 }}>
-                      {assignedName}{checked && !correct && ` → ${e.name}`}
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        {/* Names column */}
-        <div style={{ flex:'0 0 auto', display:'flex', flexDirection:'column', gap:6, minWidth:90 }}>
-          {shuffledNames.map((nm, i) => {
-            const isSelected = selected?.side === 'name' && selected.index === i;
-            const used = Object.values(assignments).includes(nm.sn);
-            return (
-              <div key={i} onClick={() => assign('name', i)}
-                style={{ padding:'8px 10px', borderRadius:8, cursor:'pointer', textAlign:'center',
-                  border:`1px solid ${isSelected ? 'var(--gold)' : used ? 'var(--teal)' : 'var(--border2)'}`,
-                  background: isSelected ? 'rgba(201,168,76,.1)' : used ? 'rgba(62,184,160,.08)' : 'var(--surface2)',
-                  fontSize:8, letterSpacing:1, fontFamily:"'Cinzel',serif",
-                  color: isSelected ? 'var(--gold2)' : used ? 'var(--teal2)' : 'var(--text3)',
-                  opacity: used && !isSelected ? 0.6 : 1 }}>
-                {nm.name.toUpperCase()}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-      {!checked ? (
-        <button onClick={check} disabled={!allAssigned}
-          style={{ padding:'10px', fontSize:10, letterSpacing:2, fontFamily:"'Cinzel',serif",
-            background: allAssigned ? 'rgba(201,168,76,.15)' : 'transparent',
-            border:'1px solid ' + (allAssigned ? 'var(--gold)' : 'var(--border2)'),
-            color: allAssigned ? 'var(--gold2)' : 'var(--text3)',
-            borderRadius:8, cursor: allAssigned ? 'pointer' : 'default', transition:'all .2s' }}>
-          ✓ VÉRIFIER ({Object.keys(assignments).length}/{shuffled.length})
-        </button>
-      ) : (
-        <div style={{ display:'flex', flexDirection:'column', gap:8, width:'100%' }}>
-          <div style={{
-            textAlign:'center', fontSize:11, letterSpacing:1.5, fontFamily:"'Cinzel',serif",
-            padding:'9px 14px', borderRadius:8,
-            color: isAllCorrect ? 'var(--green)' : 'var(--red)',
-            background: isAllCorrect ? 'rgba(76,175,129,.1)' : 'rgba(224,90,90,.1)',
-            border:'1px solid ' + (isAllCorrect ? 'var(--green)' : 'var(--red)')
-          }}>
-            {isAllCorrect ? '✓ TOUTES LES ASSOCIATIONS SONT EXACTES !' : '✗ CERTAINES ASSOCIATIONS SONT INCORRECTES'}
+    <section className="quiz-specialized quiz-compare" aria-label="Exercice Comparaison et association de sourates">
+      <audio ref={audioRef} className="quiz-compare-audio" preload="none" />
+      <header className="quiz-specialized-heading">
+        <div className="quiz-specialized-kicker">COMPARAISON</div>
+        <div className="quiz-specialized-title">À quelle sourate appartient chaque extrait ?</div>
+        <p>Sélectionne un extrait, puis la sourate correspondante. Tu peux écouter chaque extrait lorsqu’un audio est disponible.</p>
+        <div className="quiz-exercise-progress">
+          <div className="quiz-exercise-progress-track" role="progressbar" aria-label="Progression des associations"
+            aria-valuemin={0} aria-valuemax={shuffled.length} aria-valuenow={assignedCount}>
+            <span style={{ width: (shuffled.length ? assignedCount / shuffled.length * 100 : 0) + "%" }} />
           </div>
+          <span>{assignedCount} / {shuffled.length} associations réalisées</span>
+        </div>
+      </header>
 
-          <div style={{ display:'flex', gap:8 }}>
-            {!isAllCorrect && (
-              <button onClick={handleReset}
-                style={{ padding:'9px 16px', fontSize:9, letterSpacing:1.5, fontFamily:"'Cinzel',serif",
-                  background:'transparent', border:'1px solid var(--teal)', color:'var(--teal2)',
-                  borderRadius:8, cursor:'pointer' }}>
-                ↺ RÉESSAYER
+      <div className="quiz-compare-guide" role="status" aria-live="polite">
+        {checked
+          ? (isAllCorrect ? "Toutes les associations sont correctes." : "Repère les correspondances à corriger.")
+          : selected?.side === "text"
+            ? "Extrait sélectionné : choisis maintenant sa sourate."
+            : selected?.side === "name"
+              ? "Sourate sélectionnée : choisis maintenant son extrait."
+              : "Étape 1 : sélectionne un extrait dans la colonne de gauche."}
+      </div>
+
+      <div className="quiz-compare-grid">
+        <section className="quiz-compare-column" aria-label="Extraits à identifier">
+          <div className="quiz-compare-column-heading"><span>01</span><strong>EXTRAITS</strong></div>
+          {shuffled.map((entry, index) => {
+            const isSelected = selected?.side === "text" && selected.index === index;
+            const assignedSurah = assignments[index];
+            const assignedName = assignedSurah ? shuffledNames.find(item => item.sn === assignedSurah)?.name : null;
+            const correct = checked && assignedSurah === entry.sn;
+            const wrong = checked && assignedSurah !== undefined && assignedSurah !== entry.sn;
+            const hasAudio = !!globalNums?.[entry.sn + ":" + q.ayatNum];
+            const isPlaying = playingIdx === index;
+            return (
+              <article className={"quiz-compare-card" + (isSelected ? " is-selected" : "") + (correct ? " is-correct" : wrong ? " is-wrong" : "")} key={entry.sn + ":" + index}>
+                {hasAudio && (
+                  <button type="button" className="quiz-compare-audio-control"
+                    aria-label={(isPlaying ? "Mettre en pause" : "Écouter") + " l’extrait de " + entry.name}
+                    onClick={() => playEntry(index, entry.sn, q.ayatNum)}>
+                    <span aria-hidden="true">{isPlaying ? "Ⅱ" : "▶"}</span>
+                    <span className="quiz-compare-audio-track" aria-hidden="true"><span style={{ width: ((progress[index] || 0) * 100) + "%" }} /></span>
+                  </button>
+                )}
+                <button type="button" className="quiz-compare-text" onClick={() => assign("text", index)}
+                  aria-pressed={isSelected} aria-label={"Sélectionner le texte de la sourate " + entry.name}>
+                  <span className="quiz-compare-excerpt-label">EXTRAIT {index + 1}</span>
+                  <span className="quiz-compare-arabic" dir="rtl">{entry.text}</span>
+                  {assignedName && <span className="quiz-compare-assignment" data-state={correct ? "correct" : wrong ? "wrong" : "pending"}>
+                    {assignedName}{checked && !correct ? " → " + entry.name : ""}
+                  </span>}
+                </button>
+                {checked && <span className="quiz-compare-card-status" aria-label={correct ? "Correct" : "Incorrect"}>{correct ? "✓" : "✕"}</span>}
+              </article>
+            );
+          })}
+        </section>
+
+        <section className="quiz-compare-column quiz-compare-name-column" aria-label="Sourates proposées">
+          <div className="quiz-compare-column-heading"><span>02</span><strong>SOURATES</strong></div>
+          {shuffledNames.map((name, index) => {
+            const isSelected = selected?.side === "name" && selected.index === index;
+            const isUsed = Object.values(assignments).includes(name.sn);
+            return (
+              <button type="button" key={name.sn + ":" + index}
+                className={"quiz-compare-name" + (isSelected ? " is-selected" : "") + (isUsed ? " is-used" : "")}
+                onClick={() => assign("name", index)} aria-pressed={isSelected} disabled={checked}
+                aria-label={"Associer à la sourate " + name.name}>
+                <span className="quiz-compare-name-index">{String(index + 1).padStart(2, "0")}</span>
+                <span>{name.name}</span>
+                {isUsed && <span className="quiz-compare-name-check" aria-hidden="true">✓</span>}
               </button>
-            )}
-            <button onClick={() => onAnswer(isAllCorrect)}
-              style={{ flex:1, padding:'10px 18px', fontSize:10, letterSpacing:2, fontFamily:"'Cinzel',serif",
-                background: isAllCorrect ? 'rgba(76,175,129,.18)' : 'rgba(224,90,90,.14)',
-                border:'1px solid ' + (isAllCorrect ? 'var(--green)' : 'var(--red)'),
-                color: isAllCorrect ? 'var(--green)' : 'var(--red)',
-                borderRadius:8, cursor:'pointer' }}>
-              CONTINUER →
-            </button>
+            );
+          })}
+        </section>
+      </div>
+
+      {!checked ? (
+        <div className="quiz-exercise-actions">
+          <button type="button" className="quiz-exercise-secondary" onClick={reset} disabled={assignedCount === 0}>Réinitialiser</button>
+          <button type="button" className="quiz-exercise-primary" onClick={() => setChecked(true)} disabled={!allAssigned}>
+            Vérifier les associations <span>{assignedCount} / {shuffled.length}</span>
+          </button>
+        </div>
+      ) : (
+        <div className="quiz-compare-result">
+          <div className={"quiz-exercise-result-heading " + (isAllCorrect ? "is-success" : "is-error")}>
+            {isAllCorrect ? "✓ Toutes les associations sont exactes" : "↻ Certaines associations sont à revoir"}
+          </div>
+          <div className="quiz-exercise-actions">
+            {!isAllCorrect && <button type="button" className="quiz-exercise-secondary" onClick={reset}>Réessayer</button>}
+            <button type="button" className="quiz-exercise-primary" data-state={isAllCorrect ? "success" : "error"}
+              onClick={() => onAnswer(isAllCorrect)}>Continuer</button>
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }
-
 
 // ─── FindSurahQuestion ────────────────────────────────────────────────────────

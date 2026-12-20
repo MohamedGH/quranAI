@@ -49,23 +49,32 @@ export function SequenceReconstructionQuestion({ q, onAnswer }) {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10, width: "100%" }}>
-      <div style={{ color: "var(--text3)", fontSize: 10, textAlign: "center" }}>
-        Replace les ayats dans leur ordre de lecture. Utilise les flèches pour déplacer chaque carte.
-      </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8, direction: "rtl" }}>
+    <section className="quiz-specialized quiz-page-sequence" aria-label="Exercice Reconstituer une page">
+      <header className="quiz-specialized-heading">
+        <div className="quiz-specialized-kicker">ORDRE DE LECTURE</div>
+        <div className="quiz-specialized-title">Reconstitue la séquence</div>
+        <p>Replace les ayats dans leur ordre de lecture. Utilise les flèches pour déplacer chaque carte.</p>
+        <div className="quiz-exercise-progress">
+          <div className="quiz-exercise-progress-track" role="progressbar" aria-label="Progression de la reconstitution de page"
+            aria-valuemin={0} aria-valuemax={ordered.length} aria-valuenow={checked ? ordered.length : 0}>
+            <span style={{ width: (checked ? 100 : 0) + "%" }} />
+          </div>
+          <span>{ordered.length} ayats à ordonner</span>
+        </div>
+      </header>
+      <div className="quiz-page-sequence-list" role="list" aria-label="Ayats à remettre dans l’ordre">
         {ordered.map((entry, index) => {
           const status = checked ? alignment.actualStatuses[index] : null;
           return (
-            <div key={entry.id} style={{
+            <article className="quiz-page-sequence-card" role="listitem" key={entry.id} style={{
               display: "flex", alignItems: "center", gap: 8, padding: "10px",
               borderRadius: 9, background: status === "correct" ? "rgba(76,175,129,.12)" : status === "wrong" ? "rgba(224,90,90,.12)" : "var(--surface3)",
               border: "1px solid " + (status === "correct" ? "var(--green)" : status === "wrong" ? "var(--red)" : "var(--border2)")
             }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                <button type="button" disabled={checked || index === 0} onClick={() => move(index, -1)} aria-label="Monter"
+                <button type="button" disabled={checked || index === 0} onClick={() => move(index, -1)} aria-label={"Monter l’ayat " + (index + 1)} className="quiz-page-sequence-move"
                   style={{ border: "1px solid var(--border2)", borderRadius: 5, background: "var(--surface2)", color: "var(--text1)", padding: "2px 7px", cursor: checked || index === 0 ? "default" : "pointer", opacity: index === 0 ? .35 : 1 }}>↑</button>
-                <button type="button" disabled={checked || index === ordered.length - 1} onClick={() => move(index, 1)} aria-label="Descendre"
+                <button type="button" disabled={checked || index === ordered.length - 1} onClick={() => move(index, 1)} aria-label={"Descendre l’ayat " + (index + 1)} className="quiz-page-sequence-move"
                   style={{ border: "1px solid var(--border2)", borderRadius: 5, background: "var(--surface2)", color: "var(--text1)", padding: "2px 7px", cursor: checked || index === ordered.length - 1 ? "default" : "pointer", opacity: index === ordered.length - 1 ? .35 : 1 }}>↓</button>
               </div>
               <span style={{ minWidth: 22, color: "var(--text3)", fontSize: 10, direction: "ltr" }}>{index + 1}</span>
@@ -74,7 +83,7 @@ export function SequenceReconstructionQuestion({ q, onAnswer }) {
                 <div style={{ fontFamily: "'Amiri Quran',serif", fontSize: 19, lineHeight: 2, color: "var(--text1)" }}>{entry.text}</div>
               </div>
               {checked && <span style={{ color: status === "correct" ? "var(--green)" : "var(--red)", fontWeight: 700 }}>{status === "correct" ? "✓" : "✗"}</span>}
-            </div>
+            </article>
           );
         })}
       </div>
@@ -91,6 +100,6 @@ export function SequenceReconstructionQuestion({ q, onAnswer }) {
           <button type="button" onClick={() => onAnswer(alignment.isCorrect, false, ordered.map(entry => `S.${entry.sn}:${entry.ayatNum}`).join(" → "))} style={{ flex: 1, padding: 9, borderRadius: 8, border: "1px solid " + (alignment.isCorrect ? "var(--green)" : "var(--red)"), background: "transparent", color: alignment.isCorrect ? "var(--green)" : "var(--red)", cursor: "pointer" }}>CONTINUER →</button>
         </div>
       )}
-    </div>
+    </section>
   );
 }

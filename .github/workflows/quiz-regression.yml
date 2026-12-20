@@ -37,6 +37,8 @@ jobs:
         run: npx playwright test e2e/navigation-history.spec.js
       - name: Run real browser Quran Back/Forward restoration regressions
         run: npx playwright test e2e/quran-navigation.spec.js
+      - name: Run real browser specialized exercise UX regressions
+        run: npx playwright test e2e/specialized-exercises.spec.js
       - name: Build application
         run: npm run build
         env:

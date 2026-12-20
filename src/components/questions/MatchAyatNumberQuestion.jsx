@@ -4,66 +4,81 @@ export function MatchAyatNumberQuestion({ q, onAnswer }) {
   const entries = q.entries || [];
   const options = React.useMemo(() => {
     const values = entries.map(entry => String(entry.ayatNum));
-    for (let i = values.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [values[i], values[j]] = [values[j], values[i]];
+    for (let index = values.length - 1; index > 0; index--) {
+      const target = Math.floor(Math.random() * (index + 1));
+      [values[index], values[target]] = [values[target], values[index]];
     }
     return values;
   }, [q.id]);
   const [answers, setAnswers] = React.useState({});
   const [checked, setChecked] = React.useState(false);
-
-  React.useEffect(() => {
-    setAnswers({});
-    setChecked(false);
-  }, [q.id]);
+  React.useEffect(() => { setAnswers({}); setChecked(false); }, [q.id]);
 
   const correctCount = entries.filter(entry => answers[entry.id] === String(entry.ayatNum)).length;
-  const allAnswered = entries.length > 0 && entries.every(entry => answers[entry.id]);
+  const answeredCount = entries.filter(entry => Boolean(answers[entry.id])).length;
+  const allAnswered = entries.length > 0 && answeredCount === entries.length;
   const allCorrect = allAnswered && correctCount === entries.length;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10, width: "100%" }}>
-      <div style={{ color: "var(--text3)", fontSize: 10, textAlign: "center" }}>
-        Associe chaque texte au numéro exact de son verset.
-      </div>
-      {entries.map((entry, index) => {
-        const value = answers[entry.id] || "";
-        const isCorrect = value === String(entry.ayatNum);
-        const status = checked ? (isCorrect ? "correct" : value ? "wrong" : "missing") : "idle";
-        return (
-          <div key={entry.id} style={{
-            display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 9,
-            background: status === "correct" ? "rgba(76,175,129,.10)" : status === "wrong" ? "rgba(224,90,90,.10)" : "var(--surface3)",
-            border: "1px solid " + (status === "correct" ? "var(--green)" : status === "wrong" ? "var(--red)" : status === "missing" ? "var(--gold)" : "var(--border2)")
-          }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ color: "var(--text3)", fontSize: 10 }}>{index + 1}.</span>
-              <div style={{ flex: 1, display:"flex", flexDirection:"column", gap:2 }}>
-                {entry.surahName && <span style={{ fontSize:8, color:"var(--text3)", direction:"ltr", textAlign:"left" }}>{entry.surahName}</span>}
-                <div style={{ direction: "rtl", textAlign: "right", fontFamily: "'Amiri Quran',serif", fontSize: 19, lineHeight: 2, color: "var(--text1)" }}>{entry.text}</div>
-              </div>
-              {checked && <span style={{ color: status === "correct" ? "var(--green)" : status === "wrong" ? "var(--red)" : "var(--gold)" }}>{status === "correct" ? "✓" : status === "wrong" ? "✗" : "!"}</span>}
-            </div>
-            <select value={value} disabled={checked} onChange={event => setAnswers(previous => ({ ...previous, [entry.id]: event.target.value }))}
-              aria-label={`Numéro du verset pour le texte ${index + 1}`}
-              style={{ alignSelf: "flex-start", minWidth: 110, padding: "7px 10px", borderRadius: 7, border: "1px solid var(--border2)", background: "var(--surface2)", color: "var(--text1)", direction: "ltr" }}>
-              <option value="">Choisir un numéro…</option>
-              {options.map(number => <option key={number} value={number}>{number}</option>)}
-            </select>
-
+    <section className="quiz-specialized quiz-ayat-association" aria-label="Exercice Association ayat et numéro">
+      <header className="quiz-specialized-heading">
+        <div className="quiz-specialized-kicker">ASSOCIATION</div>
+        <div className="quiz-specialized-title">Retrouve le numéro de chaque verset</div>
+        <p>Lis chaque extrait, puis choisis son numéro de verset. Chaque numéro ne doit être utilisé qu’une seule fois.</p>
+        <div className="quiz-exercise-progress">
+          <div className="quiz-exercise-progress-track" role="progressbar" aria-label="Progression des numéros associés"
+            aria-valuemin={0} aria-valuemax={entries.length} aria-valuenow={answeredCount}>
+            <span style={{ width: (entries.length ? answeredCount / entries.length * 100 : 0) + "%" }} />
           </div>
-        );
-      })}
+          <span>{answeredCount} / {entries.length} versets associés</span>
+        </div>
+      </header>
+      <div className="quiz-ayat-association-list">
+        {entries.map((entry, index) => {
+          const value = answers[entry.id] || "";
+          const isCorrect = value === String(entry.ayatNum);
+          const status = checked ? (isCorrect ? "correct" : value ? "wrong" : "missing") : "idle";
+          return (
+            <article className="quiz-ayat-association-card" data-status={status} key={entry.id}>
+              <div className="quiz-ayat-association-card-heading">
+                <span className="quiz-ayat-association-index">{String(index + 1).padStart(2, "0")}</span>
+                {entry.surahName && <span className="quiz-ayat-association-surah">{entry.surahName}</span>}
+                {checked && <span className="quiz-ayat-association-status" aria-label={status === "correct" ? "Correct" : status === "wrong" ? "Incorrect" : "Sans réponse"}>
+                  {status === "correct" ? "✓" : status === "wrong" ? "✕" : "!"}
+                </span>}
+              </div>
+              <div className="quiz-ayat-association-verse" dir="rtl" lang="ar">{entry.text}</div>
+              <label className="quiz-ayat-association-select-label">
+                <span>Numéro du verset</span>
+                <select value={value} disabled={checked}
+                  onChange={event => setAnswers(previous => ({ ...previous, [entry.id]: event.target.value }))}
+                  aria-label={"Numéro du verset pour le texte " + (index + 1)} aria-invalid={checked && !isCorrect}>
+                  <option value="">Choisir un numéro…</option>
+                  {options.map((number, optionIndex) => <option key={number + ":" + optionIndex} value={number}>{number}</option>)}
+                </select>
+              </label>
+              {checked && status === "wrong" && <div className="quiz-ayat-association-correction">Numéro attendu : <strong>{entry.ayatNum}</strong></div>}
+            </article>
+          );
+        })}
+      </div>
       {!checked ? (
-        <button type="button" disabled={!allAnswered} onClick={() => setChecked(true)}
-          style={{ padding: 10, borderRadius: 8, border: "1px solid var(--gold)", background: "rgba(201,168,76,.12)", color: "var(--gold2)", cursor: allAnswered ? "pointer" : "default", opacity: allAnswered ? 1 : .45 }}>VÉRIFIER LES ASSOCIATIONS</button>
+        <div className="quiz-exercise-actions">
+          <span className="quiz-exercise-helper">{entries.length - answeredCount} réponse(s) restante(s)</span>
+          <button type="button" className="quiz-exercise-primary" disabled={!allAnswered} onClick={() => setChecked(true)}>Vérifier les associations</button>
+        </div>
       ) : (
-        <div style={{ display: "flex", gap: 8 }}>
-          {!allCorrect && <button type="button" onClick={() => { setAnswers({}); setChecked(false); }} style={{ flex: 1, padding: 9, borderRadius: 8, border: "1px solid var(--teal)", background: "transparent", color: "var(--teal2)", cursor: "pointer" }}>RÉESSAYER</button>}
-          <button type="button" onClick={() => onAnswer(allCorrect, false, entries.map(entry => `${entry.ayatNum} → ${answers[entry.id] || "?"}`).join(" · "))} style={{ flex: 1, padding: 9, borderRadius: 8, border: "1px solid " + (allCorrect ? "var(--green)" : "var(--red)"), background: "transparent", color: allCorrect ? "var(--green)" : "var(--red)", cursor: "pointer" }}>CONTINUER →</button>
+        <div className="quiz-exercise-result">
+          <div className={"quiz-exercise-result-heading " + (allCorrect ? "is-success" : "is-error")} role="status" aria-live="polite">
+            {correctCount} / {entries.length} bonnes associations
+          </div>
+          <div className="quiz-exercise-actions">
+            {!allCorrect && <button type="button" className="quiz-exercise-secondary" onClick={() => { setAnswers({}); setChecked(false); }}>Réessayer</button>}
+            <button type="button" className="quiz-exercise-primary" data-state={allCorrect ? "success" : "error"}
+              onClick={() => onAnswer(allCorrect, false, entries.map(entry => entry.ayatNum + " → " + (answers[entry.id] || "?")).join(" · "))}>Continuer</button>
+          </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }

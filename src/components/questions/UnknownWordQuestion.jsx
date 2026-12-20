@@ -2,130 +2,99 @@ import React, { useState } from "react";
 import { normalizeArabic } from "../../utils/recitationDiff.js";
 
 export function UnknownWordQuestion({ q, onAnswer, onHint }) {
-  const answerWords = React.useMemo(() => (q.answer || '').split('|').filter(Boolean), [q.answer]);
+  const answerWords = React.useMemo(() => (q.answer || "").split("|").filter(Boolean), [q.answer]);
   const isMulti = answerWords.length > 1;
-  const [vals,      setVals]     = React.useState(() => answerWords.map(() => ''));
-  const [shaken,    setShaken]   = React.useState(false);
-  const [checked,   setChecked]  = React.useState(false);
-  const [correctArr,setCorrectArr] = React.useState([]); // per-word correctness
-
+  const [vals, setVals] = React.useState(() => answerWords.map(() => ""));
+  const [shaken, setShaken] = React.useState(false);
+  const [checked, setChecked] = React.useState(false);
+  const [correctArr, setCorrectArr] = React.useState([]);
   const correct = correctArr.length > 0 && correctArr.every(Boolean);
-
-  const _normQ = s => s.trim().replace(/[ؐ-ًؚ-ٰٟۖ-ۭ\u200c]/g,'').replace(/أ|إ|آ/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
-
-  const setValAt = (i, v) => setVals(prev => prev.map((p, pi) => pi === i ? v : p));
+  const normalizeAnswer = value => value.trim().replace(/[ؐ-ًؚ-ٰٟۖ-ۭ\u200c]/g, "").replace(/أ|إ|آ/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي");
+  const setValAt = (index, value) => setVals(previous => previous.map((item, itemIndex) => itemIndex === index ? value : item));
+  const allFilled = vals.every(value => value.trim().length > 0);
 
   const submit = () => {
-    if (vals.some(v => !v.trim())) return;
-    const results = answerWords.map((w, i) => _normQ(vals[i]) === _normQ(w));
-    if (results.some(r => !r)) { setShaken(true); setTimeout(() => setShaken(false), 500); }
+    if (checked || !allFilled) return;
+    const results = answerWords.map((word, index) => normalizeAnswer(vals[index]) === normalizeAnswer(word));
+    if (results.some(result => !result)) {
+      setShaken(true);
+      window.setTimeout(() => setShaken(false), 500);
+    }
     setCorrectArr(results);
     setChecked(true);
   };
-
-  const proceed = (removeRevise) => onAnswer(correct, removeRevise, vals.filter(Boolean).join(" · "));
+  const proceed = removeRevise => onAnswer(correct, removeRevise, vals.filter(Boolean).join(" · "));
 
   return (
-    <div style={{ width:'100%', display:'flex', flexDirection:'column', gap:12, alignItems:'center' }}>
-      {/* Ayat with masked word(s) */}
-      <div style={{ fontFamily:"'Amiri Quran',serif", fontSize:20, direction:'rtl',
-        textAlign:'center', color:'var(--text1)', padding:'12px 16px', width:'100%',
-        background:'var(--surface3)', borderRadius:9, border:'1px solid var(--border)', lineHeight:2.4 }}>
-        {q.questionData}
+    <section className="quiz-specialized quiz-missing-word" aria-label="Exercice Mot manquant">
+      <header className="quiz-specialized-heading">
+        <div className="quiz-specialized-kicker">RAPPEL DU VERSET</div>
+        <div className="quiz-specialized-title">Retrouve le ou les mots manquants</div>
+        <p>Observe le contexte, puis écris chaque mot en arabe. Les signes vocaliques sont pris en compte avec tolérance.</p>
+        <div className="quiz-exercise-progress">
+          <div className="quiz-exercise-progress-track" role="progressbar" aria-label="Progression des mots manquants"
+            aria-valuemin={0} aria-valuemax={answerWords.length} aria-valuenow={vals.filter(value => value.trim()).length}>
+            <span style={{ width: (answerWords.length ? vals.filter(value => value.trim()).length / answerWords.length * 100 : 0) + "%" }} />
+          </div>
+          <span>{vals.filter(value => value.trim()).length} / {answerWords.length} réponse(s) saisie(s)</span>
+        </div>
+      </header>
+      <div className="quiz-missing-verse" dir="rtl" aria-label="Verset avec mot(s) manquant(s)">
+        <span className="quiz-missing-verse-kicker" dir="ltr">CONTEXTE CORANIQUE</span><div>{q.questionData}</div>
       </div>
 
       {!checked ? (
         <>
-          <div style={{ display:'flex', flexDirection:'column', gap:8, width:'100%' }}>
-            {answerWords.map((_, i) => (
-              <input key={i} autoFocus={i === 0} value={vals[i]}
-                onChange={e => setValAt(i, e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && submit()}
-                placeholder={isMulti ? `Mot manquant ${i+1}/${answerWords.length}…` : "Écris le mot arabe manquant…"}
-                dir="rtl"
-                style={{ width:'100%', padding:'10px 14px', fontSize:18,
-                  fontFamily:"'Amiri Quran',serif", direction:'rtl', textAlign:'center',
-                  background:'var(--surface3)', border:`1px solid ${shaken?'var(--red)':'var(--border2)'}`,
-                  borderRadius:8, color:'var(--text1)', outline:'none',
-                  animation: shaken ? 'qshake .4s' : 'none' }} />
+          <div className="quiz-missing-input-list">
+            {answerWords.map((_, index) => (
+              <label className="quiz-missing-input-card" key={index}>
+                <span className="quiz-missing-input-number">{isMulti ? "MOT " + (index + 1) : "TA RÉPONSE"}</span>
+                <input value={vals[index]} onChange={event => setValAt(index, event.target.value)}
+                  onKeyDown={event => event.key === "Enter" && submit()}
+                  aria-label={"Mot arabe manquant " + (index + 1) + " sur " + answerWords.length}
+                  placeholder="Écris le mot arabe…" dir="rtl" lang="ar" required autoComplete="off" spellCheck="false" />
+              </label>
             ))}
           </div>
-          <div style={{ display:'flex', gap:8 }}>
-            <button onClick={submit}
-              style={{ padding:'8px 22px', background:'var(--teal)', border:'none',
-                borderRadius:7, color:'#fff', fontSize:9, letterSpacing:2,
-                fontFamily:"'Cinzel',serif", cursor:'pointer' }}>VALIDER</button>
-            <button onClick={onHint}
-              style={{ padding:'8px 16px', background:'transparent',
-                border:'1px solid var(--border2)', borderRadius:7,
-                color:'var(--text3)', fontSize:9, letterSpacing:1,
-                fontFamily:"'Cinzel',serif", cursor:'pointer' }}>💡 INDICE</button>
+          <div className="quiz-exercise-actions">
+            <button type="button" className="quiz-exercise-primary" onClick={submit} disabled={!allFilled}>Vérifier la réponse</button>
+            <button type="button" className="quiz-exercise-secondary" onClick={onHint}><span aria-hidden="true">✦</span> Obtenir un indice</button>
           </div>
+          {!allFilled && <p className="quiz-exercise-helper" role="status">Complète tous les champs pour pouvoir vérifier.</p>}
+          {shaken && <span className="sr-only" role="alert">La réponse est à revoir.</span>}
         </>
       ) : (
-        <div style={{ display:'flex', flexDirection:'column', gap:10, width:'100%', alignItems:'center' }}>
-          {/* Feedback */}
-          <div style={{ fontSize:13, fontFamily:"'Cinzel',serif", letterSpacing:1,
-            color: correct ? 'var(--green)' : 'var(--red)' }}>
-            {correct ? '✓ EXACT !' : (isMulti ? '✗ UNE OU PLUSIEURS RÉPONSES À REVOIR' : '✗ RÉPONSE À REVOIR')}
+        <div className="quiz-missing-result" aria-live="polite">
+          <div className={"quiz-exercise-result-heading " + (correct ? "is-success" : "is-error")}>
+            <span aria-hidden="true">{correct ? "✓" : "↻"}</span>{correct ? "Bonne réponse" : (isMulti ? "Certaines réponses sont à revoir" : "Réponse à revoir")}
           </div>
-          <div style={{ display:'flex', flexWrap:'wrap', gap:8, justifyContent:'center' }}>
-            {vals.map((value, i) => (
-              <div key={i} style={{ fontFamily:"'Amiri Quran',serif", fontSize:21, direction:'rtl', textAlign:'center',
-                padding:'8px 14px', borderRadius:8,
-                background: correctArr[i] ? 'rgba(76,175,129,.08)' : 'rgba(224,90,90,.08)',
-                border: `1px solid ${correctArr[i] ? 'var(--green)' : 'var(--red)'}`,
-                color: correctArr[i] ? 'var(--green)' : 'var(--red)' }}>
-                {value || "—"}
-                {isMulti && <span style={{fontSize:11,marginRight:6}}>{correctArr[i] ? ' ✓' : ' ✗'}</span>}
+          <div className="quiz-missing-answer-list">
+            {vals.map((value, index) => (
+              <div className={"quiz-missing-answer " + (correctArr[index] ? "is-correct" : "is-wrong")} key={index}>
+                <span className="quiz-missing-answer-label">{isMulti ? "Mot " + (index + 1) : "Ta réponse"}</span>
+                <span dir="rtl">{value || "—"}</span><span aria-hidden="true">{correctArr[index] ? "✓" : "✕"}</span>
               </div>
             ))}
           </div>
-
-          {/* If toRevise: ask whether to keep or remove from à-réviser */}
+          {!correct && <div className="quiz-missing-correction" dir="rtl"><span dir="ltr">RÉPONSE ATTENDUE</span><strong>{answerWords.join(" · ")}</strong></div>}
           {q.toRevise ? (
-            <div style={{ display:'flex', flexDirection:'column', gap:8, alignItems:'center', width:'100%' }}>
-              <div style={{ fontSize:8, letterSpacing:1.5, color:'var(--text3)', fontFamily:"'Cinzel',serif" }}>
-                🔖 RETIRER DE LA LISTE À RÉVISER ?
-              </div>
-              <div style={{ display:'flex', gap:8 }}>
-                <button disabled={!correct} onClick={() => proceed(true)}
-                  style={{ padding:'7px 16px', background:'rgba(76,175,129,.1)',
-                    border:'1px solid var(--green)', borderRadius:7, color:'var(--green)',
-                    fontSize:9, letterSpacing:1, fontFamily:"'Cinzel',serif", cursor:'pointer' }}>
-                  ✓ OUI — MAÎTRISÉ
-                </button>
-                <button onClick={() => proceed(false)}
-                  style={{ padding:'7px 16px', background:'rgba(255,80,80,.08)',
-                    border:'1px solid var(--red)', borderRadius:7, color:'var(--red)',
-                    fontSize:9, letterSpacing:1, fontFamily:"'Cinzel',serif", cursor:'pointer' }}>
-                  🔖 GARDER
-                </button>
+            <div className="quiz-missing-revision-choice">
+              <p>Souhaites-tu retirer ce mot de ta liste « À réviser » ?</p>
+              <div className="quiz-exercise-actions">
+                <button type="button" className="quiz-exercise-primary" disabled={!correct} onClick={() => proceed(true)}>Maîtrisé</button>
+                <button type="button" className="quiz-exercise-secondary" onClick={() => proceed(false)}>Garder à réviser</button>
               </div>
             </div>
           ) : (
-            <div style={{ display:'flex', gap:10 }}>
-              {!correct && (
-                <button onClick={() => onAnswer(false, false, vals.filter(Boolean).join(" · "))}
-                  style={{ padding:'7px 18px', background:'rgba(255,80,80,.12)',
-                    border:'1px solid var(--red)', borderRadius:7, color:'var(--red)',
-                    fontSize:9, letterSpacing:1, fontFamily:"'Cinzel',serif", cursor:'pointer' }}>
-                  ✗ À REVOIR
-                </button>
-              )}
-              <button onClick={() => onAnswer(correct, false, vals.filter(Boolean).join(" · "))}
-                style={{ padding:'7px 18px', background: correct ? 'rgba(76,175,129,.12)' : 'rgba(255,255,255,.05)',
-                  border:`1px solid ${correct ? 'var(--green)' : 'var(--border2)'}`,
-                  borderRadius:7, color: correct ? 'var(--green)' : 'var(--text3)',
-                  fontSize:9, letterSpacing:1, fontFamily:"'Cinzel',serif", cursor:'pointer' }}>
-                {correct ? '✓ CONTINUER' : 'CONTINUER →'}
-              </button>
+            <div className="quiz-exercise-actions">
+              {!correct && <button type="button" className="quiz-exercise-secondary" onClick={() => onAnswer(false, false, vals.filter(Boolean).join(" · "))}>À revoir</button>}
+              <button type="button" className="quiz-exercise-primary" data-state={correct ? "success" : "error"}
+                onClick={() => onAnswer(correct, false, vals.filter(Boolean).join(" · "))}>Continuer</button>
             </div>
           )}
         </div>
       )}
-      <style>{`@keyframes qshake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}60%{transform:translateX(6px)}80%{transform:translateX(-3px)}}`}</style>
-    </div>
+    </section>
   );
 }
 

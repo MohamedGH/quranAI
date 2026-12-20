@@ -1,5 +1,5 @@
 import { splitArabicWords } from "../../utils/arabicUtils.js";
-import React, { useState } from "react";
+import React from "react";
 import { normalizeArabic } from "../../utils/recitationDiff.js";
 import { ARABIC_WORD_CATS, Q_CAT_LABELS } from "../../utils/tajweedRules.js";
 import { compareOrderedItems } from "../../utils/questionTypes.js";
@@ -9,26 +9,21 @@ export function ReconstructQuestion({ q, ayatTexts, selectedSn, onAnswer }) {
     const real = [...(q.words || [])];
     const realKeys = new Set(real.map(normalizeArabic));
     const impostorByKey = new Map();
-
     Object.entries(ayatTexts || {}).forEach(([key, verseText]) => {
       if (!key.startsWith(String(selectedSn) + ":")) return;
       const verseNumber = parseInt(key.split(":")[1], 10);
       if (verseNumber === q.ayatNum || typeof verseText !== "string") return;
       splitArabicWords(verseText).forEach(word => {
         const normalized = normalizeArabic(word);
-        if (normalized && !realKeys.has(normalized) && !impostorByKey.has(normalized)) {
-          impostorByKey.set(normalized, word);
-        }
+        if (normalized && !realKeys.has(normalized) && !impostorByKey.has(normalized)) impostorByKey.set(normalized, word);
       });
     });
-
     const impostorCandidates = [...impostorByKey.values()];
     const impostorCount = Math.min(8, Math.max(2, Math.round(real.length * 0.4)));
     for (let i = impostorCandidates.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [impostorCandidates[i], impostorCandidates[j]] = [impostorCandidates[j], impostorCandidates[i]];
     }
-
     const combined = [...real, ...impostorCandidates.slice(0, impostorCount)];
     for (let i = combined.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -37,298 +32,176 @@ export function ReconstructQuestion({ q, ayatTexts, selectedSn, onAnswer }) {
     return combined;
   }, [q.ayatNum, q.words, ayatTexts, selectedSn]);
 
-  // Classify each pool word and group by category
   const poolByCategory = React.useMemo(() => {
-    const realSet = new Set(q.words);
     const groups = {};
     pool.forEach((word, idx) => {
       const cat = ARABIC_WORD_CATS.classify(word);
       if (!groups[cat]) groups[cat] = [];
-      groups[cat].push({ word, idx, isReal: realSet.has(word) });
+      groups[cat].push({ word, idx });
     });
-    const ORDER = ['allah', 'propre', 'verbe', 'nom', 'pronom', 'particule', 'autre'];
-    return ORDER.filter(c => groups[c]).map(c => ({ cat: c, items: groups[c] }));
+    const order = ["allah", "propre", "verbe", "nom", "pronom", "particule", "autre"];
+    return order.filter(category => groups[category]).map(category => ({ cat: category, items: groups[category] }));
   }, [pool]);
 
-  const [picked,     setPicked]     = React.useState([]);
-  const [graded,     setGraded]     = React.useState(null);
-  const [shake,      setShake]      = React.useState(false);
-  const [poolSearch, setPoolSearch] = React.useState('');
-  // Cursor = insertion position (0 = before first word, picked.length = after last)
+  const [picked, setPicked] = React.useState([]);
+  const [graded, setGraded] = React.useState(null);
+  const [shake, setShake] = React.useState(false);
+  const [poolSearch, setPoolSearch] = React.useState("");
   const [cursor, setCursor] = React.useState(0);
-
-  // Align the user's sequence with the expected sequence. LCS prevents one
-  // missing/moved word from turning every following word red.
   const alignment = React.useMemo(() => compareOrderedItems(
-    q.words.map(normalizeArabic),
+    (q.words || []).map(normalizeArabic),
     picked.map(poolIdx => normalizeArabic(pool[poolIdx]))
   ), [q.words, picked, pool]);
 
-  const wordStatuses = graded === null ? null : alignment.actualStatuses;
-
-  // Per-pool-index status after grading
   const poolStatuses = React.useMemo(() => {
     if (graded === null) return {};
     const statuses = {};
-    picked.forEach((poolIdx, pos) => {
-      statuses[poolIdx] = alignment.actualStatuses[pos] || "wrong";
-    });
+    picked.forEach((poolIdx, position) => { statuses[poolIdx] = alignment.actualStatuses[position] || "wrong"; });
     return statuses;
   }, [graded, picked, alignment]);
 
-  // Insert word at cursor position
-  const pickWord = (idx) => {
+  const pickWord = idx => {
     if (graded !== null || picked.includes(idx)) return;
-    setPicked(p => { const n = [...p]; n.splice(cursor, 0, idx); return n; });
-    setCursor(c => c + 1);
+    setPicked(previous => {
+      const next = [...previous];
+      next.splice(cursor, 0, idx);
+      return next;
+    });
+    setCursor(position => position + 1);
   };
-  // Remove word at pos, move cursor there
-  const unpick = (pos) => {
+  const unpick = position => {
     if (graded !== null) return;
-    setPicked(p => p.filter((_, i) => i !== pos));
-    setCursor(pos);
+    setPicked(previous => previous.filter((_, index) => index !== position));
+    setCursor(position);
   };
-  // Click placed word sets cursor after it (for insertion next to it)
-  const moveCursor = (pos) => {
-    if (graded !== null) return;
-    setCursor(pos + 1);
-  };
+  const moveCursor = position => { if (graded === null) setCursor(position + 1); };
   const submit = () => {
-    if (graded !== null) return;
-    const correct = alignment.isCorrect;
-    setGraded(correct);
-    if (!correct) { setShake(true); setTimeout(() => setShake(false), 600); }
+    if (graded !== null || picked.length !== (q.words || []).length) return;
+    setGraded(alignment.isCorrect);
+    if (!alignment.isCorrect) {
+      setShake(true);
+      window.setTimeout(() => setShake(false), 600);
+    }
   };
   const reset = () => { setPicked([]); setGraded(null); setShake(false); setCursor(0); };
-
-  const isComplete = picked.length === q.words.length;
-  const borderColor = graded === true ? 'var(--green)' : graded === false ? 'var(--red)' : 'var(--border)';
+  const totalWords = (q.words || []).length;
+  const isComplete = totalWords > 0 && picked.length === totalWords;
+  const borderColor = graded === true ? "var(--green)" : graded === false ? "var(--red)" : "var(--border2)";
+  const visibleGroups = poolByCategory.map(group => ({
+    ...group,
+    items: group.items.filter(({ word }) => !poolSearch || normalizeArabic(word).includes(normalizeArabic(poolSearch))),
+  })).filter(group => group.items.length > 0);
 
   return (
-    <div style={{ width:'100%', display:'flex', flexDirection:'column', gap:12 }}>
+    <section className="quiz-specialized quiz-reconstruct" aria-label="Exercice Reconstituer un Ayat">
+      <header className="quiz-specialized-heading">
+        <div className="quiz-specialized-kicker">RECONSTITUTION DU VERSET</div>
+        <div className="quiz-specialized-title">Remets les mots dans l’ordre</div>
+        <p>Choisis les mots dans la banque, puis replace-les dans la bonne séquence.</p>
+        <div className="quiz-exercise-progress">
+          <div className="quiz-exercise-progress-track" role="progressbar"
+            aria-label="Progression de reconstitution" aria-valuemin={0} aria-valuemax={totalWords}
+            aria-valuenow={picked.length}>
+            <span style={{ width: (totalWords ? picked.length / totalWords * 100 : 0) + "%" }} />
+          </div>
+          <span>{picked.length} / {totalWords} mots placés</span>
+        </div>
+      </header>
 
-      {/* Composition zone — coloured per-word after grading */}
-      <div style={{ minHeight:60, padding:'10px 12px', background:'var(--surface3)',
-        borderRadius:10, border:'1.5px solid ' + borderColor,
-        direction:'rtl', display:'flex', flexWrap:'wrap', alignItems:'center', gap:6,
-        transition:'border-color .3s', animation: shake ? 'shake .5s' : 'none' }}>
+      <section className="quiz-reconstruct-composition" aria-label="Verset reconstitué" aria-live="polite" style={{ borderColor, animation: shake ? "shake .5s" : "none" }}>
+        <div className="quiz-reconstruct-composition-label">TON VERSET</div>
         {picked.length === 0 ? (
-          <React.Fragment>
-            {graded === null && (
-              <span style={{ display:'inline-block', width:2, height:22, background:'var(--teal)',
-                borderRadius:1, animation:'blink 1s step-end infinite', verticalAlign:'middle', marginLeft:2 }} />
-            )}
-            <span style={{ fontSize:9, color:'var(--text3)', letterSpacing:1, direction:'ltr', marginRight:6 }}>
-              Tape les mots dans l&apos;ordre…
-            </span>
-          </React.Fragment>
+          <div className="quiz-reconstruct-empty" dir="rtl">
+            <span aria-hidden="true">✦</span><span>Les mots choisis apparaîtront ici…</span>
+          </div>
         ) : (
-          <React.Fragment>
-            {/* Cursor at position 0 */}
-            {graded === null && cursor === 0 && (
-              <span style={{ display:'inline-block', width:2, height:22, background:'var(--teal)',
-                borderRadius:1, animation:'blink 1s step-end infinite', verticalAlign:'middle' }} />
-            )}
-            {picked.map((poolIdx, pos) => {
-              const status = wordStatuses?.[pos];
-              const bg   = status === 'correct' ? 'rgba(76,175,129,.22)'
-                         : status              ? 'rgba(224,90,90,.22)'
-                         : 'rgba(62,184,160,.18)';
-              const bord = status === 'correct' ? '1px solid var(--green)'
-                         : status              ? '1px solid var(--red)'
-                         : '1px solid var(--teal2)';
-              const icon = status === 'correct' ? ' ✓' : status ? ' ✗' : '';
+          <div className="quiz-reconstruct-placed" dir="rtl">
+            {graded === null && cursor === 0 && <span className="quiz-reconstruct-cursor" aria-hidden="true" />}
+            {picked.map((poolIdx, position) => {
+              const status = graded === null ? null : alignment.actualStatuses[position] || "wrong";
+              const label = status === "correct" ? "Correct" : status === "wrong" ? "À corriger" : "";
+              const actionLabel = cursor === position + 1
+                ? "Retirer le mot " + pool[poolIdx]
+                : "Placer le curseur après " + pool[poolIdx];
               return (
-                <React.Fragment key={pos}>
-                  <span
-                    onClick={() => { if (graded === null) { cursor === pos + 1 ? unpick(pos) : moveCursor(pos); } }}
-                    title={graded === null ? (cursor === pos + 1 ? 'Cliquer pour retirer' : 'Cliquer pour placer ici') : ''}
-                    style={{ fontFamily:"'Amiri Quran',serif", fontSize:18, padding:'3px 10px',
-                      borderRadius:7, border:bord, background:bg, color:'var(--text)',
-                      cursor: graded === null ? 'pointer' : 'default', transition:'all .2s',
-                      outline: graded === null && cursor === pos + 1 ? '2px solid var(--teal)' : 'none' }}>
+                <React.Fragment key={position}>
+                  <button type="button" className={"quiz-reconstruct-token" + (status ? " is-" + status : "")}
+                    onClick={() => { if (graded === null) { cursor === position + 1 ? unpick(position) : moveCursor(position); } }}
+                    disabled={graded !== null}
+                    aria-label={graded === null ? actionLabel : pool[poolIdx] + " — " + label}
+                    title={graded === null ? actionLabel : label}>
                     {pool[poolIdx]}
-                    {icon && <sup style={{ fontSize:10, marginRight:2,
-                      color: status === 'correct' ? 'var(--green)' : 'var(--red)' }}>{icon}</sup>}
-                  </span>
-                  {/* Cursor after this word */}
-                  {graded === null && cursor === pos + 1 && (
-                    <span style={{ display:'inline-block', width:2, height:22, background:'var(--teal)',
-                      borderRadius:1, animation:'blink 1s step-end infinite', verticalAlign:'middle' }} />
-                  )}
+                    {status && <span className="quiz-reconstruct-token-status" aria-hidden="true">{status === "correct" ? "✓" : "✕"}</span>}
+                  </button>
+                  {graded === null && cursor === position + 1 && <span className="quiz-reconstruct-cursor" aria-hidden="true" />}
                 </React.Fragment>
               );
             })}
-          </React.Fragment>
-        )}
-      </div>
-
-      {/* Word pool — categorized always; labels + status colors only after grading */}
-      <div style={{ display:'flex', flexDirection:'column', gap:6 }}>
-        {/* Search bar (before grading only) */}
-        {graded === null && (
-          <div style={{ position:'relative' }}>
-            <input
-              value={poolSearch}
-              onChange={e => setPoolSearch(e.target.value)}
-              placeholder="بحث…"
-              style={{ width:'100%', boxSizing:'border-box',
-                padding:'7px 30px 7px 10px', fontSize:15,
-                fontFamily:"'Amiri Quran',serif", direction:'rtl',
-                background:'var(--surface3)', border:'1px solid var(--border2)',
-                borderRadius:8, color:'var(--text)', outline:'none' }}
-            />
-            {poolSearch && (
-              <button onClick={() => setPoolSearch('')}
-                style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)',
-                  background:'none', border:'none', color:'var(--text3)',
-                  fontSize:12, cursor:'pointer', padding:0, lineHeight:1 }}>✕</button>
-            )}
           </div>
         )}
-        {poolByCategory.filter(({ cat }) => cat !== 'autre').map(({ cat, items }) => {
-          const meta = Q_CAT_LABELS[cat] || Q_CAT_LABELS.autre;
-          const visibleItems = items.filter(({ word }) =>
-            !poolSearch || normalizeArabic(word).includes(normalizeArabic(poolSearch))
-          );
-          if (visibleItems.length === 0) return null;
-          return (
-            <div key={cat}>
-              {/* Category label — always shown */}
-              <div style={{ fontSize:7, letterSpacing:2,
-                color: graded !== null ? meta.text : 'var(--text3)', opacity: graded !== null ? .85 : .5,
-                fontFamily:"'Cinzel',serif", marginBottom:3, paddingRight:4,
-                textAlign:'right', direction:'rtl', transition:'color .3s' }}>
-                {meta.label}
+        <div className="quiz-reconstruct-composition-help">
+          {graded === null ? "Astuce : touche un mot placé pour positionner le curseur ou le retirer." : ""}
+        </div>
+      </section>
+
+      <section className="quiz-reconstruct-bank" aria-label="Banque de mots">
+        <div className="quiz-reconstruct-bank-heading">
+          <div><strong>Banque de mots</strong><span>Les mots déjà utilisés sont atténués.</span></div>
+          {graded === null && (
+            <label className="quiz-reconstruct-search">
+              <span className="sr-only">Rechercher un mot arabe</span>
+              <input value={poolSearch} onChange={event => setPoolSearch(event.target.value)} placeholder="Rechercher…" autoComplete="off" dir="rtl" />
+              {poolSearch && <button type="button" onClick={() => setPoolSearch("")} aria-label="Effacer la recherche">×</button>}
+            </label>
+          )}
+        </div>
+        <div className="quiz-reconstruct-category-list">
+          {visibleGroups.map(({ cat, items }) => {
+            const meta = Q_CAT_LABELS[cat] || Q_CAT_LABELS.autre;
+            return (
+              <div className="quiz-reconstruct-category" key={cat}>
+                <div className="quiz-reconstruct-category-label">{meta.label}</div>
+                <div className="quiz-reconstruct-word-bank" dir="rtl">
+                  {items.map(({ word, idx }) => {
+                    const used = picked.includes(idx);
+                    const status = poolStatuses[idx];
+                    return (
+                      <button key={idx} type="button" className="quiz-reconstruct-bank-word"
+                        onClick={() => pickWord(idx)} disabled={used || graded !== null}
+                        aria-label={"Ajouter le mot " + word} aria-pressed={used} data-status={status || "idle"}>
+                        <span>{word}</span>{used && <span aria-hidden="true">✓</span>}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div style={{ display:'flex', flexWrap:'wrap', gap:4, direction:'rtl' }}>
-                {visibleItems.map(({ word, idx }) => {
-                  const used = picked.includes(idx);
-                  const status = graded !== null ? poolStatuses[idx] : null;
-                  // Only the learner's placed words receive correctness feedback;
-                  // unused target words remain visually neutral until the full correction is requested.
-                  const bg = graded === null
-                    ? (used ? 'var(--surface3)' : meta.color)
-                    : status === 'correct' ? 'rgba(76,175,129,.18)'
-                    : status === 'wrong' ? 'rgba(224,90,90,.15)'
-                    : used ? 'var(--surface3)'
-                    : meta.color;
-                  const bord = graded === null
-                    ? (used ? 'var(--border2)' : meta.border)
-                    : status === 'correct' ? 'var(--green)'
-                    : status === 'wrong' ? 'var(--red)'
-                    : used ? 'var(--border2)'
-                    : meta.border;
-                  return (
-                    <button key={idx}
-                      onClick={() => pickWord(idx)}
-                      disabled={used || graded !== null}
-                      style={{ fontFamily:"'Amiri Quran',serif", fontSize:17, padding:'5px 12px',
-                        borderRadius:8, border:'1px solid ' + bord, background:bg,
-                        color:'var(--text)',
-                        opacity: used && graded === null ? 0.3 : used && !status ? 0.3 : 1,
-                        cursor: used || graded !== null ? 'default' : 'pointer',
-                        direction:'rtl', transition:'all .2s',
-                        boxShadow: 'none' }}>
-                      {word}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-        {/* Impostors (autre) — shown ungrouped, no label, muted */}
-        {(() => {
-          const autreGroup = poolByCategory.find(({ cat }) => cat === 'autre');
-          if (!autreGroup) return null;
-          const visibleItems = autreGroup.items.filter(({ word }) =>
-            !poolSearch || normalizeArabic(word).includes(normalizeArabic(poolSearch))
-          );
-          if (visibleItems.length === 0) return null;
-          return (
-            <div style={{ display:'flex', flexWrap:'wrap', gap:4, direction:'rtl', opacity:.7 }}>
-              {visibleItems.map(({ word, idx }) => {
-                const used   = picked.includes(idx);
-                const status = graded !== null ? poolStatuses[idx] : null;
-                const bg   = graded === null
-                  ? (used ? 'var(--surface3)' : 'rgba(62,184,160,.10)')
-                  : status === 'correct' ? 'rgba(76,175,129,.18)'
-                  : status === 'wrong'   ? 'rgba(224,90,90,.15)'
-                  : used ? 'var(--surface3)' : 'rgba(62,184,160,.10)';
-                const bord = graded === null
-                  ? (used ? 'var(--border2)' : 'var(--teal)')
-                  : status === 'correct' ? 'var(--green)'
-                  : status === 'wrong'   ? 'var(--red)'
-                  : used ? 'var(--border2)' : 'var(--teal)';
-                return (
-                  <button key={idx} onClick={() => pickWord(idx)}
-                    disabled={used || graded !== null}
-                    style={{ fontFamily:"'Amiri Quran',serif", fontSize:17, padding:'5px 12px',
-                      borderRadius:8, border:'1px solid ' + bord, background:bg,
-                      color:'var(--text)', opacity: used ? 0.25 : 1,
-                      cursor: used || graded !== null ? 'default' : 'pointer',
-                      direction:'rtl', transition:'all .2s' }}>
-                    {word}
-                  </button>
-                );
-              })}
-            </div>
-          );
-        })()}
-      </div>
+            );
+          })}
+        </div>
+        {visibleGroups.length === 0 && <p className="quiz-reconstruct-no-results">Aucun mot ne correspond à cette recherche.</p>}
+      </section>
 
       {graded === false && (
-        <div style={{ padding:'8px 12px', background:'rgba(201,168,76,.07)',
-          border:'1px solid var(--gold)', borderRadius:8, color:'var(--text2)', fontSize:9 }}>
-          La séquence doit être vérifiée dans son ensemble. Repère les mots qui rompent la continuité avant de réessayer.
+        <div className="quiz-exercise-feedback is-error" role="status">
+          La séquence n’est pas encore exacte. Les mots bien placés restent repérés : ajuste les autres puis réessaie.
         </div>
       )}
-
-      {/* Actions */}
       {graded === null ? (
-        <div style={{ display:'flex', gap:8 }}>
-          <button onClick={reset} disabled={picked.length === 0}
-            style={{ padding:'7px 14px', fontSize:9, letterSpacing:2, fontFamily:"'Cinzel',serif",
-              background:'transparent', border:'1px solid var(--border2)', color:'var(--text3)',
-              borderRadius:8, cursor:'pointer', opacity: picked.length===0 ? 0.4 : 1 }}>
-            ↺
-          </button>
-          <button onClick={submit} disabled={!isComplete}
-            style={{ flex:1, padding:'9px', fontSize:9, letterSpacing:2, fontFamily:"'Cinzel',serif",
-              background: isComplete ? 'rgba(201,168,76,.12)' : 'transparent',
-              border:'1px solid ' + (isComplete ? 'var(--gold)' : 'var(--border2)'),
-              color: isComplete ? 'var(--gold2)' : 'var(--text3)',
-              borderRadius:8, cursor: isComplete ? 'pointer' : 'default', transition:'all .2s' }}>
-            VALIDER ({picked.length}/{q.words.length})
+        <div className="quiz-exercise-actions">
+          <button type="button" className="quiz-exercise-secondary" onClick={reset} disabled={picked.length === 0}>Réinitialiser</button>
+          <button type="button" className="quiz-exercise-primary" onClick={submit} disabled={!isComplete}>
+            Vérifier la séquence <span>{picked.length} / {totalWords}</span>
           </button>
         </div>
       ) : (
-        <div style={{ display:'flex', gap:8 }}>
-          {!graded && (
-            <button onClick={reset}
-              style={{ padding:'7px 14px', fontSize:9, letterSpacing:2, fontFamily:"'Cinzel',serif",
-                background:'transparent', border:'1px solid var(--teal)', color:'var(--teal)',
-                borderRadius:8, cursor:'pointer' }}>
-              ↺ RÉESSAYER
-            </button>
-          )}
-          <button onClick={() => onAnswer(graded, false, picked.map(poolIdx => pool[poolIdx]).join(" "))}
-            style={{ flex:1, padding:'9px', fontSize:9, letterSpacing:2, fontFamily:"'Cinzel',serif",
-              background: graded ? 'rgba(76,175,129,.12)' : 'rgba(224,90,90,.08)',
-              border:'1px solid ' + (graded ? 'var(--green)' : 'var(--red)'),
-              color: graded ? 'var(--green)' : 'var(--red)',
-              borderRadius:8, cursor:'pointer' }}>
-            SUIVANT →
+        <div className="quiz-exercise-actions">
+          {!graded && <button type="button" className="quiz-exercise-secondary" onClick={reset}>Réessayer</button>}
+          <button type="button" className="quiz-exercise-primary" data-state={graded ? "success" : "error"}
+            onClick={() => onAnswer(graded, false, picked.map(poolIdx => pool[poolIdx]).join(" "))}>
+            {graded ? "Continuer" : "Valider et continuer"}
           </button>
         </div>
       )}
-    </div>
+    </section>
   );
 }
-// ─── QAyatPlayer ──────────────────────────────────────────────────────────────
-// Interactive ayat display for QuestionsMode:
-// - Letter-by-letter highlight driven by local RAF currentMs
-// - Click word → play from that word's timestamp
-// - Parts shown as colored chips → click to play that range
-// - Full-ayat play/pause button

@@ -203,19 +203,3 @@ Commandes :
 - CI complète : `npx firebase emulators:exec --project demo-quranai-test --only auth,firestore,storage "npm run test:rules && npm run test:e2e"`
 
 Limite connue : Google OAuth réel n'est pas simulé par Auth Emulator. Le scénario navigateur couvre le fournisseur email/mot de passe de l'émulateur et la persistance Firebase, pas la validation d'un compte Google externe.
-
-
-## 9. Contrat obligatoire de traçabilité et de non-régression
-
-Depuis la mise en place du contrat, chaque changement de code fonctionnel dans `src/`, chaque modification de `firestore.rules` / `storage.rules` et chaque changement de script Node `.mjs` doit :
-
-- être relié à un scénario explicite dans `test-scenario-registry.json` ;
-- avoir au moins un fichier de test associé ;
-- modifier au moins un test associé dans le même push ;
-- passer le contrôle `check:test-contract` avant les tests ciblés et le déploiement.
-
-Tout fichier source non encore inscrit dans le registre est bloqué lors de sa prochaine modification : il faut d'abord lui associer son scénario et son test. Le registre initial couvre les modules déjà reliés à des tests identifiables ; il ne signifie pas que tous les écrans et toutes les fonctionnalités historiques sont déjà couverts.
-
-Le validateur vérifie les liens et le fait qu'un test associé change. Il ne peut pas démontrer à lui seul que le test reproduit fidèlement le bug : cette pertinence doit être vérifiée par le développeur et la revue du changement.
-
-Voir [le contrat obligatoire de tests](TEST_CONTRACT.md) et le [registre des scénarios](test-scenario-registry.json).

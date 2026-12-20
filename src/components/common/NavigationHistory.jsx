@@ -30,14 +30,38 @@ export function NavigationHistory({ storageScope = "guest" }) {
   const storageKey = useMemo(() => getNavigationHistoryStorageKey(storageScope), [storageScope]);
   const [entries, setEntries] = useState(() => normalizeNavigationHistory(safeGetItem(storageKey, [])));
   const [isOpen, setIsOpen] = useState(false);
+  const getHistoryIndex = () => {
+    if (typeof window === "undefined") return 0;
+    const value = Number(window.history.state?.idx);
+    return Number.isFinite(value) && value >= 0 ? value : 0;
+  };
+  const maxHistoryIndexKey = storageKey + ":max-index";
+  const [historyPosition, setHistoryPosition] = useState(() => {
+    const index = getHistoryIndex();
+    let maxIndex = index;
+    try {
+      const savedMax = Number(window.sessionStorage.getItem(maxHistoryIndexKey));
+      if (Number.isFinite(savedMax) && savedMax >= index) maxIndex = savedMax;
+    } catch {}
+    return { index, maxIndex };
+  });
   const triggerRef = useRef(null);
   const panelRef = useRef(null);
 
   useEffect(() => {
+    const index = getHistoryIndex();
+    setHistoryPosition((current) => {
+      // PUSH crée une nouvelle branche et invalide l'ancienne branche avant.
+      const maxIndex = navigationType === "PUSH" ? index : Math.max(current.maxIndex, index);
+      try {
+        window.sessionStorage.setItem(maxHistoryIndexKey, String(maxIndex));
+      } catch {}
+      return { index, maxIndex };
+    });
     const entry = createNavigationHistoryEntry(location);
     if (!entry) return;
     setEntries((current) => recordNavigationHistoryEntry(current, entry, navigationType));
-  }, [location.pathname, location.search, navigationType]);
+  }, [location.pathname, location.search, navigationType, maxHistoryIndexKey]);
 
   useEffect(() => {
     safeSetItem(storageKey, entries);

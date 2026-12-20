@@ -14,7 +14,8 @@
     "build:cap": "npm run build && npx cap sync",
     "check:bundle": "node scripts/check-initial-bundle.mjs",
     "test:rules": "vitest run --config vitest.firebase.config.js",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "check:test-contract": "node scripts/check-test-contract.mjs"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^8.3.0",

@@ -53,3 +53,26 @@ test("keeps the history panel inside a mobile viewport and allows clearing it", 
   await panel.getByRole("button", { name: "Effacer l’historique" }).click();
   await expect(panel.getByText("Aucune navigation enregistrée")).toBeVisible();
 });
+
+
+test("supports browser back and forward from the navigation history panel", async ({ page }) => {
+  await page.getByRole("button", { name: "Aller au tableau de bord" }).click();
+  await expect(page.getByTestId("demo-route")).toHaveText("/dashboard");
+  await page.getByRole("button", { name: "Ouvrir les collections" }).click();
+  await expect(page.getByTestId("demo-route")).toHaveText("/collections");
+
+  await page.getByTestId("navigation-history-trigger").click();
+  const panel = page.getByRole("dialog", { name: "Historique de navigation" });
+  const back = panel.getByRole("button", { name: "Retour" });
+  const forward = panel.getByRole("button", { name: "Avancer" });
+
+  await expect(back).toBeEnabled();
+  await expect(forward).toBeDisabled();
+  await back.click();
+  await expect(page.getByTestId("demo-route")).toHaveText("/dashboard");
+
+  await page.getByTestId("navigation-history-trigger").click();
+  await expect(panel.getByRole("button", { name: "Avancer" })).toBeEnabled();
+  await panel.getByRole("button", { name: "Avancer" }).click();
+  await expect(page.getByTestId("demo-route")).toHaveText("/collections");
+});

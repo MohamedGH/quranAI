@@ -315,13 +315,12 @@ function AppInner({ currentUser, onSignOut }) {
     } else if (parsedRoute.view === QURAN_READING_TIERS.BOOK3D) {
       dispatch(uiActions.setQuranReadingTier(QURAN_READING_TIERS.BOOK3D));
     } else if (activePage === "quran" && !isBookRoute && !parsedRoute.view) {
-      // A route without an explicit view represents the ordinary reading view;
-      // keep priority profiles' fullscreen default only where that profile requires it.
-      const defaultTier = isPriority3DProfile(uxMode)
-        ? QURAN_READING_TIERS.FULLSCREEN
-        : QURAN_READING_TIERS.LIST;
-      dispatch(uiActions.setQuranReadingTier(defaultTier));
-      dispatch(uiActions.setFullScreenSelectedAyat(defaultTier === QURAN_READING_TIERS.FULLSCREEN));
+      // Standard / Expert routes without a view parameter are ordinary list views.
+      // Beginner / Child keep their profile-priority tier for the bare Quran route.
+      if (!isPriority3DProfile(uxMode)) {
+        dispatch(uiActions.setQuranReadingTier(QURAN_READING_TIERS.LIST));
+        dispatch(uiActions.setFullScreenSelectedAyat(false));
+      }
       setExplicitFullScreen(false);
     }
   }, [parsedRoute.uxMode, parsedRoute.compactMode, parsedRoute.uiPreset, parsedRoute.uiEditMode, parsedRoute.isBook3D, parsedRoute.view, activePage, isBookRoute, uxMode, dispatch]);

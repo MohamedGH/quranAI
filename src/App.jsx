@@ -314,8 +314,17 @@ function AppInner({ currentUser, onSignOut }) {
       setExplicitFullScreen(false);
     } else if (parsedRoute.view === QURAN_READING_TIERS.BOOK3D) {
       dispatch(uiActions.setQuranReadingTier(QURAN_READING_TIERS.BOOK3D));
+    } else if (activePage === "quran" && !isBookRoute && !parsedRoute.view) {
+      // A route without an explicit view represents the ordinary reading view;
+      // keep priority profiles' fullscreen default only where that profile requires it.
+      const defaultTier = isPriority3DProfile(uxMode)
+        ? QURAN_READING_TIERS.FULLSCREEN
+        : QURAN_READING_TIERS.LIST;
+      dispatch(uiActions.setQuranReadingTier(defaultTier));
+      dispatch(uiActions.setFullScreenSelectedAyat(defaultTier === QURAN_READING_TIERS.FULLSCREEN));
+      setExplicitFullScreen(false);
     }
-  }, [parsedRoute.uxMode, parsedRoute.compactMode, parsedRoute.uiPreset, parsedRoute.uiEditMode, parsedRoute.isBook3D, parsedRoute.view, dispatch]);
+  }, [parsedRoute.uxMode, parsedRoute.compactMode, parsedRoute.uiPreset, parsedRoute.uiEditMode, parsedRoute.isBook3D, parsedRoute.view, activePage, isBookRoute, uxMode, dispatch]);
 
   // ── Child Mode First Connection: Launch Wizard & direct to letters (/prononciation) ──
   useEffect(() => {

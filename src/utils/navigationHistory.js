@@ -127,19 +127,16 @@ export const recordNavigationHistoryEntry = (history, entry, action = "PUSH") =>
     return current.slice(0, -1).concat(nextEntry).slice(-NAVIGATION_HISTORY_LIMIT);
   }
 
-  if (action === "POP") {
-    const matchIndex = current.findIndex((item) => item.path === nextEntry.path);
-    if (matchIndex >= 0) {
-      const next = current.slice();
-      next.splice(matchIndex, 1);
-      next.push(nextEntry);
-      return next.slice(-NAVIGATION_HISTORY_LIMIT);
-    }
+  // Keep one entry per destination. Restoring a page from the history panel
+  // uses PUSH navigation, while browser back/forward uses POP; both should
+  // promote an existing destination instead of creating duplicate buttons.
+  const matchIndex = current.findIndex((item) => item.path === nextEntry.path);
+  if (matchIndex >= 0) {
+    const next = current.slice();
+    next.splice(matchIndex, 1);
+    next.push(nextEntry);
+    return next.slice(-NAVIGATION_HISTORY_LIMIT);
   }
 
-  const last = current[current.length - 1];
-  if (last && last.path === nextEntry.path) {
-    return current.slice(0, -1).concat({ ...last, visitedAt: nextEntry.visitedAt });
-  }
   return current.concat(nextEntry).slice(-NAVIGATION_HISTORY_LIMIT);
 };

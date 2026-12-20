@@ -17,7 +17,7 @@ import { scanAyatTajweed } from "../../utils/tajweedRules.js";
 const SubmenuSelectorModal = lazy(() => import("../common/SubmenuSelectorModal.jsx").then((m) => ({ default: m.SubmenuSelectorModal })));
 import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
-export function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuMode, audioUrl, isMainPlaying, timestamps, onLoadTimestamps, onUpdateTimestamps, onLocalPlay, partSelectAyat, partSelectStep, onStartPartCreate, collections, ayatInCollections, onOpenCollModal, aideMemoireClickMode, setAideMemoireClickMode, spellCheck, onSetLoop, ayatLoopActive, translationLang, ayatTranslation, wbwWords, onFullScreen }) {
+export function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuMode, audioUrl, isMainPlaying, timestamps, onLoadTimestamps, onUpdateTimestamps, onLocalPlay, partSelectAyat, partSelectStep, onStartPartCreate, onStartPartGroupSelection, collections, ayatInCollections, onOpenCollModal, aideMemoireClickMode, setAideMemoireClickMode, spellCheck, onSetLoop, ayatLoopActive, translationLang, ayatTranslation, wbwWords, onFullScreen }) {
   const [copied, setCopied] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showSelectorModal, setShowSelectorModal] = useState(false);
@@ -305,6 +305,7 @@ export function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuM
                 isSelectingThisAyat={partSelectAyat === ayat.numberInSurah}
                 partSelectStep={partSelectStep}
                 onStartPartCreate={onStartPartCreate}
+                onStartPartGroupSelection={onStartPartGroupSelection}
                 clickMode={aideMemoireClickMode} setClickMode={setAideMemoireClickMode}
                 translationLang={translationLang}
                 ayatTranslation={ayatTranslation}

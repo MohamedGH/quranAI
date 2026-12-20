@@ -3,8 +3,8 @@ import { test, expect } from "@playwright/test";
 test("the four specialized exercises remain usable without horizontal overflow on mobile", async ({page})=>{
   await page.setViewportSize({width:390,height:844});
   await page.goto("/e2e/specialized-exercises.fixture.html");
-  for(const label of ["Reconstituer un Ayat","Mot manquant","Comparaison","Association"]){
-    await page.getByRole("button",{name:label}).click();
+  for(const id of ["reconstruct","missing","compare","association"]){
+    await page.getByTestId("exercise-"+id).click();
     await expect(page.getByTestId("exercise-container").locator("section.quiz-specialized")).toBeVisible();
     const dimensions=await page.evaluate(()=>({
       body:document.body.scrollWidth,

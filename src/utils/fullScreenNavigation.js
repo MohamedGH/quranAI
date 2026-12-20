@@ -394,7 +394,6 @@ export function resolveReduxToUrlSync({
   now = Date.now(),
 } = {}) {
   if (activePage !== "quran" || isBookRoute || !selectedSurah) return null;
-  if (pendingNavTarget?.path === targetPath && now < (pendingNavTarget.expiresAt || 0)) return null;
   if (
     isPriority3DProfile(uxMode) &&
     quranReadingTier === QURAN_READING_TIERS.BOOK3D &&
@@ -455,6 +454,7 @@ export function resolveReduxToUrlSync({
   });
 
   const targetPath = targetRoute.split("?")[0];
+  if (pendingNavTarget?.path === targetPath && now < (pendingNavTarget.expiresAt || 0)) return null;
   const currentRoute = currentPathname == null ? null : String(currentPathname) + (currentSearch || "");
   const routeDiffers = currentRoute != null
     ? currentRoute !== targetRoute

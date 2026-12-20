@@ -5596,12 +5596,43 @@ return (
                                 if (!run.groupId) return run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index));
                                 const group = (ld.partGroups || []).find(g => g.id === run.groupId);
                                 if (!group) return run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index));
-                                return <span key={`ayat-group-${ri}`} data-testid={`ayat-group-${group.id}`} style={{
-                                  display:"inline-block", verticalAlign:"middle", margin:"3px 4px", padding:"3px 6px",
-                                  borderRadius:9, border:`2px solid ${group.color || "#5bc8f5"}`,
-                                  background:(group.color || "#5bc8f5") + "12"
-                                }}>
-                                  <span style={{display:"block",fontSize:8,lineHeight:1.2,color:group.color || "#5bc8f5",fontFamily:"'Cinzel',serif",letterSpacing:1}}>▦ {group.name || "Bloc"}</span>
+                                return <span
+                                  key={`ayat-group-${ri}`}
+                                  data-testid={`ayat-group-${group.id}`}
+                                  role="button"
+                                  tabIndex={0}
+                                  aria-pressed={partGroupSelectionId === group.id}
+                                  title={partGroupSelectionId === group.id
+                                    ? `Groupe cible : ${group.name || "Bloc"} — cliquez sur une autre partie pour l’y ajouter`
+                                    : `Cliquer pour choisir ${group.name || "ce groupe"} comme destination des parties`}
+                                  onClick={e => {
+                                    e.stopPropagation();
+                                    setPartSelectGroupId(null);
+                                    setPartSelectAyat(null);
+                                    setPartSelectStep(null);
+                                    setPartSelectStart(null);
+                                    setPartGroupSelectionId(group.id);
+                                  }}
+                                  onKeyDown={e => {
+                                    if (e.key === "Enter" || e.key === " ") {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      setPartSelectGroupId(null);
+                                      setPartSelectAyat(null);
+                                      setPartSelectStep(null);
+                                      setPartSelectStart(null);
+                                      setPartGroupSelectionId(group.id);
+                                    }
+                                  }}
+                                  style={{
+                                    display:"inline-block", verticalAlign:"middle", margin:"3px 4px", padding:"3px 6px",
+                                    borderRadius:9,
+                                    border:partGroupSelectionId === group.id ? "3px solid var(--gold2)" : `2px solid ${group.color || "#5bc8f5"}`,
+                                    background:(group.color || "#5bc8f5") + "12",
+                                    cursor:"pointer",
+                                    outline:partGroupSelectionId === group.id ? "2px solid rgba(201,168,76,.35)" : "none",
+                                  }}>
+                                  <span style={{display:"block",fontSize:8,lineHeight:1.2,color:group.color || "#5bc8f5",fontFamily:"'Cinzel',serif",letterSpacing:1}}>▦ {group.name || "Bloc"}{partGroupSelectionId === group.id ? " · CIBLE" : ""}</span>
                                   {run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index))}
                                 </span>;
                               })}</div>

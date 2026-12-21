@@ -9,12 +9,11 @@ const DURATION_METRICS = new Set([
   "UpdateLayoutTree",
 ]);
 
-export const QURAN_DESKTOP_TRACE_CATEGORIES = [
+const BASE_QURAN_DESKTOP_TRACE_CATEGORIES = [
   "toplevel",
   "devtools.timeline",
   "disabled-by-default-devtools.timeline",
   "disabled-by-default-devtools.timeline.frame",
-  "disabled-by-default-devtools.timeline.invalidationTracking",
   "blink.user_timing",
   "loading",
   "input",
@@ -23,6 +22,16 @@ export const QURAN_DESKTOP_TRACE_CATEGORIES = [
   "gpu",
   "viz",
 ];
+
+// Invalidation tracking produces a very large event volume and adds overhead.
+// Enable it only for a dedicated layout investigation, not for baseline timing.
+export function getQuranDesktopTraceCategories({ includeInvalidationTracking = false } = {}) {
+  return includeInvalidationTracking
+    ? [...BASE_QURAN_DESKTOP_TRACE_CATEGORIES, "disabled-by-default-devtools.timeline.invalidationTracking"]
+    : [...BASE_QURAN_DESKTOP_TRACE_CATEGORIES];
+}
+
+export const QURAN_DESKTOP_TRACE_CATEGORIES = getQuranDesktopTraceCategories();
 
 export function summarizeFrameIntervals(intervals = []) {
   const values = intervals

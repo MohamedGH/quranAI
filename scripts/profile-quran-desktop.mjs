@@ -5,7 +5,7 @@ import { chromium } from "@playwright/test";
 import {
   createDesktopTraceStem,
   diffCdpPerformanceMetrics,
-  QURAN_DESKTOP_TRACE_CATEGORIES,
+  getQuranDesktopTraceCategories,
   summarizeFrameIntervals,
 } from "./quran-desktop-trace-utils.mjs";
 
@@ -174,7 +174,9 @@ async function main() {
     await cdp.send("Performance.enable");
     const metricsBefore = await cdp.send("Performance.getMetrics");
     await cdp.send("Tracing.start", {
-      categories: QURAN_DESKTOP_TRACE_CATEGORIES.join(","),
+      categories: getQuranDesktopTraceCategories({
+        includeInvalidationTracking: process.env.QURANAI_TRACE_LAYOUT_INVALIDATION === "true",
+      }).join(","),
       transferMode: "ReturnAsStream",
     });
 

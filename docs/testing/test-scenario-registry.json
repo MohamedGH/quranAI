@@ -555,6 +555,19 @@
       "layers": [
         "unit"
       ]
+    },
+    {
+      "id": "quran.arabic-character-rendering",
+      "feature": "Rendu arabe statique allégé avec préservation des couleurs Tajwid et de la synchronisation lettre par lettre",
+      "sourceFiles": [
+        "src/components/common/ArabicHighlighted.jsx"
+      ],
+      "testFiles": [
+        "tests/arabicHighlightedRender.test.jsx"
+      ],
+      "layers": [
+        "component"
+      ]
     }
   ]
 }

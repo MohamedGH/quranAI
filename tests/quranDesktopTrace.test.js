@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import {
   createDesktopTraceStem,
   diffCdpPerformanceMetrics,
+  getQuranDesktopTraceCategories,
   summarizeFrameIntervals,
 } from "../scripts/quran-desktop-trace-utils.mjs";
 
@@ -16,6 +17,16 @@ describe("Chrome desktop trace utilities", () => {
   it("keeps the profiler helper module syntactically valid for Node.js", () => {
     const helperPath = fileURLToPath(new URL("../scripts/quran-desktop-trace-utils.mjs", import.meta.url));
     expect(() => execFileSync(process.execPath, ["--check", helperPath])).not.toThrow();
+  });
+
+  it("keeps verbose layout invalidation instrumentation opt-in", () => {
+    const baseline = getQuranDesktopTraceCategories();
+    const verbose = getQuranDesktopTraceCategories({ includeInvalidationTracking: true });
+    const category = "disabled-by-default-devtools.timeline.invalidationTracking";
+
+    expect(baseline).not.toContain(category);
+    expect(verbose).toContain(category);
+    expect(verbose).toEqual([...baseline, category]);
   });
 
   it("summarizes missed frames and frame-gap percentiles", () => {

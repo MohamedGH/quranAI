@@ -25,6 +25,7 @@ Options facultatives :
 - `QURANAI_PROFILE_URL` : URL de l'application à profiler ; par défaut, `https://quran-learn26.web.app/`.
 - `QURANAI_PROFILE_WHEEL_STEPS` : nombre d'impulsions de molette ; par défaut 14, limité entre 4 et 30.
 - `QURANAI_TRACE_DIR` : répertoire de sortie ; par défaut `artifacts/performance`.
+- `QURANAI_TRACE_LAYOUT_INVALIDATION=true` : active en option le suivi détaillé des invalidations de style/layout. À réserver à une capture ciblée, pas aux mesures de référence, car cette instrumentation alourdit la trace.
 
 ## Déroulement
 
@@ -33,7 +34,8 @@ Options facultatives :
 3. Il attend le chargement du lecteur, des polices et des premières ayats.
 4. Chrome DevTools Protocol enregistre les événements main thread, style, layout, paint, raster, compositing, GPU, frames et latence d'entrée.
 5. Le script envoie des événements de molette à la fenêtre et mesure en parallèle les intervalles entre frames, les longues tâches et les layout shifts.
-6. Chrome se ferme après l'écriture des fichiers. Les données de la session temporaire ne sont pas conservées.
+6. Par défaut, la trace omet le suivi détaillé des invalidations CSS : cette catégorie génère énormément d'événements et ajoute du coût à la capture.
+7. Chrome se ferme après l'écriture des fichiers. Les données de la session temporaire ne sont pas conservées.
 
 ## Fichiers générés
 

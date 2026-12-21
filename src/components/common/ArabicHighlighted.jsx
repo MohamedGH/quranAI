@@ -146,6 +146,7 @@ export const PlayingArabicHighlighted = React.memo(function PlayingArabicHighlig
       text={text}
       timestamps={timestamps}
       currentMs={-1}
+      preserveCharSpans
       showQalqala={showQalqala}
       showMadd={showMadd}
       showIzhar={showIzhar}
@@ -164,7 +165,7 @@ export const PlayingArabicHighlighted = React.memo(function PlayingArabicHighlig
 
 export const ArabicHighlighted = React.memo(React.forwardRef(function ArabicHighlighted({
   text, timestamps, currentMs, rangeStartMs, showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab, showGhunnah, showShadda, showTajweedTone,
-  palette, customColors, colors
+  palette, customColors, colors, preserveCharSpans = false
 }, ref) {
   let storePalette = "classic";
   let storeCustomColors = {};
@@ -189,6 +190,10 @@ export const ArabicHighlighted = React.memo(React.forwardRef(function ArabicHigh
   // Pre-compute tajweed styles and fixed chars once per text/timestamps+tajweed change
   // We reconstruct the full sequence across all words so cross-word rules (Idgham, Madd Munfasil) are accurately detected.
   const wordData = useMemo(() => {
+    // In ordinary reading mode, leave unstyled Arabic as text instead of creating
+    // one DOM node per character. Playback opts into spans to preserve its index map.
+    if (!hasTajweed && !preserveCharSpans) return null;
+
     let wordsWithChars = [];
 
     if (timestamps?.words && timestamps.words.length > 0) {
@@ -237,7 +242,7 @@ export const ArabicHighlighted = React.memo(React.forwardRef(function ArabicHigh
         return { char: c.char, start: c.start, end: c.end, tajStyle };
       });
     });
-  }, [text, timestamps, showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab, showGhunnah, effectiveShowShadda, showTajweedTone, hasTajweed, activeColors]);
+  }, [text, timestamps, showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab, showGhunnah, effectiveShowShadda, showTajweedTone, hasTajweed, activeColors, preserveCharSpans]);
 
   if (!wordData || wordData.length === 0) {
     return <div className="ayat-arabic" ref={ref}>{text}</div>;
@@ -249,7 +254,9 @@ export const ArabicHighlighted = React.memo(React.forwardRef(function ArabicHigh
       {wordData.map((chars, wi) => (
         <span key={wi}>
           {chars.map((c, ci) => (
-            <span key={ci} className="char-span" style={c.tajStyle}>{c.char}</span>
+            preserveCharSpans || c.tajStyle
+              ? <span key={ci} className="char-span" style={c.tajStyle}>{c.char}</span>
+              : c.char
           ))}
           {wi < wordData.length - 1 ? ' ' : ''}
         </span>

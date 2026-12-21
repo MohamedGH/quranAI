@@ -19,6 +19,14 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
   const [showCreateAudio, setShowCreateAudio] = useState(false);
   const [partsOpen, setPartsOpen] = useState(false);
   const [annotationsOpen, setAnnotationsOpen] = useState(false);
+  const [highlightOpen, setHighlightOpen] = useState(true);
+  const [unknownWordsOpen, setUnknownWordsOpen] = useState(true);
+  const [mainAyatOpen, setMainAyatOpen] = useState(true);
+  const [openPartGroups, setOpenPartGroups] = useState({});
+  const togglePartGroup = groupId => setOpenPartGroups(current => ({
+    ...current,
+    [groupId]: current[groupId] === false,
+  }));
   const [showDebugModal, setShowDebugModal] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
   const partGroups = Array.isArray(ld.partGroups) ? ld.partGroups : [];
@@ -134,7 +142,14 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
       <div style={{ border:"1px solid var(--border)", borderRadius:8, overflow:"hidden" }}>
         <button
           type="button"
-          onClick={() => setAnnotationsOpen(v => !v)}
+          data-testid="toggle-annotations"
+          aria-expanded={annotationsOpen || !!clickMode}
+          aria-controls={`study-annotations-${ayat.numberInSurah}`}
+          onClick={() => {
+            const wasOpen = annotationsOpen || !!clickMode;
+            if (clickMode) setClickMode?.(null);
+            setAnnotationsOpen(!wasOpen);
+          }}
           style={{
             width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between",
             padding:"8px 12px", background:"var(--surface2)", border:"none", cursor:"pointer",
@@ -157,11 +172,20 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
         </button>
 
         {(annotationsOpen || clickMode) && (
-          <div>
+          <div id={`study-annotations-${ayat.numberInSurah}`} data-testid="annotations-content">
             {/* MOTS À SURLIGNER */}
             <div style={{display:'flex',flexDirection:'column',gap:8,padding:'12px 14px',borderTop:'1px solid var(--border)'}}>
               <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}>
-                <div style={{fontSize:9,letterSpacing:2,color:'var(--text3)'}}>MOTS À SURLIGNER</div>
+                <button type="button" data-testid="toggle-highlight-annotations"
+                  aria-expanded={highlightOpen || clickMode === "highlight"}
+                  aria-controls={`study-highlight-annotations-${ayat.numberInSurah}`}
+                  onClick={() => {
+                    const wasOpen = highlightOpen || clickMode === "highlight";
+                    if (clickMode === "highlight") setClickMode?.(null);
+                    setHighlightOpen(!wasOpen);
+                  }}
+                  style={{ fontSize:9, letterSpacing:2, color:"var(--text3)", background:"transparent", border:0, padding:0, cursor:"pointer", fontFamily:"'Cinzel',serif" }}
+                >MOTS À SURLIGNER <span aria-hidden="true">{highlightOpen || clickMode === "highlight" ? "▾" : "▸"}</span></button>
                 <div style={{display:'flex',gap:6}}>
                   <button onClick={()=>setClickMode?.(clickMode==='highlight'?null:'highlight')} style={{
                     fontSize:8,letterSpacing:1,padding:'3px 10px',fontFamily:"'Cinzel',serif",cursor:'pointer',borderRadius:6,
@@ -177,24 +201,37 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
                   )}
                 </div>
               </div>
-              {clickMode==='highlight' && (
-                <div style={{fontSize:8,color:'var(--teal2)',letterSpacing:1,padding:'4px 8px',background:'rgba(62,184,160,.08)',borderRadius:6,border:'1px solid var(--teal)'}}>
-                  ↑ Cliquez sur les mots dans l'ayat principale ci-dessous
+              {(highlightOpen || clickMode === "highlight") && (
+                <div id={`study-highlight-annotations-${ayat.numberInSurah}`} data-testid="highlight-annotations-content">
+                  {clickMode==='highlight' && (
+                    <div style={{fontSize:8,color:'var(--teal2)',letterSpacing:1,padding:'4px 8px',background:'rgba(62,184,160,.08)',borderRadius:6,border:'1px solid var(--teal)'}}>
+                      ↑ Cliquez sur les mots dans l'ayat principale ci-dessous
+                    </div>
+                  )}
+                  {ld?.highlight?.trim() ? (
+                    <div style={{direction:'rtl',fontFamily:"'Amiri Quran',serif",fontSize:18,color:'#ffd166',letterSpacing:.5,padding:'6px 10px',background:'rgba(255,209,102,.07)',borderRadius:6,border:'1px solid rgba(255,209,102,.2)'}}>
+                      {ld.highlight}
+                    </div>
+                  ) : (
+                    <div style={{fontSize:9,color:'var(--text3)',fontStyle:'italic'}}>Aucun mot sélectionné</div>
+                  )}
                 </div>
-              )}
-              {ld?.highlight?.trim() ? (
-                <div style={{direction:'rtl',fontFamily:"'Amiri Quran',serif",fontSize:18,color:'#ffd166',letterSpacing:.5,padding:'6px 10px',background:'rgba(255,209,102,.07)',borderRadius:6,border:'1px solid rgba(255,209,102,.2)'}}>
-                  {ld.highlight}
-                </div>
-              ) : (
-                <div style={{fontSize:9,color:'var(--text3)',fontStyle:'italic'}}>Aucun mot sélectionné</div>
               )}
             </div>
 
             {/* MOTS INCONNUS */}
             <div style={{display:'flex',flexDirection:'column',gap:8,padding:'12px 14px',borderTop:'1px solid var(--border)'}}>
               <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}>
-                <div style={{fontSize:9,letterSpacing:2,color:'var(--text3)'}}>MOTS INCONNUS</div>
+                <button type="button" data-testid="toggle-unknown-words"
+                  aria-expanded={unknownWordsOpen || clickMode === "unknown"}
+                  aria-controls={`study-unknown-words-${ayat.numberInSurah}`}
+                  onClick={() => {
+                    const wasOpen = unknownWordsOpen || clickMode === "unknown";
+                    if (clickMode === "unknown") setClickMode?.(null);
+                    setUnknownWordsOpen(!wasOpen);
+                  }}
+                  style={{ fontSize:9, letterSpacing:2, color:"var(--text3)", background:"transparent", border:0, padding:0, cursor:"pointer", fontFamily:"'Cinzel',serif" }}
+                >MOTS INCONNUS <span aria-hidden="true">{unknownWordsOpen || clickMode === "unknown" ? "▾" : "▸"}</span></button>
                 <div style={{display:'flex',gap:6,alignItems:'center'}}>
                   <button onClick={()=>setClickMode?.(clickMode==='unknown'?null:'unknown')} style={{
                     fontSize:8,letterSpacing:1,padding:'3px 10px',fontFamily:"'Cinzel',serif",cursor:'pointer',borderRadius:6,
@@ -210,12 +247,14 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
                   )}
                 </div>
               </div>
-              {clickMode==='unknown' && (
-                <div style={{fontSize:8,color:'#ff7eb3',letterSpacing:1,padding:'4px 8px',background:'rgba(255,126,179,.08)',borderRadius:6,border:'1px solid rgba(255,126,179,.3)'}}>
-                  ↑ Cliquez sur les mots inconnus dans l'ayat principale ci-dessous
-                </div>
-              )}
-              {(() => {
+              {(unknownWordsOpen || clickMode === "unknown") && (
+                <div id={`study-unknown-words-${ayat.numberInSurah}`} data-testid="unknown-words-content">
+                  {clickMode==='unknown' && (
+                    <div style={{fontSize:8,color:'#ff7eb3',letterSpacing:1,padding:'4px 8px',background:'rgba(255,126,179,.08)',borderRadius:6,border:'1px solid rgba(255,126,179,.3)'}}>
+                      ↑ Cliquez sur les mots inconnus dans l'ayat principale ci-dessous
+                    </div>
+                  )}
+                  {(() => {
                 const ayatWords2 = ayat.text ? ayat.text.split(' ').filter(Boolean) : [];
                 const unkSet = new Set(ld?.unknownWords || []);
                 if (unkSet.size === 0) return <div style={{fontSize:9,color:'var(--text3)',fontStyle:'italic'}}>Aucun mot inconnu marqué</div>;
@@ -250,7 +289,9 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
                     )}
                   </div>
                 );
-              })()}
+                  })()}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -265,9 +306,15 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
             flexWrap:"wrap", gap:6
           }}>
             <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-              <div style={{ fontSize:9, letterSpacing:2, color:"var(--gold2)", fontFamily:"'Cinzel',serif", fontWeight:700 }}>
+              <button type="button" data-testid="toggle-main-ayat"
+                aria-expanded={mainAyatOpen}
+                aria-controls={`study-main-ayat-${ayat.numberInSurah}`}
+                onClick={() => setMainAyatOpen(value => !value)}
+                style={{ display:"flex", alignItems:"center", gap:6, fontSize:9, letterSpacing:2, color:"var(--gold2)", fontFamily:"'Cinzel',serif", fontWeight:700, background:"transparent", border:0, padding:0, cursor:"pointer" }}
+              >
                 AYAT PRINCIPALE · {words.length} MOTS
-              </div>
+                <span aria-hidden="true">{mainAyatOpen ? "▾" : "▸"}</span>
+              </button>
               {(ld.readCount || 0) > 0 && (
                 <span style={{ fontSize:8, letterSpacing:1, color:"var(--text3)", fontFamily:"'Cinzel',serif" }}>
                   · {ld.readCount} LECT.
@@ -295,6 +342,8 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
           </div>
         </EditableUiSlot>
 
+        {mainAyatOpen && (
+        <div id={`study-main-ayat-${ayat.numberInSurah}`} data-testid="main-ayat-content">
         {/* Progress bar steps 1-3 */}
         {mainLearningStep > 0 && (
           <div style={{ display:'flex', gap:4, padding:'6px 12px 0' }}>
@@ -374,17 +423,25 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
               <div className="ayat-part-groups" style={{ display:"flex", flexDirection:"column", gap:8, marginBottom:10 }}>
                 {partGroups.map(group => {
                   const groupedParts = (ld.parts || []).filter(part => part.groupId === group.id);
+                  const groupOpen = openPartGroups[group.id] !== false;
                   return (
                     <section key={group.id} data-testid={"part-group-" + group.id} style={{
                       border:"1px solid " + (group.color || "#5bc8f5"), borderRadius:9, overflow:"hidden",
                       background:(group.color || "#5bc8f5") + "12", padding:8, display:"flex", flexDirection:"column", gap:8
                     }}>
                       <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-                        <strong style={{ color:group.color || "#5bc8f5", fontSize:10, letterSpacing:1, flex:1 }}>▦ {group.name || "Bloc"}</strong>
+                        <button type="button" data-testid={"toggle-part-group-" + group.id}
+                          aria-expanded={groupOpen}
+                          aria-controls={"study-part-group-content-" + group.id}
+                          onClick={() => togglePartGroup(group.id)}
+                          style={{ color:group.color || "#5bc8f5", fontSize:10, letterSpacing:1, flex:1, textAlign:"left", background:"transparent", border:0, padding:0, cursor:"pointer", fontWeight:700 }}
+                        >▦ {group.name || "Bloc"} <span aria-hidden="true">{groupOpen ? "▾" : "▸"}</span></button>
                         <label style={{ fontSize:8, color:"var(--text3)" }}>Couleur <input aria-label={"Couleur du bloc " + (group.name || group.id)} type="color" value={group.color || "#5bc8f5"} onChange={e => setGroupColor(group.id,e.target.value)} /></label>
                         <button type="button" className="btn-small" onClick={() => startPartInGroup(group.id)}>＋ AJOUTER UNE PARTIE</button>
                         <button type="button" className="btn-small" onClick={() => deletePartGroup(group.id)} title="Dissoudre le bloc sans supprimer ses parties">DÉGROUPER</button>
                       </div>
+                      {groupOpen && (
+                      <div id={"study-part-group-content-" + group.id} data-testid={"part-group-content-" + group.id}>
                       {groupedParts.map(part => {
                         const pi = (ld.parts || []).findIndex(p => p.id === part.id);
                         return <PartItem key={part.id} part={part} pi={pi} allParts={ld.parts || []} words={words}
@@ -393,17 +450,24 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
                           chainMode={chainMode} onSetChainMode={handleSetChainMode} groups={partGroups} />;
                       })}
                       {!groupedParts.length && <div style={{ fontSize:9, color:"var(--text3)" }}>Bloc vide — ajoutez directement une partie à cet ayat.</div>}
+                      </div>
+                      )}
                     </section>
                   );
                 })}
               </div>
             )}
+        </div>
+        )}
       </div>
 
       <div style={{ border:"1px solid var(--border)", borderRadius:8, overflow:"hidden" }}>
         {/* Collapsible header */}
         <EditableUiSlot elementId="studyModeInnerHeaders" inline={false} showPlaceholder={false}>
-          <button onClick={() => setPartsOpen(v => !v)} style={{
+          <button type="button" data-testid="toggle-parts"
+            aria-expanded={partsOpen}
+            aria-controls={`study-parts-${ayat.numberInSurah}`}
+            onClick={() => setPartsOpen(v => !v)} style={{
             width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between",
             padding:"8px 12px", background:"var(--surface2)", border:"none", cursor:"pointer",
             fontFamily:"'Cinzel',serif"
@@ -425,7 +489,7 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
         </EditableUiSlot>
 
         {partsOpen && (
-          <div style={{ padding:"12px", display:"flex", flexDirection:"column", gap:8 }}>
+          <div id={`study-parts-${ayat.numberInSurah}`} data-testid="parts-content" style={{ padding:"12px", display:"flex", flexDirection:"column", gap:8 }}>
             {/* Buttons row */}
             <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
               {!isSelectingThisAyat && !allWordsAssigned && (

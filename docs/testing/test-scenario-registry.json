@@ -540,13 +540,10 @@
       "id": "quran.runtime-performance",
       "feature": "Mesures de fluidité du lecteur Coran et stabilité du layout",
       "sourceFiles": [
-        "src/utils/readingPerformance.js",
-        "src/utils/fullscreenLearning.js",
-        "src/components/common/AyatFullScreenModal.jsx"
+        "src/utils/readingPerformance.js"
       ],
       "testFiles": [
         "tests/readingPerformance.test.js",
-        "tests/fullscreenLearningPerformance.test.js",
         "e2e/quran-performance.spec.js"
       ],
       "layers": [

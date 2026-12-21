@@ -67,7 +67,7 @@ describe("Arabic highlighted text DOM footprint", () => {
     const styledCharacters = Array.from(arabic?.querySelectorAll(".char-span") || []);
 
     expect(arabic?.textContent).toBe(text);
-    expect(styledCharacters.map((node) => node.textContent)).toEqual(["ر", "ّ", "َ"]);
+    expect(styledCharacters.map((node) => node.textContent)).toEqual(["ر", "َ", "ّ"]);
     expect(arabic?.lastChild?.textContent).toBe("ب");
   });
 

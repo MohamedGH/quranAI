@@ -16,6 +16,19 @@ describe("sections repliables indépendamment dans le mode Apprentissage", () =>
     expect(source).toContain("aria-controls=");
   });
 
+  it("place le panneau PARTIES avant les annotations et l'ayat principal", () => {
+    const source = readSource();
+    const partsIndex = source.indexOf('data-testid="toggle-parts"');
+    const annotationsIndex = source.indexOf('data-testid="toggle-annotations"');
+    const mainAyatIndex = source.indexOf('data-testid="toggle-main-ayat"');
+
+    expect(partsIndex).toBeGreaterThanOrEqual(0);
+    expect(annotationsIndex).toBeGreaterThanOrEqual(0);
+    expect(mainAyatIndex).toBeGreaterThanOrEqual(0);
+    expect(partsIndex).toBeLessThan(annotationsIndex);
+    expect(partsIndex).toBeLessThan(mainAyatIndex);
+  });
+
   it("permet de replier séparément les deux groupes d'annotations", () => {
     const source = readSource();
     expect(source).toContain('data-testid="toggle-highlight-annotations"');

@@ -138,6 +138,134 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
         />
       )}
 
+      <div style={{ border:"1px solid var(--border)", borderRadius:8, overflow:"hidden" }}>
+        {/* Collapsible header */}
+        <EditableUiSlot elementId="studyModeInnerHeaders" inline={false} showPlaceholder={false}>
+          <button type="button" data-testid="toggle-parts"
+            aria-expanded={partsOpen}
+            aria-controls={`study-parts-${ayat.numberInSurah}`}
+            onClick={() => setPartsOpen(v => !v)} style={{
+            width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between",
+            padding:"8px 12px", background:"var(--surface2)", border:"none", cursor:"pointer",
+            fontFamily:"'Cinzel',serif"
+          }}>
+            <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+              <span style={{ fontSize:9, letterSpacing:2, color:"var(--text3)" }}>PARTIES</span>
+              {ld.parts?.length > 0 && (
+                <span style={{ fontSize:8, padding:"2px 8px", borderRadius:10,
+                  background: allPartsLearned ? "rgba(76,175,129,.15)" : "rgba(201,168,76,.1)",
+                  color: allPartsLearned ? "var(--green)" : "var(--gold2)",
+                  border:"1px solid " + (allPartsLearned ? "var(--green)" : "var(--gold)") }}>
+                  {ld.parts.filter(p=>p.learned).length}/{ld.parts.length}
+                </span>
+              )}
+            </div>
+            <span style={{ fontSize:10, color:"var(--text3)", transition:"transform .2s",
+              display:"inline-block", transform: partsOpen ? "rotate(180deg)" : "rotate(0deg)" }}>▾</span>
+          </button>
+        </EditableUiSlot>
+
+        {partsOpen && (
+          <div id={`study-parts-${ayat.numberInSurah}`} data-testid="parts-content" style={{ padding:"12px", display:"flex", flexDirection:"column", gap:8 }}>
+            {/* Buttons row */}
+            <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+              {!isSelectingThisAyat && !allWordsAssigned && (
+                <button className="btn-small" onClick={onStartPartCreate}>
+                  ✂ DÉCOUPER PAR MOTS
+                </button>
+              )}
+              {audioUrl && (
+                <button className="btn-small"
+                  style={showCreateAudio ? { borderColor:"var(--gold)", color:"var(--gold2)" } : {}}
+                  onClick={() => setShowCreateAudio(v => !v)}>
+                  🎵 CRÉER VIA AUDIO
+                </button>
+              )}
+              {ld.parts?.length > 0 && (
+                <button className="btn-small" style={{ marginLeft: "auto" }} onClick={() => update(d => ({ ...d, parts: [], wordsLearned: {} }))}>
+                  ↺ VIDER LES PARTIES
+                </button>
+              )}
+              <div style={{ display:"flex", gap:6, width:"100%", flexWrap:"wrap", alignItems:"center" }}>
+                <input aria-label="Nom du bloc" value={newGroupName} onChange={e => setNewGroupName(e.target.value)}
+                  placeholder="Nom du nouveau bloc…" style={{ flex:"1 1 130px", minWidth:0, background:"var(--surface2)", color:"var(--text)", border:"1px solid var(--border2)", borderRadius:6, padding:"6px 8px", fontSize:10 }} />
+                <button type="button" className="btn-small" onClick={createPartGroup}>
+                  ＋ CRÉER UN BLOC
+                </button>
+              </div>
+            </div>
+
+            {isSelectingThisAyat && (
+              <div style={{ fontSize: 9, letterSpacing: 1.5, color: partSelectStep === 'start' ? "var(--gold2)" : "var(--teal2)", fontFamily: "'Cinzel',serif", padding: "4px 0" }}>
+                {partSelectStep === 'start' ? "① Cliquez le premier mot sur l'ayat ↑" : "② Cliquez le dernier mot sur l'ayat ↑"}
+              </div>
+            )}
+            {allWordsAssigned && ld.parts?.length > 0 && (
+              <div style={{ fontSize: 9, color: "var(--green)", letterSpacing: 1 }}>✓ Tous les mots sont découpés</div>
+            )}
+
+            {showCreateAudio && (
+              <CreatePartFromAudio
+                ayat={ayat}
+                timestamps={timestamps}
+                audioUrl={audioUrl}
+                existingWordIndices={wordsInParts}
+                initialSeekMs={lastPartEndMs}
+                onCreatePart={handleCreateFromAudio}
+              />
+            )}
+
+            {/* Barre d'enchaînement audio des parties */}
+            <EditableUiSlot elementId="studyChainBar" condition={ld.parts?.length > 1} inline={false}>
+              <div className="part-global-chain-bar">
+                <div className="part-global-chain-title">
+                  ⚡ ENCHAÎNEMENT AUDIO :
+                </div>
+                <div className="part-global-chain-btns">
+                  <button
+                    type="button"
+                    className={`part-chain-btn ${chainMode === "none" ? "active-none" : ""}`}
+                    onClick={() => handleSetChainMode("none")}
+                    title="Lire chaque partie seule sans pré-écoute"
+                  >
+                    SEULE
+                  </button>
+                  <button
+                    type="button"
+                    className={`part-chain-btn ${chainMode === "prev" ? "active-prev" : ""}`}
+                    onClick={() => handleSetChainMode(chainMode === "prev" ? "none" : "prev")}
+                    title="Jouer la partie précédente avant de jouer chaque partie"
+                  >
+                    ⏮ {chainMode === "prev" ? "✓ + PRÉC." : "+ PRÉC."}
+                  </button>
+                  <button
+                    type="button"
+                    className={`part-chain-btn ${chainMode === "all" ? "active-all" : ""}`}
+                    onClick={() => handleSetChainMode(chainMode === "all" ? "none" : "all")}
+                    title="Jouer toutes les parties précédentes avant de jouer chaque partie"
+                  >
+                    ⏮ {chainMode === "all" ? "✓ + TOUTES" : "+ TOUTES"}
+                  </button>
+                </div>
+              </div>
+            </EditableUiSlot>
+
+            {(ld.parts || []).filter(part => !part.groupId || !partGroups.some(g => g.id === part.groupId)).map(part => {
+              const pi = (ld.parts || []).findIndex(p => p.id === part.id);
+              return <PartItem key={part.id} part={part} pi={pi} allParts={ld.parts || []} words={words}
+                timestamps={timestamps} audioUrl={audioUrl} update={update} translationLang={translationLang}
+                ayatTranslation={ayatTranslation} wbwWords={wbwWords} onOpenDebug={() => setShowDebugModal(true)}
+                chainMode={chainMode} onSetChainMode={handleSetChainMode} groups={partGroups} />;
+            })}
+            {ld.parts?.length === 0 && !isSelectingThisAyat && !showCreateAudio && (
+              <div style={{ fontSize: 9, color: "var(--text3)", letterSpacing: 1 }}>
+                Aucune partie — utilisez ✂ DÉCOUPER PAR MOTS ou 🎵 CRÉER VIA AUDIO
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* ANNOTATIONS : MOTS À SURLIGNER & MOTS INCONNUS (Collapsible) */}
       <div style={{ border:"1px solid var(--border)", borderRadius:8, overflow:"hidden" }}>
         <button
@@ -461,133 +589,7 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
         )}
       </div>
 
-      <div style={{ border:"1px solid var(--border)", borderRadius:8, overflow:"hidden" }}>
-        {/* Collapsible header */}
-        <EditableUiSlot elementId="studyModeInnerHeaders" inline={false} showPlaceholder={false}>
-          <button type="button" data-testid="toggle-parts"
-            aria-expanded={partsOpen}
-            aria-controls={`study-parts-${ayat.numberInSurah}`}
-            onClick={() => setPartsOpen(v => !v)} style={{
-            width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between",
-            padding:"8px 12px", background:"var(--surface2)", border:"none", cursor:"pointer",
-            fontFamily:"'Cinzel',serif"
-          }}>
-            <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-              <span style={{ fontSize:9, letterSpacing:2, color:"var(--text3)" }}>PARTIES</span>
-              {ld.parts?.length > 0 && (
-                <span style={{ fontSize:8, padding:"2px 8px", borderRadius:10,
-                  background: allPartsLearned ? "rgba(76,175,129,.15)" : "rgba(201,168,76,.1)",
-                  color: allPartsLearned ? "var(--green)" : "var(--gold2)",
-                  border:"1px solid " + (allPartsLearned ? "var(--green)" : "var(--gold)") }}>
-                  {ld.parts.filter(p=>p.learned).length}/{ld.parts.length}
-                </span>
-              )}
-            </div>
-            <span style={{ fontSize:10, color:"var(--text3)", transition:"transform .2s",
-              display:"inline-block", transform: partsOpen ? "rotate(180deg)" : "rotate(0deg)" }}>▾</span>
-          </button>
-        </EditableUiSlot>
 
-        {partsOpen && (
-          <div id={`study-parts-${ayat.numberInSurah}`} data-testid="parts-content" style={{ padding:"12px", display:"flex", flexDirection:"column", gap:8 }}>
-            {/* Buttons row */}
-            <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
-              {!isSelectingThisAyat && !allWordsAssigned && (
-                <button className="btn-small" onClick={onStartPartCreate}>
-                  ✂ DÉCOUPER PAR MOTS
-                </button>
-              )}
-              {audioUrl && (
-                <button className="btn-small"
-                  style={showCreateAudio ? { borderColor:"var(--gold)", color:"var(--gold2)" } : {}}
-                  onClick={() => setShowCreateAudio(v => !v)}>
-                  🎵 CRÉER VIA AUDIO
-                </button>
-              )}
-              {ld.parts?.length > 0 && (
-                <button className="btn-small" style={{ marginLeft: "auto" }} onClick={() => update(d => ({ ...d, parts: [], wordsLearned: {} }))}>
-                  ↺ VIDER LES PARTIES
-                </button>
-              )}
-              <div style={{ display:"flex", gap:6, width:"100%", flexWrap:"wrap", alignItems:"center" }}>
-                <input aria-label="Nom du bloc" value={newGroupName} onChange={e => setNewGroupName(e.target.value)}
-                  placeholder="Nom du nouveau bloc…" style={{ flex:"1 1 130px", minWidth:0, background:"var(--surface2)", color:"var(--text)", border:"1px solid var(--border2)", borderRadius:6, padding:"6px 8px", fontSize:10 }} />
-                <button type="button" className="btn-small" onClick={createPartGroup}>
-                  ＋ CRÉER UN BLOC
-                </button>
-              </div>
-            </div>
-
-            {isSelectingThisAyat && (
-              <div style={{ fontSize: 9, letterSpacing: 1.5, color: partSelectStep === 'start' ? "var(--gold2)" : "var(--teal2)", fontFamily: "'Cinzel',serif", padding: "4px 0" }}>
-                {partSelectStep === 'start' ? "① Cliquez le premier mot sur l'ayat ↑" : "② Cliquez le dernier mot sur l'ayat ↑"}
-              </div>
-            )}
-            {allWordsAssigned && ld.parts?.length > 0 && (
-              <div style={{ fontSize: 9, color: "var(--green)", letterSpacing: 1 }}>✓ Tous les mots sont découpés</div>
-            )}
-
-            {showCreateAudio && (
-              <CreatePartFromAudio
-                ayat={ayat}
-                timestamps={timestamps}
-                audioUrl={audioUrl}
-                existingWordIndices={wordsInParts}
-                initialSeekMs={lastPartEndMs}
-                onCreatePart={handleCreateFromAudio}
-              />
-            )}
-
-            {/* Barre d'enchaînement audio des parties */}
-            <EditableUiSlot elementId="studyChainBar" condition={ld.parts?.length > 1} inline={false}>
-              <div className="part-global-chain-bar">
-                <div className="part-global-chain-title">
-                  ⚡ ENCHAÎNEMENT AUDIO :
-                </div>
-                <div className="part-global-chain-btns">
-                  <button
-                    type="button"
-                    className={`part-chain-btn ${chainMode === "none" ? "active-none" : ""}`}
-                    onClick={() => handleSetChainMode("none")}
-                    title="Lire chaque partie seule sans pré-écoute"
-                  >
-                    SEULE
-                  </button>
-                  <button
-                    type="button"
-                    className={`part-chain-btn ${chainMode === "prev" ? "active-prev" : ""}`}
-                    onClick={() => handleSetChainMode(chainMode === "prev" ? "none" : "prev")}
-                    title="Jouer la partie précédente avant de jouer chaque partie"
-                  >
-                    ⏮ {chainMode === "prev" ? "✓ + PRÉC." : "+ PRÉC."}
-                  </button>
-                  <button
-                    type="button"
-                    className={`part-chain-btn ${chainMode === "all" ? "active-all" : ""}`}
-                    onClick={() => handleSetChainMode(chainMode === "all" ? "none" : "all")}
-                    title="Jouer toutes les parties précédentes avant de jouer chaque partie"
-                  >
-                    ⏮ {chainMode === "all" ? "✓ + TOUTES" : "+ TOUTES"}
-                  </button>
-                </div>
-              </div>
-            </EditableUiSlot>
-
-            {(ld.parts || []).filter(part => !part.groupId || !partGroups.some(g => g.id === part.groupId)).map(part => {
-              const pi = (ld.parts || []).findIndex(p => p.id === part.id);
-              return <PartItem key={part.id} part={part} pi={pi} allParts={ld.parts || []} words={words}
-                timestamps={timestamps} audioUrl={audioUrl} update={update} translationLang={translationLang}
-                ayatTranslation={ayatTranslation} wbwWords={wbwWords} onOpenDebug={() => setShowDebugModal(true)}
-                chainMode={chainMode} onSetChainMode={handleSetChainMode} groups={partGroups} />;
-            })}
-            {ld.parts?.length === 0 && !isSelectingThisAyat && !showCreateAudio && (
-              <div style={{ fontSize: 9, color: "var(--text3)", letterSpacing: 1 }}>
-                Aucune partie — utilisez ✂ DÉCOUPER PAR MOTS ou 🎵 CRÉER VIA AUDIO
-              </div>
-            )}
-          </div>
-        )}
-      </div>
 
     </div>
   );

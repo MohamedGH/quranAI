@@ -1448,6 +1448,9 @@ function AppInner({ currentUser, onSignOut }) {
             setActiveHizbCoran(visibleHizb);
           }
         }
+      });
+    }
+
     // Preserve progressive loading in ordinary surah-list mode.
     if (!pageMode && !hizbMode && !quarterHizbMode && !juzMode &&
         container.scrollHeight - container.scrollTop - container.clientHeight < 650) {

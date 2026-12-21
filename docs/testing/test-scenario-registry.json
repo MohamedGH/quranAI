@@ -522,7 +522,8 @@
       ],
       "layers": [
         "unit",
-        "component"
+        "component",
+        "e2e"
       ]
     },
     {

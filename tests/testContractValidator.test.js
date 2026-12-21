@@ -156,6 +156,8 @@ describe("test scenario traceability contract", () => {
     expect(packageJson.scripts["test:registered:unit"]).toContain("run-registered-tests.mjs vitest");
     expect(packageJson.scripts["test:registered:e2e"]).toContain("run-registered-tests.mjs playwright");
     expect(packageJson.scripts["test:registered:firebase"]).toContain("run-registered-tests.mjs firebase");
+    expect(workflow).toContain("npm install --no-audit --no-fund");
+    expect(workflow).not.toContain("--legacy-peer-deps");
     expect(workflow).toContain("npm run test:registered:unit");
     expect(workflow).toContain("npm run test:registered:firebase");
     expect(workflow).toContain("npm run test:registered:e2e");

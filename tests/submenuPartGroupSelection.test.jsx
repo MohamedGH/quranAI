@@ -14,7 +14,7 @@ describe("sélection d'un groupe de parties depuis l'Ayat", () => {
   it("transmet le callback de sélection de groupe de Submenu vers ApprentissageMode", () => {
     const submenu = readSource("../src/components/modes/Submenu.jsx");
     expect(submenu).toMatch(/onStartPartGroupSelection,\s*collections/);
-    expect(submenu).toMatch(/<ApprentissageMode[\s\S]*?onStartPartGroupSelection=\{onStartPartGroupSelection\}/);
+    expect(submenu).toMatch(/<ApprentissageMode[\s\S]*?onStartPartGroupSelection=\{\(groupId\)\s*=>\s*onStartPartGroupSelection\?\.\(ayat\.numberInSurah,\s*groupId\)\}/);
   });
 
   it("déclenche le callback lorsqu'un groupe est choisi comme cible", () => {

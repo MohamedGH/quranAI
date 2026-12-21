@@ -129,6 +129,14 @@ describe("test scenario traceability contract", () => {
     expect(() => getRegisteredTestFiles(registry, "manual")).toThrow("Exécuteur de tests inconnu");
   });
 
+  it("keeps Firebase rules testing compatible with the application's Firebase SDK and desktop profiler", () => {
+    const packageJson = JSON.parse(readRootFile("package.json"));
+
+    expect(packageJson.dependencies.firebase).toMatch(/^\\^12\\./);
+    expect(packageJson.devDependencies["@firebase/rules-unit-testing"]).toBe("^5.0.2");
+    expect(packageJson.devDependencies["@playwright/test"]).toMatch(/^\\^1\\./);
+  });
+
   it("exposes the real-workstation Chrome DevTools trace command", () => {
     const packageJson = JSON.parse(readRootFile("package.json"));
     const profiler = readRootFile("scripts/profile-quran-desktop.mjs");

@@ -511,14 +511,15 @@
     },
     {
       "id": "learning.ayat-part-group-selection",
-      "feature": "Transmission et sélection d'un groupe cible pour créer une partie depuis un Ayat",
+      "feature": "Sélection, organisation et affichage repliable des groupes d'apprentissage",
       "sourceFiles": [
         "src/components/modes/Submenu.jsx",
         "src/components/modes/ApprentissageMode.jsx"
       ],
       "testFiles": [
         "tests/submenuPartGroupSelection.test.jsx",
-        "e2e/quran-performance.spec.js"
+        "e2e/quran-performance.spec.js",
+        "tests/apprentissageModeSections.test.jsx"
       ],
       "layers": [
         "unit",
@@ -539,20 +540,6 @@
       "layers": [
         "unit",
         "e2e"
-      ]
-    },
-    {
-      "id": "learning.independent-section-toggles",
-      "feature": "Replier et déplier indépendamment les sections, sous-sections et groupes de parties du mode Apprentissage",
-      "sourceFiles": [
-        "src/components/modes/ApprentissageMode.jsx"
-      ],
-      "testFiles": [
-        "tests/apprentissageModeSections.test.jsx"
-      ],
-      "layers": [
-        "unit",
-        "component"
       ]
     }
   ]

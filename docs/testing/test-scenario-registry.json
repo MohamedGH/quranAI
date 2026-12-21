@@ -6,7 +6,8 @@
       "id": "auth.bootstrap",
       "feature": "Initialisation et restauration de session",
       "sourceFiles": [
-        "src/utils/authBootstrap.js"
+        "src/utils/authBootstrap.js",
+        "src/App.jsx"
       ],
       "testFiles": [
         "tests/authBootstrap.test.js",

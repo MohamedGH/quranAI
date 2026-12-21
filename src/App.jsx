@@ -289,6 +289,8 @@ function AppInner({ currentUser, onSignOut }) {
   const pendingExplicitAyatRef = useRef(null);
   const prevPlayingAyatRef = useRef(null);
 
+  const fullScreenSelectedAyat = useSelector(sel.fullScreenSelectedAyat);
+
   // ── Sync URL ux, compact, uiPreset, uiEdit & view params → Redux ──
   useEffect(() => {
     if (parsedRoute.uxMode) {
@@ -496,7 +498,6 @@ function AppInner({ currentUser, onSignOut }) {
   const announceNum     = useSelector(sel.announceNum);
   const spellCheck      = useSelector(sel.spellCheck);
   const showParts       = useSelector(sel.showParts);
-  const fullScreenSelectedAyat = useSelector(sel.fullScreenSelectedAyat);
   const ayatFontSize    = useSelector(sel.ayatFontSize) || 26;
   const [explicitFullScreen, setExplicitFullScreen] = useState(false);
   const showVoiceInput  = useSelector(sel.showVoiceInput);

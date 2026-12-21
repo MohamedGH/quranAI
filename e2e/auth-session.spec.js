@@ -77,9 +77,11 @@ test("Firebase Auth Emulator registers a user and restores the session after rel
   await page.getByRole("button", { name: "CRÉER LE COMPTE" }).click();
   await expect(page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toHaveCount(0, { timeout: 20_000 });
   await expect(page.locator("#root")).not.toContainText("CHARGEMENT…");
+  await expect(page.getByText(/Une erreur est survenue/)).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toHaveCount(0, { timeout: 20_000 });
   await expect(page.locator("#root")).not.toContainText("CHARGEMENT…");
+  await expect(page.getByText(/Une erreur est survenue/)).toHaveCount(0);
   expect(diagnostics.pageErrors).toEqual([]);
 });
 

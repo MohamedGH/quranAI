@@ -172,6 +172,8 @@ function FullscreenLearningHarness({ initialData = fullscreenLearnData }) {
         partSelectStep={null}
         partSelectStart={null}
         partGroupSelectionId={targetGroupId}
+        aideMemoireClickMode={null}
+        setAideMemoireClickMode={() => {}}
         onStartPartCreate={() => {}}
         onStartPartGroupSelection={setTargetGroupId}
         submenuMode="apprentissage"

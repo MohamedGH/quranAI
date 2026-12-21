@@ -96,7 +96,7 @@ export function AyatFullScreenModal({
   collections,
   ayatInCollections,
   onOpenCollModal,
-  aideMemoireClickMode,
+  aideMemoireClickMode = null,
   setAideMemoireClickMode,
   spellCheck,
   wbwWords,

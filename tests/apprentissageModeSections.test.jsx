@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 vi.mock("../src/components/audio/CreatePartFromAudio.jsx", () => ({
   CreatePartFromAudio: () => null,
@@ -23,7 +24,7 @@ vi.mock("../src/components/common/EditableUiSlot.jsx", () => ({
 import { ApprentissageMode } from "../src/components/modes/ApprentissageMode.jsx";
 import { PartItem } from "../src/components/audio/PartItem.jsx";
 
-const readSource = () => readFileSync(new URL("../src/components/modes/ApprentissageMode.jsx", import.meta.url), "utf8");
+const readSource = () => readFileSync(resolve(process.cwd(), "src/components/modes/ApprentissageMode.jsx"), "utf8");
 
 afterEach(() => cleanup());
 

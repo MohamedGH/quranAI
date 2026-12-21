@@ -1,6 +1,10 @@
 import { isQalqala, getMaddType, isIzhar, isIdgham, getTajweedStyleForChar } from "./utils/tajweedRules.js";
 import { createPortal } from "react-dom";
 const normalizeAr = (s) => (s ? s.replace(/[ً-ٰٟ]/g, "").replace(/آ|أ|إ|ٱ/g, "ا").replace(/ى/g, "ي").trim() : "");
+
+const AYAT_INITIAL_RENDER_COUNT = 28;
+const AYAT_RENDER_BATCH_SIZE = 16;
+const AYAT_RENDER_AHEAD = 20;
 import { masteryColor } from "./components/common/Mastery.jsx";
 import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense, lazy } from "react";
 import { Provider, useSelector, useDispatch, shallowEqual } from "react-redux";
@@ -808,7 +812,7 @@ function AppInner({ currentUser, onSignOut }) {
     });
   }, [recitatorId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [renderLimit, setRenderLimit] = useState(30);
+  const [renderLimit, setRenderLimit] = useState(AYAT_INITIAL_RENDER_COUNT);
   // Current verse under the reader viewport; independent from the audio/selected verse.
   const [scrollCurrentHizbAyatKey, setScrollCurrentHizbAyatKey] = useState(null);
   const [hizbNavigatorUnit, setHizbNavigatorUnit] = useState("page");
@@ -1425,7 +1429,9 @@ function AppInner({ currentUser, onSignOut }) {
         if (!row || !container.contains(row)) return;
 
         const currentKey = row.dataset.ayatKey;
-        if (currentKey) setScrollCurrentHizbAyatKey(currentKey);
+        // This position is consumed only by the Hizb journey navigator. Avoid re-rendering
+        // the entire reader for every visible ayat during ordinary surah-list scrolling.
+        if (hizbMode && currentKey) setScrollCurrentHizbAyatKey(currentKey);
 
         const visiblePage = row.dataset.page ? Number(row.dataset.page) : null;
         if (Number.isFinite(visiblePage) && visiblePage > 0) {
@@ -1454,7 +1460,7 @@ function AppInner({ currentUser, onSignOut }) {
     // Preserve progressive loading in ordinary surah-list mode.
     if (!pageMode && !hizbMode && !quarterHizbMode && !juzMode &&
         container.scrollHeight - container.scrollTop - container.clientHeight < 650) {
-      setRenderLimit(prev => prev >= ayats.length ? prev : Math.min(prev + 35, ayats.length));
+      setRenderLimit(prev => prev >= ayats.length ? prev : Math.min(prev + AYAT_RENDER_BATCH_SIZE, ayats.length));
     }
   }, [pageMode, hizbMode, quarterHizbMode, juzMode, ayats, activePageCoran, activeHizbCoran, setactivePageCoran, setActiveHizbCoran]);
 
@@ -1462,7 +1468,7 @@ function AppInner({ currentUser, onSignOut }) {
   useEffect(() => {
     if (pageMode || hizbMode || quarterHizbMode || juzMode || !ayats || ayats.length === 0) return;
     if (mainAyatIdx >= 0 && mainAyatIdx + 10 >= renderLimit) {
-      setRenderLimit(prev => Math.min(Math.max(prev, mainAyatIdx + 30), ayats.length));
+      setRenderLimit(prev => Math.min(Math.max(prev, mainAyatIdx + AYAT_RENDER_AHEAD), ayats.length));
     }
   }, [mainAyatIdx, pageMode, hizbMode, quarterHizbMode, juzMode, ayats, renderLimit]);
 
@@ -2066,7 +2072,7 @@ function AppInner({ currentUser, onSignOut }) {
         ? Math.max(0, ayahList.findIndex(a => a.numberInSurah === savedAyatNum))
         : 0;
       // Start render window around the active ayat so it's visible immediately
-      const initialLimit = Math.max(35, restoredIdx + 25);
+      const initialLimit = Math.max(AYAT_INITIAL_RENDER_COUNT, restoredIdx + AYAT_RENDER_AHEAD);
       setRenderLimit(initialLimit);
       setAyats(ayahList); setLoadingAyats(false);
       setMainAyatIdx(restoredIdx);
@@ -2269,7 +2275,7 @@ function AppInner({ currentUser, onSignOut }) {
     if (!target) { showToast(`Ayat ${n} introuvable`, 'error'); return; }
     const idx = ayats.indexOf(target);
     if (idx >= 0 && idx + 10 >= renderLimit) {
-      setRenderLimit(Math.min(idx + 35, ayats.length));
+      setRenderLimit(Math.min(idx + AYAT_RENDER_AHEAD, ayats.length));
     }
     navigate(`/quran/${selectedSurah.number}/${n}`);
     setOpenAyatNum(n);
@@ -2386,7 +2392,7 @@ function AppInner({ currentUser, onSignOut }) {
     } else if (typeof quranActions?.setLastAyatForSurah === 'function') {
       dispatch(quranActions.setLastAyatForSurah({ surahNum: navResult.targetSurahNum, ayatNum: targetAyat }));
     }
-    setRenderLimit(prev => Math.max(prev, targetAyat + 35));
+    setRenderLimit(prev => Math.max(prev, targetAyat + AYAT_RENDER_AHEAD));
     setSelectedSurah(navResult.targetSurah);
     setOpenAyatNum(targetAyat);
 

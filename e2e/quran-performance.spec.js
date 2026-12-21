@@ -8,6 +8,7 @@ const installRuntimeProfiler = async (page) => {
       longTasks: [],
       layoutShifts: [],
       scrollEvents: 0,
+      phase: "startup",
     };
     window.__quranRuntimeProfile = profile;
 
@@ -25,10 +26,30 @@ const installRuntimeProfiler = async (page) => {
 
     try {
       new PerformanceObserver((list) => {
-        if (!profile.enabled) return;
         for (const entry of list.getEntries()) {
           if (entry.hadRecentInput) continue;
-          profile.layoutShifts.push(Number(entry.value.toFixed(5)));
+          const sources = Array.from(entry.sources || []).slice(0, 4).map((source) => {
+            const node = source.node;
+            const element = node instanceof Element ? node : node?.parentElement;
+            const row = element?.closest?.(".ayat-row");
+            const rect = value => value ? {
+              x: Number(value.x.toFixed(1)),
+              y: Number(value.y.toFixed(1)),
+              width: Number(value.width.toFixed(1)),
+              height: Number(value.height.toFixed(1)),
+            } : null;
+            return {
+              target: row?.dataset?.ayatKey || element?.id || element?.getAttribute?.("class") || element?.tagName || null,
+              previousRect: rect(source.previousRect),
+              currentRect: rect(source.currentRect),
+            };
+          });
+          profile.layoutShifts.push({
+            phase: profile.phase,
+            value: Number(entry.value.toFixed(5)),
+            sources,
+          });
+          if (profile.layoutShifts.length > 100) profile.layoutShifts.shift();
         }
       }).observe({ type: "layout-shift", buffered: true });
     } catch {}
@@ -79,6 +100,9 @@ const collectScrollProfile = async (page) => page.evaluate(async () => {
   if (!profile || !scroller) throw new Error("Runtime profiler or Quran reader was not initialized.");
 
   const initialRowCount = scroller.querySelectorAll(".ayat-row").length;
+  await document.fonts?.ready;
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  profile.phase = "scroll";
   const initialScrollHeight = scroller.scrollHeight;
   const scrollEventsBefore = profile.scrollEvents;
   const onScroll = () => { profile.scrollEvents += 1; };
@@ -112,7 +136,10 @@ const collectScrollProfile = async (page) => page.evaluate(async () => {
   const percentile = (values, p) => values.length
     ? values[Math.min(values.length - 1, Math.floor((values.length - 1) * p))]
     : 0;
-  const cls = profile.layoutShifts.reduce((sum, value) => sum + value, 0);
+  const scrollLayoutShifts = profile.layoutShifts.filter(entry => entry.phase === "scroll");
+  const startupLayoutShifts = profile.layoutShifts.filter(entry => entry.phase === "startup");
+  const startupCls = startupLayoutShifts.reduce((sum, entry) => sum + entry.value, 0);
+  const scrollCls = scrollLayoutShifts.reduce((sum, entry) => sum + entry.value, 0);
   const longTaskTotalMs = profile.longTasks.reduce((sum, task) => sum + task.duration, 0);
 
   return {
@@ -131,8 +158,11 @@ const collectScrollProfile = async (page) => page.evaluate(async () => {
     longTaskCount: profile.longTasks.length,
     longTaskTotalMs: Number(longTaskTotalMs.toFixed(2)),
     maxLongTaskMs: profile.longTasks.length ? Math.max(...profile.longTasks.map(task => task.duration)) : 0,
-    layoutShiftCount: profile.layoutShifts.length,
-    cumulativeLayoutShift: Number(cls.toFixed(5)),
+    startupLayoutShiftCount: startupLayoutShifts.length,
+    startupCumulativeLayoutShift: Number(startupCls.toFixed(5)),
+    scrollLayoutShiftCount: scrollLayoutShifts.length,
+    scrollCumulativeLayoutShift: Number(scrollCls.toFixed(5)),
+    layoutShiftSamples: scrollLayoutShifts.slice(0, 6),
   };
 });
 

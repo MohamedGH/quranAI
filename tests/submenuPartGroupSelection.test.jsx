@@ -22,4 +22,12 @@ describe("sélection d'un groupe de parties depuis l'Ayat", () => {
     expect(learningMode).toMatch(/onStartPartGroupSelection/);
     expect(learningMode).toMatch(/const startPartInGroup\s*=\s*groupId\s*=>\s*\{[\s\S]*?onStartPartGroupSelection\?\.\(groupId\)/);
   });
+  it("affiche les annotations et mots ciblés avant le bloc de l'Ayat principale", () => {
+    const learningMode = readSource("../src/components/modes/ApprentissageMode.jsx");
+    const annotations = learningMode.indexOf("ANNOTATIONS : MOTS À SURLIGNER & MOTS INCONNUS");
+    const mainAyat = learningMode.indexOf("Workflow Ayat Principale (Écouter, Mémoriser, Réciter)");
+    expect(annotations).toBeGreaterThanOrEqual(0);
+    expect(mainAyat).toBeGreaterThan(annotations);
+  });
+
 });

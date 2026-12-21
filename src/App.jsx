@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 const normalizeAr = (s) => (s ? s.replace(/[ً-ٰٟ]/g, "").replace(/آ|أ|إ|ٱ/g, "ا").replace(/ى/g, "ي").trim() : "");
 
 const AYAT_INITIAL_RENDER_COUNT = 28;
-const AYAT_RENDER_BATCH_SIZE = 16;
+const AYAT_RENDER_BATCH_SIZE = 8;
 const AYAT_RENDER_AHEAD = 20;
 import { masteryColor } from "./components/common/Mastery.jsx";
 import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense, lazy } from "react";
@@ -1460,7 +1460,11 @@ function AppInner({ currentUser, onSignOut }) {
     // Preserve progressive loading in ordinary surah-list mode.
     if (!pageMode && !hizbMode && !quarterHizbMode && !juzMode &&
         container.scrollHeight - container.scrollTop - container.clientHeight < 650) {
-      setRenderLimit(prev => prev >= ayats.length ? prev : Math.min(prev + AYAT_RENDER_BATCH_SIZE, ayats.length));
+      const enqueuePagination = () => {
+        setRenderLimit(prev => prev >= ayats.length ? prev : Math.min(prev + AYAT_RENDER_BATCH_SIZE, ayats.length));
+      };
+      if (typeof React.startTransition === "function") React.startTransition(enqueuePagination);
+      else enqueuePagination();
     }
   }, [pageMode, hizbMode, quarterHizbMode, juzMode, ayats, activePageCoran, activeHizbCoran, setactivePageCoran, setActiveHizbCoran]);
 
@@ -1468,7 +1472,11 @@ function AppInner({ currentUser, onSignOut }) {
   useEffect(() => {
     if (pageMode || hizbMode || quarterHizbMode || juzMode || !ayats || ayats.length === 0) return;
     if (mainAyatIdx >= 0 && mainAyatIdx + 10 >= renderLimit) {
-      setRenderLimit(prev => Math.min(Math.max(prev, mainAyatIdx + AYAT_RENDER_AHEAD), ayats.length));
+      const enqueuePlaybackAhead = () => {
+        setRenderLimit(prev => Math.min(Math.max(prev, mainAyatIdx + AYAT_RENDER_AHEAD), ayats.length));
+      };
+      if (typeof React.startTransition === "function") React.startTransition(enqueuePlaybackAhead);
+      else enqueuePlaybackAhead();
     }
   }, [mainAyatIdx, pageMode, hizbMode, quarterHizbMode, juzMode, ayats, renderLimit]);
 

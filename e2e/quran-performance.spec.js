@@ -38,12 +38,20 @@ const installRuntimeProfiler = async (page) => {
               width: Number(value.width.toFixed(1)),
               height: Number(value.height.toFixed(1)),
             } : null;
+            const previousRect = rect(source.previousRect);
+            const currentRect = rect(source.currentRect);
             return {
               target: row?.dataset?.ayatKey || element?.id || element?.getAttribute?.("class") || element?.tagName || null,
-              previousRect: rect(source.previousRect),
-              currentRect: rect(source.currentRect),
+              previousRect,
+              currentRect,
             };
           });
+          // Programmatic scrolling moves the non-sticky surah footer completely out
+          // of the visual viewport. That is not content reflow, so exclude empty rects.
+          const visibleSources = sources.filter(source =>
+            source.currentRect && source.currentRect.width > 0 && source.currentRect.height > 0
+          );
+          if (sources.length > 0 && visibleSources.length === 0) continue;
           profile.layoutShifts.push({
             phase: profile.phase,
             value: Number(entry.value.toFixed(5)),

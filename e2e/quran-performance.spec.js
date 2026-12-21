@@ -98,7 +98,11 @@ const collectScrollProfile = async (page) => page.evaluate(async () => {
     };
     requestAnimationFrame(step);
   });
-  await new Promise(resolve => setTimeout(resolve, 120));
+  // Exercise the incremental-loading boundary explicitly, then allow React to commit new rows.
+  const beforePaginationRows = scroller.querySelectorAll(".ayat-row").length;
+  scroller.scrollTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight - 120);
+  scroller.dispatchEvent(new Event("scroll", { bubbles: true }));
+  await new Promise(resolve => setTimeout(resolve, 180));
   profile.enabled = false;
   profile.stopFrameSampling();
   scroller.removeEventListener("scroll", onScroll);
@@ -115,6 +119,7 @@ const collectScrollProfile = async (page) => page.evaluate(async () => {
     viewport: { width: innerWidth, height: innerHeight },
     initialRowCount,
     finalRowCount: scroller.querySelectorAll(".ayat-row").length,
+    paginationAddedRows: scroller.querySelectorAll(".ayat-row").length > beforePaginationRows,
     initialScrollHeight,
     finalScrollHeight: scroller.scrollHeight,
     scrollEvents: profile.scrollEvents - scrollEventsBefore,
@@ -140,7 +145,8 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
 
     expect(profile.sampledFrames).toBeGreaterThan(10);
     expect(profile.scrollEvents).toBeGreaterThan(0);
-    expect(profile.finalRowCount).toBeGreaterThanOrEqual(profile.initialRowCount);
+    expect(profile.finalRowCount).toBeGreaterThan(profile.initialRowCount);
+    expect(profile.paginationAddedRows).toBe(true);
     expect(pageErrors).toEqual([]);
     await expect(page.getByText(/Une erreur est survenue/)).toHaveCount(0);
   });

@@ -129,6 +129,18 @@ describe("test scenario traceability contract", () => {
     expect(() => getRegisteredTestFiles(registry, "manual")).toThrow("Exécuteur de tests inconnu");
   });
 
+  it("exposes the real-workstation Chrome DevTools trace command", () => {
+    const packageJson = JSON.parse(readRootFile("package.json"));
+    const profiler = readRootFile("scripts/profile-quran-desktop.mjs");
+
+    expect(packageJson.scripts["profile:quran:desktop"]).toBe("node scripts/profile-quran-desktop.mjs");
+    expect(profiler).toContain('channel = "chrome"');
+    expect(profiler).toContain('Tracing.start');
+    expect(profiler).toContain('Tracing.tracingComplete');
+    expect(profiler).toContain('transferMode: "ReturnAsStream"');
+    expect(profiler).toContain(".trace.json");
+  });
+
   it("runs the registry-backed test suites in CI instead of a separate hard-coded list", () => {
     const packageJson = JSON.parse(readRootFile("package.json"));
     const workflow = readRootFile(".github/workflows/quiz-regression.yml");

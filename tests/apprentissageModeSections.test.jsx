@@ -145,7 +145,7 @@ const fullscreenLearnData = {
   }],
 };
 
-function FullscreenLearningHarness({ initialData = fullscreenLearnData }) {
+function FullscreenLearningHarness({ initialData = fullscreenLearnData, submenuMode = "apprentissage" }) {
   const [ld, setLd] = useState(initialData);
   const [targetGroupId, setTargetGroupId] = useState(null);
   const setLData = (_surahNum, _ayatNum, updater) => setLd(current => updater(current));
@@ -176,7 +176,7 @@ function FullscreenLearningHarness({ initialData = fullscreenLearnData }) {
         setAideMemoireClickMode={() => {}}
         onStartPartCreate={() => {}}
         onStartPartGroupSelection={setTargetGroupId}
-        submenuMode="apprentissage"
+        submenuMode={submenuMode}
         setSubmenuMode={() => {}}
         audioUrl=""
         translations={{}}
@@ -189,7 +189,21 @@ function FullscreenLearningHarness({ initialData = fullscreenLearnData }) {
   );
 }
 
+const groupedFullscreenLearnData = {
+  ...fullscreenLearnData,
+  parts: fullscreenLearnData.parts.map(part => ({ ...part, groupId: "group-1" })),
+};
+
 describe("sections repliables indépendamment dans le mode Apprentissage", () => {
+  it("affiche les blocs et leurs parties en plein écran même si le sous-menu est sur Lecture", () => {
+    render(<FullscreenLearningHarness initialData={groupedFullscreenLearnData} submenuMode="lecture" />);
+    expect(screen.getByTestId("fullscreen-part-groups")).toBeTruthy();
+    expect(screen.getByTestId("fullscreen-part-group-group-1")).toBeTruthy();
+    expect(screen.getByTestId("fullscreen-group-part-part-1")).toBeTruthy();
+    expect(screen.getByText("Partie test")).toBeTruthy();
+    expect(screen.getByText("بِسْمِ اللَّهِ")).toBeTruthy();
+  });
+
   it("ajoute une partie à un groupe en sélectionnant directement son segment dans l'ayat plein écran", () => {
     render(<FullscreenLearningHarness />);
     fireEvent.click(screen.getByTestId("mock-start-group-selection"));

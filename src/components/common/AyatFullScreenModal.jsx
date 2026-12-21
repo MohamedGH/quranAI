@@ -16,6 +16,7 @@ import { getQuarterHizbForSurahAyah, getQuarterFractionMeta } from "../../utils/
 import { getStudyRecencyInfo } from "../../utils/studyRecency.js";
 import { PlaybackSpeedControl } from "../audio/PlaybackSpeedControl.jsx";
 import { EditableUiSlot } from "./EditableUiSlot.jsx";
+import { buildFullscreenPartGroups, buildFullscreenPartIndex, buildFullscreenPartSegments } from "../../utils/fullscreenLearning.js";
 
 // Helper for Arabic Eastern digits: e.g. 108 -> ۱۰۸
 function toArabicDigits(num) {
@@ -28,6 +29,47 @@ const normalizeAr = (s) => (s ? s.replace(/[ً-ٰٟ]/g, "").replace(/آ|أ|إ|ٱ
 
 const PART_COLORS  = ["rgba(201,168,76,.22)","rgba(62,184,160,.18)","rgba(111,207,154,.18)","rgba(224,90,90,.15)","rgba(200,120,255,.15)"];
 const PART_BORDERS = ["var(--gold)","var(--teal)","var(--green)","var(--red)","#c878ff"];
+
+const FullscreenPartGroups = React.memo(function FullscreenPartGroups({ groups = [], ayatWords = [] }) {
+  if (!groups.length) return null;
+  return (
+    <section id="fs-part-groups" data-testid="fullscreen-part-groups" aria-label="Blocs d’apprentissage de l’ayat"
+      style={{ width:"100%", maxWidth:960, display:"flex", flexDirection:"column", gap:8, padding:"2px 0", contain:"layout paint" }}>
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, color:"var(--gold2)", fontFamily:"'Cinzel',serif", fontSize:10, fontWeight:700, letterSpacing:1.2 }}>
+        <span>▦ BLOCS D’APPRENTISSAGE</span>
+        <span style={{ color:"var(--text3)", fontSize:9 }}>{groups.length} bloc{groups.length > 1 ? "s" : ""}</span>
+      </div>
+      <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+        {groups.map(group => (
+          <section key={group.id} data-testid={"fullscreen-part-group-" + group.id} aria-label={"Bloc " + (group.name || "sans nom")}
+            style={{ width:"100%", minWidth:0, boxSizing:"border-box", border:"1px solid " + (group.color || "#5bc8f5"), borderRadius:10, padding:"9px 11px", background:"rgba(91,200,245,0.045)", display:"flex", flexDirection:"column", gap:7, contain:"layout paint" }}>
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8 }}>
+              <span style={{ color:group.color || "#5bc8f5", fontSize:10, fontFamily:"'Cinzel',serif", fontWeight:700, letterSpacing:0.8, minWidth:0, overflowWrap:"anywhere" }}>▦ {group.name || "Bloc sans nom"}</span>
+              <span style={{ color:"var(--text3)", fontSize:9, flexShrink:0 }}>{group.parts.length} partie{group.parts.length > 1 ? "s" : ""}</span>
+            </div>
+            {group.parts.length > 0 ? (
+              <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+                {group.parts.map(({ part, index }) => {
+                  const partText = part.text || (Array.isArray(part.wordIndices) ? part.wordIndices.map(wordIndex => ayatWords[wordIndex]).filter(Boolean).join(" ") : "");
+                  return (
+                    <div key={part.id ?? index} data-testid={"fullscreen-group-part-" + part.id}
+                      style={{ minWidth:0, padding:"7px 9px", borderRadius:7, border:"1px solid rgba(255,255,255,0.09)", background:"rgba(255,255,255,0.035)" }}>
+                      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, color:"var(--text2)", fontSize:9, marginBottom:partText ? 3 : 0 }}>
+                        <span>{part.name || ("Partie " + (index + 1))}</span>
+                        {part.learned && <span style={{ color:"var(--green)", flexShrink:0 }}>✓ APPRISE</span>}
+                      </div>
+                      {partText && <div dir="rtl" style={{ fontFamily:"'Amiri Quran',serif", fontSize:19, lineHeight:1.8, color:"#f8f5ed", overflowWrap:"anywhere" }}>{partText}</div>}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : <div style={{ color:"var(--text3)", fontSize:9, fontStyle:"italic" }}>Bloc vide — ajoutez une partie depuis le mode Apprentissage.</div>}
+          </section>
+        ))}
+      </div>
+    </section>
+  );
+});
 
 export function AyatFullScreenModal({
   isOpen,
@@ -138,6 +180,24 @@ export function AyatFullScreenModal({
   const [showReciterModal, setShowReciterModal] = useState(false);
   const [reciterSearch, setReciterSearch] = useState("");
   const scrollContainerRef = useRef(null);
+
+  // Memoize the fullscreen word and group projections instead of rebuilding them on every control update.
+  const ayatWords = useMemo(() => ayat?.text ? ayat.text.split(" ").filter(Boolean) : [], [ayat?.text]);
+  const partIndex = useMemo(() => buildFullscreenPartIndex(ld?.parts), [ld?.parts]);
+  const { wordPartMap, wordsInParts, nextAvailableIndex: nextAvail } = partIndex;
+  const allWordsAssigned = useMemo(() => ayatWords.length === 0 || ayatWords.every((_, index) => wordsInParts.has(index)), [ayatWords, wordsInParts]);
+  const fullscreenPartGroups = useMemo(() => buildFullscreenPartGroups(ld?.partGroups, ld?.parts), [ld?.partGroups, ld?.parts]);
+  const fullscreenPartSegments = useMemo(() => buildFullscreenPartSegments(ayatWords, wordPartMap), [ayatWords, wordPartMap]);
+  const highlightWordSet = useMemo(() => {
+    const highlightWords = new Set(String(ld?.highlight || "").trim().split(/\\s+/).filter(Boolean).map(normalizeAr));
+    const indexes = new Set();
+    if (highlightWords.size) ayatWords.forEach((word, index) => { if (highlightWords.has(normalizeAr(word))) indexes.add(index); });
+    return indexes;
+  }, [ld?.highlight, ayatWords]);
+  const unknownWordSet = useMemo(() => new Set(ld?.unknownWords || []), [ld?.unknownWords]);
+  const reviseData = ld?.toRevise;
+  const revWordSet = useMemo(() => reviseData && typeof reviseData === "object" ? new Set(reviseData.words || []) : (reviseData === true ? "all" : null), [reviseData]);
+  const revChars = useMemo(() => reviseData && typeof reviseData === "object" ? (reviseData.chars || {}) : {}, [reviseData]);
 
   const dispatch = useDispatch();
   const storeShowIkhfa = useSelector(sel.showIkhfa);
@@ -401,14 +461,7 @@ export function AyatFullScreenModal({
     (r.label || '').toLowerCase().includes(reciterSearch.trim().toLowerCase())
   );
 
-  // Words & parts setup
-  const ayatWords = ayat.text ? ayat.text.split(" ").filter(Boolean) : [];
-  const wordPartMap = {};
-  (ld?.parts || []).forEach((p, pi) => p.wordIndices?.forEach(wi => { wordPartMap[wi] = pi; }));
-  const wordsInParts = new Set(Object.keys(wordPartMap).map(Number));
-  const nextAvail = wordsInParts.size > 0 ? Math.max(...wordsInParts) + 1 : 0;
   const isSelecting = partSelectAyat === currentAyatNum;
-  const allWordsAssigned = ayatWords.length === 0 || ayatWords.every((_, index) => wordsInParts.has(index));
 
   // Word click handler for selection or aide-mémoire
   const handleInlineWordClick = (e, wi) => {
@@ -540,9 +593,7 @@ export function AyatFullScreenModal({
       );
     }
 
-    const _reviseData = ld?.toRevise;
-    const revWordSet  = _reviseData && typeof _reviseData === 'object' ? new Set(_reviseData.words || []) : (_reviseData === true ? 'all' : null);
-    const revChars    = _reviseData && typeof _reviseData === 'object' ? (_reviseData.chars || {}) : {};
+
 
     const showWordButtons = isSelecting || aideMemoireClickMode !== null;
     const showPartColors  = !isSelecting && showParts && Object.keys(wordPartMap).length > 0;
@@ -656,28 +707,7 @@ export function AyatFullScreenModal({
     }
 
     if (showPartColors) {
-      const _hlSet = (() => {
-        const s = new Set();
-        if (!ld?.highlight?.trim()) return s;
-        ld.highlight.trim().split(/\s+/).forEach(hw => {
-          const n = normalizeAr(hw);
-          ayatWords.forEach((aw, i) => { if (normalizeAr(aw) === n) s.add(i); });
-        });
-        return s;
-      })();
-      const _unkSet = new Set(ld?.unknownWords || []);
-
-      const segments = [];
-      let currentSeg = null;
-      ayatWords.forEach((w, wi) => {
-        const pi = wordPartMap[wi];
-        if (currentSeg && currentSeg.pi === pi) {
-          currentSeg.words.push({ w, wi });
-        } else {
-          currentSeg = { pi, words: [{ w, wi }] };
-          segments.push(currentSeg);
-        }
-      });
+      const segments = fullscreenPartSegments;
 
       return (
         <div style={{ display: "inline" }}>
@@ -727,8 +757,8 @@ export function AyatFullScreenModal({
                 }}
               >
                 {seg.words.map(({ w, wi }, wii) => {
-                  const isUnk     = _unkSet.has(wi);
-                  const isHl      = _hlSet.has(wi);
+                  const isUnk     = unknownWordSet.has(wi);
+                  const isHl      = highlightWordSet.has(wi);
                   const isRevW    = revWordSet === 'all' || (revWordSet && revWordSet.has(wi));
                   const wRevChars = isRevW ? revChars[wi] : null;
                   const wColor    = isUnk ? "#ff7eb3" : isHl ? "#ffd166" : isRevW ? "var(--gold2)" : undefined;
@@ -763,17 +793,9 @@ export function AyatFullScreenModal({
       );
     }
 
-    const hlIndices = (() => {
-      const set = new Set();
-      if (!ld?.highlight?.trim()) return set;
-      ld.highlight.trim().split(/\s+/).forEach(hw => {
-        const norm = normalizeAr(hw);
-        ayatWords.forEach((aw, i) => { if (normalizeAr(aw) === norm) set.add(i); });
-      });
-      return set;
-    })();
-    const unkIndices = new Set(ld?.unknownWords || []);
-    const hasRevise = !!_reviseData;
+    const hlIndices = highlightWordSet;
+    const unkIndices = unknownWordSet;
+    const hasRevise = !!reviseData;
     const hasAnnotations = (ld?.highlight?.trim() && hlIndices.size > 0) || unkIndices.size > 0 || hasRevise;
 
     if (hasAnnotations) {
@@ -2623,6 +2645,9 @@ export function AyatFullScreenModal({
               </span>
             </span>
           </div>
+
+          {/* Keep learning blocks visible even when the fullscreen submenu is on another tab. */}
+          <FullscreenPartGroups groups={fullscreenPartGroups} ayatWords={ayatWords} />
 
           {/* Translation Display */}
           {showTranslation && translationText && (

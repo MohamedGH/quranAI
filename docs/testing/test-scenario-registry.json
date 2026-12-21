@@ -519,12 +519,14 @@
         "src/components/modes/ApprentissageMode.jsx",
         "src/components/audio/PartItem.jsx",
         "src/components/common/AyatFullScreenModal.jsx",
-        "src/components/audio/PartAudioPlayer.jsx"
+        "src/components/audio/PartAudioPlayer.jsx",
+        "src/utils/fullscreenLearning.js"
       ],
       "testFiles": [
         "tests/submenuPartGroupSelection.test.jsx",
         "e2e/quran-performance.spec.js",
         "tests/apprentissageModeSections.test.jsx",
+        "tests/fullscreenLearningPerformance.test.js",
         "tests/persistenceRepository.test.js",
         "tests/fullScreenPlayback.test.jsx"
       ],
@@ -538,10 +540,13 @@
       "id": "quran.runtime-performance",
       "feature": "Mesures de fluidité du lecteur Coran et stabilité du layout",
       "sourceFiles": [
-        "src/utils/readingPerformance.js"
+        "src/utils/readingPerformance.js",
+        "src/utils/fullscreenLearning.js",
+        "src/components/common/AyatFullScreenModal.jsx"
       ],
       "testFiles": [
         "tests/readingPerformance.test.js",
+        "tests/fullscreenLearningPerformance.test.js",
         "e2e/quran-performance.spec.js"
       ],
       "layers": [

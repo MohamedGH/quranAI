@@ -201,4 +201,54 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
     expect(pageErrors).toEqual([]);
     await expect(page.getByText(/Une erreur est survenue/)).toHaveCount(0);
   });
+
+  test("profiles fullscreen modal readiness, frame gaps and long tasks", async ({ page }) => {
+    await installRuntimeProfiler(page);
+    const pageErrors = await enterQuranAndWaitForReader(page, { width: 1440, height: 900 });
+    const firstAyat = page.locator(".ayat-row").first();
+    let focusButton = firstAyat.getByTitle("Afficher en plein écran (Focus)");
+    if (await focusButton.count() === 0) {
+      await firstAyat.locator(".ayat-main").click();
+      focusButton = firstAyat.getByTitle("Afficher en plein écran (Focus)");
+    }
+    await expect(focusButton).toBeVisible({ timeout: 10_000 });
+    const startedAt = await page.evaluate(() => {
+      const profile = window.__quranRuntimeProfile;
+      profile.phase = "fullscreen";
+      profile.enabled = true;
+      profile.startFrameSampling();
+      return performance.now();
+    });
+    await focusButton.click();
+    await expect(page.locator("#ayat-fullscreen-modal")).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator("#fs-arabic-text")).toBeVisible({ timeout: 10_000 });
+    const profile = await page.evaluate(async (startTime) => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await new Promise(resolve => setTimeout(resolve, 350));
+      const profiler = window.__quranRuntimeProfile;
+      profiler.enabled = false;
+      profiler.stopFrameSampling();
+      const frames = [...profiler.frameIntervals];
+      const sorted = [...frames].sort((a, b) => a - b);
+      const percentile = (values, p) => values.length ? values[Math.min(values.length - 1, Math.floor((values.length - 1) * p))] : 0;
+      const tasks = [...profiler.longTasks];
+      return {
+        modalReadyMs: Number((performance.now() - startTime).toFixed(2)),
+        sampledFrames: frames.length,
+        missedFramesOver25ms: frames.filter(value => value > 25).length,
+        missedFramesOver50ms: frames.filter(value => value > 50).length,
+        maxFrameGapMs: frames.length ? Math.max(...frames) : 0,
+        p95FrameGapMs: Number(percentile(sorted, 0.95).toFixed(2)),
+        longTaskCount: tasks.length,
+        maxLongTaskMs: tasks.length ? Math.max(...tasks.map(task => task.duration)) : 0,
+        arabicTextCharacters: document.querySelector("#fs-arabic-text")?.textContent?.trim().length || 0,
+      };
+    }, startedAt);
+    console.info("[QURANAI_RUNTIME_PROFILE][fullscreen]", JSON.stringify(profile));
+    expect(profile.modalReadyMs).toBeLessThan(8000);
+    expect(profile.sampledFrames).toBeGreaterThan(10);
+    expect(profile.arabicTextCharacters).toBeGreaterThan(0);
+    expect(pageErrors).toEqual([]);
+    await expect(page.getByText(/Une erreur est survenue/)).toHaveCount(0);
+  });
 });

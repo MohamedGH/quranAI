@@ -4,15 +4,17 @@
   "scenarios": [
     {
       "id": "auth.bootstrap",
-      "feature": "Initialisation et restauration de session",
+      "feature": "Initialisation, restauration de session et arrêt coordonné des lecteurs audio",
       "sourceFiles": [
         "src/utils/authBootstrap.js",
-        "src/App.jsx"
+        "src/App.jsx",
+        "src/utils/fullScreenAudio.js"
       ],
       "testFiles": [
         "tests/authBootstrap.test.js",
         "e2e/auth-session.spec.js",
-        "e2e/quran-performance.spec.js"
+        "e2e/quran-performance.spec.js",
+        "tests/fullScreenPlayback.test.jsx"
       ],
       "layers": [
         "unit",
@@ -515,13 +517,16 @@
       "sourceFiles": [
         "src/components/modes/Submenu.jsx",
         "src/components/modes/ApprentissageMode.jsx",
-        "src/components/audio/PartItem.jsx"
+        "src/components/audio/PartItem.jsx",
+        "src/components/common/AyatFullScreenModal.jsx",
+        "src/components/audio/PartAudioPlayer.jsx"
       ],
       "testFiles": [
         "tests/submenuPartGroupSelection.test.jsx",
         "e2e/quran-performance.spec.js",
         "tests/apprentissageModeSections.test.jsx",
-        "tests/persistenceRepository.test.js"
+        "tests/persistenceRepository.test.js",
+        "tests/fullScreenPlayback.test.jsx"
       ],
       "layers": [
         "unit",

@@ -3,6 +3,8 @@ import React, { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
+import { Provider } from "react-redux";
+import { store } from "../src/store.js";
 import { resolve } from "node:path";
 
 vi.mock("../src/components/audio/CreatePartFromAudio.jsx", () => ({
@@ -20,9 +22,28 @@ vi.mock("../src/components/debug/TranslationDebugModal.jsx", () => ({
 vi.mock("../src/components/common/EditableUiSlot.jsx", () => ({
   EditableUiSlot: ({ children }) => children,
 }));
+vi.mock("../src/components/modes/Submenu.jsx", async () => {
+  const ReactModule = await import("react");
+  return {
+    Submenu: ({ onStartPartGroupSelection }) => ReactModule.createElement(
+      "button",
+      {
+        type: "button",
+        "data-testid": "mock-start-group-selection",
+        onClick: () => onStartPartGroupSelection?.("group-1"),
+      },
+      "Ajouter au groupe"
+    ),
+  };
+});
+vi.mock("../src/components/common/TajweedColorPickerModal.jsx", () => ({ TajweedColorPickerModal: () => null }));
+vi.mock("../src/components/audio/SilenceReviseControl.jsx", () => ({ SilenceReviseControl: () => null }));
+vi.mock("../src/components/audio/TajweedAudioCoachControl.jsx", () => ({ TajweedAudioCoachControl: () => null }));
+vi.mock("../src/components/audio/PlaybackSpeedControl.jsx", () => ({ PlaybackSpeedControl: () => null }));
 
 import { ApprentissageMode } from "../src/components/modes/ApprentissageMode.jsx";
 import { PartItem } from "../src/components/audio/PartItem.jsx";
+import { AyatFullScreenModal } from "../src/components/common/AyatFullScreenModal.jsx";
 
 const readSource = () => readFileSync(resolve(process.cwd(), "src/components/modes/ApprentissageMode.jsx"), "utf8");
 
@@ -107,6 +128,28 @@ function PartRenameHarness() {
 const readSavedState = () => JSON.parse(screen.getByTestId("persisted-learning-data").textContent);
 
 describe("sections repliables indépendamment dans le mode Apprentissage", () => {
+  it("ajoute une partie à un groupe en sélectionnant directement son segment dans l'ayat plein écran", () => {
+    render(<FullscreenLearningHarness />);
+    fireEvent.click(screen.getByTestId("mock-start-group-selection"));
+    fireEvent.click(screen.getByTestId("fullscreen-part-part-1"));
+    const saved = JSON.parse(screen.getByTestId("fullscreen-learn-data").textContent);
+    expect(saved.parts[0].groupId).toBe("group-1");
+  });
+
+  it("désactive DÉCOUPER lorsque chaque mot du verset appartient déjà à une partie", () => {
+    render(<FullscreenLearningHarness initialData={{
+      ...fullscreenLearnData,
+      parts: [{ ...fullscreenLearnData.parts[0], wordIndices: [0, 1, 2] }],
+    }} />);
+    const button = screen.getByRole("button", { name: /DÉCOUPER/i });
+    expect(button.disabled).toBe(true);
+    expect(button.title).toBe("Tous les mots sont déjà découpés");
+  });
+
+  it("laisse DÉCOUPER actif s'il reste au moins un mot non affecté", () => {
+    render(<FullscreenLearningHarness />);
+    expect(screen.getByRole("button", { name: /DÉCOUPER/i }).disabled).toBe(false);
+  });
   it("expose des commandes accessibles pour les trois sections principales", () => {
     const source = readSource();
     for (const id of ["toggle-annotations", "toggle-main-ayat", "toggle-parts"]) {
@@ -144,6 +187,14 @@ describe("sections repliables indépendamment dans le mode Apprentissage", () =>
       { id: "group-1", name: "Bloc de révision", color: "#5bc8f5" },
     ]);
     expect(screen.getByRole("button", { name: "Renommer le bloc Bloc de révision" })).toBeTruthy();
+  });
+
+  it("garde la couleur en brouillon pendant le glissement puis ne sauvegarde qu'à la confirmation", () => {
+    render(<GroupRenameHarness />);
+    fireEvent.input(screen.getByTestId("part-group-color-input-group-1"), { target: { value: "#ff0000" } });
+    expect(readSavedState().partGroups[0].color).toBe("#5bc8f5");
+    fireEvent.click(screen.getByTestId("save-part-group-color-group-1"));
+    expect(readSavedState().partGroups[0].color).toBe("#ff0000");
   });
 
   it("refuse un nom de groupe vide et permet d'annuler le renommage", () => {

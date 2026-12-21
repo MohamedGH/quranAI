@@ -6,6 +6,7 @@ const AYAT_INITIAL_RENDER_COUNT = 28;
 const AYAT_RENDER_BATCH_SIZE = 8;
 const AYAT_RENDER_AHEAD = 20;
 import { masteryColor } from "./components/common/Mastery.jsx";
+import { stopQuranAudioForFullscreen } from "./utils/fullScreenAudio.js";
 import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense, lazy } from "react";
 import { Provider, useSelector, useDispatch, shallowEqual } from "react-redux";
 import { HashRouter, Routes, Route, Navigate, useNavigate, useLocation, useNavigationType } from "react-router-dom";
@@ -736,7 +737,7 @@ function AppInner({ currentUser, onSignOut }) {
   const partRafRef    = useRef(null);
   const lastPartDispatchRef = useRef(0);
 
-  const stopPartRaf = () => { if (partRafRef.current) { cancelAnimationFrame(partRafRef.current); partRafRef.current = null; } };
+  const stopPartRaf = useCallback(() => { if (partRafRef.current) { cancelAnimationFrame(partRafRef.current); partRafRef.current = null; } }, []);
   const startPartRaf = () => {
     stopPartRaf();
     const tick = () => {
@@ -1058,6 +1059,23 @@ function AppInner({ currentUser, onSignOut }) {
   const handleOpenCollectionModal = useCallback((entry) => {
     dispatch(collectionsActions.setCollModal(entry));
   }, [dispatch]);
+  const stopPlaybackForFullscreen = useCallback(() => {
+    stopQuranAudioForFullscreen();
+    dispatch(playerActions.setIsMainPlaying(false));
+    dispatch(playerActions.setPlayingAyatNum(null));
+    dispatch(playerActions.setPlayingPart(null));
+    dispatch(playerActions.setPartCurrentMs(0));
+    dispatch(playerActions.setLocalPlaying(null));
+    stopPartRaf();
+  }, [dispatch, stopPartRaf]);
+
+  const fullscreenWasActiveRef = useRef(false);
+  useEffect(() => {
+    const isFullscreenActive = !!(fullScreenSelectedAyat || explicitFullScreen);
+    if (isFullscreenActive && !fullscreenWasActiveRef.current) stopPlaybackForFullscreen();
+    fullscreenWasActiveRef.current = isFullscreenActive;
+  }, [fullScreenSelectedAyat, explicitFullScreen, stopPlaybackForFullscreen]);
+
   const handleEnterAyatFullscreen = useCallback(() => setExplicitFullScreen(true), []);
   const handleSetAyatLoop = useCallback((ayatNum) => {
     const index = ayats_ref.current.findIndex(item => item.numberInSurah === ayatNum);
@@ -6778,6 +6796,7 @@ return (
               onLocalPlay={(ms) => setLocalPlaying(ms != null ? { ayatNum: currentAyat.numberInSurah, currentMs: ms } : null)}
               partSelectAyat={partSelectAyat}
               partSelectStep={partSelectStep}
+              partGroupSelectionId={partGroupSelectionId}
               onStartPartCreate={(groupId = null) => {
                 setPartSelectGroupId(null);
                 setPartGroupSelectionId(null);

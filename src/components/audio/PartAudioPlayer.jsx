@@ -175,6 +175,13 @@ export function PartAudioPlayer({
     stopRaf();
   }, [stopRaf]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const stopForFullscreen = () => stop();
+    window.addEventListener("quran:stop-audio-for-fullscreen", stopForFullscreen);
+    return () => window.removeEventListener("quran:stop-audio-for-fullscreen", stopForFullscreen);
+  }, [stop]);
+
   // Build segments to play based on chainMode
   const buildSegments = useCallback((mode, fallbackDurationMs) => {
     const tRange = getPartRange(part, fallbackDurationMs);

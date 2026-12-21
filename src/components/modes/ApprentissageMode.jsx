@@ -9,6 +9,35 @@ import { segmentAyatTranslation } from "../../utils/translationUtils.js";
 import { safeGetItem, safeSetItem } from "../../utils/safeStorage.js";
 import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
+const GroupColorPicker = React.memo(function GroupColorPicker({ groupId, groupName, value, onSave }) {
+  const persistedColor = value || "#5bc8f5";
+  const [draftColor, setDraftColor] = useState(persistedColor);
+  useEffect(() => setDraftColor(persistedColor), [persistedColor]);
+  const hasPendingChange = draftColor.toLowerCase() !== persistedColor.toLowerCase();
+
+  return (
+    <>
+      <label style={{ fontSize:8, color:"var(--text3)" }}>
+        Couleur
+        <input data-testid={"part-group-color-input-" + groupId}
+          aria-label={"Couleur du bloc " + (groupName || groupId)}
+          type="color" value={draftColor}
+          onInput={event => setDraftColor(event.currentTarget.value)}
+          onChange={event => setDraftColor(event.currentTarget.value)} />
+      </label>
+      {hasPendingChange && <>
+        <button type="button" className="btn-small"
+          data-testid={"save-part-group-color-" + groupId}
+          aria-label={"Enregistrer la couleur du bloc " + (groupName || groupId)}
+          onClick={() => onSave(groupId, draftColor)}>✓</button>
+        <button type="button" className="btn-small"
+          aria-label={"Annuler la couleur du bloc " + (groupName || groupId)}
+          onClick={() => setDraftColor(persistedColor)}>✕</button>
+      </>}
+    </>
+  );
+});
+
 export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, audioUrl, isSelectingThisAyat, partSelectStep, onStartPartCreate, onStartPartGroupSelection, clickMode, setClickMode, translationLang, ayatTranslation, wbwWords }) {
   const words  = ayat.text ? ayat.text.split(" ").filter(Boolean) : [];
   const update = fn => setLData(surahNum, ayat.numberInSurah, fn);
@@ -614,7 +643,7 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
                               onClick={() => startPartGroupRename(group)}>✎</button>
                           </>
                         )}
-                        <label style={{ fontSize:8, color:"var(--text3)" }}>Couleur <input aria-label={"Couleur du bloc " + (group.name || group.id)} type="color" value={group.color || "#5bc8f5"} onChange={e => setGroupColor(group.id,e.target.value)} /></label>
+                        <GroupColorPicker groupId={group.id} groupName={group.name} value={group.color} onSave={setGroupColor} />
                         <button type="button" className="btn-small" onClick={() => startPartInGroup(group.id)}>＋ AJOUTER UNE PARTIE</button>
                         <button type="button" className="btn-small" onClick={() => deletePartGroup(group.id)} title="Dissoudre le bloc sans supprimer ses parties">DÉGROUPER</button>
                       </div>

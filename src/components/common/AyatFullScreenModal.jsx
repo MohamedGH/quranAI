@@ -78,6 +78,8 @@ export function AyatFullScreenModal({
   partSelectAyat = null,
   partSelectStep = null,
   partSelectStart = null,
+  partGroupSelectionId = null,
+  onStartPartGroupSelection,
   setPartSelectStart,
   setPartSelectStep,
   setPartSelectAyat,
@@ -406,6 +408,7 @@ export function AyatFullScreenModal({
   const wordsInParts = new Set(Object.keys(wordPartMap).map(Number));
   const nextAvail = wordsInParts.size > 0 ? Math.max(...wordsInParts) + 1 : 0;
   const isSelecting = partSelectAyat === currentAyatNum;
+  const allWordsAssigned = ayatWords.length === 0 || ayatWords.every((_, index) => wordsInParts.has(index));
 
   // Word click handler for selection or aide-mémoire
   const handleInlineWordClick = (e, wi) => {
@@ -695,20 +698,31 @@ export function AyatFullScreenModal({
             return (
               <span
                 key={si}
+                data-testid={part ? "fullscreen-part-" + part.id : undefined}
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (partGroupSelectionId && part) {
+                    setLData?.(selectedSurah.number, currentAyatNum, d => ({
+                      ...d,
+                      parts: (d.parts || []).map(p => p.id === part.id ? { ...p, groupId: partGroupSelectionId } : p),
+                    }));
+                    return;
+                  }
                   if (canPlay && part) onPlayPartInline?.(part, false);
                 }}
-                title={canPlay ? (isPartPlaying ? "Arrêter" : "Écouter cette partie") : undefined}
+                title={partGroupSelectionId
+                  ? (part ? (part.groupId === partGroupSelectionId ? "Déjà dans ce bloc" : "Ajouter cette partie au bloc") : "Aucune partie")
+                  : (canPlay ? (isPartPlaying ? "Arrêter" : "Écouter cette partie") : undefined)}
                 style={{
                   display: "inline-block",
-                  background: segBg,
-                  border: segBorder,
+                  background: partGroupSelectionId && part ? "rgba(201,168,76,.12)" : segBg,
+                  border: partGroupSelectionId && part ? "2px dashed var(--gold2)" : segBorder,
                   borderRadius: 8,
                   padding: "2px 8px",
                   margin: "3px 4px",
-                  cursor: canPlay ? "pointer" : "default",
-                  transition: "all .15s",
+                  cursor: partGroupSelectionId && part ? "pointer" : (canPlay ? "pointer" : "default"),
+                  outline: partGroupSelectionId && part?.groupId === partGroupSelectionId ? "2px solid rgba(201,168,76,.35)" : "none",
+                  transition: "background .12s, border-color .12s",
                   boxShadow: isPartPlaying ? "0 0 14px rgba(62,184,160,0.4)" : "none",
                 }}
               >
@@ -2457,8 +2471,9 @@ export function AyatFullScreenModal({
           </div>
 
           {/* Active Selection / Aide-Mémoire Mode Banner */}
-          {isSelecting && (
+          {(isSelecting || partGroupSelectionId) && (
             <div
+              data-testid="fullscreen-selection-banner"
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -2478,12 +2493,15 @@ export function AyatFullScreenModal({
               }}
             >
               <span>
-                {partSelectStep === 'start'
-                  ? "① CLIQUEZ SUR LE PREMIER MOT DE LA PARTIE"
-                  : `② CLIQUEZ SUR LE DERNIER MOT — DÉBUT : "${ayatWords[partSelectStart]}"`}
+                {partGroupSelectionId
+                  ? "AJOUT AU BLOC — CLIQUEZ SUR UNE PARTIE EXISTANTE DANS L’AYAT"
+                  : partSelectStep === 'start'
+                    ? "① CLIQUEZ SUR LE PREMIER MOT DE LA PARTIE"
+                    : `② CLIQUEZ SUR LE DERNIER MOT — DÉBUT : "${ayatWords[partSelectStart]}"`}
               </span>
               <button
                 onClick={() => {
+                  if (partGroupSelectionId) onStartPartGroupSelection?.(null);
                   setPartSelectAyat?.(null);
                   setPartSelectStep?.(null);
                   setPartSelectStart?.(null);
@@ -2787,6 +2805,7 @@ export function AyatFullScreenModal({
               {onStartPartCreate && (
                 <button
                   id="btn-fs-create-part"
+                  disabled={allWordsAssigned}
                   onClick={onStartPartCreate}
                   style={{
                     display: "flex",
@@ -2801,11 +2820,13 @@ export function AyatFullScreenModal({
                     fontFamily: "'Cinzel',serif",
                     fontWeight: 600,
                     letterSpacing: 0.5,
-                    cursor: "pointer",
-                    transition: "all .15s",
+                    cursor: allWordsAssigned ? "not-allowed" : "pointer",
+                    opacity: allWordsAssigned ? 0.38 : 1,
+                    filter: allWordsAssigned ? "grayscale(1)" : "none",
+                    transition: "background .12s, color .12s, border-color .12s",
                     minHeight: 34,
                   }}
-                  title="Découper ce verset en parties"
+                  title={allWordsAssigned ? "Tous les mots sont déjà découpés" : "Découper ce verset en parties"}
                 >
                   <span>✂ DÉCOUPER</span>
                 </button>
@@ -2975,6 +2996,7 @@ export function AyatFullScreenModal({
                     partSelectAyat={partSelectAyat}
                     partSelectStep={partSelectStep}
                     onStartPartCreate={onStartPartCreate}
+                    onStartPartGroupSelection={onStartPartGroupSelection}
                     collections={collections}
                     ayatInCollections={ayatInCollections}
                     onOpenCollModal={onOpenCollModal}

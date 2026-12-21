@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const collectAuthDiagnostics = (page) => {
   const diagnostics = { pageErrors: [], consoleErrors: [], authLogs: [], failedRequests: [] };
-  page.on("pageerror", (error) => diagnostics.pageErrors.push(error.message));
+  page.on("pageerror", (error) => diagnostics.pageErrors.push({ message: error.message, stack: error.stack || "" }));
   page.on("console", (message) => {
     const line = message.text();
     if (message.type() === "error") diagnostics.consoleErrors.push(line.slice(0, 1000));

@@ -511,15 +511,18 @@
     },
     {
       "id": "learning.ayat-part-group-selection",
-      "feature": "Sélection, organisation et affichage repliable des groupes d'apprentissage",
+      "feature": "Création, renommage, organisation et affichage repliable des parties et groupes d'apprentissage",
       "sourceFiles": [
         "src/components/modes/Submenu.jsx",
-        "src/components/modes/ApprentissageMode.jsx"
+        "src/components/modes/ApprentissageMode.jsx",
+        "src/components/audio/PartItem.jsx",
+        ".github/workflows/quiz-regression.yml"
       ],
       "testFiles": [
         "tests/submenuPartGroupSelection.test.jsx",
         "e2e/quran-performance.spec.js",
-        "tests/apprentissageModeSections.test.jsx"
+        "tests/apprentissageModeSections.test.jsx",
+        "tests/testContractValidator.test.js"
       ],
       "layers": [
         "unit",

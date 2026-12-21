@@ -159,6 +159,8 @@ describe("test scenario traceability contract", () => {
     expect(workflow).toContain("node-version: 24");
     expect(workflow).toContain("npm install --no-audit --no-fund");
     expect(workflow).not.toContain("--legacy-peer-deps");
+    expect(workflow).toContain("npx playwright install chromium");
+    expect(workflow).not.toContain("--with-deps");
     expect(workflow).toContain("npm run test:registered:unit");
     expect(workflow).toContain("npm run test:registered:firebase");
     expect(workflow).toContain("npm run test:registered:e2e");

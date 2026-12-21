@@ -29,6 +29,29 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
   }));
   const [showDebugModal, setShowDebugModal] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
+
+  const [editingPartGroupId, setEditingPartGroupId] = useState(null);
+  const [editPartGroupName, setEditPartGroupName] = useState("");
+  const startPartGroupRename = group => {
+    setEditingPartGroupId(group.id);
+    setEditPartGroupName(group.name || "");
+  };
+  const cancelPartGroupRename = () => {
+    setEditingPartGroupId(null);
+    setEditPartGroupName("");
+  };
+  const savePartGroupName = groupId => {
+    const name = editPartGroupName.trim();
+    if (!name) return;
+    update(d => ({
+      ...d,
+      partGroups: (d.partGroups || []).map(group =>
+        group.id === groupId ? { ...group, name } : group
+      ),
+    }));
+    cancelPartGroupRename();
+  };
+
   const partGroups = Array.isArray(ld.partGroups) ? ld.partGroups : [];
   const createPartGroup = () => {
     const id = "group-" + Date.now();
@@ -558,12 +581,39 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
                       background:(group.color || "#5bc8f5") + "12", padding:8, display:"flex", flexDirection:"column", gap:8
                     }}>
                       <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-                        <button type="button" data-testid={"toggle-part-group-" + group.id}
-                          aria-expanded={groupOpen}
-                          aria-controls={"study-part-group-content-" + group.id}
-                          onClick={() => togglePartGroup(group.id)}
-                          style={{ color:group.color || "#5bc8f5", fontSize:10, letterSpacing:1, flex:1, textAlign:"left", background:"transparent", border:0, padding:0, cursor:"pointer", fontWeight:700 }}
-                        >▦ {group.name || "Bloc"} <span aria-hidden="true">{groupOpen ? "▾" : "▸"}</span></button>
+{editingPartGroupId === group.id ? (
+                          <div style={{ display:"flex", alignItems:"center", gap:5, flex:"1 1 190px", minWidth:0 }}>
+                            <input
+                              type="text"
+                              data-testid="edit-part-group-name-input"
+                              aria-label="Nom du bloc"
+                              value={editPartGroupName}
+                              maxLength={60}
+                              autoFocus
+                              onChange={event => setEditPartGroupName(event.target.value)}
+                              onKeyDown={event => {
+                                if (event.key === "Enter") savePartGroupName(group.id);
+                                if (event.key === "Escape") cancelPartGroupRename();
+                              }}
+                              style={{ flex:1, minWidth:0, padding:"5px 7px", borderRadius:5, border:"1px solid var(--gold)", background:"var(--surface2)", color:"var(--text)", fontSize:10 }}
+                            />
+                            <button type="button" className="btn-small" data-testid="save-part-group-name" aria-label="Enregistrer le nom du bloc" onClick={() => savePartGroupName(group.id)}>✓</button>
+                            <button type="button" className="btn-small" aria-label="Annuler le renommage du bloc" onClick={cancelPartGroupRename}>✕</button>
+                          </div>
+                        ) : (
+                          <>
+                            <button type="button" data-testid={"toggle-part-group-" + group.id}
+                              aria-expanded={groupOpen}
+                              aria-controls={"study-part-group-content-" + group.id}
+                              onClick={() => togglePartGroup(group.id)}
+                              style={{ color:group.color || "#5bc8f5", fontSize:10, letterSpacing:1, flex:1, textAlign:"left", background:"transparent", border:0, padding:0, cursor:"pointer", fontWeight:700 }}
+                            >▦ {group.name || "Bloc"} <span aria-hidden="true">{groupOpen ? "▾" : "▸"}</span></button>
+                            <button type="button" className="btn-small" data-testid="edit-part-group-name"
+                              aria-label={"Renommer le bloc " + (group.name || "sans nom")}
+                              title="Renommer ce bloc"
+                              onClick={() => startPartGroupRename(group)}>✎</button>
+                          </>
+                        )}
                         <label style={{ fontSize:8, color:"var(--text3)" }}>Couleur <input aria-label={"Couleur du bloc " + (group.name || group.id)} type="color" value={group.color || "#5bc8f5"} onChange={e => setGroupColor(group.id,e.target.value)} /></label>
                         <button type="button" className="btn-small" onClick={() => startPartInGroup(group.id)}>＋ AJOUTER UNE PARTIE</button>
                         <button type="button" className="btn-small" onClick={() => deletePartGroup(group.id)} title="Dissoudre le bloc sans supprimer ses parties">DÉGROUPER</button>

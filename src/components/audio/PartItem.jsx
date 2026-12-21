@@ -21,6 +21,9 @@ export function PartItem({
 }) {
   const [learningStep, setLearningStep] = useState(0); // 0=idle 1=écoute(audio+texte) 2=mémo(audio sans texte) 3=récit
   const [isEditingTranslation, setIsEditingTranslation] = useState(false);
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [editPartName, setEditPartName] = useState(part.name || "");
+
   const [editTransText, setEditTransText] = useState("");
 
   const fakeAyat = useMemo(() => ({ text: part.text, numberInSurah: part.id }), [part.text, part.id]);
@@ -47,6 +50,15 @@ export function PartItem({
     });
   }, [part, allParts, words, ayatTranslation, translationLang, wbwWords]);
 
+  const saveEditedName = () => {
+    const name = editPartName.trim();
+    update(d => ({
+      ...d,
+      parts: (d.parts || []).map(p => p.id === part.id ? { ...p, name } : p),
+    }));
+    setIsEditingName(false);
+  };
+
   const saveEditedTranslation = () => {
     const text = editTransText.trim();
     const langKey = translationLang || 'custom';
@@ -69,8 +81,15 @@ export function PartItem({
   return (
     <div className={`part-item${part.learned ? " part-learned" : ""}`} style={part.color ? { borderColor:part.color, background:part.color + "0d" } : undefined}>
       <div className="part-header" style={part.color ? { borderLeft:"3px solid " + part.color, paddingLeft:8, background:part.color + "12" } : undefined}>
-        <div className="part-label">PARTIE {pi + 1} · {part.wordIndices?.length || 0} MOTS</div>
+        <div className="part-label">{part.name?.trim() || `PARTIE ${pi + 1}`} · {part.wordIndices?.length || 0} MOTS</div>
         <div className="part-header-actions">
+          <button type="button" className="btn-small" data-testid="edit-part-name"
+            aria-label={"Renommer la partie " + (pi + 1)}
+            title="Nommer ou modifier le nom de cette partie"
+            onClick={() => {
+              setEditPartName(part.name || "");
+              setIsEditingName(true);
+            }}>✎ NOM</button>
           <label title="Couleur de cette partie" style={{ display:"inline-flex", alignItems:"center", gap:3, fontSize:7, color:"var(--text3)" }}>
             <input aria-label={"Couleur de la partie " + (pi + 1)} type="color" value={part.color || "#5bc8f5"}
               onChange={e => update(d => ({ ...d, parts:d.parts.map(p => p.id === part.id ? { ...p, color:e.target.value } : p) }))}
@@ -95,6 +114,28 @@ export function PartItem({
             onClick={() => update(d => ({ ...d, parts: d.parts.filter(p => p.id !== part.id) }))}>✕</button>
         </div>
       </div>
+
+      {isEditingName && (
+        <div data-testid="part-name-editor" style={{ display:"flex", alignItems:"center", gap:6, flexWrap:"wrap", padding:"6px 8px", borderTop:"1px solid var(--border)" }}>
+          <input
+            type="text"
+            data-testid="part-name-input"
+            aria-label={"Nom de la partie " + (pi + 1)}
+            value={editPartName}
+            maxLength={60}
+            autoFocus
+            onChange={event => setEditPartName(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === "Enter") saveEditedName();
+              if (event.key === "Escape") setIsEditingName(false);
+            }}
+            placeholder="Nom de cette partie…"
+            style={{ flex:"1 1 180px", minWidth:0, padding:"6px 8px", borderRadius:5, border:"1px solid var(--gold)", background:"var(--surface2)", color:"var(--text)", fontSize:10 }}
+          />
+          <button type="button" className="btn-small" data-testid="save-part-name" onClick={saveEditedName}>ENREGISTRER</button>
+          <button type="button" className="btn-small" onClick={() => setIsEditingName(false)}>ANNULER</button>
+        </div>
+      )}
 
       {/* Progress bar steps 1-3 */}
       {learningStep > 0 && (

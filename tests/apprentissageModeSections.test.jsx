@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const readSource = () => readFileSync(new URL("../src/components/modes/ApprentissageMode.jsx", import.meta.url), "utf8");
+const readPartItemSource = () => readFileSync(new URL("../src/components/audio/PartItem.jsx", import.meta.url), "utf8");
 
 describe("sections repliables indépendamment dans le mode Apprentissage", () => {
   it("expose des commandes accessibles pour les trois sections principales", () => {
@@ -27,6 +28,29 @@ describe("sections repliables indépendamment dans le mode Apprentissage", () =>
     expect(mainAyatIndex).toBeGreaterThanOrEqual(0);
     expect(partsIndex).toBeLessThan(annotationsIndex);
     expect(partsIndex).toBeLessThan(mainAyatIndex);
+  });
+
+
+  it("permet de renommer un groupe et conserve ce nom dans les données d'apprentissage", () => {
+    const source = readSource();
+    expect(source).toContain('data-testid="edit-part-group-name"');
+    expect(source).toContain('data-testid="edit-part-group-name-input"');
+    expect(source).toContain('data-testid="save-part-group-name"');
+    expect(source).toContain("const name = editPartGroupName.trim();");
+    expect(source).toContain("group.id === groupId ? { ...group, name } : group");
+    expect(source).toContain('event.key === "Enter"');
+    expect(source).toContain('event.key === "Escape"');
+  });
+
+  it("permet de nommer et renommer chaque partie sans remplacer ses autres données", () => {
+    const source = readPartItemSource();
+    expect(source).toContain('data-testid="edit-part-name"');
+    expect(source).toContain('data-testid="part-name-input"');
+    expect(source).toContain('data-testid="save-part-name"');
+    expect(source).toContain('data-testid="part-name-editor"');
+    expect(source).toContain("const name = editPartName.trim();");
+    expect(source).toContain("p.id === part.id ? { ...p, name } : p");
+    expect(source).toContain("part.name?.trim() || `PARTIE ${pi + 1}`");
   });
 
   it("permet de replier séparément les deux groupes d'annotations", () => {

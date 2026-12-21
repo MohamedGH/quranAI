@@ -189,7 +189,7 @@ export function AyatFullScreenModal({
   const fullscreenPartGroups = useMemo(() => buildFullscreenPartGroups(ld?.partGroups, ld?.parts), [ld?.partGroups, ld?.parts]);
   const fullscreenPartSegments = useMemo(() => buildFullscreenPartSegments(ayatWords, wordPartMap), [ayatWords, wordPartMap]);
   const highlightWordSet = useMemo(() => {
-    const highlightWords = new Set(String(ld?.highlight || "").trim().split(/\\s+/).filter(Boolean).map(normalizeAr));
+    const highlightWords = new Set(String(ld?.highlight || "").trim().split(/\s+/).filter(Boolean).map(normalizeAr));
     const indexes = new Set();
     if (highlightWords.size) ayatWords.forEach((word, index) => { if (highlightWords.has(normalizeAr(word))) indexes.add(index); });
     return indexes;

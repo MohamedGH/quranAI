@@ -67,6 +67,7 @@ describe("arrêt des lecteurs audio lors de l'ouverture du plein écran", () => 
     const source = readFileSync(resolve(process.cwd(), "src/App.jsx"), "utf8");
     expect(source).toContain("stopQuranAudioForFullscreen()");
     expect(source).toContain("dispatch(playerActions.setIsMainPlaying(false))");
-    expect(source).toContain("window.dispatchEvent(new Event(\"quran:stop-audio-for-fullscreen\"))");
+    expect(source).toContain('import { stopQuranAudioForFullscreen } from "./utils/fullScreenAudio.js";');
+    expect(source).toContain("stopQuranAudioForFullscreen()");
   });
 });

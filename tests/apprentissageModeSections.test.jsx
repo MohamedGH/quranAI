@@ -127,6 +127,66 @@ function PartRenameHarness() {
 
 const readSavedState = () => JSON.parse(screen.getByTestId("persisted-learning-data").textContent);
 
+
+const fullscreenLearnData = {
+  learned: false,
+  readCount: 0,
+  wordsLearned: {},
+  unknownWords: [],
+  highlight: "",
+  partGroups: [{ id: "group-1", name: "Bloc test", color: "#5bc8f5" }],
+  parts: [{
+    id: "part-1",
+    name: "Partie test",
+    wordIndices: [0, 1],
+    text: "بِسْمِ اللَّهِ",
+    groupId: null,
+    learned: false,
+  }],
+};
+
+function FullscreenLearningHarness({ initialData = fullscreenLearnData }) {
+  const [ld, setLd] = useState(initialData);
+  const [targetGroupId, setTargetGroupId] = useState(null);
+  const setLData = (_surahNum, _ayatNum, updater) => setLd(current => updater(current));
+  return (
+    <Provider store={store}>
+      <output data-testid="fullscreen-learn-data">{JSON.stringify(ld)}</output>
+      <AyatFullScreenModal
+        isOpen
+        onClose={() => {}}
+        onExitToNormalMode={() => {}}
+        ayat={{ text: "بِسْمِ اللَّهِ الرَّحْمَٰنِ", numberInSurah: 1 }}
+        selectedSurah={{ number: 1, numberOfAyahs: 7, englishName: "Al-Fatiha" }}
+        ayats={[{ text: "بِسْمِ اللَّهِ الرَّحْمَٰنِ", numberInSurah: 1 }]}
+        translationLang="fr"
+        translationText=""
+        timestamps={null}
+        isPlaying={false}
+        onTogglePlay={() => {}}
+        onSelectAyat={() => {}}
+        ld={ld}
+        setLData={setLData}
+        showParts
+        partSelectAyat={null}
+        partSelectStep={null}
+        partSelectStart={null}
+        partGroupSelectionId={targetGroupId}
+        onStartPartCreate={() => {}}
+        onStartPartGroupSelection={setTargetGroupId}
+        submenuMode="apprentissage"
+        setSubmenuMode={() => {}}
+        audioUrl=""
+        translations={{}}
+        wbwTranslations={{}}
+        collections={[]}
+        ayatInCollections={[]}
+        onOpenCollModal={() => {}}
+      />
+    </Provider>
+  );
+}
+
 describe("sections repliables indépendamment dans le mode Apprentissage", () => {
   it("ajoute une partie à un groupe en sélectionnant directement son segment dans l'ayat plein écran", () => {
     render(<FullscreenLearningHarness />);

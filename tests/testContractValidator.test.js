@@ -166,4 +166,13 @@ describe("test scenario traceability contract", () => {
     expect(workflow).toContain("npm run test:registered:e2e");
     expect(workflow).not.toContain("npx vitest run tests/decouverteTajweed.test.js");
   });
+
+  it("assigns the quiz regression workflow to one scenario only", () => {
+    const registry = JSON.parse(readRootFile("docs/testing/test-scenario-registry.json"));
+    const owners = registry.scenarios
+      .filter(scenario => scenario.sourceFiles.includes(".github/workflows/quiz-regression.yml"))
+      .map(scenario => scenario.id);
+
+    expect(owners).toEqual(["quality.test-contract"]);
+  });
 });

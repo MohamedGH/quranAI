@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { PersistenceRepository } from "../src/utils/persistenceRepository.js";
 import { DATA_KEYS, CLOUD_SYNC_KEYS, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted, serializeCloudPreferences, mergeLearnData, stripUndefinedDeep } from "../src/utils/syncUtils.js";
-import { store, uiActions, playerActions, quranActions, learnActions } from "../src/store.js";
+import { store, uiActions, playerActions, quranActions, learnActions, setLDataThunk } from "../src/store.js";
 
 // Mock localStorage if running in a node environment without window.localStorage
 class MockStorage {
@@ -375,5 +375,34 @@ describe("Unified Persistence Repository", () => {
     // Verify localStorage has the merged content
     const storedLearn = PersistenceRepository.getLocal(DATA_KEYS.LEARN);
     expect(storedLearn["1:1"].learned).toBe(true);
+  });
+
+  it("persists learning group and part names in local storage through the real Redux update path", () => {
+    const ayatKey = "98:77";
+    store.dispatch(setLDataThunk(98, 77, previous => ({
+      ...previous,
+      partGroups: [{ id: "group-local", name: "Bloc local renommé", color: "#123456" }],
+      parts: [{
+        id: "part-local",
+        name: "Partie locale renommée",
+        text: "بِسْمِ اللَّهِ",
+        wordIndices: [0, 1],
+        startMs: 100,
+        endMs: 250,
+        groupId: "group-local",
+        learned: true,
+      }],
+    })));
+
+    const persisted = PersistenceRepository.getLocal(DATA_KEYS.LEARN, {});
+    expect(persisted[ayatKey].partGroups[0].name).toBe("Bloc local renommé");
+    expect(persisted[ayatKey].parts[0].name).toBe("Partie locale renommée");
+    expect(persisted[ayatKey].parts[0]).toMatchObject({
+      wordIndices: [0, 1],
+      startMs: 100,
+      endMs: 250,
+      groupId: "group-local",
+      learned: true,
+    });
   });
 });

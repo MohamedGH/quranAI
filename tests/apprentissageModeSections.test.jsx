@@ -1,8 +1,109 @@
+// @vitest-environment jsdom
+import React, { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+
+vi.mock("../src/components/audio/CreatePartFromAudio.jsx", () => ({
+  CreatePartFromAudio: () => null,
+}));
+vi.mock("../src/components/audio/PartAudioPlayer.jsx", () => ({
+  PartAudioPlayer: () => null,
+}));
+vi.mock("../src/components/modes/RecitationChecker.jsx", () => ({
+  RecitationChecker: () => null,
+}));
+vi.mock("../src/components/debug/TranslationDebugModal.jsx", () => ({
+  TranslationDebugModal: () => null,
+}));
+vi.mock("../src/components/common/EditableUiSlot.jsx", () => ({
+  EditableUiSlot: ({ children }) => children,
+}));
+
+import { ApprentissageMode } from "../src/components/modes/ApprentissageMode.jsx";
+import { PartItem } from "../src/components/audio/PartItem.jsx";
 
 const readSource = () => readFileSync(new URL("../src/components/modes/ApprentissageMode.jsx", import.meta.url), "utf8");
-const readPartItemSource = () => readFileSync(new URL("../src/components/audio/PartItem.jsx", import.meta.url), "utf8");
+
+afterEach(() => cleanup());
+
+function GroupRenameHarness() {
+  const [data, setData] = useState({
+    learned: false,
+    readCount: 0,
+    parts: [],
+    partGroups: [{ id: "group-1", name: "Bloc initial", color: "#5bc8f5" }],
+    wordsLearned: {},
+    unknownWords: [],
+    highlight: "",
+  });
+  const setLData = (_surahNum, _ayatNum, updater) => setData(current => updater(current));
+
+  return (
+    <>
+      <output data-testid="persisted-learning-data">{JSON.stringify(data)}</output>
+      <ApprentissageMode
+        ayat={{ text: "بِسْمِ اللَّهِ", numberInSurah: 1 }}
+        surahNum={1}
+        ld={data}
+        setLData={setLData}
+        timestamps={null}
+        audioUrl={null}
+        isSelectingThisAyat={false}
+        partSelectStep={null}
+        onStartPartCreate={() => {}}
+        onStartPartGroupSelection={() => {}}
+        clickMode={null}
+        setClickMode={() => {}}
+        translationLang={null}
+        ayatTranslation={null}
+        wbwWords={null}
+      />
+    </>
+  );
+}
+
+const initialPart = {
+  id: "part-1",
+  name: "Ancien nom",
+  text: "بِسْمِ اللَّهِ",
+  wordIndices: [0, 1],
+  startMs: 120,
+  endMs: 450,
+  learned: true,
+  groupId: "group-1",
+  color: "#123456",
+  translations: { fr: "Au nom de Dieu" },
+  customTranslations: { fr: "Au nom de Dieu" },
+  recitAttempts: [{ date: "2026-12-20T10:00:00.000Z", score: 80 }],
+};
+
+function PartRenameHarness() {
+  const [data, setData] = useState({ parts: [initialPart] });
+  return (
+    <>
+      <output data-testid="persisted-learning-data">{JSON.stringify(data)}</output>
+      <PartItem
+        part={data.parts[0]}
+        pi={0}
+        allParts={data.parts}
+        words={["بِسْمِ", "اللَّهِ"]}
+        timestamps={null}
+        audioUrl={null}
+        update={updater => setData(current => updater(current))}
+        translationLang={null}
+        ayatTranslation={null}
+        wbwWords={null}
+        onOpenDebug={() => {}}
+        chainMode="none"
+        onSetChainMode={() => {}}
+        groups={[{ id: "group-1", name: "Bloc initial" }]}
+      />
+    </>
+  );
+}
+
+const readSavedState = () => JSON.parse(screen.getByTestId("persisted-learning-data").textContent);
 
 describe("sections repliables indépendamment dans le mode Apprentissage", () => {
   it("expose des commandes accessibles pour les trois sections principales", () => {
@@ -30,27 +131,57 @@ describe("sections repliables indépendamment dans le mode Apprentissage", () =>
     expect(partsIndex).toBeLessThan(mainAyatIndex);
   });
 
+  it("renomme réellement un groupe depuis l'interface et enregistre le nom dans les données", () => {
+    render(<GroupRenameHarness />);
 
-  it("permet de renommer un groupe et conserve ce nom dans les données d'apprentissage", () => {
-    const source = readSource();
-    expect(source).toContain('data-testid="edit-part-group-name"');
-    expect(source).toContain('data-testid="edit-part-group-name-input"');
-    expect(source).toContain('data-testid="save-part-group-name"');
-    expect(source).toContain("const name = editPartGroupName.trim();");
-    expect(source).toContain("group.id === groupId ? { ...group, name } : group");
-    expect(source).toContain('event.key === "Enter"');
-    expect(source).toContain('event.key === "Escape"');
+    fireEvent.click(screen.getByTestId("edit-part-group-name"));
+    const input = screen.getByTestId("edit-part-group-name-input");
+    fireEvent.change(input, { target: { value: "  Bloc de révision  " } });
+    fireEvent.click(screen.getByTestId("save-part-group-name"));
+
+    expect(readSavedState().partGroups).toEqual([
+      { id: "group-1", name: "Bloc de révision", color: "#5bc8f5" },
+    ]);
+    expect(screen.getByRole("button", { name: "Renommer le bloc Bloc de révision" })).toBeTruthy();
   });
 
-  it("permet de nommer et renommer chaque partie sans remplacer ses autres données", () => {
-    const source = readPartItemSource();
-    expect(source).toContain('data-testid="edit-part-name"');
-    expect(source).toContain('data-testid="part-name-input"');
-    expect(source).toContain('data-testid="save-part-name"');
-    expect(source).toContain('data-testid="part-name-editor"');
-    expect(source).toContain("const name = editPartName.trim();");
-    expect(source).toContain("p.id === part.id ? { ...p, name } : p");
-    expect(source).toContain("part.name?.trim() || `PARTIE ${pi + 1}`");
+  it("refuse un nom de groupe vide et permet d'annuler le renommage", () => {
+    render(<GroupRenameHarness />);
+
+    fireEvent.click(screen.getByTestId("edit-part-group-name"));
+    fireEvent.change(screen.getByTestId("edit-part-group-name-input"), { target: { value: "   " } });
+    fireEvent.click(screen.getByTestId("save-part-group-name"));
+
+    expect(readSavedState().partGroups[0].name).toBe("Bloc initial");
+    expect(screen.getByTestId("edit-part-group-name-input")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Annuler le renommage du bloc" }));
+    expect(readSavedState().partGroups[0].name).toBe("Bloc initial");
+    expect(screen.queryByTestId("edit-part-group-name-input")).toBeNull();
+  });
+
+  it("renomme réellement une partie et conserve ses mots, timestamps, couleur, groupe et progression", () => {
+    render(<PartRenameHarness />);
+
+    fireEvent.click(screen.getByTestId("edit-part-name"));
+    fireEvent.change(screen.getByTestId("part-name-input"), { target: { value: "  Partie de révision  " } });
+    fireEvent.keyDown(screen.getByTestId("part-name-input"), { key: "Enter" });
+
+    const savedPart = readSavedState().parts[0];
+    expect(savedPart).toMatchObject({
+      id: "part-1",
+      name: "Partie de révision",
+      text: "بِسْمِ اللَّهِ",
+      wordIndices: [0, 1],
+      startMs: 120,
+      endMs: 450,
+      learned: true,
+      groupId: "group-1",
+      color: "#123456",
+      translations: { fr: "Au nom de Dieu" },
+      customTranslations: { fr: "Au nom de Dieu" },
+      recitAttempts: [{ date: "2026-12-20T10:00:00.000Z", score: 80 }],
+    });
+    expect(screen.getByText("Partie de révision · 2 MOTS")).toBeTruthy();
   });
 
   it("permet de replier séparément les deux groupes d'annotations", () => {

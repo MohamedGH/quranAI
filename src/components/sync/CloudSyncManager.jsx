@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useCallback } from "react";
 import { useSelector, useDispatch, shallowEqual } from "react-redux";
 import { store, sel, uiActions, learnActions, collectionsActions, goalsActions, revisionActions, playerActions, quranActions } from "../../store.js";
-import { doc, getDoc, runTransaction } from "firebase/firestore";
+import { doc, getDoc } from "firebase/firestore";
 import { firebaseAuth, firebaseDb, firebaseConfig, isFirebaseConfigured } from "../../firebase.js";
 import { DATA_KEYS, CLOUD_SYNC_KEYS, GOAL_STORAGE_TO_STATE, serializeCloudPreferences, mergeLearnData, getDeviceId, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted, stripUndefinedDeep } from "../../utils/syncUtils.js";
 import { safeGetItem } from "../../utils/safeStorage.js";
 import { PersistenceRepository } from "../../utils/persistenceRepository.js";
 import { restoreMissingCloudRecordings } from "../../utils/recordingsCloudSync.js";
 import { activateTrainingStorageScope, deactivateTrainingStorageScope, mergeCloudTrainingState, serializeTrainingStateForCloud, TRAINING_CLOUD_FIELD } from "../../utils/trainingEngine.js";
+import { syncLearningDataToCloud } from "../../utils/learningDataCloudSync.js";
 
 const SYNC_PREFIX = "[QuranAI][SYNC]";
 const logSync = (level, event, details = {}) => {
@@ -167,18 +168,11 @@ export function CloudSyncManager({ uid }) {
         uidSuffix: String(uid).slice(-6),
         counts: summarizeCloudData(payload),
       });
-      const userRef = doc(firebaseDb, "users", uid);
       const localLearnData = payload[DATA_KEYS.LEARN] || {};
-      const mergedLearnData = await runTransaction(firebaseDb, async (transaction) => {
-        const snapshot = await transaction.get(userRef);
-        const remoteData = snapshot.exists() ? snapshot.data() || {} : {};
-        const remoteLearnData = remoteData[DATA_KEYS.LEARN] || {};
-        const merged = mergeLearnData(remoteLearnData, localLearnData);
-        transaction.set(userRef, stripUndefinedDeep({
-          ...payload,
-          [DATA_KEYS.LEARN]: merged,
-        }), { merge: true });
-        return merged;
+      const mergedLearnData = await syncLearningDataToCloud({
+        db: firebaseDb,
+        uid,
+        payload,
       });
 
       // Keep local storage and Redux aligned when another device contributed

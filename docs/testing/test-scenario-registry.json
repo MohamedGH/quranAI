@@ -515,14 +515,13 @@
       "sourceFiles": [
         "src/components/modes/Submenu.jsx",
         "src/components/modes/ApprentissageMode.jsx",
-        "src/components/audio/PartItem.jsx",
-        ".github/workflows/quiz-regression.yml"
+        "src/components/audio/PartItem.jsx"
       ],
       "testFiles": [
         "tests/submenuPartGroupSelection.test.jsx",
         "e2e/quran-performance.spec.js",
         "tests/apprentissageModeSections.test.jsx",
-        "tests/testContractValidator.test.js"
+        "tests/persistenceRepository.test.js"
       ],
       "layers": [
         "unit",
@@ -570,6 +569,20 @@
       ],
       "layers": [
         "component"
+      ]
+    },
+    {
+      "id": "learning.part-group-cloud-persistence",
+      "feature": "Persistance et synchronisation Firebase des noms des groupes et des parties d'apprentissage",
+      "sourceFiles": [
+        "src/components/sync/CloudSyncManager.jsx",
+        "src/utils/learningDataCloudSync.js"
+      ],
+      "testFiles": [
+        "firebase-tests/learningNamesCloud.rules.test.js"
+      ],
+      "layers": [
+        "firebase-emulator"
       ]
     }
   ]

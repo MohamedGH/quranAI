@@ -9,12 +9,10 @@ import { useSyncedAudioPlaybackRate } from "../../hooks/useSyncedAudioPlaybackRa
 import { PlaybackSpeedControl } from "../audio/PlaybackSpeedControl.jsx";
 import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
-export function LectureMode({ ayat, surahNum, audioUrl, isMainPlaying, timestamps, onLoadTimestamps, onUpdateTimestamps, onLocalPlay }) {
+export const LectureMode = React.memo(function LectureMode({ ayat, surahNum, audioUrl, isMainPlaying, timestamps, onLoadTimestamps, onUpdateTimestamps, onLocalPlay }) {
   const audioRef  = useRef(null);
   const playbackRate = useSyncedAudioPlaybackRate(audioRef);
-  const rafRef    = useRef(null);
-  const [lectureTab, setLectureTab]         = useState("listen"); // "listen" | "record"
-  const [currentMs, setCurrentMs]   = useState(0);
+  const [lectureTab, setLectureTab] = useState("listen"); // "listen" | "record"
   const [showEditor, setShowEditor] = useState(false);
   const [editTs, setEditTs] = useState(null);
   const [isFileImporting, setIsFileImporting] = useState(false);
@@ -26,21 +24,11 @@ export function LectureMode({ ayat, surahNum, audioUrl, isMainPlaying, timestamp
     }
   }, [timestamps]);
 
-  const stop    = () => { if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = null; } onLocalPlay?.(null); };
-  useEffect(() => { if (isMainPlaying && audioRef.current) { audioRef.current.pause(); stop(); } }, [isMainPlaying]);
-  const onPlay  = () => {
-    const tick = () => {
-      if (audioRef.current) {
-        const ms = audioRef.current.currentTime * 1000;
-        setCurrentMs(ms);
-        onLocalPlay?.(ms);
-      }
-      rafRef.current = requestAnimationFrame(tick);
-    };
-    rafRef.current = requestAnimationFrame(tick);
-  };
-  const onPause = () => stop();
-  const onEnded = () => { stop(); setCurrentMs(0); };
+  useEffect(() => {
+    if (isMainPlaying && audioRef.current && !audioRef.current.paused) {
+      audioRef.current.pause();
+    }
+  }, [isMainPlaying]);
 
   const handleFile = async (e) => {
     const input = e.currentTarget;
@@ -91,7 +79,7 @@ export function LectureMode({ ayat, surahNum, audioUrl, isMainPlaying, timestamp
         throw new Error("Le chargement de timestamps n’est pas disponible pour cet ayat.");
       }
 
-      const result = await onLoadTimestamps(data, file);
+      const result = await onLoadTimestamps(data, file, surahNum, ayat?.numberInSurah);
       if (result?.ok === false) {
         throw new Error(result.message || "Le fichier n’a pas pu être associé à cet ayat.");
       }
@@ -160,7 +148,7 @@ export function LectureMode({ ayat, surahNum, audioUrl, isMainPlaying, timestamp
   };
 
   const saveAndExport = () => {
-    onUpdateTimestamps(editTs);
+    onUpdateTimestamps(editTs, surahNum, ayat?.numberInSurah);
     const blob = new Blob([JSON.stringify(editTs, null, 2)], { type: 'application/json' });
     const url  = URL.createObjectURL(blob);
     const a    = document.createElement('a');
@@ -174,9 +162,19 @@ export function LectureMode({ ayat, surahNum, audioUrl, isMainPlaying, timestamp
   const [localCurrentMs, setLocalCurrentMs] = useState(0);
   const [localDuration, setLocalDuration] = useState(0);
 
-  const handlePlay2 = () => { setLocalPlaying(true); onPlay(); };
-  const handlePause2 = () => { setLocalPlaying(false); onPause(); };
-  const handleEnded2 = () => { setLocalPlaying(false); onEnded(); setLocalCurrentMs(0); };
+  const handlePlay2 = () => {
+    setLocalPlaying(true);
+    onLocalPlay?.(ayat.numberInSurah, true);
+  };
+  const handlePause2 = () => {
+    setLocalPlaying(false);
+    onLocalPlay?.(ayat.numberInSurah, false);
+  };
+  const handleEnded2 = () => {
+    setLocalPlaying(false);
+    onLocalPlay?.(ayat.numberInSurah, false);
+    setLocalCurrentMs(0);
+  };
 
   const togglePlay = () => {
     if (!audioRef.current) return;
@@ -198,20 +196,6 @@ export function LectureMode({ ayat, surahNum, audioUrl, isMainPlaying, timestamp
   };
 
   const pct = localDuration > 0 ? Math.min(1, localCurrentMs / localDuration) : 0;
-
-  // Keep localCurrentMs in sync with onPlay tick
-  const origOnPlay = onPlay;
-  const onPlay2 = () => {
-    const tick = () => {
-      if (audioRef.current) {
-        const ms = audioRef.current.currentTime * 1000;
-        setLocalCurrentMs(ms);
-        onLocalPlay?.(ms);
-      }
-      rafRef.current = requestAnimationFrame(tick);
-    };
-    rafRef.current = requestAnimationFrame(tick);
-  };
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
@@ -264,7 +248,7 @@ export function LectureMode({ ayat, surahNum, audioUrl, isMainPlaying, timestamp
               src={audioUrl}
               onPlay={(e) => {
                 applyAudioPlaybackRate(e.currentTarget, playbackRate);
-                onPlay2();
+                handlePlay2();
               }}
               onPause={handlePause2}
               onEnded={handleEnded2}
@@ -367,7 +351,7 @@ export function LectureMode({ ayat, surahNum, audioUrl, isMainPlaying, timestamp
       )}
     </div>
   );
-}
+});
 
 // ─── Normalise Arabic text for comparison ────────────────────────────────────
 // Step 1 : unify all alef/hamza variants BEFORE stripping diacritics

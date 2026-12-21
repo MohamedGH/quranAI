@@ -18,7 +18,7 @@ const TajweedExercice = lazy(() => import("./TajweedExercice.jsx").then((m) => (
 const AyatMemorisationWorkflow = lazy(() => import("../memorisation/AyatMemorisationWorkflow.jsx").then((m) => ({ default: m.AyatMemorisationWorkflow })));
 const SubmenuSelectorModal = lazy(() => import("../common/SubmenuSelectorModal.jsx").then((m) => ({ default: m.SubmenuSelectorModal })));
 
-export function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuMode, audioUrl, isMainPlaying, timestamps, onLoadTimestamps, onUpdateTimestamps, onLocalPlay, partSelectAyat, partSelectStep, onStartPartCreate, onStartPartGroupSelection, collections, ayatInCollections, onOpenCollModal, aideMemoireClickMode, setAideMemoireClickMode, spellCheck, onSetLoop, ayatLoopActive, translationLang, ayatTranslation, wbwWords, onFullScreen }) {
+export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuMode, audioUrl, isMainPlaying, timestamps, onLoadTimestamps, onUpdateTimestamps, onLocalPlay, partSelectAyat, partSelectStep, onStartPartCreate, onStartPartGroupSelection, collections, ayatInCollections, onOpenCollModal, aideMemoireClickMode, setAideMemoireClickMode, spellCheck, onSetLoop, ayatLoopActive, translationLang, ayatTranslation, wbwWords, onFullScreen }) {
   const [copied, setCopied] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showSelectorModal, setShowSelectorModal] = useState(false);
@@ -289,7 +289,7 @@ export function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuM
             ld={ld}
             ayatInCollections={ayatInCollections}
             ayatLoopActive={ayatLoopActive}
-            onSetLoop={onSetLoop}
+            onSetLoop={() => onSetLoop?.(ayat.numberInSurah)}
             onFullScreen={onFullScreen}
           />
         </Suspense>
@@ -305,16 +305,16 @@ export function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuM
             ? <ApprentissageMode ayat={ayat} surahNum={surahNum} ld={ld} setLData={setLData} timestamps={timestamps} audioUrl={audioUrl}
                 isSelectingThisAyat={partSelectAyat === ayat.numberInSurah}
                 partSelectStep={partSelectStep}
-                onStartPartCreate={onStartPartCreate}
-                onStartPartGroupSelection={onStartPartGroupSelection}
-                clickMode={aideMemoireClickMode} setClickMode={setAideMemoireClickMode}
+                onStartPartCreate={() => onStartPartCreate?.(ayat.numberInSurah)}
+                onStartPartGroupSelection={(groupId) => onStartPartGroupSelection?.(ayat.numberInSurah, groupId)}
+                clickMode={aideMemoireClickMode} setClickMode={(mode) => setAideMemoireClickMode?.(ayat.numberInSurah, mode)}
                 translationLang={translationLang}
                 ayatTranslation={ayatTranslation}
                 wbwWords={wbwWords} />
             : submenuMode === "infos"
             ? <InfoMode ayat={ayat} ld={ld} setLData={setLData} surahNum={surahNum} />
             : submenuMode === "memoire"
-            ? <AideMemoireMode ayat={ayat} surahNum={surahNum} ld={ld} setLData={setLData} clickMode={aideMemoireClickMode} setClickMode={setAideMemoireClickMode} spellCheck={spellCheck} />
+            ? <AideMemoireMode ayat={ayat} surahNum={surahNum} ld={ld} setLData={setLData} clickMode={aideMemoireClickMode} setClickMode={(mode) => setAideMemoireClickMode?.(ayat.numberInSurah, mode)} spellCheck={spellCheck} />
             : submenuMode === "progression"
             ? <AyatMemorisationWorkflow
                 ayat={ayat}
@@ -335,7 +335,7 @@ export function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuM
                 surahNum={surahNum} ayatNum={ayat.numberInSurah}
                 collections={collections}
                 ayatInCollections={ayatInCollections}
-                onOpenModal={onOpenCollModal}
+                onOpenModal={(entry) => onOpenCollModal?.(entry)}
               />
           }
           </Suspense>
@@ -344,7 +344,7 @@ export function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuM
 
     </div>
   );
-}
+});
 
 export function EditorWords({ editTs, currentMs, setCharField, captureStart, captureEnd, onSave, onReset, isDiacritic, audioRef }) {
   const [openWords, setOpenWords] = useState({});

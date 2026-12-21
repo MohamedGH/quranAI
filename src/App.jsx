@@ -40,6 +40,7 @@ import { UiElementPositionRestorer } from "./components/common/UiElementPosition
 import { isElementVisible } from "./utils/uiVisibilityManager.js";
 import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
 import { safeGetItem, safeSetItem, safeRemoveItem } from "./utils/safeStorage.js";
+import { estimateAyatRowIntrinsicSize } from "./utils/readingPerformance.js";
 import { getSavedSessionUser, saveSessionUser, clearSessionUser, shouldRestoreSavedSession, isCloudSyncEligible, consumeGoogleRedirectRoute } from "./utils/authManager.js";
 import { startFirebaseAuthBootstrap, AUTH_BOOTSTRAP_TIMEOUT_MS } from "./utils/authBootstrap.js";
 import { logGoogleAuthDiagnostic, getGoogleAuthErrorDetails } from "./utils/googleAuthDiagnostics.js";
@@ -525,7 +526,7 @@ function AppInner({ currentUser, onSignOut }) {
     dispatch(quranActions.setOpenCrossAyatKey(v));
     if (v == null) setAideMemoireClickModes({});
   };
-  const setSubmenuMode     = (v) => dispatch(quranActions.setSubmenuMode(v));
+  const setSubmenuMode     = useCallback((v) => dispatch(quranActions.setSubmenuMode(v)), [dispatch]);
   const setLastAyatForSurah = (surahNum, ayatNum) => dispatch(quranActions.setLastAyatForSurah({ surahNum, ayatNum }));
   const setPartSelectAyat  = (v) => dispatch(learnActions.setPartSelectAyat(v));
   const setPartSelectStep  = (v) => dispatch(learnActions.setPartSelectStep(v));
@@ -537,17 +538,22 @@ function AppInner({ currentUser, onSignOut }) {
   const setPlayingAyatNum  = (v) => dispatch(playerActions.setPlayingAyatNum(v));
   const setIsMainPlaying   = (v) => dispatch(playerActions.setIsMainPlaying(v));
   const setMainAyatIdx     = (v) => dispatch(playerActions.setMainAyatIdx(v));
-  const setTimestampsMap   = (v) => { timestampsMapRef.current = v; tsVersionRef.current++; setTsVersion(n => n + 1); };
-  const updateTimestamps   = (v) => {
-    Object.assign(timestampsMapRef.current, v);
+  const setTimestampsMap = useCallback((value) => {
+    timestampsMapRef.current = value;
     tsVersionRef.current++;
-    // Use startTransition so timestamp render doesn't block user interactions
-    if (typeof React.startTransition === 'function') {
+    setTsVersion(n => n + 1);
+  }, []);
+  const updateTimestamps = useCallback((value) => {
+    Object.assign(timestampsMapRef.current, value);
+    tsVersionRef.current++;
+    // Use startTransition so timestamp rendering does not block user interactions.
+    if (typeof React.startTransition === "function") {
       React.startTransition(() => setTsVersion(n => n + 1));
     } else {
       setTsVersion(n => n + 1);
     }
-  };
+  }, []);
+
   const setMainCurrentMs   = (v) => dispatch(playerActions.setMainCurrentMs(v));
   const setSidebarOpen     = (v) => dispatch(uiActions.setSidebarOpen(v));
   const setActivePage      = (v) => navigate("/" + v);
@@ -570,6 +576,25 @@ function AppInner({ currentUser, onSignOut }) {
   const [showOptionsPanel, setShowOptionsPanel] = React.useState(false);
   const [showLangPanel,    setShowLangPanel]    = React.useState(false);
   const [recitatorId,      setRecitatorId]      = useState(() => safeGetItem('quran_recitator', 'ar.alafasy') || 'ar.alafasy');
+  const handleLocalPlayback = useCallback((ayatNum, isPlaying) => {
+    dispatch(playerActions.setLocalPlaying(isPlaying ? { ayatNum } : null));
+  }, [dispatch]);
+  const handleLoadAyatTimestamps = useCallback(async (data, file, surahNum, ayatNum) => {
+    const imported = await importAyatTimestampsFile(data, surahNum, ayatNum, recitatorId);
+    updateTimestamps(imported.allTimestamps);
+    console.info("[QuranAI][LectureMode][Timestamps] File imported.", {
+      filename: file?.name || data?.name || null,
+      surahNum,
+      ayatNum,
+      recitatorId,
+      wordCount: imported.wordCount,
+      loadedAyats: imported.loadedAyats,
+    });
+    return imported;
+  }, [recitatorId, updateTimestamps]);
+  const handleUpdateAyatTimestamps = useCallback((data, surahNum, ayatNum) => {
+    setTimestampsMap({ ...timestampsMapRef.current, [tskey(surahNum, ayatNum)]: data });
+  }, [setTimestampsMap]);
   useEffect(() => {
     safeSetItem("quran_recitator", recitatorId);
     if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
@@ -995,6 +1020,50 @@ function AppInner({ currentUser, onSignOut }) {
 
   const surahs_ref    = useRef(surahs);
   const ayats_ref     = useRef(ayats);
+  const handleSetAideMemoireClickMode = useCallback((ayatNum, mode) => {
+    setAideMemoireClickModes(prev => ({ ...prev, [ayatNum]: mode }));
+  }, []);
+  const handleStartPartCreate = useCallback((ayatNum) => {
+    setAideMemoireClickModes(prev => {
+      const next = { ...prev };
+      delete next[ayatNum];
+      return next;
+    });
+    dispatch(quranActions.setSubmenuMode("apprentissage"));
+    dispatch(quranActions.setOpenAyatNum(ayatNum));
+    setPartSelectGroupId(null);
+    setPartGroupSelectionId(null);
+    dispatch(learnActions.setPartSelectAyat(ayatNum));
+    dispatch(learnActions.setPartSelectStep("start"));
+    dispatch(learnActions.setPartSelectStart(null));
+  }, [dispatch]);
+  const handleStartPartGroupSelection = useCallback((ayatNum, groupId) => {
+    setAideMemoireClickModes(prev => {
+      const next = { ...prev };
+      delete next[ayatNum];
+      return next;
+    });
+    dispatch(quranActions.setSubmenuMode("apprentissage"));
+    dispatch(quranActions.setOpenAyatNum(ayatNum));
+    setPartSelectGroupId(null);
+    dispatch(learnActions.setPartSelectAyat(null));
+    dispatch(learnActions.setPartSelectStep(null));
+    dispatch(learnActions.setPartSelectStart(null));
+    setPartGroupSelectionId(groupId);
+  }, [dispatch]);
+  const handleOpenCollectionModal = useCallback((entry) => {
+    dispatch(collectionsActions.setCollModal(entry));
+  }, [dispatch]);
+  const handleEnterAyatFullscreen = useCallback(() => setExplicitFullScreen(true), []);
+  const handleSetAyatLoop = useCallback((ayatNum) => {
+    const index = ayats_ref.current.findIndex(item => item.numberInSurah === ayatNum);
+    if (index < 0) return;
+    dispatch(playerActions.setLoopStart(index));
+    dispatch(playerActions.setLoopEnd(index));
+    dispatch(playerActions.setLoopStartInput(ayatNum));
+    dispatch(playerActions.setLoopEndInput(ayatNum));
+    dispatch(playerActions.setLoopActive(true));
+  }, [dispatch]);
   const selSurah_ref  = useRef(selectedSurah);
   useEffect(() => {
     if (!selectedSurah) { setSurahMeta(null); return; }
@@ -1351,64 +1420,40 @@ function AppInner({ currentUser, onSignOut }) {
         scrollSyncRafRef.current = 0;
         const rect = container.getBoundingClientRect();
         const anchorY = rect.top + Math.min(110, Math.max(48, rect.height * 0.22));
-        let current = null;
-        let currentKey = null;
-        let bestDistance = Infinity;
-        const scrollCandidates = hizbMode && currentHizbCrossAyats.length > 0
-          ? currentHizbCrossAyats
-          : quarterHizbMode && currentQuarterCrossAyats.length > 0
-          ? currentQuarterCrossAyats
-          : ayats;
-        for (const ayat of scrollCandidates) {
-          const surahNum = Number(ayat.surahNumber ?? ayat.surah?.number ?? selectedSurah?.number);
-          const ayatNum = Number(ayat.numberInSurah ?? ayat.number);
-          if (!Number.isFinite(surahNum) || !Number.isFinite(ayatNum)) continue;
-          const key = `${surahNum}:${ayatNum}`;
-          const node = ayatRefs.current[key] || (
-            surahNum === Number(selectedSurah?.number) ? ayatRefs.current[ayatNum] : null
-          );
-          if (!node) continue;
-          const row = node.getBoundingClientRect();
-          if (row.bottom <= rect.top + 8 || row.top >= rect.bottom) continue;
-          const distance = Math.abs(row.top - anchorY);
-          if (distance < bestDistance) {
-            bestDistance = distance;
-            current = ayat;
-            currentKey = key;
-          }
-        }
-        if (!current) return;
+        const anchorX = rect.left + Math.max(1, Math.min(rect.width - 1, rect.width / 2));
+        const row = document.elementFromPoint(anchorX, anchorY)?.closest(".ayat-row[data-ayat-key]");
+        if (!row || !container.contains(row)) return;
+
+        const currentKey = row.dataset.ayatKey;
         if (currentKey) setScrollCurrentHizbAyatKey(currentKey);
-        if (current.page != null) {
-          const visiblePage = Number(current.page);
+
+        const visiblePage = row.dataset.page ? Number(row.dataset.page) : null;
+        if (Number.isFinite(visiblePage) && visiblePage > 0) {
           if (programmaticPageTargetRef.current != null) {
             if (visiblePage === programmaticPageTargetRef.current) programmaticPageTargetRef.current = null;
           } else if (visiblePage !== Number(activePageCoran)) {
             scrollSyncedPageRef.current = visiblePage;
-      markNavigationIntent("replace");
+            markNavigationIntent("replace");
             setactivePageCoran(visiblePage);
           }
         }
-        const visibleHizb = getAyatHizb(current);
-        if (visibleHizb != null) {
-          const visibleHizbNumber = Number(visibleHizb);
+
+        const visibleHizb = row.dataset.hizb ? Number(row.dataset.hizb) : null;
+        if (Number.isFinite(visibleHizb) && visibleHizb > 0) {
           if (programmaticHizbTargetRef.current != null) {
-            if (visibleHizbNumber === programmaticHizbTargetRef.current) programmaticHizbTargetRef.current = null;
-          } else if (visibleHizbNumber !== Number(activeHizbCoran)) {
-            scrollSyncedHizbRef.current = visibleHizbNumber;
-      markNavigationIntent("replace");
-            setActiveHizbCoran(visibleHizbNumber);
+            if (visibleHizb === programmaticHizbTargetRef.current) programmaticHizbTargetRef.current = null;
+          } else if (visibleHizb !== Number(activeHizbCoran)) {
+            scrollSyncedHizbRef.current = visibleHizb;
+            markNavigationIntent("replace");
+            setActiveHizbCoran(visibleHizb);
           }
         }
-      });
-    }
-
     // Preserve progressive loading in ordinary surah-list mode.
     if (!pageMode && !hizbMode && !quarterHizbMode && !juzMode &&
         container.scrollHeight - container.scrollTop - container.clientHeight < 650) {
       setRenderLimit(prev => prev >= ayats.length ? prev : Math.min(prev + 35, ayats.length));
     }
-  }, [pageMode, hizbMode, quarterHizbMode, juzMode, ayats, selectedSurah?.number, currentHizbCrossAyats, currentQuarterCrossAyats, activePageCoran, activeHizbCoran, getAyatHizb, setactivePageCoran, setActiveHizbCoran]);
+  }, [pageMode, hizbMode, quarterHizbMode, juzMode, ayats, activePageCoran, activeHizbCoran, setactivePageCoran, setActiveHizbCoran]);
 
   // Keep renderLimit ahead of current active ayat during playback
   useEffect(() => {
@@ -5893,7 +5938,25 @@ return (
                           })()}
                           <div
                             className={`ayat-row${isPlaying ? " playing" : ""}${isCurrent ? " current" : ""}${ld.learned ? " learned" : ""}${isSelecting ? " selecting" : ""}${isOtherSurah ? " cross-surah-ayat" : ""}${Number(ayat.page) % 2 === 0 ? " page-even" : Number(ayat.page) % 2 === 1 ? " page-odd" : ""}${Number(ayat.numberInSurah) % 2 === 0 ? " verse-even" : " verse-odd"}${Number(ayat.numberInSurah) % 5 === 0 ? " verse-multiple-five" : ""}${rawPageStart ? " page-first-verse" : ""}${rawPageEnd ? " page-last-verse" : ""}${Number(ayat.numberInSurah) % 10 === 0 ? " verse-multiple-ten" : ""}${isPageStart ? " page-start" : ""}${isPageEnd ? " page-end" : ""}${isHizbStart ? " hizb-start" : ""}${isHizbEnd ? " hizb-end" : ""}${isQuarterStart ? " quarter-start" : ""}${isQuarterEnd ? " quarter-end" : ""}${isJuzStart ? " juz-start" : ""}${isJuzEnd ? " juz-end" : ""}`}
-                            style={inLoop && !isPlaying && !isSelecting ? { borderLeft: "2px solid var(--teal)", background: "rgba(62,184,160,0.04)" } : isSelecting ? { borderLeft: "2px solid var(--gold)", background: "rgba(201,168,76,0.04)" } : {}}
+                            data-ayat-key={ayatCompositeKey}
+                            data-surah={ayatSurahNum}
+                            data-ayat={ayat.numberInSurah}
+                            data-page={ayat.page ?? ""}
+                            data-hizb={ayatHizb ?? ""}
+                            data-quarter-hizb={ayatQuarter ?? ""}
+                            data-juz={ayatJuz ?? ""}
+                            style={{
+                              ...(inLoop && !isPlaying && !isSelecting
+                                ? { borderLeft: "2px solid var(--teal)", background: "rgba(62,184,160,0.04)" }
+                                : isSelecting
+                                  ? { borderLeft: "2px solid var(--gold)", background: "rgba(201,168,76,0.04)" }
+                                  : {}),
+                              containIntrinsicSize: `auto ${estimateAyatRowIntrinsicSize({
+                                text: ayat.text,
+                                viewportWidth: typeof window !== "undefined" ? window.innerWidth : 390,
+                                fontSize: ayatFontSize,
+                              })}px`,
+                            }}
                             ref={el => {
                               ayatRefs.current[ayatCompositeKey] = el;
                               if (!isOtherSurah) ayatRefs.current[ayat.numberInSurah] = el;
@@ -6227,76 +6290,26 @@ return (
                               isMainPlaying={isMainPlaying}
                               timestamps={ts}
                               partSelectAyat={partSelectAyat} partSelectStep={partSelectStep}
-                              onStartPartCreate={() => {
-                                // Désactiver tout mode de clic concurrent : sinon highlight/unknown
-                                // intercepte les clics avant la sélection des mots pour créer une partie.
-                                setAideMemoireClickModes(prev => {
-                                  const next = { ...prev };
-                                  delete next[ayat.numberInSurah];
-                                  return next;
-                                });
-                                setSubmenuMode("apprentissage");
-                                setOpenAyatNum(ayat.numberInSurah);
-                                setPartSelectGroupId(null);
-                                setPartGroupSelectionId(null);
-                                setPartSelectAyat(ayat.numberInSurah);
-                                setPartSelectStep('start');
-                                setPartSelectStart(null);
-                              }}
-                              onStartPartGroupSelection={(groupId) => {
-                                setAideMemoireClickModes(prev => {
-                                  const next = { ...prev };
-                                  delete next[ayat.numberInSurah];
-                                  return next;
-                                });
-                                setSubmenuMode("apprentissage");
-                                setOpenAyatNum(ayat.numberInSurah);
-                                setPartSelectGroupId(null);
-                                setPartSelectAyat(null);
-                                setPartSelectStep(null);
-                                setPartSelectStart(null);
-                                setPartGroupSelectionId(groupId);
-                              }}
+                              onStartPartCreate={handleStartPartCreate}
+                              onStartPartGroupSelection={handleStartPartGroupSelection}
+                              
                               collections={collections}
                               ayatInCollections={ayatInCollections(ayatSurahNum, ayat.numberInSurah)}
-                              onOpenCollModal={() => setCollModal({ surahNum: ayatSurahNum, surahEn: ayat.surahEnglishName || selectedSurah.englishName, ayatNum: ayat.numberInSurah, text: ayat.text, number: ayat.number })}
-                              onLoadTimestamps={async data => {
-                                const imported = await importAyatTimestampsFile(
-                                  data,
-                                  ayatSurahNum,
-                                  ayat.numberInSurah,
-                                  recitatorId
-                                );
-                                updateTimestamps(imported.allTimestamps);
-                                console.info("[QuranAI][LectureMode][Timestamps] File imported.", {
-                                  filename: data?.name || null,
-                                  surahNum: ayatSurahNum,
-                                  ayatNum: ayat.numberInSurah,
-                                  recitatorId,
-                                  wordCount: imported.wordCount,
-                                  loadedAyats: imported.loadedAyats,
-                                });
-                                return imported;
-                              }}
-                              onUpdateTimestamps={data => {
-                                setTimestampsMap({ ...timestampsMap, [tskey(ayatSurahNum, ayat.numberInSurah)]: data });
-                              }}
-                              onLocalPlay={(ms) => setLocalPlaying(ms != null ? { ayatNum: ayat.numberInSurah, currentMs: ms } : null)}
+                              onOpenCollModal={handleOpenCollectionModal}
+                              onLoadTimestamps={handleLoadAyatTimestamps}
+                              onUpdateTimestamps={handleUpdateAyatTimestamps}
+                              onLocalPlay={handleLocalPlayback}
+                              
                               aideMemoireClickMode={aideMemoireClickModes[ayat.numberInSurah]||null}
-                              setAideMemoireClickMode={(m)=>setAideMemoireClickModes(prev=>({...prev,[ayat.numberInSurah]:m}))}
+                              setAideMemoireClickMode={handleSetAideMemoireClickMode}
                               spellCheck={spellCheck}
                               ayatLoopActive={!isOtherSurah && loopActive && loopStartNum === ayat.numberInSurah && loopEndNum === ayat.numberInSurah}
                               translationLang={translationLang}
                               ayatTranslation={translations[`${translationLang}:${ayatSurahNum}`]?.find(t => t.numberInSurah === ayat.numberInSurah)?.text}
                               wbwWords={wbwTranslations[`${translationLang}:${ayatSurahNum}`]?.[ayat.numberInSurah] || null}
-                              onSetLoop={() => {
-                                const idx = ayats.findIndex(a => a.numberInSurah === ayat.numberInSurah);
-                                if (idx === -1) return;
-                                setLoopStart(idx); setLoopEnd(idx);
-                                setLoopStartInput(ayat.numberInSurah); setLoopEndInput(ayat.numberInSurah);
-                                setLoopActive(true);
-                              }}
-                              onFullScreen={() => setExplicitFullScreen(true)}
+                              onSetLoop={handleSetAyatLoop}
+                              onFullScreen={handleEnterAyatFullscreen}
+                            
                             />
                           </AnimatedSubmenu>
                           {(isPageEnd || isHizbEnd || isQuarterEnd || isJuzEnd) && (() => {

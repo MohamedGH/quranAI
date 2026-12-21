@@ -1,0 +1,160 @@
+import { expect, test } from "@playwright/test";
+
+const installRuntimeProfiler = async (page) => {
+  await page.addInitScript(() => {
+    const profile = {
+      enabled: false,
+      frameIntervals: [],
+      longTasks: [],
+      layoutShifts: [],
+      scrollEvents: 0,
+    };
+    window.__quranRuntimeProfile = profile;
+
+    try {
+      new PerformanceObserver((list) => {
+        if (!profile.enabled) return;
+        for (const entry of list.getEntries()) {
+          profile.longTasks.push({
+            duration: Number(entry.duration.toFixed(2)),
+            startTime: Number(entry.startTime.toFixed(2)),
+          });
+        }
+      }).observe({ type: "longtask", buffered: true });
+    } catch {}
+
+    try {
+      new PerformanceObserver((list) => {
+        if (!profile.enabled) return;
+        for (const entry of list.getEntries()) {
+          if (entry.hadRecentInput) continue;
+          profile.layoutShifts.push(Number(entry.value.toFixed(5)));
+        }
+      }).observe({ type: "layout-shift", buffered: true });
+    } catch {}
+
+    let sampling = false;
+    const sampleFrame = (now) => {
+      if (!sampling) return;
+      if (profile.enabled && profile.previousFrame > 0) {
+        profile.frameIntervals.push(Number((now - profile.previousFrame).toFixed(2)));
+        if (profile.frameIntervals.length > 3000) profile.frameIntervals.shift();
+      }
+      profile.previousFrame = now;
+      requestAnimationFrame(sampleFrame);
+    };
+    profile.startFrameSampling = () => {
+      if (sampling) return;
+      sampling = true;
+      profile.previousFrame = 0;
+      requestAnimationFrame(sampleFrame);
+    };
+    profile.stopFrameSampling = () => { sampling = false; };
+  });
+};
+
+const enterQuranAndWaitForReader = async (page, viewport) => {
+  if (viewport) await page.setViewportSize(viewport);
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+
+  await page.goto("/");
+  const guestButton = page.getByRole("button", { name: "CONTINUER SANS COMPTE (HORS-LIGNE)" });
+  await expect(guestButton).toBeVisible({ timeout: 15_000 });
+  await guestButton.click();
+  await expect(page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toHaveCount(0, { timeout: 15_000 });
+
+  // Keep the authenticated guest session in the same page, then open the exact Quran route.
+  await page.evaluate(() => { window.location.hash = "#/quran/2"; });
+  const reader = page.locator(".ayat-scroll");
+  await expect(reader).toBeVisible({ timeout: 30_000 });
+  await expect(reader.locator(".ayat-row").first()).toBeVisible({ timeout: 30_000 });
+  await expect(reader.locator(".ayat-row").first()).toHaveAttribute("data-ayat-key", /^2:/);
+  return pageErrors;
+};
+
+const collectScrollProfile = async (page) => page.evaluate(async () => {
+  const profile = window.__quranRuntimeProfile;
+  const scroller = document.querySelector(".ayat-scroll");
+  if (!profile || !scroller) throw new Error("Runtime profiler or Quran reader was not initialized.");
+
+  const initialRowCount = scroller.querySelectorAll(".ayat-row").length;
+  const initialScrollHeight = scroller.scrollHeight;
+  const scrollEventsBefore = profile.scrollEvents;
+  const onScroll = () => { profile.scrollEvents += 1; };
+  scroller.addEventListener("scroll", onScroll, { passive: true });
+
+  profile.startFrameSampling();
+  profile.enabled = true;
+  await new Promise(resolve => {
+    const startedAt = performance.now();
+    const step = (now) => {
+      scroller.scrollTop = Math.min(
+        Math.max(0, scroller.scrollHeight - scroller.clientHeight),
+        scroller.scrollTop + 18
+      );
+      if (now - startedAt < 2200) requestAnimationFrame(step);
+      else resolve();
+    };
+    requestAnimationFrame(step);
+  });
+  await new Promise(resolve => setTimeout(resolve, 120));
+  profile.enabled = false;
+  profile.stopFrameSampling();
+  scroller.removeEventListener("scroll", onScroll);
+
+  const frames = [...profile.frameIntervals];
+  const sortedFrames = [...frames].sort((a, b) => a - b);
+  const percentile = (values, p) => values.length
+    ? values[Math.min(values.length - 1, Math.floor((values.length - 1) * p))]
+    : 0;
+  const cls = profile.layoutShifts.reduce((sum, value) => sum + value, 0);
+  const longTaskTotalMs = profile.longTasks.reduce((sum, task) => sum + task.duration, 0);
+
+  return {
+    viewport: { width: innerWidth, height: innerHeight },
+    initialRowCount,
+    finalRowCount: scroller.querySelectorAll(".ayat-row").length,
+    initialScrollHeight,
+    finalScrollHeight: scroller.scrollHeight,
+    scrollEvents: profile.scrollEvents - scrollEventsBefore,
+    sampledFrames: frames.length,
+    missedFramesOver25ms: frames.filter(value => value > 25).length,
+    missedFramesOver50ms: frames.filter(value => value > 50).length,
+    maxFrameGapMs: frames.length ? Math.max(...frames) : 0,
+    p95FrameGapMs: percentile(sortedFrames, 0.95),
+    longTaskCount: profile.longTasks.length,
+    longTaskTotalMs: Number(longTaskTotalMs.toFixed(2)),
+    maxLongTaskMs: profile.longTasks.length ? Math.max(...profile.longTasks.map(task => task.duration)) : 0,
+    layoutShiftCount: profile.layoutShifts.length,
+    cumulativeLayoutShift: Number(cls.toFixed(5)),
+  };
+});
+
+test.describe("QuranAI /quran/2 runtime performance", () => {
+  test("profiles missed frames, long tasks and layout shifts during desktop scrolling", async ({ page }) => {
+    await installRuntimeProfiler(page);
+    const pageErrors = await enterQuranAndWaitForReader(page, { width: 1440, height: 900 });
+    const profile = await collectScrollProfile(page);
+    console.info("[QURANAI_RUNTIME_PROFILE][desktop]", JSON.stringify(profile));
+
+    expect(profile.sampledFrames).toBeGreaterThan(10);
+    expect(profile.scrollEvents).toBeGreaterThan(0);
+    expect(profile.finalRowCount).toBeGreaterThanOrEqual(profile.initialRowCount);
+    expect(pageErrors).toEqual([]);
+    await expect(page.getByText(/Une erreur est survenue/)).toHaveCount(0);
+  });
+
+  test("profiles missed frames, long tasks and layout shifts during mobile scrolling", async ({ page }) => {
+    await installRuntimeProfiler(page);
+    const pageErrors = await enterQuranAndWaitForReader(page, { width: 390, height: 844 });
+    const profile = await collectScrollProfile(page);
+    console.info("[QURANAI_RUNTIME_PROFILE][mobile]", JSON.stringify(profile));
+
+    expect(profile.sampledFrames).toBeGreaterThan(10);
+    expect(profile.scrollEvents).toBeGreaterThan(0);
+    expect(profile.finalRowCount).toBeGreaterThanOrEqual(profile.initialRowCount);
+    expect(pageErrors).toEqual([]);
+    await expect(page.getByText(/Une erreur est survenue/)).toHaveCount(0);
+  });
+});

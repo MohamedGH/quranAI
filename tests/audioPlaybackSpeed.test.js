@@ -317,6 +317,41 @@ describe("Audio Playback Speed Selection & Global Synchronization", () => {
       unmount();
     });
 
+    it("updates local playback progress without dispatching a parent update on every timeupdate", () => {
+      const onLocalPlay = vi.fn();
+      const { container, unmount } = render(
+        React.createElement(
+          Provider,
+          { store },
+          React.createElement(LectureMode, {
+            ayat: { number: 1, numberInSurah: 7, text: "وَاللَّهُ بِمَا تَعْمَلُونَ بَصِيرٌ" },
+            surahNum: 2,
+            audioUrl: "https://cdn.example.com/7.mp3",
+            isMainPlaying: false,
+            onLocalPlay,
+          })
+        )
+      );
+
+      const audioEl = container.querySelector("audio");
+      expect(audioEl).toBeTruthy();
+      fireEvent.play(audioEl);
+      expect(onLocalPlay).toHaveBeenCalledTimes(1);
+      expect(onLocalPlay).toHaveBeenLastCalledWith(7, true);
+
+      Object.defineProperty(audioEl, "currentTime", { configurable: true, value: 2.4 });
+      for (let index = 0; index < 20; index += 1) fireEvent.timeUpdate(audioEl);
+
+      // React owns only the local progress display; Redux receives play/pause transitions.
+      expect(onLocalPlay).toHaveBeenCalledTimes(1);
+      expect(container.textContent).toContain("0:02");
+
+      fireEvent.pause(audioEl);
+      expect(onLocalPlay).toHaveBeenCalledTimes(2);
+      expect(onLocalPlay).toHaveBeenLastCalledWith(7, false);
+      unmount();
+    });
+
     it("exposes fs-playback-rate-select in AyatFullScreenModal footer and syncs with global rate", () => {
       const { unmount } = render(
         React.createElement(

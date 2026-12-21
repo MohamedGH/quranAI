@@ -11,7 +11,8 @@
       ],
       "testFiles": [
         "tests/authBootstrap.test.js",
-        "e2e/auth-session.spec.js"
+        "e2e/auth-session.spec.js",
+        "e2e/quran-performance.spec.js"
       ],
       "layers": [
         "unit",
@@ -328,14 +329,19 @@
       "id": "audio.reciter",
       "feature": "Chargement et lecture des récitations",
       "sourceFiles": [
-        "src/utils/reciterAudio.js"
+        "src/utils/reciterAudio.js",
+        "src/components/modes/LectureMode.jsx"
       ],
       "testFiles": [
         "tests/reciterAudio.test.js",
-        "tests/timestampLoading.test.js"
+        "tests/timestampLoading.test.js",
+        "tests/audioPlaybackSpeed.test.js",
+        "e2e/quran-performance.spec.js"
       ],
       "layers": [
-        "unit"
+        "unit",
+        "component",
+        "e2e"
       ]
     },
     {
@@ -495,7 +501,8 @@
       ],
       "testFiles": [
         "e2e/specialized-exercises.spec.js",
-        "tests/quizExercisePresentation.test.js"
+        "tests/quizExercisePresentation.test.js",
+        "e2e/quran-performance.spec.js"
       ],
       "layers": [
         "unit",
@@ -510,11 +517,27 @@
         "src/components/modes/ApprentissageMode.jsx"
       ],
       "testFiles": [
-        "tests/submenuPartGroupSelection.test.jsx"
+        "tests/submenuPartGroupSelection.test.jsx",
+        "e2e/quran-performance.spec.js"
       ],
       "layers": [
         "unit",
         "component"
+      ]
+    },
+    {
+      "id": "quran.runtime-performance",
+      "feature": "Mesures de fluidité du lecteur Coran et stabilité du layout",
+      "sourceFiles": [
+        "src/utils/readingPerformance.js"
+      ],
+      "testFiles": [
+        "tests/readingPerformance.test.js",
+        "e2e/quran-performance.spec.js"
+      ],
+      "layers": [
+        "unit",
+        "e2e"
       ]
     }
   ]

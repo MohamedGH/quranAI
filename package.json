@@ -18,7 +18,8 @@
     "check:test-contract": "node scripts/check-test-contract.mjs",
     "test:registered:unit": "node scripts/run-registered-tests.mjs vitest",
     "test:registered:e2e": "node scripts/run-registered-tests.mjs playwright",
-    "test:registered:firebase": "node scripts/run-registered-tests.mjs firebase"
+    "test:registered:firebase": "node scripts/run-registered-tests.mjs firebase",
+    "profile:quran:desktop": "node scripts/profile-quran-desktop.mjs"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^8.3.0",

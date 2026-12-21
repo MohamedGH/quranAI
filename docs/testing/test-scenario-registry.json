@@ -541,6 +541,20 @@
         "unit",
         "e2e"
       ]
+    },
+    {
+      "id": "quran.desktop-performance-trace",
+      "feature": "Capture Chrome DevTools du rendu desktop sur le poste réel",
+      "sourceFiles": [
+        "scripts/profile-quran-desktop.mjs",
+        "scripts/quran-desktop-trace-utils.mjs"
+      ],
+      "testFiles": [
+        "tests/quranDesktopTrace.test.js"
+      ],
+      "layers": [
+        "unit"
+      ]
     }
   ]
 }

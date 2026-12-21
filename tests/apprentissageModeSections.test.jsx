@@ -204,6 +204,17 @@ describe("sections repliables indépendamment dans le mode Apprentissage", () =>
     expect(screen.getByText("بِسْمِ اللَّهِ")).toBeTruthy();
   });
 
+  it("affiche aussi un bloc vide en plein écran lorsque le sous-menu est sur Lecture", () => {
+    const emptyBlockData = {
+      ...fullscreenLearnData,
+      partGroups: [{ id: "group-empty", name: "Bloc sans partie", color: "#5bc8f5" }],
+      parts: [],
+    };
+    render(<FullscreenLearningHarness initialData={emptyBlockData} submenuMode="lecture" />);
+    expect(screen.getByTestId("fullscreen-part-group-group-empty")).toBeTruthy();
+    expect(screen.getByText(/Bloc vide/)).toBeTruthy();
+  });
+
   it("ajoute une partie à un groupe en sélectionnant directement son segment dans l'ayat plein écran", () => {
     render(<FullscreenLearningHarness />);
     fireEvent.click(screen.getByTestId("mock-start-group-selection"));

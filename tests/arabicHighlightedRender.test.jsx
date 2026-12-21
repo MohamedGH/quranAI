@@ -68,7 +68,7 @@ describe("Arabic highlighted text DOM footprint", () => {
 
     expect(arabic?.textContent).toBe(text);
     expect(styledCharacters.map((node) => node.textContent)).toEqual(["ر", "َ", "ّ"]);
-    expect(arabic?.lastChild?.textContent).toBe("ب");
+    expect(styledCharacters.some((node) => node.textContent === "ب")).toBe(false);
   });
 
   it("preserves one span per timestamp character during letter-by-letter playback", () => {

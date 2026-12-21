@@ -222,7 +222,11 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
     await focusButton.click();
     await expect(page.locator("#ayat-fullscreen-modal")).toBeVisible({ timeout: 10_000 });
     await expect(page.locator("#fs-arabic-text")).toBeVisible({ timeout: 10_000 });
-    const profile = await page.evaluate(async (startTime) => {
+    const modalReadyMs = await page.evaluate(
+      startTime => Number((performance.now() - startTime).toFixed(2)),
+      startedAt
+    );
+    const profile = await page.evaluate(async (readyMs) => {
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       await new Promise(resolve => setTimeout(resolve, 350));
       const profiler = window.__quranRuntimeProfile;
@@ -233,7 +237,7 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
       const percentile = (values, p) => values.length ? values[Math.min(values.length - 1, Math.floor((values.length - 1) * p))] : 0;
       const tasks = [...profiler.longTasks];
       return {
-        modalReadyMs: Number((performance.now() - startTime).toFixed(2)),
+        modalReadyMs: readyMs,
         sampledFrames: frames.length,
         missedFramesOver25ms: frames.filter(value => value > 25).length,
         missedFramesOver50ms: frames.filter(value => value > 50).length,
@@ -243,10 +247,12 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
         maxLongTaskMs: tasks.length ? Math.max(...tasks.map(task => task.duration)) : 0,
         arabicTextCharacters: document.querySelector("#fs-arabic-text")?.textContent?.trim().length || 0,
       };
-    }, startedAt);
+    }, modalReadyMs);
     console.info("[QURANAI_RUNTIME_PROFILE][fullscreen]", JSON.stringify(profile));
     expect(profile.modalReadyMs).toBeLessThan(8000);
     expect(profile.sampledFrames).toBeGreaterThan(10);
+    expect(profile.p95FrameGapMs).toBeLessThan(150);
+    expect(profile.maxFrameGapMs).toBeLessThan(300);
     expect(profile.arabicTextCharacters).toBeGreaterThan(0);
     expect(pageErrors).toEqual([]);
     await expect(page.getByText(/Une erreur est survenue/)).toHaveCount(0);

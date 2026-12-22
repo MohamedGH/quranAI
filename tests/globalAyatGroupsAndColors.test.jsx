@@ -24,6 +24,14 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(app).toContain('setPartGroupSelectionAyat(ayatNum)');
   });
 
+  it("affiche le nom du groupe dans le corps de l'Ayat et ouvre son éditeur au clic", () => {
+    const app = source("../src/App.jsx");
+    expect(app).toContain('data-testid={"inline-part-group-name-" + group.id}');
+    expect(app).toContain('setEditingInlinePartGroupId(group.id)');
+    expect(app).toContain('data-testid="inline-part-group-name-input"');
+    expect(app).toContain('saveInlinePartGroupName(group.id)');
+  });
+
   it("donne priorité à la couleur individuelle de la partie sur celle du groupe", () => {
     const item = source("../src/components/audio/PartItem.jsx");
     const app = source("../src/App.jsx");

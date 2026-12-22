@@ -187,6 +187,7 @@ function AppInner({ currentUser, onSignOut }) {
   const dispatch = useDispatch();
   const [partSelectGroupId, setPartSelectGroupId] = useState(null); // sélection de plages de mots (création de partie)
   const [partGroupSelectionId, setPartGroupSelectionId] = useState(null);
+  const [partGroupSelectionAyat, setPartGroupSelectionAyat] = useState(null);
   const [globalPartGroups, setGlobalPartGroups] = useState(() => safeGetItem("quran_global_part_groups", []));
   const [globalWordColors, setGlobalWordColors] = useState(() => safeGetItem("quran_global_word_colors", {}));
   const [selectedGlobalWordColor, setSelectedGlobalWordColor] = useState("#ffd166");
@@ -1044,6 +1045,7 @@ function AppInner({ currentUser, onSignOut }) {
     dispatch(quranActions.setOpenAyatNum(ayatNum));
     setPartSelectGroupId(null);
     setPartGroupSelectionId(null);
+    setPartGroupSelectionAyat(null);
     dispatch(learnActions.setPartSelectAyat(ayatNum));
     dispatch(learnActions.setPartSelectStep("start"));
     dispatch(learnActions.setPartSelectStart(null));
@@ -1058,6 +1060,7 @@ function AppInner({ currentUser, onSignOut }) {
     dispatch(quranActions.setSubmenuMode("apprentissage"));
     dispatch(quranActions.setOpenAyatNum(ayatNum));
     setPartSelectGroupId(null);
+    setPartGroupSelectionAyat(ayatNum);
     dispatch(learnActions.setPartSelectAyat(null));
     dispatch(learnActions.setPartSelectStep(null));
     dispatch(learnActions.setPartSelectStart(null));
@@ -5735,7 +5738,7 @@ function AppInner({ currentUser, onSignOut }) {
                                 const segBorder = hasPart ? `1px solid ${isPlaying ? "var(--teal2)" : isLearned ? "var(--green)" : PART_BORDERS[pi%PART_BORDERS.length]}` : "none";
                                 const group = part?.groupId ? (globalPartGroups || ld.partGroups || []).find(g => g.id === part.groupId) : null;
                                 const effectivePartColor = part?.color || group?.color;
-                                const isGroupTarget = !!partGroupSelectionId;
+                                const isGroupTarget = !!partGroupSelectionId && partGroupSelectionAyat === ayat.numberInSurah;
                                 const isInTargetGroup = isGroupTarget && part?.groupId === partGroupSelectionId;
                                 return (
                                   <span key={si}
@@ -6856,6 +6859,7 @@ return (
               onStartPartCreate={(groupId = null) => {
                 setPartSelectGroupId(null);
                 setPartGroupSelectionId(null);
+                setPartGroupSelectionAyat(null);
                 setPartSelectAyat(currentAyat.numberInSurah);
                 setPartSelectStep('start');
                 setPartSelectStart(null);
@@ -6865,6 +6869,7 @@ return (
                 setPartSelectAyat(null);
                 setPartSelectStep(null);
                 setPartSelectStart(null);
+                setPartGroupSelectionAyat(currentAyat.numberInSurah);
                 setPartGroupSelectionId(groupId);
               }}
               collections={collections}

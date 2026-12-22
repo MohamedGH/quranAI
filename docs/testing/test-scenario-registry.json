@@ -14,7 +14,8 @@
         "tests/authBootstrap.test.js",
         "e2e/auth-session.spec.js",
         "e2e/quran-performance.spec.js",
-        "tests/fullScreenPlayback.test.jsx"
+        "tests/fullScreenPlayback.test.jsx",
+        "tests/globalAyatGroupsAndColors.test.jsx"
       ],
       "layers": [
         "unit",
@@ -520,8 +521,7 @@
         "src/components/audio/PartItem.jsx",
         "src/components/common/AyatFullScreenModal.jsx",
         "src/components/audio/PartAudioPlayer.jsx",
-        "src/utils/fullscreenLearning.js",
-        "src/App.jsx"
+        "src/utils/fullscreenLearning.js"
       ],
       "testFiles": [
         "tests/submenuPartGroupSelection.test.jsx",

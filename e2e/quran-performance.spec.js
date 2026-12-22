@@ -362,16 +362,70 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286) => {
     };
   }, initialRowCount);
 
-  // V8's post-GC heap is a more useful retained-memory signal than the
-  // uncollected performance.memory value, which includes temporary allocations.
+  // Read separate memory scopes instead of subtracting unrelated counters.
+  // Runtime.getHeapUsage reports the V8 isolate; Memory.getDOMCounters reports
+  // document/DOM/event-listener counts. performance.memory is retained only as
+  // a deprecated Chromium diagnostic, never as the canonical heap number.
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send("HeapProfiler.enable");
-  const heapBeforeGc = await cdp.send("Runtime.getHeapUsage");
-  await cdp.send("HeapProfiler.collectGarbage");
-  const heapAfterGc = await cdp.send("Runtime.getHeapUsage");
-  profile.heapUsedBeforeGcMB = Number((heapBeforeGc.usedSize / 1024 / 1024).toFixed(1));
-  profile.heapUsedAfterGcMB = Number((heapAfterGc.usedSize / 1024 / 1024).toFixed(1));
-  profile.heapReleasedByGcMB = Number(((heapBeforeGc.usedSize - heapAfterGc.usedSize) / 1024 / 1024).toFixed(1));
+  await cdp.send("Performance.enable");
+  const readMemorySnapshot = async (phase) => {
+    const [runtimeHeap, performanceResult, domCounters, legacyMemory] = await Promise.all([
+      cdp.send("Runtime.getHeapUsage"),
+      cdp.send("Performance.getMetrics"),
+      cdp.send("Memory.getDOMCounters").catch(() => null),
+      page.evaluate(() => {
+        const memory = performance.memory;
+        return memory ? {
+          usedJSHeapSize: memory.usedJSHeapSize,
+          totalJSHeapSize: memory.totalJSHeapSize,
+          jsHeapSizeLimit: memory.jsHeapSizeLimit,
+        } : null;
+      }),
+    ]);
+    const metrics = Object.fromEntries(
+      (performanceResult.metrics || []).map(({ name, value }) => [name, value])
+    );
+    const mb = value => value == null ? null : Number((value / 1024 / 1024).toFixed(1));
+    return {
+      phase,
+      isolateHeapUsedMB: mb(runtimeHeap.usedSize),
+      isolateHeapTotalMB: mb(runtimeHeap.totalSize),
+      embedderHeapUsedMB: mb(runtimeHeap.embedderHeapUsedSize),
+      backingStorageMB: mb(runtimeHeap.backingStorageSize),
+      performanceMetricsHeapUsedMB: mb(metrics.JSHeapUsedSize),
+      legacyPerformanceMemoryUsedMB: mb(legacyMemory?.usedJSHeapSize),
+      legacyPerformanceMemoryTotalMB: mb(legacyMemory?.totalJSHeapSize),
+      domDocuments: domCounters?.documents ?? null,
+      domNodes: domCounters?.nodes ?? null,
+      jsEventListeners: domCounters?.jsEventListeners ?? null,
+    };
+  };
+
+  const heapSamples = [await readMemorySnapshot("before-gc")];
+  for (let pass = 1; pass <= 3; pass += 1) {
+    await cdp.send("HeapProfiler.collectGarbage");
+    await page.waitForTimeout(100);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    heapSamples.push(await readMemorySnapshot(`after-gc-${pass}`));
+  }
+  const median = values => {
+    const sorted = [...values].filter(Number.isFinite).sort((a, b) => a - b);
+    if (!sorted.length) return null;
+    const middle = Math.floor(sorted.length / 2);
+    return Number((sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2).toFixed(1));
+  };
+  const postGcHeapValues = heapSamples.slice(1).map(sample => sample.isolateHeapUsedMB);
+  const postGcLegacyValues = heapSamples.slice(1).map(sample => sample.legacyPerformanceMemoryUsedMB);
+  profile.heapMeasurement = {
+    canonicalScope: "V8 isolate via Runtime.getHeapUsage",
+    samples: heapSamples,
+    postGcIsolateHeapMedianMB: median(postGcHeapValues),
+    postGcIsolateHeapSpreadMB: postGcHeapValues.length
+      ? Number((Math.max(...postGcHeapValues) - Math.min(...postGcHeapValues)).toFixed(1))
+      : null,
+    postGcLegacyPerformanceMemoryMedianMB: median(postGcLegacyValues),
+    note: "performance.memory is deprecated/non-standard and is diagnostic only; compare only like-for-like counters.",
+  };
   await cdp.detach();
 
   return { profile, modeState };
@@ -548,6 +602,9 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
       expect(profile.arabicTextCharacterCount).toBeGreaterThan(10_000);
       expect(profile.tajweedRenderedRows).toBeGreaterThan(0);
       expect(profile.tajweedDeferredRows).toBeGreaterThan(0);
+      expect(profile.heapMeasurement.samples).toHaveLength(4);
+      expect(profile.heapMeasurement.postGcIsolateHeapMedianMB).toBeGreaterThan(0);
+      expect(profile.heapMeasurement.samples[3].domNodes).toBeGreaterThan(0);
       expect(profile.firstAyatKey).toBe("2:1");
       expect(profile.lastAyatKey).toBe("2:286");
       expect(profile.scrollEvents).toBeGreaterThan(20);
@@ -578,6 +635,9 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
       expect(profile.arabicTextCharacterCount).toBeGreaterThan(10_000);
       expect(profile.tajweedRenderedRows).toBeGreaterThan(0);
       expect(profile.tajweedDeferredRows).toBeGreaterThan(0);
+      expect(profile.heapMeasurement.samples).toHaveLength(4);
+      expect(profile.heapMeasurement.postGcIsolateHeapMedianMB).toBeGreaterThan(0);
+      expect(profile.heapMeasurement.samples[3].domNodes).toBeGreaterThan(0);
       expect(profile.firstAyatKey).toBe("2:1");
       expect(profile.lastAyatKey).toBe("2:286");
       expect(profile.scrollEvents).toBeGreaterThan(20);

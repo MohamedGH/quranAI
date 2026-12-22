@@ -1,0 +1,26 @@
+# Mémoire des informations explicitement enregistrées par l'utilisateur
+
+> **IMPORTANT — dépôt public :** ce dépôt est public et le contenu de ce fichier peut être lu par toute personne ayant accès à GitHub. N'y enregistrer que des informations que l'utilisateur accepte explicitement de publier. Ne jamais y placer de mot de passe, jeton, clé privée, credential, numéro de compte ou autre secret.
+
+## Règles strictes
+
+- Ce fichier est distinct de `docs/assistant-memory.md`.
+- N'ajouter une information que lorsque l'utilisateur demande clairement de l'enregistrer dans cette mémoire (par exemple : « enregistre ceci dans le fichier mémoire utilisateur »).
+- Ne pas déduire, compléter ou transformer une préférence passagère en information persistante sans demande explicite.
+- Conserver fidèlement le sens et le niveau de précision demandé ; ajouter une date et éventuellement une portée (projet, règle générale, durée).
+- En cas de demande d'enregistrement d'une information confidentielle ou sensible, ne pas la publier ici ; expliquer que le dépôt est public et proposer un emplacement privé.
+- Modifier ou supprimer une entrée lorsque l'utilisateur le demande.
+- Garder les entrées courtes, vérifiables et utiles. Ne pas y mettre d'historique de conversation intégral.
+
+## Entrées enregistrées
+
+*Aucune entrée pour le moment.*
+
+## Format d'une nouvelle entrée
+
+```markdown
+### YYYY-MM-DD — Sujet court
+- **Information enregistrée :** formulation fidèle à la demande.
+- **Portée :** projet concerné ou règle générale.
+- **État :** active / remplacée / expirée.
+```

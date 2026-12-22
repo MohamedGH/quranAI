@@ -7,6 +7,7 @@ const AYAT_RENDER_BATCH_SIZE = 8;
 const AYAT_RENDER_AHEAD = 20;
 import { masteryColor } from "./components/common/Mastery.jsx";
 import { stopQuranAudioForFullscreen } from "./utils/fullScreenAudio.js";
+import { assignPartToGroup, isPartGroupSelectionForAyat } from "./utils/partGroupSelection.js";
 import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense, lazy } from "react";
 import { Provider, useSelector, useDispatch, shallowEqual } from "react-redux";
 import { HashRouter, Routes, Route, Navigate, useNavigate, useLocation, useNavigationType } from "react-router-dom";
@@ -5607,7 +5608,7 @@ function AppInner({ currentUser, onSignOut }) {
 
                         const aideMemoireClickMode = aideMemoireClickModes[ayat.numberInSurah]||null;
                         const showWordButtons = isSelecting || aideMemoireClickMode !== null;
-                        const showPartColors  = !isSelecting && ((showParts && Object.keys(wordPartMap).length > 0) || (!!partGroupSelectionId && partGroupSelectionAyat === ayat.numberInSurah) || ayatWords.some(word => globalWordColors[normalizeAr(word)]));
+                        const showPartColors  = !isSelecting && ((showParts && Object.keys(wordPartMap).length > 0) || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, ayat.numberInSurah) || ayatWords.some(word => globalWordColors[normalizeAr(word)]));
                         const hasAnyTajweed = showQalqala || showMadd || showIzhar || showIdgham || showIkhfa || showIqlab || showGhunnah || showTajweedTone;
 
                         // Build highlight index set from ld.highlight
@@ -5745,7 +5746,7 @@ function AppInner({ currentUser, onSignOut }) {
                                 const segBorder = hasPart ? `1px solid ${isPlaying ? "var(--teal2)" : isLearned ? "var(--green)" : PART_BORDERS[pi%PART_BORDERS.length]}` : "none";
                                 const group = part?.groupId ? (globalPartGroups || ld.partGroups || []).find(g => g.id === part.groupId) : null;
                                 const effectivePartColor = part?.color || group?.color;
-                                const isGroupTarget = !!partGroupSelectionId && partGroupSelectionAyat === ayat.numberInSurah;
+                                const isGroupTarget = isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, ayat.numberInSurah);
                                 const isInTargetGroup = isGroupTarget && part?.groupId === partGroupSelectionId;
                                 return (
                                   <span key={si}
@@ -5755,7 +5756,7 @@ function AppInner({ currentUser, onSignOut }) {
                                         if (!part) return;
                                         setLData(ayatSurahNum, ayat.numberInSurah, d => ({
                                           ...d,
-                                          parts: (d.parts || []).map(p => p.id === part.id ? { ...p, groupId: partGroupSelectionId } : p)
+                                          parts: assignPartToGroup(d.parts || [], part.id, partGroupSelectionId)
                                         }));
                                         return;
                                       }
@@ -6107,8 +6108,8 @@ return (
                           </EditableUiSlot>
 
                           {/* Selection hint bar shown above the ayat when selecting */}
-                          {(isSelecting || partGroupSelectionId) && (
-                            <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 22px 2px", background: "rgba(201,168,76,.05)" }}>
+                          {(isSelecting || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, ayat.numberInSurah)) && (
+                            <div data-testid="part-group-selection-hint" data-ayat-number={ayat.numberInSurah} style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 22px 2px", background: "rgba(201,168,76,.05)" }}>
                               <span style={{ fontSize: 9, letterSpacing: 1.5, color: partSelectStep === 'start' ? "var(--gold2)" : "var(--teal2)", fontFamily: "'Cinzel',serif" }}>
                                 {partGroupSelectionId ? "AJOUT AU BLOC — CLIQUEZ UNE PARTIE EXISTANTE DANS L’AYAT" : (partSelectStep === 'start' ? "① CLIQUEZ LE PREMIER MOT" : `② CLIQUEZ LE DERNIER MOT — début : `)}
                                 {partSelectStep === 'end' && partSelectStart !== null && (

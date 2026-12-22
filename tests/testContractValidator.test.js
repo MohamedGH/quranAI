@@ -157,7 +157,7 @@ describe("test scenario traceability contract", () => {
     expect(packageJson.scripts["test:registered:e2e"]).toContain("run-registered-tests.mjs playwright");
     expect(packageJson.scripts["test:registered:firebase"]).toContain("run-registered-tests.mjs firebase");
     expect(workflow).toContain("node-version: 24");
-    expect(workflow).toContain("group: quranai-production-memorydiag-${{ github.ref }}");
+    expect(workflow).toContain("group: quranai-production-memorydiag-v3-${{ github.ref }}");
     expect(workflow).toContain("cancel-in-progress: false");
     expect(workflow).toContain("npm install --no-audit --no-fund");
     expect(workflow).not.toContain("--legacy-peer-deps");

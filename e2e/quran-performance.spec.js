@@ -345,18 +345,29 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286) => {
       textCharacters: (row.textContent || "").length,
       arabicElements: row.querySelectorAll(".ayat-arabic *").length,
     })).sort((a, b) => b.elements - a.elements);
-    const textWalker = scrollerElement
-      ? document.createTreeWalker(scrollerElement, NodeFilter.SHOW_TEXT)
-      : null;
-    let readerTextNodeCount = 0;
-    while (textWalker?.nextNode()) readerTextNodeCount += 1;
+    const countNodesByType = (root) => {
+      const counts = { elements: 0, text: 0, comments: 0, other: 0 };
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_ALL);
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (node.nodeType === Node.ELEMENT_NODE) counts.elements += 1;
+        else if (node.nodeType === Node.TEXT_NODE) counts.text += 1;
+        else if (node.nodeType === Node.COMMENT_NODE) counts.comments += 1;
+        else counts.other += 1;
+      }
+      return counts;
+    };
+    const readerNodeCounts = countNodesByType(scrollerElement);
+    const wholeDocumentNodeCounts = countNodesByType(document);
     const topEntries = (record, limit = 20) => Object.entries(record)
       .sort((a, b) => b[1] - a[1])
       .slice(0, limit);
     const domStructure = {
       readerElementCount: readerElements.length,
       wholeDocumentElementCount: document.querySelectorAll("*").length,
-      readerTextNodeCount,
+      readerNodeCounts,
+      wholeDocumentNodeCounts,
+      connectedDocumentNodeCount: 1 + wholeDocumentNodeCounts.elements + wholeDocumentNodeCounts.text + wholeDocumentNodeCounts.comments + wholeDocumentNodeCounts.other,
       tagCounts: topEntries(tagCounts, 16),
       classCounts: topEntries(classCounts, 24),
       selectorCounts: {
@@ -478,39 +489,7 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286) => {
     note: "performance.memory is deprecated/non-standard and is diagnostic only; compare only like-for-like counters.",
   };
 
-  // Chromium has a dedicated leak-detection preparation pass. It drops
-  // non-essential caches, stops workers/spellcheckers and runs extra GCs;
-  // the typed counters then help distinguish connected UI size from retained
-  // renderer-side DOM objects.
-  const withCdpTimeout = (promise, timeoutMs, label) => Promise.race([
-    promise,
-    new Promise(resolve => setTimeout(() => resolve({
-      timedOut: true,
-      error: `${label} timed out after ${timeoutMs}ms`,
-    }), timeoutMs)),
-  ]);
-  const preparationResult = await withCdpTimeout(
-    cdp.send("Memory.prepareForLeakDetection"),
-    2000,
-    "Memory.prepareForLeakDetection"
-  ).catch(error => ({ error: String(error?.message || error) }));
-  const leakPreparation = {
-    supported: !preparationResult?.error && !preparationResult?.timedOut,
-    ...(preparationResult?.error || preparationResult?.timedOut
-      ? { error: preparationResult.error }
-      : {}),
-  };
-  const leakDetectionCounters = leakPreparation.supported
-    ? await withCdpTimeout(
-        cdp.send("Memory.getDOMCountersForLeakDetection"),
-        2000,
-        "Memory.getDOMCountersForLeakDetection"
-      ).catch(error => ({ error: String(error?.message || error) }))
-    : null;
-  profile.heapMeasurement.leakDetection = {
-    preparation: leakPreparation,
-    counters: leakDetectionCounters,
-  };
+  // Keep the CDP session limited to stable, non-experimental counters.
   await cdp.detach();
 
   return { profile, modeState };

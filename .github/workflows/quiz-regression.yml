@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: quranai-production-memorydiag-${{ github.ref }}
+  group: quranai-production-memorydiag-v3-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:

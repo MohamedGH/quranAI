@@ -477,6 +477,23 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286) => {
     postGcLegacyPerformanceMemoryMedianMB: median(postGcLegacyValues),
     note: "performance.memory is deprecated/non-standard and is diagnostic only; compare only like-for-like counters.",
   };
+
+  // Chromium has a dedicated leak-detection preparation pass. It drops
+  // non-essential caches, stops workers/spellcheckers and runs extra GCs;
+  // the typed counters then help distinguish connected UI size from retained
+  // renderer-side DOM objects.
+  const leakPreparation = await cdp.send("Memory.prepareForLeakDetection")
+    .then(() => ({ supported: true }))
+    .catch(error => ({ supported: false, error: String(error?.message || error) }));
+  const leakDetectionCounters = leakPreparation.supported
+    ? await cdp.send("Memory.getDOMCountersForLeakDetection").catch(error => ({
+        error: String(error?.message || error),
+      }))
+    : null;
+  profile.heapMeasurement.leakDetection = {
+    preparation: leakPreparation,
+    counters: leakDetectionCounters,
+  };
   await cdp.detach();
 
   return { profile, modeState };

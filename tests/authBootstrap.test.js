@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startFirebaseAuthBootstrap } from "../src/utils/authBootstrap.js";
+import { readFileSync } from "node:fs";
 
 const deferred = () => {
   let resolve;
@@ -12,6 +13,13 @@ const deferred = () => {
 };
 
 describe("Firebase auth bootstrap", () => {
+  it("ne lance pas la résolution Google quand aucun redirect n'est en attente", () => {
+    const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+    expect(app).toContain("if (!hasPendingGoogleRedirect())");
+    expect(app).toContain('reason: "no-pending-google-redirect"');
+    expect(app).toContain("return getInitialGoogleRedirectResult().finally(() =>");
+    expect(app).toContain("clearPendingGoogleRedirect()");
+  });
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();

@@ -47,7 +47,7 @@ import { isElementVisible } from "./utils/uiVisibilityManager.js";
 import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
 import { safeGetItem, safeSetItem, safeRemoveItem } from "./utils/safeStorage.js";
 import { estimateAyatRowIntrinsicSize } from "./utils/readingPerformance.js";
-import { getSavedSessionUser, saveSessionUser, clearSessionUser, shouldRestoreSavedSession, isCloudSyncEligible, consumeGoogleRedirectRoute } from "./utils/authManager.js";
+import { getSavedSessionUser, saveSessionUser, clearSessionUser, shouldRestoreSavedSession, isCloudSyncEligible, consumeGoogleRedirectRoute, hasPendingGoogleRedirect, clearPendingGoogleRedirect } from "./utils/authManager.js";
 import { startFirebaseAuthBootstrap, AUTH_BOOTSTRAP_TIMEOUT_MS } from "./utils/authBootstrap.js";
 import { logGoogleAuthDiagnostic, getGoogleAuthErrorDetails } from "./utils/googleAuthDiagnostics.js";
 import { nativeSignOut } from "./utils/nativeAuth.js";
@@ -7428,7 +7428,17 @@ export default function App() {
     logGoogleAuthDiagnostic("firebase-auth-bootstrap-start");
     return startFirebaseAuthBootstrap({
       auth: firebaseAuth,
-      getRedirectResult: () => getInitialGoogleRedirectResult(),
+      getRedirectResult: () => {
+        if (!hasPendingGoogleRedirect()) {
+          logGoogleAuthDiagnostic("firebase-redirect-result-skipped", {
+            reason: "no-pending-google-redirect",
+          });
+          return Promise.resolve(null);
+        }
+        return getInitialGoogleRedirectResult().finally(() => {
+          clearPendingGoogleRedirect();
+        });
+      },
       onAuthStateChanged,
       timeoutMs: AUTH_BOOTSTRAP_TIMEOUT_MS,
 

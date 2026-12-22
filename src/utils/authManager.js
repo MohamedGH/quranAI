@@ -318,14 +318,35 @@ export const clearSessionUser = () => {
  * Preserve the HashRouter destination while Google OAuth performs a full-page redirect.
  */
 export const GOOGLE_REDIRECT_ROUTE_STORAGE_KEY = "quran_google_redirect_hash";
+export const GOOGLE_REDIRECT_PENDING_STORAGE_KEY = "quran_google_redirect_pending";
 
+/** Mark only an explicitly initiated Google redirect as pending. */
 export const saveGoogleRedirectRoute = () => {
   if (typeof window === "undefined") return;
   try {
+    window.sessionStorage.setItem(GOOGLE_REDIRECT_PENDING_STORAGE_KEY, "1");
     const hash = window.location.hash;
     if (hash && hash !== "#/") {
       window.sessionStorage.setItem(GOOGLE_REDIRECT_ROUTE_STORAGE_KEY, hash);
     }
+  } catch {
+    // Storage can be unavailable in private or embedded browser contexts.
+  }
+};
+
+export const hasPendingGoogleRedirect = () => {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.sessionStorage.getItem(GOOGLE_REDIRECT_PENDING_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
+export const clearPendingGoogleRedirect = () => {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_STORAGE_KEY);
   } catch {
     // Storage can be unavailable in private or embedded browser contexts.
   }

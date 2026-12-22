@@ -20,6 +20,9 @@ import {
   shouldUseGoogleRedirectFallback,
   getGoogleWebAuthRecovery,
   GOOGLE_REDIRECT_ROUTE_STORAGE_KEY,
+  GOOGLE_REDIRECT_PENDING_STORAGE_KEY,
+  hasPendingGoogleRedirect,
+  clearPendingGoogleRedirect,
   saveGoogleRedirectRoute,
   consumeGoogleRedirectRoute,
 } from "../src/utils/authManager.js";
@@ -138,10 +141,27 @@ describe("authManager functionality & error management", () => {
   });
 
   describe("Google redirect route preservation", () => {
-    it("stores the current HashRouter route before leaving for Google", () => {
+    it("marks the OAuth redirect pending and stores the current HashRouter route", () => {
       window.history.replaceState({}, "", "/#/training");
       saveGoogleRedirectRoute();
+      expect(sessionStorage.getItem(GOOGLE_REDIRECT_PENDING_STORAGE_KEY)).toBe("1");
+      expect(hasPendingGoogleRedirect()).toBe(true);
       expect(sessionStorage.getItem(GOOGLE_REDIRECT_ROUTE_STORAGE_KEY)).toBe("#/training");
+    });
+
+    it("marks a redirect pending even when starting from the default route", () => {
+      window.history.replaceState({}, "", "/");
+      saveGoogleRedirectRoute();
+      expect(hasPendingGoogleRedirect()).toBe(true);
+      expect(sessionStorage.getItem(GOOGLE_REDIRECT_ROUTE_STORAGE_KEY)).toBeNull();
+    });
+
+    it("clears the pending flag after redirect resolution", () => {
+      sessionStorage.setItem(GOOGLE_REDIRECT_PENDING_STORAGE_KEY, "1");
+      expect(hasPendingGoogleRedirect()).toBe(true);
+      clearPendingGoogleRedirect();
+      expect(hasPendingGoogleRedirect()).toBe(false);
+      expect(sessionStorage.getItem(GOOGLE_REDIRECT_PENDING_STORAGE_KEY)).toBeNull();
     });
 
     it("restores and consumes the saved route after returning from Google", () => {

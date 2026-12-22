@@ -186,7 +186,13 @@ import {
 function AppInner({ currentUser, onSignOut }) {
   const dispatch = useDispatch();
   const [partSelectGroupId, setPartSelectGroupId] = useState(null); // sélection de plages de mots (création de partie)
-  const [partGroupSelectionId, setPartGroupSelectionId] = useState(null); // sélection de parties existantes dans l'ayat
+  const [partGroupSelectionId, setPartGroupSelectionId] = useState(null);
+  const [globalPartGroups, setGlobalPartGroups] = useState(() => safeGetItem("quran_global_part_groups", []));
+  const [globalWordColors, setGlobalWordColors] = useState(() => safeGetItem("quran_global_word_colors", {}));
+  const [selectedGlobalWordColor, setSelectedGlobalWordColor] = useState("#ffd166");
+  useEffect(() => { safeSetItem("quran_global_part_groups", globalPartGroups); }, [globalPartGroups]);
+  useEffect(() => { safeSetItem("quran_global_word_colors", globalWordColors); }, [globalWordColors]);
+ // sélection de parties existantes dans l'ayat
 
   // ── Selectors ──────────────────────────────────────────────────────
   const surahs          = useSelector(sel.surahs);
@@ -1041,6 +1047,7 @@ function AppInner({ currentUser, onSignOut }) {
     dispatch(learnActions.setPartSelectAyat(ayatNum));
     dispatch(learnActions.setPartSelectStep("start"));
     dispatch(learnActions.setPartSelectStart(null));
+    requestAnimationFrame(() => ayatRefs.current[ayatNum]?.scrollIntoView?.({ behavior: "smooth", block: "center" }));
   }, [dispatch]);
   const handleStartPartGroupSelection = useCallback((ayatNum, groupId) => {
     setAideMemoireClickModes(prev => {
@@ -1056,6 +1063,27 @@ function AppInner({ currentUser, onSignOut }) {
     dispatch(learnActions.setPartSelectStart(null));
     setPartGroupSelectionId(groupId);
   }, [dispatch]);
+  const createGlobalPartGroup = useCallback((name) => {
+    const group = { id: "global-group-" + Date.now(), name: String(name || "").trim() || "Nouveau groupe", color: "#5bc8f5" };
+    setGlobalPartGroups(current => [...current, group]);
+    return group.id;
+  }, []);
+  const updateGlobalPartGroup = useCallback((groupId, changes) => {
+    setGlobalPartGroups(current => current.map(group => group.id === groupId ? { ...group, ...changes } : group));
+  }, []);
+  const deleteGlobalPartGroup = useCallback((groupId) => {
+    setGlobalPartGroups(current => current.filter(group => group.id !== groupId));
+  }, []);
+  const setGlobalWordColor = useCallback((word, color) => {
+    const key = normalizeAr(word);
+    if (!key) return;
+    setGlobalWordColors(current => {
+      const next = { ...current };
+      if (color) next[key] = color;
+      else delete next[key];
+      return next;
+    });
+  }, []);
   const handleOpenCollectionModal = useCallback((entry) => {
     dispatch(collectionsActions.setCollModal(entry));
   }, [dispatch]);
@@ -5455,7 +5483,11 @@ function AppInner({ currentUser, onSignOut }) {
                         e.stopPropagation();
                         // Aide mémoire click modes
                         const aideMemoireClickMode = aideMemoireClickModes[ayat.numberInSurah]||null;
-                        if (aideMemoireClickMode === 'highlight') {
+                        if (aideMemoireClickMode === "wordColor") {
+      setGlobalWordColor(ayatWords[wi], selectedGlobalWordColor);
+      return;
+    }
+    if (aideMemoireClickMode === 'highlight') {
                           e.stopPropagation();
                           const word = ayatWords[wi];
                           const prev = ld?.highlight?.trim() ? ld.highlight.trim().split(/\s+/) : [];
@@ -6327,6 +6359,14 @@ return (
                               partSelectAyat={partSelectAyat} partSelectStep={partSelectStep}
                               onStartPartCreate={handleStartPartCreate}
                               onStartPartGroupSelection={handleStartPartGroupSelection}
+                              globalPartGroups={globalPartGroups}
+                              globalWordColors={globalWordColors}
+                              selectedGlobalWordColor={selectedGlobalWordColor}
+                              onSelectedGlobalWordColorChange={setSelectedGlobalWordColor}
+                              onCreateGlobalPartGroup={createGlobalPartGroup}
+                              onUpdateGlobalPartGroup={updateGlobalPartGroup}
+                              onDeleteGlobalPartGroup={deleteGlobalPartGroup}
+
                               
                               collections={collections}
                               ayatInCollections={ayatInCollections(ayatSurahNum, ayat.numberInSurah)}

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 
 const mockState = vi.hoisted(() => ({
+  selectorCalls: 0,
   ui: {
     tajweedPalette: "classic",
     tajweedCustomColors: {},
@@ -13,17 +14,22 @@ const mockState = vi.hoisted(() => ({
 }));
 
 vi.mock("react-redux", () => ({
-  useSelector: (selector) => selector(mockState),
+  useSelector: (selector) => {
+    mockState.selectorCalls += 1;
+    return selector(mockState);
+  },
 }));
 
 import {
   ArabicHighlighted,
+  ArabicHighlightedStatic,
   PlayingArabicHighlighted,
 } from "../src/components/common/ArabicHighlighted.jsx";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  mockState.selectorCalls = 0;
   delete window.__quranMainAudio;
   delete window.__quranPartAudio;
   delete window.__quranLocalAudio;
@@ -40,6 +46,33 @@ const disabledTajweed = {
   showShadda: false,
   showTajweedTone: false,
 };
+
+const intersectionObservers = [];
+
+class MockIntersectionObserver {
+  constructor(callback, options) {
+    this.callback = callback;
+    this.options = options;
+    this.targets = new Set();
+    intersectionObservers.push(this);
+  }
+
+  observe(target) {
+    this.targets.add(target);
+  }
+
+  unobserve(target) {
+    this.targets.delete(target);
+  }
+
+  disconnect() {
+    this.targets.clear();
+  }
+
+  emit(target, isIntersecting) {
+    this.callback([{ target, isIntersecting }]);
+  }
+}
 
 describe("Arabic highlighted text DOM footprint", () => {
   it("renders plain text without per-character spans when Tajweed styling is disabled", () => {
@@ -69,6 +102,68 @@ describe("Arabic highlighted text DOM footprint", () => {
     expect(arabic?.textContent).toBe(text);
     expect(styledCharacters.map((node) => node.textContent)).toEqual(["ر", "َ", "ّ"]);
     expect(styledCharacters.some((node) => node.textContent === "ب")).toBe(false);
+  });
+
+  it("keeps all Arabic text while releasing off-screen Tajweed character spans", async () => {
+    vi.stubGlobal("IntersectionObserver", MockIntersectionObserver);
+    intersectionObservers.length = 0;
+
+    const text = "رَّبِّ الْعَالَمِينَ";
+    const { container } = render(
+      <div className="ayat-scroll">
+        <ArabicHighlightedStatic
+          text={text}
+          {...disabledTajweed}
+          showShadda
+          palette="classic"
+          customColors={{}}
+          tajweedColorsEnabled
+          deferTajweedUntilVisible
+        />
+      </div>
+    );
+
+    const arabic = container.querySelector(".ayat-arabic");
+    expect(intersectionObservers).toHaveLength(1);
+    expect(intersectionObservers[0].options).toMatchObject({
+      root: container.querySelector(".ayat-scroll"),
+      rootMargin: "700px 0px",
+    });
+    expect(arabic?.textContent).toBe(text);
+    expect(arabic?.dataset.tajweedRendered).toBe("false");
+    expect(arabic?.dataset.tajweedDeferred).toBe("true");
+    expect(arabic?.querySelectorAll(".char-span")).toHaveLength(0);
+
+    await act(async () => {
+      intersectionObservers[0].emit(arabic, true);
+    });
+    expect(arabic?.dataset.tajweedRendered).toBe("true");
+    expect(arabic?.textContent).toBe(text);
+    expect(arabic?.querySelectorAll(".char-span").length).toBeGreaterThan(0);
+
+    await act(async () => {
+      intersectionObservers[0].emit(arabic, false);
+    });
+    expect(arabic?.dataset.tajweedRendered).toBe("false");
+    expect(arabic?.textContent).toBe(text);
+    expect(arabic?.querySelectorAll(".char-span")).toHaveLength(0);
+  });
+
+  it("shares one visibility observer and avoids per-row Redux subscriptions", () => {
+    vi.stubGlobal("IntersectionObserver", MockIntersectionObserver);
+    intersectionObservers.length = 0;
+    mockState.selectorCalls = 0;
+
+    render(
+      <div className="ayat-scroll">
+        <ArabicHighlightedStatic text="بِسْمِ اللَّهِ" deferTajweedUntilVisible />
+        <ArabicHighlightedStatic text="الرَّحْمَٰنِ الرَّحِيمِ" deferTajweedUntilVisible />
+      </div>
+    );
+
+    expect(intersectionObservers).toHaveLength(1);
+    expect(intersectionObservers[0].targets.size).toBe(2);
+    expect(mockState.selectorCalls).toBe(0);
   });
 
   it("preserves one span per timestamp character during letter-by-letter playback", () => {

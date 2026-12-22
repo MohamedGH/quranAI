@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { assignPartToGroup, isPartGroupSelectionForAyat } from "../src/utils/partGroupSelection.js";
+import { assignPartToGroup, getAyatSelectionKey, isPartGroupSelectionForAyat } from "../src/utils/partGroupSelection.js";
 
 const source = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -18,10 +18,10 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
   it("limite l'ajout d'une partie au groupe à l'Ayat qui a lancé le mode", () => {
     const app = source("../src/App.jsx");
     expect(app).toContain("const [partGroupSelectionAyat, setPartGroupSelectionAyat] = useState(null)");
-    expect(app).toContain("isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, ayat.numberInSurah)");
+    expect(app).toContain("isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah))");
     expect(app).toContain('{(isSelecting || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, ayat.numberInSurah)) && (');
     expect(app).toContain('data-testid="part-group-selection-hint" data-ayat-number={ayat.numberInSurah}');
-    expect(app).toContain('setPartGroupSelectionAyat(ayatNum)');
+    expect(app).toContain('setPartGroupSelectionAyat(getAyatSelectionKey(surahNum, ayatNum))');
   });
 
   it("affiche chaque groupe comme une enveloppe contenant ses parties dans le corps de l'Ayat", () => {
@@ -74,9 +74,9 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
 
 describe("sélection d'une partie existante dans un Ayat", () => {
   it("n'active le mode ajout au bloc que pour l'Ayat ciblé", () => {
-    expect(isPartGroupSelectionForAyat("group-1", 7, 7)).toBe(true);
-    expect(isPartGroupSelectionForAyat("group-1", 7, 8)).toBe(false);
-    expect(isPartGroupSelectionForAyat("group-1", "7", 7)).toBe(true);
+    expect(isPartGroupSelectionForAyat("group-1", getAyatSelectionKey(2, 7), getAyatSelectionKey(2, 7))).toBe(true);
+    expect(isPartGroupSelectionForAyat("group-1", getAyatSelectionKey(2, 7), getAyatSelectionKey(2, 8))).toBe(false);
+    expect(isPartGroupSelectionForAyat("group-1", getAyatSelectionKey(2, 7), getAyatSelectionKey(3, 7))).toBe(false);
     expect(isPartGroupSelectionForAyat(null, 7, 7)).toBe(false);
   });
 

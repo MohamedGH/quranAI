@@ -1105,6 +1105,22 @@ function AppInner({ currentUser, onSignOut }) {
       const layout = virtualLayoutRef.current;
       if (!container || !layout?.itemCount || index < 0 || index >= layout.itemCount) return;
       const range = getAyatVirtualRangeAroundIndex(layout, index, 10);
+
+      // Move the scroller to the target estimate before mounting the new
+      // window. This prevents a pending scroll event from recalculating the
+      // range around the old viewport and immediately unmounting the target.
+      const currentTopSpacer = container.querySelector('[data-quran-virtual-spacer="top"]');
+      const currentContainerRect = container.getBoundingClientRect();
+      const listStartOffset = currentTopSpacer
+        ? container.scrollTop + currentTopSpacer.getBoundingClientRect().top - currentContainerRect.top
+        : 0;
+      const block = options.block || "center";
+      const estimatedRowHeight = layout.heights[index] || 120;
+      let estimatedTargetTop = listStartOffset + layout.offsets[index];
+      if (block === "center") estimatedTargetTop += estimatedRowHeight / 2 - container.clientHeight / 2;
+      else if (block === "end") estimatedTargetTop += estimatedRowHeight - container.clientHeight;
+      container.scrollTo({ top: Math.max(0, estimatedTargetTop), behavior: "auto" });
+
       setVirtualWindow(previous => (
         previous.startIndex === range.startIndex && previous.endIndex === range.endIndex
           ? previous
@@ -1141,24 +1157,14 @@ function AppInner({ currentUser, onSignOut }) {
           alignMountedRow(mounted);
           return;
         }
-        const topSpacer = container.querySelector('[data-quran-virtual-spacer="top"]');
-        const containerRect = container.getBoundingClientRect();
-        const listStartOffset = topSpacer
-          ? container.scrollTop + topSpacer.getBoundingClientRect().top - containerRect.top
-          : 0;
-        const block = options.block || "center";
-        const rowHeight = layout.heights[index] || 120;
-        let targetTop = listStartOffset + layout.offsets[index];
-        if (block === "center") targetTop += rowHeight / 2 - container.clientHeight / 2;
-        else if (block === "end") targetTop += rowHeight - container.clientHeight;
-        container.scrollTo({
-          top: Math.max(0, targetTop),
-          behavior: options.behavior === "smooth" ? "smooth" : "auto",
-        });
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          const newlyMounted = ayatRefs.current[ayatNumber];
-          if (newlyMounted?.nodeType === 1) alignMountedRow(newlyMounted);
-        }));
+        const retryAlignment = (attempt = 0) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            const newlyMounted = ayatRefs.current[ayatNumber];
+            if (newlyMounted?.nodeType === 1) alignMountedRow(newlyMounted);
+            else if (attempt < 3) retryAlignment(attempt + 1);
+          }));
+        };
+        retryAlignment();
       }));
     },
   }), []);

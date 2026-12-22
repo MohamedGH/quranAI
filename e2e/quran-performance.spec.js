@@ -835,7 +835,7 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
       await expect(target).toBeVisible({ timeout: 15_000 });
       // Keep the explicit verse route after Redux and the virtual window settle.
       await expect.poll(() => page.evaluate(() => window.location.hash)).toBe("#/quran/2/200");
-      const metrics = await page.evaluate(() => {
+      const readTargetMetrics = () => page.evaluate(() => {
         const container = document.querySelector(".ayat-scroll");
         const row = container?.querySelector('.ayat-row[data-ayat-key="2:200"]');
         if (!container || !row) return null;
@@ -846,6 +846,11 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
           rowInViewport: rowRect.bottom > containerRect.top && rowRect.top < containerRect.bottom,
         };
       });
+      await expect.poll(async () => {
+        const current = await readTargetMetrics();
+        return Boolean(current && current.mountedRows <= 60 && current.rowInViewport);
+      }, { timeout: 5_000 }).toBe(true);
+      const metrics = await readTargetMetrics();
       expect(metrics).not.toBeNull();
       expect(metrics.mountedRows).toBeLessThanOrEqual(60);
       expect(metrics.rowInViewport, `Le verset 2:200 doit être visible après le saut : ${JSON.stringify(metrics)}`).toBe(true);

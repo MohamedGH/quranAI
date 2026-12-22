@@ -80,7 +80,11 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
     cancelPartGroupRename();
   };
 
-  const partGroups = Array.isArray(globalPartGroups) ? globalPartGroups : (Array.isArray(ld.partGroups) ? ld.partGroups : []);
+  const partGroups = useMemo(() => {
+    const groupsById = new Map();
+    [...(Array.isArray(ld.partGroups) ? ld.partGroups : []), ...(Array.isArray(globalPartGroups) ? globalPartGroups : [])].forEach(group => groupsById.set(group.id, group));
+    return [...groupsById.values()];
+  }, [ld.partGroups, globalPartGroups]);
   const createPartGroup = () => {
     const id = "group-" + Date.now();
     const name = newGroupName.trim() || `Bloc ${partGroups.length + 1}`;

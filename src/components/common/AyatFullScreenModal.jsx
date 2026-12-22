@@ -125,6 +125,11 @@ export function AyatFullScreenModal({
   globalWordColors = {},
   selectedGlobalWordColor = "#ffd166",
   onSetGlobalWordColor,
+  onSelectedGlobalWordColorChange,
+  onCreateGlobalPartGroup,
+  onUpdateGlobalPartGroup,
+  onDeleteGlobalPartGroup,
+
 
   onStartPartGroupSelection,
   setPartSelectStart,

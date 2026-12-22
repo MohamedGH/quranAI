@@ -7105,7 +7105,7 @@ return (
                 setPartSelectAyat(null);
                 setPartSelectStep(null);
                 setPartSelectStart(null);
-                setPartGroupSelectionAyat(currentAyat.numberInSurah);
+                setPartGroupSelectionAyat(getAyatSelectionKey(selectedSurah.number, currentAyat.numberInSurah));
                 setPartGroupSelectionId(groupId);
               }}
               collections={collections}

@@ -1,70 +1,33 @@
-import "./utils/safeStorage.js";
-import React from "react";
-import ReactDOM from "react-dom/client";
-import { lazy, Suspense, useState } from "react";
-import { LoginScreen } from "./components/sync/LoginScreen.jsx";
-import { getSavedSessionUser, hasPendingGoogleRedirect, shouldRestoreSavedSession } from "./utils/authManager.js";
+// Render a useful first frame without waiting for React, Firebase or the Quran reader bundle.
+const rootElement = document.getElementById("root");
 
-const App = lazy(() => import("./App.jsx"));
-
-function AppStartupFallback({ showLogin, checkingSession }) {
-  if (showLogin) {
-    return (
-      <div data-testid="auth-startup-preview" aria-busy="true" style={{ position: "relative", minHeight: "100vh" }}>
-        <fieldset
-          disabled
-          data-testid="auth-startup-login-disabled"
-          style={{ border: 0, minWidth: 0, margin: 0, padding: 0, pointerEvents: "none", userSelect: "none" }}
-        >
-          <LoginScreen onLoggedIn={() => {}} />
-        </fieldset>
-        <div role="status" aria-live="polite" style={{
-          position: "fixed", top: 8, left: "50%", transform: "translateX(-50%)",
-          zIndex: 10000, padding: "5px 10px", borderRadius: 8,
-          border: "1px solid rgba(201,168,76,.35)", background: "rgba(12,14,20,.92)",
-          color: "#6e6659", fontSize: 8, letterSpacing: 1.5, fontFamily: "'Cinzel',serif",
-          whiteSpace: "nowrap",
-        }}>
-          {checkingSession ? "VÉRIFICATION DE LA SESSION…" : "CHARGEMENT DU LECTEUR…"}
-        </div>
+if (rootElement) {
+  rootElement.innerHTML = `
+    <div
+      id="quranai-startup-shell"
+      data-testid="startup-shell"
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+      style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:#0c0e14;color:#e8e4d8;font-family:Georgia,serif;text-align:center;box-sizing:border-box;"
+    >
+      <div aria-hidden="true" style="font-size:42px;line-height:1;color:#c9a84c;">☽</div>
+      <div style="font-family:Georgia,serif;font-size:12px;font-weight:700;letter-spacing:5px;color:#e8c96e;">QURANAI</div>
+      <div style="width:148px;height:2px;overflow:hidden;border-radius:2px;background:#2a2f40;">
+        <div style="width:45%;height:100%;border-radius:2px;background:#c9a84c;animation:quranai-startup-progress 1.2s ease-in-out infinite alternate;"></div>
       </div>
-    );
-  }
-
-  return (
-    <div data-testid="app-startup-loading" role="status" style={{
-      minHeight: "100vh", background: "#0c0e14", color: "#a89f8c",
-      display: "flex", flexDirection: "column", alignItems: "center",
-      justifyContent: "center", gap: 16, fontFamily: "'Cinzel',serif",
-    }}>
-      <div style={{ fontSize: 40 }}>☽</div>
-      <div style={{ fontSize: 10, letterSpacing: 5 }}>CHARGEMENT…</div>
+      <div style="font-family:Georgia,serif;font-size:9px;letter-spacing:2px;color:#6e6659;">CHARGEMENT DU LECTEUR…</div>
     </div>
-  );
+    <style>
+      @keyframes quranai-startup-progress {
+        from { transform:translateX(-20%); }
+        to { transform:translateX(145%); }
+      }
+    </style>
+  `;
 }
 
-function AppStartup() {
-  const [savedSession] = useState(() => getSavedSessionUser());
-  const showLogin =
-    (!savedSession || !shouldRestoreSavedSession(savedSession)) &&
-    !hasPendingGoogleRedirect();
-
-  return (
-    <Suspense fallback={
-      <AppStartupFallback
-        showLogin={showLogin}
-        checkingSession={Boolean(savedSession)}
-      />
-    }>
-      <App />
-    </Suspense>
-  );
-}
-import { BuildVersionBadge } from "./components/common/BuildVersionBadge.jsx";
-import { installGoogleAuthDiagnostics } from "./utils/googleAuthDiagnostics.js";
-import { installVitePreloadRecovery } from "./utils/vitePreloadRecovery.js";
-
-// Clean up any stale service workers and old caches so updates load immediately
+// Keep the existing service-worker cleanup policy without pulling React into the entry bundle.
 if (typeof window !== "undefined" && "serviceWorker" in navigator) {
   const isDevHost = window.location.hostname.includes("ais-dev") ||
                     window.location.hostname.includes("ais-pre") ||
@@ -72,46 +35,90 @@ if (typeof window !== "undefined" && "serviceWorker" in navigator) {
                     window.location.hostname === "127.0.0.1";
   if (isDevHost) {
     navigator.serviceWorker.getRegistrations?.().then((regs) => {
-      regs.forEach((r) => r.unregister().catch(() => {}));
+      regs.forEach((registration) => registration.unregister().catch(() => {}));
     }).catch(() => {});
     if ("caches" in window) {
       caches.keys?.().then((keys) => {
-        keys.forEach((k) => caches.delete(k).catch(() => {}));
+        keys.forEach((key) => caches.delete(key).catch(() => {}));
       }).catch(() => {});
     }
   } else {
     navigator.serviceWorker.getRegistrations?.().then((regs) => {
-      for (const reg of regs) {
-        const scriptURL = reg.active?.scriptURL || reg.installing?.scriptURL || reg.waiting?.scriptURL || "";
+      for (const registration of regs) {
+        const scriptURL = registration.active?.scriptURL || registration.installing?.scriptURL || registration.waiting?.scriptURL || "";
         if (scriptURL && !scriptURL.includes("audio-sw.js")) {
-          reg.unregister().catch(() => {});
+          registration.unregister().catch(() => {});
         } else {
-          reg.update().catch(() => {});
+          registration.update().catch(() => {});
         }
       }
     }).catch(() => {});
   }
 }
 
-if (typeof window !== "undefined") {
+async function startQuranAI() {
+  if (!rootElement) throw new Error("Élément #root introuvable");
+
   try {
-    installVitePreloadRecovery({
-      target: window,
-      storage: window.sessionStorage,
-      reload: () => window.location.reload(),
-    });
+    // Install preload recovery and auth diagnostics before evaluating the application module.
+    try {
+      const recoveryModule = await import("./utils/vitePreloadRecovery.js");
+      recoveryModule.installVitePreloadRecovery({
+        target: window,
+        storage: window.sessionStorage,
+        reload: () => window.location.reload(),
+      });
+    } catch (error) {
+      console.warn("[QuranAI] Dynamic-import recovery could not be installed:", error);
+    }
+
+    try {
+      const diagnosticsModule = await import("./utils/googleAuthDiagnostics.js");
+      diagnosticsModule.installGoogleAuthDiagnostics();
+    } catch (error) {
+      console.warn("[QuranAI] Google auth diagnostics could not be installed:", error);
+    }
+
+    // Defer React, ReactDOM, Firebase and the full reader until after the static shell is painted.
+    const [reactModule, reactDomModule, appModule, versionModule] = await Promise.all([
+      import("react"),
+      import("react-dom/client"),
+      import("./App.jsx"),
+      import("./components/common/BuildVersionBadge.jsx"),
+    ]);
+
+    const React = reactModule.default || reactModule;
+    const App = appModule.default;
+    const BuildVersionBadge = versionModule.BuildVersionBadge;
+    const createRoot = reactDomModule.createRoot;
+
+    if (!React?.StrictMode || typeof createRoot !== "function" || !App) {
+      throw new Error("Modules principaux de QuranAI incomplets");
+    }
+
+    createRoot(rootElement).render(
+      React.createElement(
+        React.StrictMode,
+        null,
+        React.createElement(
+          React.Fragment,
+          null,
+          React.createElement(App),
+          BuildVersionBadge ? React.createElement(BuildVersionBadge) : null,
+        ),
+      ),
+    );
   } catch (error) {
-    console.warn("[QuranAI] Dynamic-import recovery could not be installed:", error);
+    console.error("[QuranAI] Application startup failed:", error);
+    rootElement.innerHTML = `
+      <div role="alert" style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;background:#0c0e14;color:#e8e4d8;text-align:center;font-family:Georgia,serif;">
+        <div style="font-size:36px;color:#c9a84c;">☽</div>
+        <div style="font-size:12px;letter-spacing:3px;">QURANAI</div>
+        <div style="max-width:320px;font-size:12px;color:#e05a5a;">Le lecteur n’a pas pu être chargé.</div>
+        <button type="button" onclick="window.location.reload()" style="padding:10px 16px;border:1px solid #c9a84c;border-radius:8px;background:transparent;color:#e8c96e;">RECHARGER</button>
+      </div>
+    `;
   }
 }
 
-installGoogleAuthDiagnostics();
-
-ReactDOM.createRoot(document.getElementById("root")).render(
-  <>
-    <React.StrictMode>
-      <AppStartup />
-    </React.StrictMode>
-    <BuildVersionBadge />
-  </>
-);
+void startQuranAI();

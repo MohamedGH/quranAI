@@ -13,18 +13,18 @@ const deferred = () => {
 };
 
 describe("Firebase auth bootstrap", () => {
-  it("affiche le vrai formulaire de connexion pendant le chargement différé du lecteur complet", () => {
+  it("affiche un shell HTML immédiat avant de charger React et le lecteur Coran", () => {
     const main = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
-    expect(main).toContain('const App = lazy(() => import("./App.jsx"))');
-    expect(main).toContain('import { LoginScreen } from "./components/sync/LoginScreen.jsx"');
-    expect(main).toContain('data-testid="auth-startup-preview"');
-    expect(main).toContain("<LoginScreen onLoggedIn={() => {}} />");
-    expect(main).toContain("!shouldRestoreSavedSession(savedSession)");
-    expect(main).toContain('data-testid="auth-startup-login-disabled"');
-    expect(main).toContain("disabled");
-    expect(main).toContain("checkingSession={Boolean(savedSession)}");
-    expect(main).toContain("<Suspense fallback={");
-    expect(main).not.toContain('import App from "./App.jsx"');
+    expect(main).toContain('data-testid="startup-shell"');
+    expect(main).toContain('rootElement.innerHTML = `');
+    expect(main).toContain("CHARGEMENT DU LECTEUR");
+    expect(main).toContain('import("./App.jsx")');
+    expect(main).toContain('import("react")');
+    expect(main).toContain('import("react-dom/client")');
+    expect(main).toContain("createRoot(rootElement).render(");
+    expect(main).not.toContain('from "react"');
+    expect(main).not.toContain('from "react-dom/client"');
+    expect(main).not.toContain('from "./components/sync/LoginScreen.jsx"');
   });
   it("ne lance pas la résolution Google quand aucun redirect n'est en attente", () => {
     const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");

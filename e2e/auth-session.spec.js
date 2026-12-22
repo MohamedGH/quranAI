@@ -64,13 +64,13 @@ const expectLoginControl = async (page, diagnostics, locator, label) => {
 test("Firebase Auth Emulator registers a user and restores the session after reload", async ({ page }) => {
   const diagnostics = collectAuthDiagnostics(page);
   await page.goto("/");
+  await expect(page.getByTestId("startup-shell")).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByTestId("auth-login-preview")).toHaveCount(0, { timeout: 20_000 });
   await expectLoginControl(
     page, diagnostics,
     page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" }),
     "firebase-email-registration-login-screen"
   );
-  await expect(page.getByTestId("auth-startup-preview")).toHaveCount(0, { timeout: 20_000 });
-  await expect(page.getByTestId("auth-login-preview")).toHaveCount(0, { timeout: 20_000 });
   await expect(page.getByPlaceholder("Email")).toBeVisible();
   await page.getByText("S'inscrire", { exact: true }).click();
   await page.getByPlaceholder("Prénom (optionnel)").fill("QuranAI E2E");
@@ -87,7 +87,7 @@ test("Firebase Auth Emulator registers a user and restores the session after rel
   expect(diagnostics.pageErrors).toEqual([]);
 });
 
-test("login preview stays visible but disabled while the full Quran reader module is loading", async ({ page }) => {
+test("static startup shell is painted before the full Quran reader module loads", async ({ page }) => {
   const diagnostics = collectAuthDiagnostics(page);
   let releaseAppModule;
   let appModuleRequested = false;
@@ -101,25 +101,22 @@ test("login preview stays visible but disabled while the full Quran reader modul
 
   try {
     await page.goto("/", { waitUntil: "domcontentloaded" });
+    const shell = page.getByTestId("startup-shell");
+    await expect(shell).toBeVisible({ timeout: 5_000 });
+    await expect(shell).toContainText("QURANAI");
     await expect.poll(() => appModuleRequested, { timeout: 10_000 }).toBe(true);
-    const preview = page.getByTestId("auth-startup-preview");
-    await expect(preview).toBeVisible({ timeout: 5_000 });
-    const disabledLogin = preview.getByTestId("auth-startup-login-disabled");
-    await expect(disabledLogin).toBeVisible();
-    await expect(disabledLogin).not.toHaveAttribute("aria-hidden", "true");
-    await expect(preview.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toBeDisabled();
-    await expect(preview.getByRole("button", { name: "CONTINUER SANS COMPTE (HORS-LIGNE)" })).toBeDisabled();
+    await expect(shell).toBeVisible();
   } finally {
     releaseAppModule();
   }
 
-  await expect(page.getByTestId("auth-startup-preview")).toHaveCount(0, { timeout: 15_000 });
-  await expect(page.getByTestId("auth-login-preview")).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByTestId("startup-shell")).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByTestId("auth-login-preview")).toHaveCount(0, { timeout: 20_000 });
   await expect(page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toBeEnabled({ timeout: 15_000 });
   expect(diagnostics.pageErrors).toEqual([]);
 });
 
-test("stale Firebase sessions show a non-interactive login preview until auth is confirmed", async ({ page }) => {
+test("stale Firebase sessions are not restored as authenticated when the app loads", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("quran_auth_user", JSON.stringify({
       uid: "stale-firebase-session",
@@ -139,31 +136,27 @@ test("stale Firebase sessions show a non-interactive login preview until auth is
 
   try {
     await page.goto("/", { waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("startup-shell")).toBeVisible();
     await expect.poll(() => appModuleRequested, { timeout: 10_000 }).toBe(true);
-    const preview = page.getByTestId("auth-startup-preview");
-    await expect(preview).toBeVisible({ timeout: 5_000 });
-    const disabledLogin = preview.getByTestId("auth-startup-login-disabled");
-    await expect(disabledLogin).toBeVisible();
-    await expect(disabledLogin).not.toHaveAttribute("aria-hidden", "true");
-    await expect(preview.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toBeDisabled();
-    await expect(preview).toContainText("VÉRIFICATION DE LA SESSION");
   } finally {
     releaseAppModule();
   }
 
-  await expect(page.getByTestId("auth-startup-preview")).toHaveCount(0, { timeout: 15_000 });
-  await expect(page.getByTestId("auth-login-preview")).toHaveCount(0, { timeout: 15_000 });
-  await expect(page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toBeEnabled({ timeout: 15_000 });
+  await expect(page.getByTestId("startup-shell")).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByTestId("auth-login-preview")).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "CONTINUER SANS COMPTE (HORS-LIGNE)" })).toBeVisible();
+  await expect(page.locator("#root")).not.toContainText("Session à vérifier");
 });
 
 test("offline guest can enter QuranAI on a mobile viewport", async ({ page }) => {
   const diagnostics = collectAuthDiagnostics(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  await expect(page.getByTestId("startup-shell")).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByTestId("auth-login-preview")).toHaveCount(0, { timeout: 20_000 });
   const guestButton = page.getByRole("button", { name: "CONTINUER SANS COMPTE (HORS-LIGNE)" });
   await expectLoginControl(page, diagnostics, guestButton, "offline-guest-login-screen");
-  await expect(page.getByTestId("auth-startup-preview")).toHaveCount(0, { timeout: 20_000 });
-  await expect(page.getByTestId("auth-login-preview")).toHaveCount(0, { timeout: 20_000 });
   await expect(guestButton).toBeEnabled();
   await guestButton.click();
   await expect(page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toHaveCount(0, { timeout: 15_000 });

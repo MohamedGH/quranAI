@@ -12,6 +12,15 @@ export function isPartGroupSelectionForAyat(groupId, targetAyatNumber, currentAy
 }
 
 /**
+ * A verse number is only unique inside its surah. Use a composite key so
+ * cross-surah reading lists cannot activate selection on unrelated Ayat.
+ */
+export function getAyatSelectionKey(surahNum, ayatNum) {
+  if (surahNum === null || surahNum === undefined || ayatNum === null || ayatNum === undefined) return null;
+  return `${String(surahNum)}:${String(ayatNum)}`;
+}
+
+/**
  * Assign only the clicked part to a group. Returning the original array when
  * nothing changes keeps unrelated parts stable and avoids unnecessary writes.
  */

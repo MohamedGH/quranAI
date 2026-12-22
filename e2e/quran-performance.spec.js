@@ -88,8 +88,16 @@ const enterQuranAndWaitForReader = async (page, viewport) => {
   page.on("pageerror", error => pageErrors.push(error.message));
 
   await page.goto("/");
+  const navigationTiming = await page.evaluate(() => {
+    const entry = performance.getEntriesByType("navigation")[0];
+    return {
+      domContentLoadedMs: Number((entry?.domContentLoadedEventEnd || 0).toFixed(1)),
+      loadEventMs: Number((entry?.loadEventEnd || 0).toFixed(1)),
+    };
+  });
   const guestButton = page.getByRole("button", { name: "CONTINUER SANS COMPTE (HORS-LIGNE)" });
   await expect(guestButton).toBeVisible({ timeout: 15_000 });
+  const loginReadyMs = await page.evaluate(() => Number(performance.now().toFixed(1)));
   await guestButton.click();
   await expect(page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toHaveCount(0, { timeout: 15_000 });
 
@@ -99,6 +107,16 @@ const enterQuranAndWaitForReader = async (page, viewport) => {
   await expect(reader).toBeVisible({ timeout: 30_000 });
   await expect(reader.locator(".ayat-row").first()).toBeVisible({ timeout: 30_000 });
   await expect(reader.locator(".ayat-row").first()).toHaveAttribute("data-ayat-key", /^2:/);
+  const readerReadyMs = await page.evaluate(() => Number(performance.now().toFixed(1)));
+  const startupProfile = {
+    navigation: navigationTiming,
+    loginReadyMs,
+    readerReadyMs,
+    viewport: viewport || { width: null, height: null },
+  };
+  console.info("[QURANAI_STARTUP_PROFILE]", JSON.stringify(startupProfile));
+  expect(loginReadyMs).toBeLessThan(15_000);
+  expect(readerReadyMs).toBeLessThan(25_000);
   return pageErrors;
 };
 

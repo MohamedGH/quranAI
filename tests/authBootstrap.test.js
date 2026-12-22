@@ -26,6 +26,33 @@ describe("Firebase auth bootstrap", () => {
     expect(main).not.toContain('from "react-dom/client"');
     expect(main).not.toContain('from "./components/sync/LoginScreen.jsx"');
   });
+
+  it("charge en parallèle les dépendances de démarrage et le lecteur principal", () => {
+    const main = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
+    expect(main).toContain('const recoverySetup = import("./utils/vitePreloadRecovery.js")');
+    expect(main).toContain('const diagnosticsSetup = import("./utils/googleAuthDiagnostics.js")');
+    expect(main).toContain('import("./App.jsx")');
+    expect(main).toContain("await Promise.all([recoverySetup, diagnosticsSetup])");
+  });
+
+  it("ne charge pas les modes d'étude inutilisés dans le bundle App initial", () => {
+    const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+    const submenu = readFileSync(new URL("../src/components/modes/Submenu.jsx", import.meta.url), "utf8");
+    for (const mode of [
+      "DecouverteMode",
+      "LectureMode",
+      "ApprentissageMode",
+      "MemoriseMode",
+      "RevisionEcritureMode",
+      "TajweedExercice",
+      "RecitationChecker",
+      "InfoMode",
+      "AideMemoireMode",
+    ]) {
+      expect(app).not.toContain(`import { ${mode} }`);
+    }
+    expect(submenu).toContain('const ApprentissageMode = lazy(() => import("./ApprentissageMode.jsx")');
+  });
   it("ne lance pas la résolution Google quand aucun redirect n'est en attente", () => {
     const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
     expect(app).toContain("if (!hasPendingGoogleRedirect())");

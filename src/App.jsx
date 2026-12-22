@@ -88,15 +88,6 @@ const CollectionModal = lazy(() => import("./components/collections/CollectionMo
 
 
 import { Submenu } from "./components/modes/Submenu.jsx";
-import { DecouverteMode } from "./components/modes/DecouverteMode.jsx";
-import { LectureMode } from "./components/modes/LectureMode.jsx";
-import { ApprentissageMode } from "./components/modes/ApprentissageMode.jsx";
-import { MemoriseMode } from "./components/modes/MemoriseMode.jsx";
-import { RevisionEcritureMode } from "./components/modes/RevisionEcritureMode.jsx";
-import { TajweedExercice } from "./components/modes/TajweedExercice.jsx";
-import { RecitationChecker } from "./components/modes/RecitationChecker.jsx";
-import { InfoMode } from "./components/modes/InfoMode.jsx";
-import { AideMemoireMode } from "./components/modes/AideMemoireMode.jsx";
 
 import { parseVoiceCommand, SURAH_NAMES } from "./utils/voiceCommand.js";
 import { normalizeArabic, diffRecitation } from "./utils/recitationDiff.js";

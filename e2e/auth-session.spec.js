@@ -87,15 +87,31 @@ test("Firebase Auth Emulator registers a user and restores the session after rel
   expect(diagnostics.pageErrors).toEqual([]);
 });
 
-test("static startup shell is painted before the full Quran reader module loads", async ({ page }) => {
+test("startup shell paints immediately and boot modules are requested in parallel", async ({ page }) => {
   const diagnostics = collectAuthDiagnostics(page);
-  let releaseAppModule;
-  let appModuleRequested = false;
-  const appModuleGate = new Promise(resolve => { releaseAppModule = resolve; });
+  const requested = new Set();
+  const gate = () => {
+    let release;
+    const promise = new Promise(resolve => { release = resolve; });
+    return { promise, release };
+  };
+  const appGate = gate();
+  const recoveryGate = gate();
+  const diagnosticsGate = gate();
 
   await page.route("**/src/App.jsx*", async route => {
-    appModuleRequested = true;
-    await appModuleGate;
+    requested.add("app");
+    await appGate.promise;
+    await route.continue();
+  });
+  await page.route("**/src/utils/vitePreloadRecovery.js*", async route => {
+    requested.add("recovery");
+    await recoveryGate.promise;
+    await route.continue();
+  });
+  await page.route("**/src/utils/googleAuthDiagnostics.js*", async route => {
+    requested.add("diagnostics");
+    await diagnosticsGate.promise;
     await route.continue();
   });
 
@@ -104,10 +120,16 @@ test("static startup shell is painted before the full Quran reader module loads"
     const shell = page.getByTestId("startup-shell");
     await expect(shell).toBeVisible({ timeout: 5_000 });
     await expect(shell).toContainText("QURANAI");
-    await expect.poll(() => appModuleRequested, { timeout: 10_000 }).toBe(true);
-    await expect(shell).toBeVisible();
+
+    // App must be requested even while both startup helper responses remain blocked.
+    await expect.poll(() => requested.has("recovery"), { timeout: 5_000 }).toBe(true);
+    await expect.poll(() => requested.has("diagnostics"), { timeout: 5_000 }).toBe(true);
+    await expect.poll(() => requested.has("app"), { timeout: 5_000 }).toBe(true);
+    expect(requested.size).toBe(3);
   } finally {
-    releaseAppModule();
+    appGate.release();
+    recoveryGate.release();
+    diagnosticsGate.release();
   }
 
   await expect(page.getByTestId("startup-shell")).toHaveCount(0, { timeout: 20_000 });

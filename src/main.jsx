@@ -60,32 +60,31 @@ async function startQuranAI() {
   if (!rootElement) throw new Error("Élément #root introuvable");
 
   try {
-    // Install preload recovery and auth diagnostics before evaluating the application module.
-    try {
-      const recoveryModule = await import("./utils/vitePreloadRecovery.js");
-      recoveryModule.installVitePreloadRecovery({
+    // Start startup helpers and the main application download together to avoid a serial network waterfall.
+    const recoverySetup = import("./utils/vitePreloadRecovery.js")
+      .then(module => module.installVitePreloadRecovery({
         target: window,
         storage: window.sessionStorage,
         reload: () => window.location.reload(),
+      }))
+      .catch(error => {
+        console.warn("[QuranAI] Dynamic-import recovery could not be installed:", error);
       });
-    } catch (error) {
-      console.warn("[QuranAI] Dynamic-import recovery could not be installed:", error);
-    }
 
-    try {
-      const diagnosticsModule = await import("./utils/googleAuthDiagnostics.js");
-      diagnosticsModule.installGoogleAuthDiagnostics();
-    } catch (error) {
-      console.warn("[QuranAI] Google auth diagnostics could not be installed:", error);
-    }
+    const diagnosticsSetup = import("./utils/googleAuthDiagnostics.js")
+      .then(module => module.installGoogleAuthDiagnostics())
+      .catch(error => {
+        console.warn("[QuranAI] Google auth diagnostics could not be installed:", error);
+      });
 
-    // Defer React, ReactDOM, Firebase and the full reader until after the static shell is painted.
+    // The full reader and its runtime dependencies now download alongside both small helpers.
     const [reactModule, reactDomModule, appModule, versionModule] = await Promise.all([
       import("react"),
       import("react-dom/client"),
       import("./App.jsx"),
       import("./components/common/BuildVersionBadge.jsx"),
     ]);
+    await Promise.all([recoverySetup, diagnosticsSetup]);
 
     const React = reactModule.default || reactModule;
     const App = appModule.default;

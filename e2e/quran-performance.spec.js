@@ -825,8 +825,8 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
       expect(profile.arabicTextCharacterCount).toBeGreaterThan(10_000);
       expect(profile.tajweedRenderedRows).toBeGreaterThan(0);
       expect(profile.tajweedDeferredRows).toBeGreaterThan(0);
-      expect(profile.heapMeasurement.samples).toHaveLength(4);
-      expect(profile.heapMeasurement.postGcIsolateHeapMedianMB).toBeGreaterThan(0);
+      expect(profile.heapMeasurement.fullList.samples).toHaveLength(4);
+      expect(profile.heapMeasurement.fullList.postGcIsolateHeapMedianMB).toBeGreaterThan(0);
       expect(profile.heapMeasurement.fullList.samples[3].domNodes).toBeGreaterThan(0);
       expect(profile.heapMeasurement.baseline.postGcIsolateHeapMedianMB).toBeGreaterThan(0);
       expect(profile.heapMeasurement.incrementalCost.isolateHeapMB).not.toBeNull();
@@ -862,9 +862,11 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
       expect(profile.arabicTextCharacterCount).toBeGreaterThan(10_000);
       expect(profile.tajweedRenderedRows).toBeGreaterThan(0);
       expect(profile.tajweedDeferredRows).toBeGreaterThan(0);
-      expect(profile.heapMeasurement.samples).toHaveLength(4);
-      expect(profile.heapMeasurement.postGcIsolateHeapMedianMB).toBeGreaterThan(0);
-      expect(profile.heapMeasurement.samples[3].domNodes).toBeGreaterThan(0);
+      expect(profile.heapMeasurement.fullList.samples).toHaveLength(4);
+      expect(profile.heapMeasurement.fullList.postGcIsolateHeapMedianMB).toBeGreaterThan(0);
+      expect(profile.heapMeasurement.fullList.samples[3].domNodes).toBeGreaterThan(0);
+      expect(profile.heapMeasurement.baseline.postGcIsolateHeapMedianMB).toBeGreaterThan(0);
+      expect(profile.heapMeasurement.incrementalCost.isolateHeapMB).not.toBeNull();
       expect(profile.firstAyatKey).toBe("2:1");
       expect(profile.lastAyatKey).toBe("2:286");
       expect(profile.scrollEvents).toBeGreaterThan(20);

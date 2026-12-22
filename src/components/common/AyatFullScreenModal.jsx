@@ -51,9 +51,10 @@ const FullscreenPartGroups = React.memo(function FullscreenPartGroups({ groups =
               <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
                 {group.parts.map(({ part, index }) => {
                   const partText = part.text || (Array.isArray(part.wordIndices) ? part.wordIndices.map(wordIndex => ayatWords[wordIndex]).filter(Boolean).join(" ") : "");
+                  const partColor = part.color || group.color;
                   return (
                     <div key={part.id ?? index} data-testid={"fullscreen-group-part-" + part.id}
-                      style={{ minWidth:0, padding:"7px 9px", borderRadius:7, border:"1px solid rgba(255,255,255,0.09)", background:"rgba(255,255,255,0.035)" }}>
+                      style={{ minWidth:0, padding:"7px 9px", borderRadius:7, border:"1px solid " + (partColor || "rgba(255,255,255,0.09)"), background:partColor ? partColor + "12" : "rgba(255,255,255,0.035)" }}>
                       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, color:"var(--text2)", fontSize:9, marginBottom:partText ? 3 : 0 }}>
                         <span>{part.name || ("Partie " + (index + 1))}</span>
                         {part.learned && <span style={{ color:"var(--green)", flexShrink:0 }}>✓ APPRISE</span>}
@@ -196,7 +197,11 @@ export function AyatFullScreenModal({
   const partIndex = useMemo(() => buildFullscreenPartIndex(ld?.parts), [ld?.parts]);
   const { wordPartMap, wordsInParts, nextAvailableIndex: nextAvail } = partIndex;
   const allWordsAssigned = useMemo(() => ayatWords.length === 0 || ayatWords.every((_, index) => wordsInParts.has(index)), [ayatWords, wordsInParts]);
-  const fullscreenPartGroups = useMemo(() => buildFullscreenPartGroups(globalPartGroups?.length ? globalPartGroups : ld?.partGroups, ld?.parts), [globalPartGroups, ld?.partGroups, ld?.parts]);
+  const fullscreenPartGroups = useMemo(() => {
+    const groupsById = new Map();
+    [...(Array.isArray(ld?.partGroups) ? ld.partGroups : []), ...(Array.isArray(globalPartGroups) ? globalPartGroups : [])].forEach(group => groupsById.set(group.id, group));
+    return buildFullscreenPartGroups([...groupsById.values()], ld?.parts);
+  }, [globalPartGroups, ld?.partGroups, ld?.parts]);
   const fullscreenPartSegments = useMemo(() => buildFullscreenPartSegments(ayatWords, wordPartMap), [ayatWords, wordPartMap]);
   const highlightWordSet = useMemo(() => {
     const highlightWords = new Set(String(ld?.highlight || "").trim().split(/\s+/).filter(Boolean).map(normalizeAr));

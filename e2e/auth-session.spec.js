@@ -85,6 +85,32 @@ test("Firebase Auth Emulator registers a user and restores the session after rel
   expect(diagnostics.pageErrors).toEqual([]);
 });
 
+test("login remains interactive while the full Quran reader module is loading", async ({ page }) => {
+  const diagnostics = collectAuthDiagnostics(page);
+  let releaseAppModule;
+  let appModuleRequested = false;
+  const appModuleGate = new Promise(resolve => { releaseAppModule = resolve; });
+
+  await page.route("**/src/App.jsx*", async route => {
+    appModuleRequested = true;
+    await appModuleGate;
+    await route.continue();
+  });
+
+  try {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await expect.poll(() => appModuleRequested, { timeout: 10_000 }).toBe(true);
+    await expect(page.getByTestId("auth-startup-preview")).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByRole("button", { name: "CONTINUER SANS COMPTE (HORS-LIGNE)" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toBeEnabled();
+  } finally {
+    releaseAppModule();
+  }
+
+  await expect(page.getByTestId("auth-startup-preview")).toHaveCount(0, { timeout: 15_000 });
+  expect(diagnostics.pageErrors).toEqual([]);
+});
+
 test("offline guest can enter QuranAI on a mobile viewport", async ({ page }) => {
   const diagnostics = collectAuthDiagnostics(page);
   await page.setViewportSize({ width: 390, height: 844 });

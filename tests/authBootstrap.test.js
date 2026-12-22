@@ -13,6 +13,15 @@ const deferred = () => {
 };
 
 describe("Firebase auth bootstrap", () => {
+  it("affiche le vrai formulaire de connexion pendant le chargement différé du lecteur complet", () => {
+    const main = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
+    expect(main).toContain('const App = lazy(() => import("./App.jsx"))');
+    expect(main).toContain('import { LoginScreen } from "./components/sync/LoginScreen.jsx"');
+    expect(main).toContain('data-testid="auth-startup-preview"');
+    expect(main).toContain("<LoginScreen onLoggedIn={onLoggedIn} />");
+    expect(main).toContain("<Suspense fallback={");
+    expect(main).not.toContain('import App from "./App.jsx"');
+  });
   it("ne lance pas la résolution Google quand aucun redirect n'est en attente", () => {
     const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
     expect(app).toContain("if (!hasPendingGoogleRedirect())");

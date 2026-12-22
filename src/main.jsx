@@ -1,7 +1,47 @@
 import "./utils/safeStorage.js";
 import React from "react";
 import ReactDOM from "react-dom/client";
-import App from "./App.jsx";
+import { lazy, Suspense, useState } from "react";
+import { LoginScreen } from "./components/sync/LoginScreen.jsx";
+import { getSavedSessionUser, hasPendingGoogleRedirect } from "./utils/authManager.js";
+
+const App = lazy(() => import("./App.jsx"));
+
+function AppStartupFallback({ onLoggedIn, showLogin }) {
+  if (showLogin) {
+    return (
+      <div data-testid="auth-startup-preview" aria-busy="true" style={{ minHeight: "100vh" }}>
+        <LoginScreen onLoggedIn={onLoggedIn} />
+      </div>
+    );
+  }
+
+  return (
+    <div data-testid="app-startup-loading" role="status" style={{
+      minHeight: "100vh", background: "#0c0e14", color: "#a89f8c",
+      display: "flex", flexDirection: "column", alignItems: "center",
+      justifyContent: "center", gap: 16, fontFamily: "'Cinzel',serif",
+    }}>
+      <div style={{ fontSize: 40 }}>☽</div>
+      <div style={{ fontSize: 10, letterSpacing: 5 }}>CHARGEMENT…</div>
+    </div>
+  );
+}
+
+function AppStartup() {
+  const [savedSession] = useState(() => getSavedSessionUser());
+  const [fallbackLoginCompleted, setFallbackLoginCompleted] = useState(false);
+  const showLogin = !savedSession && !hasPendingGoogleRedirect() && !fallbackLoginCompleted;
+  const handleLoggedIn = () => setFallbackLoginCompleted(true);
+
+  return (
+    <Suspense fallback={
+      <AppStartupFallback onLoggedIn={handleLoggedIn} showLogin={showLogin} />
+    }>
+      <App />
+    </Suspense>
+  );
+}
 import { BuildVersionBadge } from "./components/common/BuildVersionBadge.jsx";
 import { installGoogleAuthDiagnostics } from "./utils/googleAuthDiagnostics.js";
 import { installVitePreloadRecovery } from "./utils/vitePreloadRecovery.js";
@@ -52,7 +92,7 @@ installGoogleAuthDiagnostics();
 ReactDOM.createRoot(document.getElementById("root")).render(
   <>
     <React.StrictMode>
-      <App />
+      <AppStartup />
     </React.StrictMode>
     <BuildVersionBadge />
   </>

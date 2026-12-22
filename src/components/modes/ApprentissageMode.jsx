@@ -103,7 +103,7 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
     else update(d => ({ ...d, partGroups: (d.partGroups || []).map(g => g.id === groupId ? { ...g, color } : g) }));
   };
   const deletePartGroup = groupId => {
-    update(d => ({ ...d, parts: (d.parts || []).map(p => p.groupId === groupId ? { ...p, groupId: null } : p) }));
+    update(d => ({ ...d, partGroups: (d.partGroups || []).filter(g => g.id !== groupId), parts: (d.parts || []).map(p => p.groupId === groupId ? { ...p, groupId: null } : p) }));
     if (onDeleteGlobalPartGroup) onDeleteGlobalPartGroup(groupId);
     else update(d => ({ ...d, partGroups: (d.partGroups || []).filter(g => g.id !== groupId) }));
   };

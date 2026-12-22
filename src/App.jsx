@@ -560,9 +560,13 @@ function AppInner({ currentUser, onSignOut }) {
 
   // ── Sync URL → Redux (Surah / Ayat) ──
   useEffect(() => {
-    const locationChanged = lastRouteLocationKeyRef.current !== location.key;
+    // Hash changes made by browser navigation can update pathname/search while
+    // retaining the same history key. Treat the complete route location as the
+    // identity so direct verse links always restore their requested Ayat.
+    const routeLocationSignature = `${location.key}|${location.pathname}|${location.search}`;
+    const locationChanged = lastRouteLocationKeyRef.current !== routeLocationSignature;
     if (locationChanged) {
-      lastRouteLocationKeyRef.current = location.key;
+      lastRouteLocationKeyRef.current = routeLocationSignature;
       routeNeedsRestoreRef.current = true;
       routeRestorePendingKeyRef.current = activePage === "quran" ? location.key : null;
       // Back / Forward and direct links always win over an older pending

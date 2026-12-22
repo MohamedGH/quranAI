@@ -830,6 +830,7 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
         { fullSurahList: true }
       );
       await page.evaluate(() => { window.location.hash = "#/quran/2/200"; });
+      await expect.poll(() => page.evaluate(() => window.location.hash)).toBe("#/quran/2/200");
       const target = page.locator('.ayat-row[data-ayat-key="2:200"]');
       await expect(target).toBeVisible({ timeout: 15_000 });
       const metrics = await page.evaluate(() => {

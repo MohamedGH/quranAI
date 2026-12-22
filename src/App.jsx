@@ -87,6 +87,213 @@ const CloudSyncManager = lazy(() => import("./components/sync/CloudSyncManager.j
 const CollectionModal = lazy(() => import("./components/collections/CollectionModal.jsx").then((m) => ({ default: m.CollectionModal })));
 
 
+function QuranPerformanceSwitch({ id, label, description, checked, onToggle }) {
+  return (
+    <div style={{
+      display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16,
+      padding: "13px 0", borderBottom: "1px solid var(--border)",
+    }}>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div style={{ color: "var(--text)", fontSize: 11, fontWeight: 700, letterSpacing: ".7px" }}>{label}</div>
+        <div style={{ color: "var(--text3)", fontSize: 10, lineHeight: 1.5, marginTop: 4 }}>{description}</div>
+      </div>
+      <button
+        id={id}
+        type="button"
+        role="switch"
+        aria-label={label}
+        aria-checked={Boolean(checked)}
+        onClick={onToggle}
+        style={{
+          width: 46, height: 26, padding: 3, border: 0, borderRadius: 20,
+          flexShrink: 0, cursor: "pointer", position: "relative",
+          background: checked ? "var(--teal)" : "var(--surface3)",
+          transition: "background .18s ease",
+        }}
+      >
+        <span style={{
+          display: "block", width: 20, height: 20, borderRadius: "50%",
+          background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,.25)",
+          transform: checked ? "translateX(20px)" : "translateX(0)",
+          transition: "transform .18s ease",
+        }} />
+      </button>
+    </div>
+  );
+}
+
+function QuranPerformanceModal({ isOpen, onClose }) {
+  const dispatch = useDispatch();
+  const enableTimestamps = useSelector(sel.enableTimestamps);
+  const enableLetterByLetter = useSelector(sel.enableLetterByLetter);
+  const enableAnimations = useSelector(sel.enableAnimations);
+  const enableHeavyCompute = useSelector(sel.enableHeavyCompute);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  const values = [enableTimestamps, enableLetterByLetter, enableAnimations, enableHeavyCompute];
+  const performanceModeActive = values.every(value => !value);
+  const fullQualityActive = values.every(Boolean);
+  const statusLabel = performanceModeActive
+    ? "Mode performance actif"
+    : fullQualityActive
+      ? "Qualité complète active"
+      : "Configuration personnalisée";
+
+  const applyPreset = (enabled) => {
+    if (enableTimestamps !== enabled) dispatch(uiActions.toggleEnableTimestamps());
+    if (enableLetterByLetter !== enabled) dispatch(uiActions.toggleEnableLetterByLetter());
+    if (enableAnimations !== enabled) dispatch(uiActions.toggleEnableAnimations());
+    if (enableHeavyCompute !== enabled) dispatch(uiActions.toggleEnableHeavyCompute());
+  };
+
+  return (
+    <div
+      data-testid="quran-performance-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      style={{
+        position: "fixed", inset: 0, zIndex: 2600, padding: 16,
+        display: "flex", alignItems: "center", justifyContent: "center",
+        background: "rgba(0,0,0,.72)", boxSizing: "border-box",
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="quran-performance-title"
+        style={{
+          width: "100%", maxWidth: 560, maxHeight: "min(88dvh, 760px)",
+          overflowY: "auto", overscrollBehavior: "contain",
+          borderRadius: 16, background: "var(--surface)",
+          border: "1px solid var(--border2)",
+          boxShadow: "0 18px 60px rgba(0,0,0,.5)",
+          padding: "18px 20px 22px", boxSizing: "border-box",
+        }}
+      >
+        <div style={{
+          display: "flex", alignItems: "center", justifyContent: "space-between",
+          gap: 12, paddingBottom: 14, borderBottom: "1px solid var(--border)",
+        }}>
+          <div>
+            <div id="quran-performance-title" style={{
+              color: "var(--gold2)", fontFamily: "'Cinzel',serif",
+              fontSize: 13, fontWeight: 700, letterSpacing: 1.2,
+            }}>Performance de la page Coran</div>
+            <div style={{ color: "var(--text3)", fontSize: 10, marginTop: 4 }}>
+              Contrôle des traitements qui sollicitent le plus le lecteur.
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fermer les options de performance"
+            style={{
+              width: 34, height: 34, borderRadius: 9, flexShrink: 0,
+              border: "1px solid var(--border2)", background: "var(--surface2)",
+              color: "var(--text)", cursor: "pointer", fontSize: 18,
+            }}
+          >×</button>
+        </div>
+
+        <div style={{
+          display: "flex", alignItems: "center", gap: 9, flexWrap: "wrap",
+          padding: "14px 0 10px",
+        }}>
+          <span style={{ color: "var(--text3)", fontSize: 10 }}>ÉTAT ACTUEL</span>
+          <span
+            data-testid="quran-performance-status"
+            style={{
+              padding: "5px 9px", borderRadius: 20,
+              background: performanceModeActive ? "rgba(45,180,145,.14)" : "var(--surface2)",
+              border: "1px solid var(--border2)",
+              color: performanceModeActive ? "var(--teal2)" : "var(--text)",
+              fontSize: 10, fontWeight: 700,
+            }}
+          >{statusLabel}</span>
+        </div>
+
+        <div style={{ color: "var(--text2)", fontSize: 11, lineHeight: 1.6, marginBottom: 12 }}>
+          Le mode performance coupe les effets et calculs facultatifs. La lecture, la navigation,
+          les données d’apprentissage et les progressions enregistrées sont conservées.
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 8 }}>
+          <button
+            id="quran-performance-enable-preset"
+            type="button"
+            onClick={() => applyPreset(false)}
+            style={{
+              minHeight: 42, padding: "10px 12px", border: "1px solid var(--teal)",
+              borderRadius: 9, background: "rgba(45,180,145,.13)",
+              color: "var(--teal2)", fontSize: 10, fontWeight: 800,
+              letterSpacing: ".5px", cursor: "pointer",
+            }}
+          >ACTIVER LE MODE PERFORMANCE</button>
+          <button
+            id="quran-performance-full-quality-preset"
+            type="button"
+            onClick={() => applyPreset(true)}
+            style={{
+              minHeight: 42, padding: "10px 12px", border: "1px solid var(--border2)",
+              borderRadius: 9, background: "var(--surface2)",
+              color: "var(--text)", fontSize: 10, fontWeight: 800,
+              letterSpacing: ".5px", cursor: "pointer",
+            }}
+          >RÉTABLIR LA QUALITÉ COMPLÈTE</button>
+        </div>
+
+        <div style={{
+          marginTop: 18, color: "var(--gold2)", fontFamily: "'Cinzel',serif",
+          fontSize: 10, letterSpacing: 1.3,
+        }}>RÉGLAGES INDIVIDUELS</div>
+        <QuranPerformanceSwitch
+          id="quran-performance-timestamps"
+          label="TIMESTAMPS AUDIO"
+          description="Désactive le chargement automatique des repères audio synchronisés."
+          checked={enableTimestamps}
+          onToggle={() => dispatch(uiActions.toggleEnableTimestamps())}
+        />
+        <QuranPerformanceSwitch
+          id="quran-performance-letter-by-letter"
+          label="LETTRE PAR LETTRE"
+          description="Désactive le surlignage animé de chaque caractère pendant la récitation."
+          checked={enableLetterByLetter}
+          onToggle={() => dispatch(uiActions.toggleEnableLetterByLetter())}
+        />
+        <QuranPerformanceSwitch
+          id="quran-performance-animations"
+          label="ANIMATIONS DE TRANSITION"
+          description="Supprime les animations entre les pages pour une navigation plus directe."
+          checked={enableAnimations}
+          onToggle={() => dispatch(uiActions.toggleEnableAnimations())}
+        />
+        <QuranPerformanceSwitch
+          id="quran-performance-heavy-compute"
+          label="CALCULS AVANCÉS"
+          description="Désactive les calculs de maîtrise et les statistiques coûteuses des sourates."
+          checked={enableHeavyCompute}
+          onToggle={() => dispatch(uiActions.toggleEnableHeavyCompute())}
+        />
+        <div style={{ color: "var(--text3)", fontSize: 9, lineHeight: 1.5, marginTop: 14 }}>
+          Chaque réglage est mémorisé sur cet appareil et synchronisé avec les préférences du compte.
+        </div>
+      </section>
+    </div>
+  );
+}
+
+
 import { Submenu } from "./components/modes/Submenu.jsx";
 
 import { parseVoiceCommand, SURAH_NAMES } from "./utils/voiceCommand.js";
@@ -426,6 +633,7 @@ function AppInner({ currentUser, onSignOut }) {
   const enableAnimations     = useSelector(sel.enableAnimations);
   const enableHeavyCompute   = useSelector(sel.enableHeavyCompute);
   const [showOptionsModal, setShowOptionsModal] = useState(false);
+  const [showQuranPerformanceModal, setShowQuranPerformanceModal] = useState(false);
   const [showPlayerAudioModal, setShowPlayerAudioModal] = useState(false);
   const [showHeaderToolsModal, setShowHeaderToolsModal] = useState(false);
   const [headerToolsInitialTab, setHeaderToolsInitialTab] = useState('tools');
@@ -3025,7 +3233,7 @@ function AppInner({ currentUser, onSignOut }) {
       stats[sn].count++;
     }
     return stats;
-  }, [learnData, surahTextCache]);
+  }, [learnData, surahTextCache, enableHeavyCompute]);
 
   // Seed the text cache from the surah currently loaded (no extra fetch needed)
   useEffect(() => {
@@ -3421,6 +3629,21 @@ function AppInner({ currentUser, onSignOut }) {
                 {(showArabicKeyboard || showRappel) && (
                   <span className="tool-active-dot" title="Outil actif" />
                 )}
+              </button>
+            </EditableUiSlot>
+
+            {/* Direct access to costly Quran reader options */}
+            <EditableUiSlot elementId="headerQuranPerformance" inline={true}>
+              <button
+                id="header-quran-performance-btn"
+                type="button"
+                className="header-tool-btn"
+                onClick={() => setShowQuranPerformanceModal(true)}
+                title="Gérer les options coûteuses de la page Coran"
+                aria-label="Performance Coran"
+              >
+                <span className="tool-icon">⚡</span>
+                <span className="tool-label desktop-only">PERF</span>
               </button>
             </EditableUiSlot>
 
@@ -6886,6 +7109,11 @@ return (
             /></Suspense>
           );
         })()}
+
+        <QuranPerformanceModal
+          isOpen={showQuranPerformanceModal}
+          onClose={() => setShowQuranPerformanceModal(false)}
+        />
 
         {/* OPTIONS & SETTINGS MODAL */}
         {showOptionsModal && (

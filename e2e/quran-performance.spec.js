@@ -275,4 +275,43 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
     expect(pageErrors).toEqual([]);
     await expect(page.getByText(/Une erreur est survenue/)).toHaveCount(0);
   });
+
+  test("opens and applies the dedicated Quran page performance options", async ({ page }) => {
+    const pageErrors = await enterQuranAndWaitForReader(page, { width: 1440, height: 900 });
+
+    const openPerformance = page.getByRole("button", { name: "Performance Coran" });
+    await expect(openPerformance).toBeVisible();
+    await openPerformance.click();
+
+    const dialog = page.getByRole("dialog", { name: "Performance de la page Coran" });
+    await expect(dialog).toBeVisible();
+
+    const switchLabels = [
+      "TIMESTAMPS AUDIO",
+      "LETTRE PAR LETTRE",
+      "ANIMATIONS DE TRANSITION",
+      "CALCULS AVANCÉS",
+    ];
+    for (const label of switchLabels) {
+      await expect(dialog.getByRole("switch", { name: label })).toHaveAttribute("aria-checked", "true");
+    }
+
+    await dialog.getByRole("button", { name: "ACTIVER LE MODE PERFORMANCE" }).click();
+    await expect(dialog.getByTestId("quran-performance-status")).toHaveText("Mode performance actif");
+    for (const label of switchLabels) {
+      await expect(dialog.getByRole("switch", { name: label })).toHaveAttribute("aria-checked", "false");
+    }
+
+    await dialog.getByRole("switch", { name: "CALCULS AVANCÉS" }).click();
+    await expect(dialog.getByRole("switch", { name: "CALCULS AVANCÉS" })).toHaveAttribute("aria-checked", "true");
+    await expect(dialog.getByRole("switch", { name: "TIMESTAMPS AUDIO" })).toHaveAttribute("aria-checked", "false");
+
+    await dialog.getByRole("button", { name: "RÉTABLIR LA QUALITÉ COMPLÈTE" }).click();
+    for (const label of switchLabels) {
+      await expect(dialog.getByRole("switch", { name: label })).toHaveAttribute("aria-checked", "true");
+    }
+    await expect(dialog.getByTestId("quran-performance-status")).toHaveText("Qualité complète active");
+    expect(pageErrors).toEqual([]);
+  });
+
 });

@@ -19,7 +19,7 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     const app = source("../src/App.jsx");
     expect(app).toContain("const [partGroupSelectionAyat, setPartGroupSelectionAyat] = useState(null)");
     expect(app).toContain("isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah))");
-    expect(app).toContain('{(isSelecting || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, ayat.numberInSurah)) && (');
+    expect(app).toContain('{(isSelecting || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah))) && (');
     expect(app).toContain('data-testid="part-group-selection-hint" data-ayat-number={ayat.numberInSurah}');
     expect(app).toContain('setPartGroupSelectionAyat(getAyatSelectionKey(surahNum, ayatNum))');
   });
@@ -38,7 +38,7 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
   it("le clic sur le nom du groupe dans son enveloppe lance l'ajout pour cet Ayat uniquement", () => {
     const app = source("../src/App.jsx");
     expect(app).toContain('handleStartPartGroupSelection(ayat.numberInSurah, group.id)');
-    expect(app).toContain('setPartGroupSelectionAyat(ayatNum)');
+    expect(app).toContain('setPartGroupSelectionAyat(getAyatSelectionKey(surahNum, ayatNum))');
   });
 
   it("donne priorité à la couleur individuelle de la partie sur celle du groupe", () => {

@@ -18,7 +18,7 @@ const TajweedExercice = lazy(() => import("./TajweedExercice.jsx").then((m) => (
 const AyatMemorisationWorkflow = lazy(() => import("../memorisation/AyatMemorisationWorkflow.jsx").then((m) => ({ default: m.AyatMemorisationWorkflow })));
 const SubmenuSelectorModal = lazy(() => import("../common/SubmenuSelectorModal.jsx").then((m) => ({ default: m.SubmenuSelectorModal })));
 
-export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuMode, audioUrl, isMainPlaying, timestamps, onLoadTimestamps, onUpdateTimestamps, onLocalPlay, partSelectAyat, partSelectStep, onStartPartCreate, onStartPartGroupSelection, collections, ayatInCollections, onOpenCollModal, aideMemoireClickMode, setAideMemoireClickMode, spellCheck, onSetLoop, ayatLoopActive, translationLang, ayatTranslation, wbwWords, onFullScreen, globalPartGroups, globalWordColors, selectedGlobalWordColor, onSelectedGlobalWordColorChange, onCreateGlobalPartGroup, onUpdateGlobalPartGroup, onDeleteGlobalPartGroup }) {
+export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuMode, audioUrl, isMainPlaying, timestamps, onLoadTimestamps, onUpdateTimestamps, onLocalPlay, partSelectAyat, partSelectStep, onStartPartCreate, onStartPartGroupSelection, disableAutoScroll = false, onToggleAutoScroll, collections, ayatInCollections, onOpenCollModal, aideMemoireClickMode, setAideMemoireClickMode, spellCheck, onSetLoop, ayatLoopActive, translationLang, ayatTranslation, wbwWords, onFullScreen, globalPartGroups, globalWordColors, selectedGlobalWordColor, onSelectedGlobalWordColorChange, onCreateGlobalPartGroup, onUpdateGlobalPartGroup, onDeleteGlobalPartGroup }) {
   const [copied, setCopied] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showSelectorModal, setShowSelectorModal] = useState(false);
@@ -204,6 +204,24 @@ export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLDat
           </EditableUiSlot>
 
           <div className="submenu-meta-actions">
+            <button
+              type="button"
+              className="mode-btn"
+              data-testid="ayat-auto-scroll-debug-toggle"
+              aria-label="Désactiver le défilement automatique"
+              aria-pressed={Boolean(disableAutoScroll)}
+              title={disableAutoScroll ? "Défilement automatique désactivé" : "Défilement automatique activé"}
+              onClick={onToggleAutoScroll}
+              style={{
+                border: "1px solid var(--border2)",
+                color: disableAutoScroll ? "var(--gold2)" : "var(--text3)",
+                background: disableAutoScroll ? "rgba(251,191,36,.12)" : "transparent",
+                whiteSpace: "nowrap",
+                fontSize: 8,
+              }}
+            >
+              {disableAutoScroll ? "🐞 SCROLL OFF" : "🐞 SCROLL ON"}
+            </button>
             {/* Badge Maîtrise du verset */}
             <EditableUiSlot elementId="studyVerseMastery" inline={true}>
               <div

@@ -387,6 +387,8 @@ function AppInner({ currentUser, onSignOut }) {
   const [partSelectGroupId, setPartSelectGroupId] = useState(null); // sélection de plages de mots (création de partie)
   const [partGroupSelectionId, setPartGroupSelectionId] = useState(null);
   const [partGroupSelectionAyat, setPartGroupSelectionAyat] = useState(null);
+  const [disableAyatAutoScroll, setDisableAyatAutoScroll] = useState(() => safeGetItem("quran_disable_ayat_auto_scroll", false) === true);
+  useEffect(() => { safeSetItem("quran_disable_ayat_auto_scroll", disableAyatAutoScroll); }, [disableAyatAutoScroll]);
   const [globalPartGroups, setGlobalPartGroups] = useState(() => { const value = safeGetItem("quran_global_part_groups", []); return Array.isArray(value) ? value : []; });
   const [globalWordColors, setGlobalWordColors] = useState(() => { const value = safeGetItem("quran_global_word_colors", {}); return value && typeof value === "object" && !Array.isArray(value) ? value : {}; });
   const [selectedGlobalWordColor, setSelectedGlobalWordColor] = useState("#ffd166");
@@ -1250,8 +1252,8 @@ function AppInner({ currentUser, onSignOut }) {
     dispatch(learnActions.setPartSelectAyat(ayatNum));
     dispatch(learnActions.setPartSelectStep("start"));
     dispatch(learnActions.setPartSelectStart(null));
-    requestAnimationFrame(() => ayatRefs.current[ayatNum]?.scrollIntoView?.({ behavior: "smooth", block: "center" }));
-  }, [dispatch]);
+    if (!disableAyatAutoScroll) requestAnimationFrame(() => ayatRefs.current[ayatNum]?.scrollIntoView?.({ behavior: "smooth", block: "center" }));
+  }, [dispatch, disableAyatAutoScroll]);
   const handleStartPartGroupSelection = useCallback((ayatNum, groupId) => {
     setAideMemoireClickModes(prev => {
       const next = { ...prev };
@@ -1266,8 +1268,8 @@ function AppInner({ currentUser, onSignOut }) {
     dispatch(learnActions.setPartSelectStep(null));
     dispatch(learnActions.setPartSelectStart(null));
     setPartGroupSelectionId(groupId);
-    requestAnimationFrame(() => ayatBodyRefs.current[ayatNum]?.scrollIntoView?.({ behavior: "smooth", block: "center" }));
-  }, [dispatch]);
+    if (!disableAyatAutoScroll) requestAnimationFrame(() => ayatBodyRefs.current[ayatNum]?.scrollIntoView?.({ behavior: "smooth", block: "center" }));
+  }, [dispatch, disableAyatAutoScroll]);
   const createGlobalPartGroup = useCallback((name) => {
     const group = { id: "global-group-" + Date.now(), name: String(name || "").trim() || "Nouveau groupe", color: "#5bc8f5" };
     setGlobalPartGroups(current => [...(Array.isArray(current) ? current : []), group]);
@@ -6595,6 +6597,8 @@ return (
                               partSelectAyat={partSelectAyat} partSelectStep={partSelectStep}
                               onStartPartCreate={handleStartPartCreate}
                               onStartPartGroupSelection={handleStartPartGroupSelection}
+                              disableAutoScroll={disableAyatAutoScroll}
+                              onToggleAutoScroll={() => setDisableAyatAutoScroll(value => !value)}
                               globalPartGroups={globalPartGroups}
                               globalWordColors={globalWordColors}
                               selectedGlobalWordColor={selectedGlobalWordColor}

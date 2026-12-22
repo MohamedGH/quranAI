@@ -30,4 +30,16 @@ describe("sélection d'un groupe de parties depuis l'Ayat", () => {
     expect(mainAyat).toBeGreaterThan(annotations);
   });
 
+  it("expose un toggle debug persistant qui neutralise les deux scrollIntoView automatiques", () => {
+    const app = readSource("../src/App.jsx");
+    const submenu = readSource("../src/components/modes/Submenu.jsx");
+    expect(app).toContain('safeGetItem("quran_disable_ayat_auto_scroll", false)');
+    expect(app).toContain('safeSetItem("quran_disable_ayat_auto_scroll", disableAyatAutoScroll)');
+    expect(app).toContain("if (!disableAyatAutoScroll) requestAnimationFrame(() => ayatRefs.current[ayatNum]?.scrollIntoView?.(");
+    expect(app).toContain("if (!disableAyatAutoScroll) requestAnimationFrame(() => ayatBodyRefs.current[ayatNum]?.scrollIntoView?.(");
+    expect(app).toContain("disableAutoScroll={disableAyatAutoScroll}");
+    expect(submenu).toContain('data-testid="ayat-auto-scroll-debug-toggle"');
+    expect(submenu).toContain("aria-pressed={Boolean(disableAutoScroll)}");
+  });
+
 });

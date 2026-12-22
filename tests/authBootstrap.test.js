@@ -20,7 +20,8 @@ describe("Firebase auth bootstrap", () => {
     expect(main).toContain('data-testid="auth-startup-preview"');
     expect(main).toContain("<LoginScreen onLoggedIn={onLoggedIn} />");
     expect(main).toContain("!shouldRestoreSavedSession(savedSession)");
-    expect(main).toContain("interactiveLogin={!savedSession}");
+    expect(main).toContain("const interactiveLogin = !savedSession");
+    expect(main).toContain("interactiveLogin={interactiveLogin}");
     expect(main).toContain("inert={!interactiveLogin}");
     expect(main).toContain("<Suspense fallback={");
     expect(main).not.toContain('import App from "./App.jsx"');

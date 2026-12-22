@@ -14,7 +14,7 @@ describe("sélection d'un groupe de parties depuis l'Ayat", () => {
   it("transmet le callback de sélection de groupe de Submenu vers ApprentissageMode", () => {
     const submenu = readSource("../src/components/modes/Submenu.jsx");
     expect(submenu).toMatch(/onStartPartGroupSelection,\s*disableAutoScroll = false,\s*onToggleAutoScroll,\s*collections/);
-    expect(submenu).toMatch(/<ApprentissageMode[\s\S]*?onStartPartGroupSelection=\{\(groupId\)\s*=>\s*onStartPartGroupSelection\?\.\(ayat\.numberInSurah,\s*groupId\)\}/);
+    expect(submenu).toMatch(/<ApprentissageMode[\s\S]*?onStartPartGroupSelection=\{\(groupId\)\s*=>\s*onStartPartGroupSelection\?\.\(surahNum,\s*ayat\.numberInSurah,\s*groupId\)\}/);
   });
 
   it("déclenche le callback lorsqu'un groupe est choisi comme cible", () => {
@@ -36,7 +36,7 @@ describe("sélection d'un groupe de parties depuis l'Ayat", () => {
     expect(app).toContain('safeGetItem("quran_disable_ayat_auto_scroll", false)');
     expect(app).toContain('safeSetItem("quran_disable_ayat_auto_scroll", disableAyatAutoScroll)');
     expect(app).toContain("if (!disableAyatAutoScroll) requestAnimationFrame(() => ayatRefs.current[ayatNum]?.scrollIntoView?.(");
-    expect(app).toContain("if (!disableAyatAutoScroll) requestAnimationFrame(() => ayatBodyRefs.current[ayatNum]?.scrollIntoView?.(");
+    expect(app).toContain("if (!disableAyatAutoScroll) requestAnimationFrame(() => ayatBodyRefs.current[getAyatSelectionKey(surahNum, ayatNum)]?.scrollIntoView?.(");
     expect(app).toContain("disableAutoScroll={disableAyatAutoScroll}");
     expect(submenu).toContain('data-testid="ayat-auto-scroll-debug-toggle"');
     expect(submenu).toContain('aria-label={disableAutoScroll ? "Activer le défilement automatique" : "Désactiver le défilement automatique"}');

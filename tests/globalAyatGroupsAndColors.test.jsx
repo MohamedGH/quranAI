@@ -38,7 +38,7 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
 
   it("le clic sur le nom du groupe dans son enveloppe lance l'ajout pour cet Ayat uniquement", () => {
     const app = source("../src/App.jsx");
-    expect(app).toContain('handleStartPartGroupSelection(ayat.numberInSurah, group.id)');
+    expect(app).toContain('handleStartPartGroupSelection(ayatSurahNum, ayat.numberInSurah, group.id)');
     expect(app).toContain('setPartGroupSelectionAyat(getAyatSelectionKey(surahNum, ayatNum))');
   });
 
@@ -62,7 +62,7 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
   it("défile vers le corps de l'Ayat lors de l'activation du mode d'ajout au groupe", () => {
     const app = source("../src/App.jsx");
     expect(app).toContain("const ayatBodyRefs = useRef({})");
-    expect(app).toContain('ayatBodyRefs.current[ayatNum]?.scrollIntoView?.({ behavior: "smooth", block: "center" })');
+    expect(app).toContain('ayatBodyRefs.current[getAyatSelectionKey(surahNum, ayatNum)]?.scrollIntoView?.({ behavior: "smooth", block: "center" })');
     expect(app).toContain("ayatBodyRefs.current[ayatCompositeKey] = el;");
   });
 

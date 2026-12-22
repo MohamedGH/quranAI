@@ -5,6 +5,7 @@ import { sel } from "../../store.js";
 import { diffRecitation, compareRecitation, normalizeArabic } from "../../utils/recitationDiff.js";
 import { useArabicKeyboard } from "../common/ArabicKeyboard.jsx";
 import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
+import { safeGetItem, safeSetItem } from "../../utils/safeStorage.js";
 
 export function RecitationChecker({ ayat, saveScore, attempts }) {
   const { activeInput: arabicActiveInput } = useArabicKeyboard();
@@ -12,7 +13,12 @@ export function RecitationChecker({ ayat, saveScore, attempts }) {
   const [transcript, setTranscript]     = useState("");
   const [recResult, setRecResult]       = useState(null);
   const [recording, setRecording]       = useState(false);
-  const [showDebug, setShowDebug]       = useState(false);
+  const [showDebug, setShowDebug]       = useState(() => safeGetItem("quran_recitation_debug_enabled", false) === true);
+  const toggleDebug = () => setShowDebug(current => {
+    const next = !current;
+    safeSetItem("quran_recitation_debug_enabled", next);
+    return next;
+  });
   const [inputMode, setInputMode]       = useState('mic');
   const [userAudioUrl, setUserAudioUrl] = useState(null);
   const [recitOpen, setRecitOpen]       = useState(false);
@@ -317,13 +323,30 @@ export function RecitationChecker({ ayat, saveScore, attempts }) {
         <button className={`recit-tab${inputMode==='text'?' active':''}`} onClick={()=>setInputMode('text')}>✏️ TEXTE</button>
       </div>
 
+      <div className="recit-debug-toggle">
+        <button
+          type="button"
+          className="btn-small"
+          data-testid="recitation-debug-toggle"
+          aria-label="Mode debug de récitation"
+          aria-pressed={showDebug}
+          title={showDebug ? "Désactiver les détails de débogage" : "Activer les détails de débogage"}
+          onClick={toggleDebug}
+          style={{fontSize:9,letterSpacing:1,width:'100%'}}
+        >
+          {showDebug ? "DEBUG ACTIVÉ — DÉSACTIVER" : "DEBUG DÉSACTIVÉ — ACTIVER"}
+        </button>
+      </div>
+      {showDebug && !recResult && (
+        <div role="status" style={{fontSize:10,color:"var(--text3)",textAlign:"center",padding:"4px 8px"}}>
+          Les détails de diagnostic apparaîtront après une récitation vérifiée.
+        </div>
+      )}
+
       {/* Mic mode */}
       {inputMode === 'mic' && (
         <div>
-      {/* Panneau debug visible sur device — désactivé en prod */}
-            <div style={{margin:'6px 0',padding:'6px 10px',background:'rgba(0,0,0,.5)',border:'1px solid var(--border2)',borderRadius:6,fontFamily:'monospace',fontSize:10,color:'var(--gold2)',lineHeight:1.7,maxHeight:160,overflowY:'auto'}}>
-            </div>
-          
+
           <div className={`recit-mic-zone${recording?' active':''}`}>
             <div className={`recit-mic-circle${recording?' recording':''}`} onClick={toggleMic}
               role="button" aria-label={recording?'Arrêter':'Commencer'}>
@@ -504,16 +527,8 @@ export function RecitationChecker({ ayat, saveScore, attempts }) {
             </div>
           )}
 
-          {/* Debug toggle */}
-          <div className="recit-debug-toggle">
-            <button className="btn-small" onClick={()=>setShowDebug(v=>!v)}
-              style={{fontSize:9,letterSpacing:1,width:'100%'}}>
-              {showDebug?'▲ MASQUER DEBUG':'▼ TABLEAU DE DÉBOGAGE'}
-            </button>
-          </div>
-
-          {showDebug&&(
-            <div style={{marginTop:8,overflowX:'auto'}}>
+          {showDebug && (
+            <div data-testid="recitation-debug-panel" style={{marginTop:8,overflowX:'auto'}}>
               <div style={{fontSize:9,letterSpacing:2,color:'var(--text3)',marginBottom:6,fontFamily:"'Cinzel',serif"}}>
                 DÉTAIL MOT PAR MOT · LETTRE PAR LETTRE
               </div>

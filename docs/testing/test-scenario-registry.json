@@ -595,6 +595,19 @@
       "layers": [
         "firebase-emulator"
       ]
+    },
+    {
+      "id": "learning.recitation-debug-toggle",
+      "feature": "Activation et désactivation du panneau de diagnostic de récitation",
+      "sourceFiles": [
+        "src/components/modes/RecitationChecker.jsx"
+      ],
+      "testFiles": [
+        "tests/recitationCheckerDebugToggle.test.jsx"
+      ],
+      "layers": [
+        "component"
+      ]
     }
   ]
 }

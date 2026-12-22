@@ -1041,6 +1041,7 @@ function AppInner({ currentUser, onSignOut }) {
   const virtualResizeObserverRef = useRef(null);
   const virtualObservedRowsRef = useRef(new Map());
   const virtualMetricsRafRef = useRef(0);
+  const lastVirtualRouteScrollRef = useRef(null);
   // Current verse under the reader viewport; independent from the audio/selected verse.
   const [scrollCurrentHizbAyatKey, setScrollCurrentHizbAyatKey] = useState(null);
   const [hizbNavigatorUnit, setHizbNavigatorUnit] = useState("page");
@@ -1178,6 +1179,44 @@ function AppInner({ currentUser, onSignOut }) {
       if (!current?.nodeType) ayatRefs.current[number] = createVirtualAyatAnchor(index, number);
     });
   }, [ayats, createVirtualAyatAnchor]);
+
+  useEffect(() => {
+    const targetSurahNum = Number(urlSurahNum);
+    const targetAyatNum = Number(urlAyatNum);
+    if (activePage !== "quran" || isBookRoute ||
+        !Number.isInteger(targetSurahNum) || targetSurahNum < 1 ||
+        !Number.isInteger(targetAyatNum) || targetAyatNum < 1 ||
+        selectedSurah?.number !== targetSurahNum ||
+        Number(openAyatNum) !== targetAyatNum ||
+        pageMode || hizbMode || quarterHizbMode || juzMode ||
+        masteryFilterActive || ayatFilterActive || studyRecencyFilter !== "all" ||
+        !Array.isArray(ayats) || ayats.length === 0) return;
+
+    const targetIndex = ayats.findIndex(ayat => Number(ayat.numberInSurah) === targetAyatNum);
+    if (targetIndex < 0) return;
+
+    // Route restoration can run before the ref-mapping passive effect on a
+    // busy page. Resolve the Ayat directly from the loaded surah data instead
+    // of depending on a ref becoming available within a fixed retry window.
+    const routeSignature = JSON.stringify([
+      location.key,
+      location.pathname,
+      location.search,
+      targetSurahNum,
+      targetAyatNum,
+    ]);
+    if (lastVirtualRouteScrollRef.current === routeSignature) return;
+    lastVirtualRouteScrollRef.current = routeSignature;
+
+    const anchor = createVirtualAyatAnchor(targetIndex, targetAyatNum);
+    ayatRefs.current[targetAyatNum] = anchor;
+    anchor.scrollIntoView({ behavior: "auto", block: "center" });
+  }, [
+    activePage, isBookRoute, urlSurahNum, urlAyatNum, selectedSurah?.number,
+    openAyatNum, pageMode, hizbMode, quarterHizbMode, juzMode,
+    masteryFilterActive, ayatFilterActive, studyRecencyFilter, ayats,
+    location.key, location.pathname, location.search, createVirtualAyatAnchor,
+  ]);
 
   useEffect(() => {
     virtualHeightsRef.current = {};

@@ -838,18 +838,34 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
       const readTargetMetrics = () => page.evaluate(() => {
         const container = document.querySelector(".ayat-scroll");
         const row = container?.querySelector('.ayat-row[data-ayat-key="2:200"]');
-        if (!container || !row) return null;
+        if (!container) return null;
         const containerRect = container.getBoundingClientRect();
-        const rowRect = row.getBoundingClientRect();
+        const rowRect = row?.getBoundingClientRect();
+        const topSpacer = container.querySelector('[data-quran-virtual-spacer="top"]');
+        const bottomSpacer = container.querySelector('[data-quran-virtual-spacer="bottom"]');
         return {
           mountedRows: container.querySelectorAll(".ayat-row").length,
-          rowInViewport: rowRect.bottom > containerRect.top && rowRect.top < containerRect.bottom,
+          rowMounted: Boolean(row),
+          rowInViewport: Boolean(rowRect && rowRect.bottom > containerRect.top && rowRect.top < containerRect.bottom),
+          scrollTop: Math.round(container.scrollTop),
+          scrollHeight: container.scrollHeight,
+          clientHeight: container.clientHeight,
+          targetTop: rowRect ? Math.round(rowRect.top - containerRect.top) : null,
+          targetHeight: rowRect ? Math.round(rowRect.height) : null,
+          firstMountedKey: container.querySelector(".ayat-row")?.getAttribute("data-ayat-key") || null,
+          lastMountedKey: container.querySelector(".ayat-row:last-of-type")?.getAttribute("data-ayat-key") || null,
+          topSpacerHeight: topSpacer ? Math.round(topSpacer.getBoundingClientRect().height) : null,
+          bottomSpacerHeight: bottomSpacer ? Math.round(bottomSpacer.getBoundingClientRect().height) : null,
+          route: window.location.hash,
         };
       });
       await expect.poll(async () => {
         const current = await readTargetMetrics();
-        return Boolean(current && current.mountedRows <= 60 && current.rowInViewport);
-      }, { timeout: 5_000 }).toBe(true);
+        if (!current) return { state: "reader-missing" };
+        if (!current.rowMounted) return { state: "not-mounted", ...current };
+        if (current.mountedRows > 60) return { state: "too-many-mounted", ...current };
+        return { state: current.rowInViewport ? "visible" : "offscreen", ...current };
+      }, { timeout: 5_000 }).toMatchObject({ state: "visible" });
       const metrics = await readTargetMetrics();
       expect(metrics).not.toBeNull();
       expect(metrics.mountedRows).toBeLessThanOrEqual(60);

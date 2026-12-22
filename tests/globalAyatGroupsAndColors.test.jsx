@@ -22,6 +22,7 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(app).toContain('{(isSelecting || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah))) && (');
     expect(app).toContain('data-testid="part-group-selection-hint" data-ayat-number={ayat.numberInSurah}');
     expect(app).toContain('setPartGroupSelectionAyat(getAyatSelectionKey(surahNum, ayatNum))');
+    expect(app).toContain('setPartGroupSelectionAyat(getAyatSelectionKey(selectedSurah.number, currentAyat.numberInSurah))');
   });
 
   it("affiche chaque groupe comme une enveloppe contenant ses parties dans le corps de l'Ayat", () => {

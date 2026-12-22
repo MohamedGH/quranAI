@@ -7410,7 +7410,7 @@ export default function App() {
   const [user, setUser] = useState(() =>
     shouldRestoreSavedSession(savedSession) ? savedSession : undefined
   );
-  const [showEarlyLogin] = useState(() => !savedSession && !hasPendingGoogleRedirect());
+  const [showEarlyLogin] = useState(() => (!savedSession || !shouldRestoreSavedSession(savedSession)) && !hasPendingGoogleRedirect());
   const [authReady, setAuthReady] = useState(false);
 
   useEffect(() => {

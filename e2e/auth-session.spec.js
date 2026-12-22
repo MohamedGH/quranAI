@@ -111,6 +111,39 @@ test("login remains interactive while the full Quran reader module is loading", 
   expect(diagnostics.pageErrors).toEqual([]);
 });
 
+test("stale Firebase sessions show a non-interactive login preview until auth is confirmed", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("quran_auth_user", JSON.stringify({
+      uid: "stale-firebase-session",
+      source: "firebase",
+      displayName: "Session à vérifier",
+    }));
+  });
+
+  let releaseAppModule;
+  let appModuleRequested = false;
+  const appModuleGate = new Promise(resolve => { releaseAppModule = resolve; });
+  await page.route("**/src/App.jsx*", async route => {
+    appModuleRequested = true;
+    await appModuleGate;
+    await route.continue();
+  });
+
+  try {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await expect.poll(() => appModuleRequested, { timeout: 10_000 }).toBe(true);
+    const preview = page.getByTestId("auth-startup-preview");
+    await expect(preview).toBeVisible({ timeout: 5_000 });
+    await expect(preview.locator("[inert]")).toHaveCount(1);
+    await expect(preview).toContainText("VÉRIFICATION DE LA SESSION");
+  } finally {
+    releaseAppModule();
+  }
+
+  await expect(page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toBeEnabled();
+});
+
 test("offline guest can enter QuranAI on a mobile viewport", async ({ page }) => {
   const diagnostics = collectAuthDiagnostics(page);
   await page.setViewportSize({ width: 390, height: 844 });

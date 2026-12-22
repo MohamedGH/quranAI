@@ -3,15 +3,32 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { lazy, Suspense, useState } from "react";
 import { LoginScreen } from "./components/sync/LoginScreen.jsx";
-import { getSavedSessionUser, hasPendingGoogleRedirect } from "./utils/authManager.js";
+import { getSavedSessionUser, hasPendingGoogleRedirect, shouldRestoreSavedSession } from "./utils/authManager.js";
 
 const App = lazy(() => import("./App.jsx"));
 
-function AppStartupFallback({ onLoggedIn, showLogin }) {
+function AppStartupFallback({ onLoggedIn, showLogin, interactiveLogin }) {
   if (showLogin) {
     return (
-      <div data-testid="auth-startup-preview" aria-busy="true" style={{ minHeight: "100vh" }}>
-        <LoginScreen onLoggedIn={onLoggedIn} />
+      <div data-testid="auth-startup-preview" aria-busy="true" style={{ position: "relative", minHeight: "100vh" }}>
+        <div
+          inert={!interactiveLogin}
+          aria-hidden={!interactiveLogin}
+          style={{ pointerEvents: interactiveLogin ? "auto" : "none", userSelect: interactiveLogin ? "auto" : "none" }}
+        >
+          <LoginScreen onLoggedIn={onLoggedIn} />
+        </div>
+        {!interactiveLogin && (
+          <div role="status" aria-live="polite" style={{
+            position: "fixed", top: 8, left: "50%", transform: "translateX(-50%)",
+            zIndex: 10000, padding: "5px 10px", borderRadius: 8,
+            border: "1px solid rgba(201,168,76,.35)", background: "rgba(12,14,20,.92)",
+            color: "#6e6659", fontSize: 8, letterSpacing: 1.5, fontFamily: "'Cinzel',serif",
+            whiteSpace: "nowrap",
+          }}>
+            VÉRIFICATION DE LA SESSION…
+          </div>
+        )}
       </div>
     );
   }
@@ -31,12 +48,20 @@ function AppStartupFallback({ onLoggedIn, showLogin }) {
 function AppStartup() {
   const [savedSession] = useState(() => getSavedSessionUser());
   const [fallbackLoginCompleted, setFallbackLoginCompleted] = useState(false);
-  const showLogin = !savedSession && !hasPendingGoogleRedirect() && !fallbackLoginCompleted;
+  const showLogin =
+    (!savedSession || !shouldRestoreSavedSession(savedSession)) &&
+    !hasPendingGoogleRedirect() &&
+    !fallbackLoginCompleted;
+  const interactiveLogin = !savedSession;
   const handleLoggedIn = () => setFallbackLoginCompleted(true);
 
   return (
     <Suspense fallback={
-      <AppStartupFallback onLoggedIn={handleLoggedIn} showLogin={showLogin} />
+      <AppStartupFallback
+        onLoggedIn={handleLoggedIn}
+        showLogin={showLogin}
+        interactiveLogin={interactiveLogin}
+      />
     }>
       <App />
     </Suspense>

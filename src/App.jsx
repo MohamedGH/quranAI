@@ -192,6 +192,8 @@ function AppInner({ currentUser, onSignOut }) {
   const [globalPartGroups, setGlobalPartGroups] = useState(() => { const value = safeGetItem("quran_global_part_groups", []); return Array.isArray(value) ? value : []; });
   const [globalWordColors, setGlobalWordColors] = useState(() => { const value = safeGetItem("quran_global_word_colors", {}); return value && typeof value === "object" && !Array.isArray(value) ? value : {}; });
   const [selectedGlobalWordColor, setSelectedGlobalWordColor] = useState("#ffd166");
+  const [editingInlinePartGroupId, setEditingInlinePartGroupId] = useState(null);
+  const [inlinePartGroupName, setInlinePartGroupName] = useState("");
   useEffect(() => { safeSetItem("quran_global_part_groups", globalPartGroups); }, [globalPartGroups]);
   useEffect(() => { safeSetItem("quran_global_word_colors", globalWordColors); }, [globalWordColors]);
  // sélection de parties existantes dans l'ayat
@@ -1081,6 +1083,17 @@ function AppInner({ currentUser, onSignOut }) {
         ? groups.map(group => group.id === groupId ? { ...group, ...changes } : group)
         : [...groups, { id: groupId, name: "Bloc", color: "#5bc8f5", ...changes }];
     });
+  }, []);
+  const saveInlinePartGroupName = useCallback((groupId) => {
+    const name = inlinePartGroupName.trim();
+    if (!name) return;
+    updateGlobalPartGroup(groupId, { name });
+    setEditingInlinePartGroupId(null);
+    setInlinePartGroupName("");
+  }, [inlinePartGroupName, updateGlobalPartGroup]);
+  const cancelInlinePartGroupName = useCallback(() => {
+    setEditingInlinePartGroupId(null);
+    setInlinePartGroupName("");
   }, []);
   const deleteGlobalPartGroup = useCallback((groupId) => {
     setGlobalPartGroups(current => current.filter(group => group.id !== groupId));
@@ -5772,6 +5785,31 @@ function AppInner({ currentUser, onSignOut }) {
                                       outline:isInTargetGroup ? "2px solid var(--gold2)" : "none",
                                       transition:"all .15s",
                                     }}>
+                                    {group && (
+                                      editingInlinePartGroupId === group.id ? (
+                                        <span data-testid="inline-part-group-editor" onClick={event => event.stopPropagation()} style={{ display:"inline-flex", alignItems:"center", gap:4, marginInlineEnd:6 }}>
+                                          <input autoFocus data-testid="inline-part-group-name-input" aria-label="Nom du groupe" value={inlinePartGroupName} maxLength={60}
+                                            onChange={event => setInlinePartGroupName(event.target.value)}
+                                            onKeyDown={event => {
+                                              if (event.key === "Enter") { event.preventDefault(); saveInlinePartGroupName(group.id); }
+                                              if (event.key === "Escape") cancelInlinePartGroupName();
+                                            }}
+                                            style={{ width:120, minWidth:0, fontSize:10, padding:"2px 5px", borderRadius:4, border:"1px solid var(--gold)", background:"var(--surface2)", color:"var(--text)" }} />
+                                          <button type="button" className="btn-small" data-testid="save-inline-part-group-name" aria-label="Enregistrer le groupe" onClick={event => { event.stopPropagation(); saveInlinePartGroupName(group.id); }}>✓</button>
+                                          <button type="button" className="btn-small" aria-label="Annuler la modification du groupe" onClick={event => { event.stopPropagation(); cancelInlinePartGroupName(); }}>✕</button>
+                                        </span>
+                                      ) : (
+                                        <button type="button" data-testid={"inline-part-group-name-" + group.id}
+                                          title={"Modifier le groupe " + (group.name || "Bloc")}
+                                          onClick={event => {
+                                            event.stopPropagation();
+                                            setEditingInlinePartGroupId(group.id);
+                                            setInlinePartGroupName(group.name || "");
+                                          }}
+                                          style={{ display:"inline-block", marginInlineEnd:6, padding:"1px 6px", borderRadius:5, border:"1px solid " + (group.color || "#5bc8f5"), background:(group.color || "#5bc8f5") + "20", color:group.color || "#5bc8f5", fontSize:9, fontWeight:700, cursor:"pointer" }}
+                                        >▦ {group.name || "Bloc"} ✎</button>
+                                      )
+                                    )}
                                     {seg.words.map(({w,wi},wii) => {
                                       const isUnk = _unkSet.has(wi);
                                       const isHl  = _hlSet.has(wi);

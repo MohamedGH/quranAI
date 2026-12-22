@@ -1065,6 +1065,7 @@ function AppInner({ currentUser, onSignOut }) {
     dispatch(learnActions.setPartSelectStep(null));
     dispatch(learnActions.setPartSelectStart(null));
     setPartGroupSelectionId(groupId);
+    requestAnimationFrame(() => ayatRefs.current[ayatNum]?.scrollIntoView?.({ behavior: "smooth", block: "center" }));
   }, [dispatch]);
   const createGlobalPartGroup = useCallback((name) => {
     const group = { id: "global-group-" + Date.now(), name: String(name || "").trim() || "Nouveau groupe", color: "#5bc8f5" };

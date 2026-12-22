@@ -25,6 +25,8 @@ export function PartItem({
   const [editPartName, setEditPartName] = useState(part.name || "");
 
   const [editTransText, setEditTransText] = useState("");
+  const inheritedGroupColor = groups.find(group => group.id === part.groupId)?.color;
+  const effectivePartColor = part.color || inheritedGroupColor || null;
 
   const fakeAyat = useMemo(() => ({ text: part.text, numberInSurah: part.id }), [part.text, part.id]);
 
@@ -79,8 +81,8 @@ export function PartItem({
   };
 
   return (
-    <div className={`part-item${part.learned ? " part-learned" : ""}`} style={part.color ? { borderColor:part.color, background:part.color + "0d" } : undefined}>
-      <div className="part-header" style={part.color ? { borderLeft:"3px solid " + part.color, paddingLeft:8, background:part.color + "12" } : undefined}>
+    <div className={`part-item${part.learned ? " part-learned" : ""}`} style={effectivePartColor ? { borderColor:effectivePartColor, background:effectivePartColor + "0d" } : undefined}>
+      <div className="part-header" style={effectivePartColor ? { borderLeft:"3px solid " + effectivePartColor, paddingLeft:8, background:effectivePartColor + "12" } : undefined}>
         <div className="part-label">{part.name?.trim() || `PARTIE ${pi + 1}`} · {part.wordIndices?.length || 0} MOTS</div>
         <div className="part-header-actions">
           <button type="button" className="btn-small" data-testid="edit-part-name"
@@ -91,7 +93,7 @@ export function PartItem({
               setIsEditingName(true);
             }}>✎ NOM</button>
           <label title="Couleur de cette partie" style={{ display:"inline-flex", alignItems:"center", gap:3, fontSize:7, color:"var(--text3)" }}>
-            <input aria-label={"Couleur de la partie " + (pi + 1)} type="color" value={part.color || "#5bc8f5"}
+            <input aria-label={"Couleur de la partie " + (pi + 1)} type="color" value={part.color || inheritedGroupColor || "#5bc8f5"}
               onChange={e => update(d => ({ ...d, parts:d.parts.map(p => p.id === part.id ? { ...p, color:e.target.value } : p) }))}
               style={{ width:22, height:20, padding:0, border:0, background:"transparent", cursor:"pointer" }} />
           </label>

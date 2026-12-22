@@ -13,7 +13,7 @@ describe("sélection d'un groupe de parties depuis l'Ayat", () => {
   });
   it("transmet le callback de sélection de groupe de Submenu vers ApprentissageMode", () => {
     const submenu = readSource("../src/components/modes/Submenu.jsx");
-    expect(submenu).toMatch(/onStartPartGroupSelection,\s*collections/);
+    expect(submenu).toMatch(/onStartPartGroupSelection,\s*disableAutoScroll = false,\s*onToggleAutoScroll,\s*collections/);
     expect(submenu).toMatch(/<ApprentissageMode[\s\S]*?onStartPartGroupSelection=\{\(groupId\)\s*=>\s*onStartPartGroupSelection\?\.\(ayat\.numberInSurah,\s*groupId\)\}/);
   });
 

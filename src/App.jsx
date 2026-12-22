@@ -563,7 +563,7 @@ function AppInner({ currentUser, onSignOut }) {
     // Hash changes made by browser navigation can update pathname/search while
     // retaining the same history key. Treat the complete route location as the
     // identity so direct verse links always restore their requested Ayat.
-    const routeLocationSignature = `${location.key}|${location.pathname}|${location.search}`;
+    const routeLocationSignature = JSON.stringify([location.key, location.pathname, location.search]);
     const locationChanged = lastRouteLocationKeyRef.current !== routeLocationSignature;
     if (locationChanged) {
       lastRouteLocationKeyRef.current = routeLocationSignature;

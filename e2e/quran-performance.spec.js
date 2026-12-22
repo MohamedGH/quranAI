@@ -833,6 +833,8 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
       await expect.poll(() => page.evaluate(() => window.location.hash)).toBe("#/quran/2/200");
       const target = page.locator('.ayat-row[data-ayat-key="2:200"]');
       await expect(target).toBeVisible({ timeout: 15_000 });
+      // Keep the explicit verse route after Redux and the virtual window settle.
+      await expect.poll(() => page.evaluate(() => window.location.hash)).toBe("#/quran/2/200");
       const metrics = await page.evaluate(() => {
         const container = document.querySelector(".ayat-scroll");
         const row = container?.querySelector('.ayat-row[data-ayat-key="2:200"]');

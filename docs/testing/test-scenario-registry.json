@@ -520,7 +520,8 @@
         "src/components/audio/PartItem.jsx",
         "src/components/common/AyatFullScreenModal.jsx",
         "src/components/audio/PartAudioPlayer.jsx",
-        "src/utils/fullscreenLearning.js"
+        "src/utils/fullscreenLearning.js",
+        "src/App.jsx"
       ],
       "testFiles": [
         "tests/submenuPartGroupSelection.test.jsx",
@@ -528,7 +529,8 @@
         "tests/apprentissageModeSections.test.jsx",
         "tests/fullscreenLearningPerformance.test.js",
         "tests/persistenceRepository.test.js",
-        "tests/fullScreenPlayback.test.jsx"
+        "tests/fullScreenPlayback.test.jsx",
+        "tests/globalAyatGroupsAndColors.test.jsx"
       ],
       "layers": [
         "unit",

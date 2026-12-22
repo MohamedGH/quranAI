@@ -6847,6 +6847,11 @@ return (
               globalWordColors={globalWordColors}
               selectedGlobalWordColor={selectedGlobalWordColor}
               onSetGlobalWordColor={setGlobalWordColor}
+              onSelectedGlobalWordColorChange={setSelectedGlobalWordColor}
+              onCreateGlobalPartGroup={createGlobalPartGroup}
+              onUpdateGlobalPartGroup={updateGlobalPartGroup}
+              onDeleteGlobalPartGroup={deleteGlobalPartGroup}
+
 
               onStartPartCreate={(groupId = null) => {
                 setPartSelectGroupId(null);

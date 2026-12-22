@@ -11,7 +11,7 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(app).toContain('safeGetItem("quran_global_part_groups", [])');
     expect(app).toContain('safeSetItem("quran_global_part_groups", globalPartGroups)');
     expect(submenu).toContain("globalPartGroups={globalPartGroups}");
-    expect(learning).toContain("Array.isArray(globalPartGroups) ? globalPartGroups");
+    expect(learning).toContain("[...(Array.isArray(ld.partGroups) ? ld.partGroups : []), ...(Array.isArray(globalPartGroups) ? globalPartGroups : [])]");
   });
 
   it("limite l'ajout d'une partie au groupe à l'Ayat qui a lancé le mode", () => {

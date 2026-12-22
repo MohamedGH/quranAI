@@ -482,13 +482,30 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286) => {
   // non-essential caches, stops workers/spellcheckers and runs extra GCs;
   // the typed counters then help distinguish connected UI size from retained
   // renderer-side DOM objects.
-  const leakPreparation = await cdp.send("Memory.prepareForLeakDetection")
-    .then(() => ({ supported: true }))
-    .catch(error => ({ supported: false, error: String(error?.message || error) }));
+  const withCdpTimeout = (promise, timeoutMs, label) => Promise.race([
+    promise,
+    new Promise(resolve => setTimeout(() => resolve({
+      timedOut: true,
+      error: `${label} timed out after ${timeoutMs}ms`,
+    }), timeoutMs)),
+  ]);
+  const preparationResult = await withCdpTimeout(
+    cdp.send("Memory.prepareForLeakDetection"),
+    2000,
+    "Memory.prepareForLeakDetection"
+  ).catch(error => ({ error: String(error?.message || error) }));
+  const leakPreparation = {
+    supported: !preparationResult?.error && !preparationResult?.timedOut,
+    ...(preparationResult?.error || preparationResult?.timedOut
+      ? { error: preparationResult.error }
+      : {}),
+  };
   const leakDetectionCounters = leakPreparation.supported
-    ? await cdp.send("Memory.getDOMCountersForLeakDetection").catch(error => ({
-        error: String(error?.message || error),
-      }))
+    ? await withCdpTimeout(
+        cdp.send("Memory.getDOMCountersForLeakDetection"),
+        2000,
+        "Memory.getDOMCountersForLeakDetection"
+      ).catch(error => ({ error: String(error?.message || error) }))
     : null;
   profile.heapMeasurement.leakDetection = {
     preparation: leakPreparation,

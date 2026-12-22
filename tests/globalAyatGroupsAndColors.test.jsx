@@ -18,7 +18,9 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
   it("limite l'ajout d'une partie au groupe à l'Ayat qui a lancé le mode", () => {
     const app = source("../src/App.jsx");
     expect(app).toContain("const [partGroupSelectionAyat, setPartGroupSelectionAyat] = useState(null)");
-    expect(app).toContain("partGroupSelectionAyat === ayat.numberInSurah");
+    expect(app).toContain("isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, ayat.numberInSurah)");
+    expect(app).toContain('{(isSelecting || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, ayat.numberInSurah)) && (');
+    expect(app).toContain('data-testid="part-group-selection-hint" data-ayat-number={ayat.numberInSurah}');
     expect(app).toContain('setPartGroupSelectionAyat(ayatNum)');
   });
 

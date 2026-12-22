@@ -791,6 +791,7 @@ function AppInner({ currentUser, onSignOut }) {
   const toastTimerRef  = useRef(null);
 
   const ayatRefs     = useRef({});
+  const ayatBodyRefs = useRef({});
   const ayatScrollRef = useRef(null);
   const scrollSyncedPageRef = useRef(null);
   const scrollSyncedHizbRef = useRef(null);
@@ -1066,7 +1067,7 @@ function AppInner({ currentUser, onSignOut }) {
     dispatch(learnActions.setPartSelectStep(null));
     dispatch(learnActions.setPartSelectStart(null));
     setPartGroupSelectionId(groupId);
-    requestAnimationFrame(() => ayatRefs.current[ayatNum]?.scrollIntoView?.({ behavior: "smooth", block: "center" }));
+    requestAnimationFrame(() => ayatBodyRefs.current[ayatNum]?.scrollIntoView?.({ behavior: "smooth", block: "center" }));
   }, [dispatch]);
   const createGlobalPartGroup = useCallback((name) => {
     const group = { id: "global-group-" + Date.now(), name: String(name || "").trim() || "Nouveau groupe", color: "#5bc8f5" };
@@ -6124,6 +6125,10 @@ return (
                           )}
 
                           <div className={`ayat-main${isPlaying ? " ayat-playing" : ""}`}
+                            ref={el => {
+                              ayatBodyRefs.current[ayatCompositeKey] = el;
+                              if (!isOtherSurah) ayatBodyRefs.current[ayat.numberInSurah] = el;
+                            }}
                             onClick={() => {
                               if (isSelecting) return; // don't open/close while selecting
                               if (isOtherSurah) {

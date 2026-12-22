@@ -58,9 +58,17 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(learning).toContain('data-testid="global-word-color"');
   });
 
-  it("amène le texte de l'Ayat à l'écran lors du lancement de l'ajout d'une partie", () => {
+  it("défile vers le corps de l'Ayat lors de l'activation du mode d'ajout au groupe", () => {
     const app = source("../src/App.jsx");
-    expect(app).toContain('ayatRefs.current[ayatNum]?.scrollIntoView?.({ behavior: "smooth", block: "center" })');
+    expect(app).toContain("const ayatBodyRefs = useRef({})");
+    expect(app).toContain('ayatBodyRefs.current[ayatNum]?.scrollIntoView?.({ behavior: "smooth", block: "center" })');
+    expect(app).toContain("ayatBodyRefs.current[ayatCompositeKey] = el;");
+  });
+
+  it("ne provoque pas de défilement vertical vers l'onglet actif du sous-menu", () => {
+    const submenu = source("../src/components/modes/Submenu.jsx");
+    expect(submenu).not.toContain("activeBtn.scrollIntoView");
+    expect(submenu).toContain('el.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" })');
   });
 });
 

@@ -68,8 +68,15 @@ export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLDat
     window.addEventListener("resize", checkScroll);
 
     const activeBtn = el.querySelector(".mode-btn.active");
-    if (typeof activeBtn?.scrollIntoView === "function") {
-      activeBtn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    if (activeBtn) {
+      // Keep tab visibility horizontal-only: scrollIntoView can also move the page vertically.
+      const containerRect = el.getBoundingClientRect();
+      const buttonRect = activeBtn.getBoundingClientRect();
+      const isOutside = buttonRect.left < containerRect.left || buttonRect.right > containerRect.right;
+      if (isOutside) {
+        const targetLeft = el.scrollLeft + buttonRect.left - containerRect.left - (el.clientWidth - buttonRect.width) / 2;
+        el.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
+      }
     }
 
     return () => {

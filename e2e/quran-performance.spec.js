@@ -95,6 +95,9 @@ const enterQuranAndWaitForReader = async (page, viewport, { fullSurahList = fals
         "quran_ayatFilterActive",
       ]) localStorage.setItem(key, "false");
       localStorage.setItem("quran_study_recency_filter", JSON.stringify("all"));
+      // Exercise the memory-sensitive per-character Tajweed renderer in the
+      // full-surah benchmark, while the actual Arabic text remains available.
+      localStorage.setItem("quran_showQalqala", "true");
       for (const key of [
         "quran_activePageCoran",
         "quran_activeHizbCoran",
@@ -322,6 +325,10 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286) => {
     const keys = ayatRows.map(row => row.getAttribute("data-ayat-key"));
     const contentVisibilityAutoCount = ayatRows.filter(row => getComputedStyle(row).contentVisibility === "auto").length;
     const contentVisibilityVisibleCount = ayatRows.filter(row => getComputedStyle(row).contentVisibility === "visible").length;
+    const arabicRows = Array.from(scrollerElement?.querySelectorAll(".ayat-arabic") || []);
+    const arabicTextCharacterCount = arabicRows.reduce((sum, node) => sum + (node.textContent || "").trim().length, 0);
+    const tajweedRenderedRows = arabicRows.filter(node => node.dataset.tajweedRendered === "true").length;
+    const tajweedDeferredRows = arabicRows.filter(node => node.dataset.tajweedDeferred === "true" && node.dataset.tajweedRendered === "false").length;
 
     return {
       initialRowCount: initialCount,
@@ -329,6 +336,10 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286) => {
       uniqueAyatKeys: new Set(keys).size,
       contentVisibilityAutoCount,
       contentVisibilityVisibleCount,
+      arabicTextRowCount: arabicRows.length,
+      arabicTextCharacterCount,
+      tajweedRenderedRows,
+      tajweedDeferredRows,
       firstAyatKey: keys[0] || null,
       lastAyatKey: keys[keys.length - 1] || null,
       scrollHeight: scrollerElement?.scrollHeight ?? 0,
@@ -350,6 +361,18 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286) => {
         : null,
     };
   }, initialRowCount);
+
+  // V8's post-GC heap is a more useful retained-memory signal than the
+  // uncollected performance.memory value, which includes temporary allocations.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("HeapProfiler.enable");
+  const heapBeforeGc = await cdp.send("Runtime.getHeapUsage");
+  await cdp.send("HeapProfiler.collectGarbage");
+  const heapAfterGc = await cdp.send("Runtime.getHeapUsage");
+  profile.heapUsedBeforeGcMB = Number((heapBeforeGc.usedSize / 1024 / 1024).toFixed(1));
+  profile.heapUsedAfterGcMB = Number((heapAfterGc.usedSize / 1024 / 1024).toFixed(1));
+  profile.heapReleasedByGcMB = Number(((heapBeforeGc.usedSize - heapAfterGc.usedSize) / 1024 / 1024).toFixed(1));
+  await cdp.detach();
 
   return { profile, modeState };
 };
@@ -521,6 +544,10 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
       expect(profile.uniqueAyatKeys).toBe(286);
       expect(profile.contentVisibilityAutoCount).toBe(286);
       expect(profile.contentVisibilityVisibleCount).toBe(0);
+      expect(profile.arabicTextRowCount).toBe(286);
+      expect(profile.arabicTextCharacterCount).toBeGreaterThan(10_000);
+      expect(profile.tajweedRenderedRows).toBeGreaterThan(0);
+      expect(profile.tajweedDeferredRows).toBeGreaterThan(0);
       expect(profile.firstAyatKey).toBe("2:1");
       expect(profile.lastAyatKey).toBe("2:286");
       expect(profile.scrollEvents).toBeGreaterThan(20);
@@ -547,6 +574,10 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
       expect(profile.uniqueAyatKeys).toBe(286);
       expect(profile.contentVisibilityAutoCount).toBe(286);
       expect(profile.contentVisibilityVisibleCount).toBe(0);
+      expect(profile.arabicTextRowCount).toBe(286);
+      expect(profile.arabicTextCharacterCount).toBeGreaterThan(10_000);
+      expect(profile.tajweedRenderedRows).toBeGreaterThan(0);
+      expect(profile.tajweedDeferredRows).toBeGreaterThan(0);
       expect(profile.firstAyatKey).toBe("2:1");
       expect(profile.lastAyatKey).toBe("2:286");
       expect(profile.scrollEvents).toBeGreaterThan(20);

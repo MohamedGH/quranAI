@@ -18,7 +18,7 @@ import { firebaseAuth, browserPopupRedirectResolver } from "./firebase.js";
 import { StyleTag } from "./components/common/StyleTag.jsx";
 import { ArabicKeyboard, ArabicKeyboardContext, useArabicKeyboard } from "./components/common/ArabicKeyboard.jsx";
 import { AnimatedPage, AnimatedSubmenu } from "./components/common/AnimatedWrappers.jsx";
-import { ArabicHighlighted, PlayingArabicHighlighted } from "./components/common/ArabicHighlighted.jsx";
+import { ArabicHighlightedStatic, PlayingArabicHighlighted } from "./components/common/ArabicHighlighted.jsx";
 import { MasteryBar, MasteryBadge, MasteryDebug, computeMastery, computeDisplayedPartMastery } from "./components/common/Mastery.jsx";
 import { BeginnerGuideBanner } from "./components/common/BeginnerGuideBanner.jsx";
 import {
@@ -710,6 +710,10 @@ function AppInner({ currentUser, onSignOut }) {
   const showIqlab       = useSelector(sel.showIqlab);
   const showGhunnah     = useSelector(sel.showGhunnah);
   const showTajweedTone = useSelector(sel.showTajweedTone);
+  const tajweedPalette = useSelector(sel.tajweedPalette);
+  const tajweedCustomColors = useSelector(sel.tajweedCustomColors, shallowEqual);
+  const showShadda = useSelector(sel.showShadda);
+  const tajweedColorsEnabled = useSelector(sel.tajweedColorsEnabled);
   const announceNum     = useSelector(sel.announceNum);
   const spellCheck      = useSelector(sel.spellCheck);
   const showParts       = useSelector(sel.showParts);
@@ -5850,7 +5854,7 @@ function AppInner({ currentUser, onSignOut }) {
                         // When not in word-select/aide-memoire/custom annotation mode: use ArabicHighlighted for full Tajweed coloring
                         if (!showWordButtons && !showPartColors && !hasAnnotations) {
                           return (
-                            <ArabicHighlighted
+                            <ArabicHighlightedStatic
                               text={ayat.text}
                               timestamps={ts && enableTimestamps ? ts : null}
                               currentMs={-1}
@@ -5862,6 +5866,11 @@ function AppInner({ currentUser, onSignOut }) {
                               showIqlab={showIqlab}
                               showGhunnah={showGhunnah}
                               showTajweedTone={showTajweedTone}
+                              showShadda={showShadda}
+                              palette={tajweedPalette}
+                              customColors={tajweedCustomColors}
+                              tajweedColorsEnabled={tajweedColorsEnabled}
+                              deferTajweedUntilVisible
                             />
                           );
                         }
@@ -6148,7 +6157,7 @@ return (
                         }
 
                         return (
-                          <ArabicHighlighted
+                          <ArabicHighlightedStatic
                             text={ayat.text}
                             timestamps={null}
                             currentMs={-1}
@@ -6160,6 +6169,11 @@ return (
                             showIqlab={showIqlab}
                             showGhunnah={showGhunnah}
                             showTajweedTone={showTajweedTone}
+                            showShadda={showShadda}
+                            palette={tajweedPalette}
+                            customColors={tajweedCustomColors}
+                            tajweedColorsEnabled={tajweedColorsEnabled}
+                            deferTajweedUntilVisible
                           />
                         );
                       };

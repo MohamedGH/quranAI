@@ -7,7 +7,7 @@ const AYAT_RENDER_BATCH_SIZE = 24;
 const AYAT_RENDER_AHEAD = 20;
 import { masteryColor } from "./components/common/Mastery.jsx";
 import { stopQuranAudioForFullscreen } from "./utils/fullScreenAudio.js";
-import { assignPartToGroup, isPartGroupSelectionForAyat } from "./utils/partGroupSelection.js";
+import { assignPartToGroup, getAyatSelectionKey, isPartGroupSelectionForAyat } from "./utils/partGroupSelection.js";
 import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense, lazy } from "react";
 import { Provider, useSelector, useDispatch, shallowEqual } from "react-redux";
 import { HashRouter, Routes, Route, Navigate, useNavigate, useLocation, useNavigationType } from "react-router-dom";
@@ -1254,7 +1254,7 @@ function AppInner({ currentUser, onSignOut }) {
     dispatch(learnActions.setPartSelectStart(null));
     if (!disableAyatAutoScroll) requestAnimationFrame(() => ayatRefs.current[ayatNum]?.scrollIntoView?.({ behavior: "smooth", block: "center" }));
   }, [dispatch, disableAyatAutoScroll]);
-  const handleStartPartGroupSelection = useCallback((ayatNum, groupId) => {
+  const handleStartPartGroupSelection = useCallback((surahNum, ayatNum, groupId) => {
     setAideMemoireClickModes(prev => {
       const next = { ...prev };
       delete next[ayatNum];
@@ -1263,12 +1263,12 @@ function AppInner({ currentUser, onSignOut }) {
     dispatch(quranActions.setSubmenuMode("apprentissage"));
     dispatch(quranActions.setOpenAyatNum(ayatNum));
     setPartSelectGroupId(null);
-    setPartGroupSelectionAyat(ayatNum);
+    setPartGroupSelectionAyat(getAyatSelectionKey(surahNum, ayatNum));
     dispatch(learnActions.setPartSelectAyat(null));
     dispatch(learnActions.setPartSelectStep(null));
     dispatch(learnActions.setPartSelectStart(null));
     setPartGroupSelectionId(groupId);
-    if (!disableAyatAutoScroll) requestAnimationFrame(() => ayatBodyRefs.current[ayatNum]?.scrollIntoView?.({ behavior: "smooth", block: "center" }));
+    if (!disableAyatAutoScroll) requestAnimationFrame(() => ayatBodyRefs.current[getAyatSelectionKey(surahNum, ayatNum)]?.scrollIntoView?.({ behavior: "smooth", block: "center" }));
   }, [dispatch, disableAyatAutoScroll]);
   const createGlobalPartGroup = useCallback((name) => {
     const group = { id: "global-group-" + Date.now(), name: String(name || "").trim() || "Nouveau groupe", color: "#5bc8f5" };
@@ -5830,7 +5830,7 @@ function AppInner({ currentUser, onSignOut }) {
 
                         const aideMemoireClickMode = aideMemoireClickModes[ayat.numberInSurah]||null;
                         const showWordButtons = isSelecting || aideMemoireClickMode !== null;
-                        const showPartColors  = !isSelecting && ((showParts && Object.keys(wordPartMap).length > 0) || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, ayat.numberInSurah) || ayatWords.some(word => globalWordColors[normalizeAr(word)]));
+                        const showPartColors  = !isSelecting && ((showParts && Object.keys(wordPartMap).length > 0) || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah)) || ayatWords.some(word => globalWordColors[normalizeAr(word)]));
                         const hasAnyTajweed = showQalqala || showMadd || showIzhar || showIdgham || showIkhfa || showIqlab || showGhunnah || showTajweedTone;
 
                         // Build highlight index set from ld.highlight
@@ -5974,7 +5974,7 @@ function AppInner({ currentUser, onSignOut }) {
                                 const segBorder = hasPart ? `1px solid ${isPlaying ? "var(--teal2)" : isLearned ? "var(--green)" : PART_BORDERS[pi%PART_BORDERS.length]}` : "none";
                                 const group = part?.groupId ? partGroupCatalog.get(part.groupId) : null;
                                 const effectivePartColor = part?.color || group?.color;
-                                const isGroupTarget = isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, ayat.numberInSurah);
+                                const isGroupTarget = isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah));
                                 const isInTargetGroup = isGroupTarget && part?.groupId === partGroupSelectionId;
                                 return (
                                   <span key={si}
@@ -6045,7 +6045,7 @@ return (
                                 if (!run.groupId) return run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index));
                                 const group = partGroupCatalog.get(run.groupId);
                                 if (!group) return run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index));
-                                const isGroupSelectionActive = isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, ayat.numberInSurah);
+                                const isGroupSelectionActive = isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah));
                                 const isActiveTargetGroup = isGroupSelectionActive && partGroupSelectionId === group.id;
                                 return <span
                                   key={`ayat-group-${ri}`}
@@ -6065,7 +6065,7 @@ return (
                                     aria-pressed={isActiveTargetGroup}
                                     onClick={event => {
                                       event.stopPropagation();
-                                      handleStartPartGroupSelection(ayat.numberInSurah, group.id);
+                                      handleStartPartGroupSelection(ayatSurahNum, ayat.numberInSurah, group.id);
                                     }}
                                     style={{
                                       display:"block", width:"100%", textAlign:"start", margin:"0 0 3px", padding:"0 0 2px",
@@ -6330,7 +6330,7 @@ return (
                           </EditableUiSlot>
 
                           {/* Selection hint bar shown above the ayat when selecting */}
-                          {(isSelecting || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, ayat.numberInSurah)) && (
+                          {(isSelecting || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah))) && (
                             <div data-testid="part-group-selection-hint" data-ayat-number={ayat.numberInSurah} style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 22px 2px", background: "rgba(201,168,76,.05)" }}>
                               <span style={{ fontSize: 9, letterSpacing: 1.5, color: partSelectStep === 'start' ? "var(--gold2)" : "var(--teal2)", fontFamily: "'Cinzel',serif" }}>
                                 {partGroupSelectionId ? "AJOUT AU BLOC — CLIQUEZ UNE PARTIE EXISTANTE DANS L’AYAT" : (partSelectStep === 'start' ? "① CLIQUEZ LE PREMIER MOT" : `② CLIQUEZ LE DERNIER MOT — début : `)}

@@ -5597,7 +5597,7 @@ function AppInner({ currentUser, onSignOut }) {
 
                         const aideMemoireClickMode = aideMemoireClickModes[ayat.numberInSurah]||null;
                         const showWordButtons = isSelecting || aideMemoireClickMode !== null;
-                        const showPartColors  = !isSelecting && showParts && Object.keys(wordPartMap).length > 0;
+                        const showPartColors  = !isSelecting && ((showParts && Object.keys(wordPartMap).length > 0) || ayatWords.some(word => globalWordColors[normalizeAr(word)]));
                         const hasAnyTajweed = showQalqala || showMadd || showIzhar || showIdgham || showIkhfa || showIqlab || showGhunnah || showTajweedTone;
 
                         // Build highlight index set from ld.highlight
@@ -6843,6 +6843,11 @@ return (
               partSelectAyat={partSelectAyat}
               partSelectStep={partSelectStep}
               partGroupSelectionId={partGroupSelectionId}
+              globalPartGroups={globalPartGroups}
+              globalWordColors={globalWordColors}
+              selectedGlobalWordColor={selectedGlobalWordColor}
+              onSetGlobalWordColor={setGlobalWordColor}
+
               onStartPartCreate={(groupId = null) => {
                 setPartSelectGroupId(null);
                 setPartGroupSelectionId(null);

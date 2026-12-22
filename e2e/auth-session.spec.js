@@ -69,6 +69,8 @@ test("Firebase Auth Emulator registers a user and restores the session after rel
     page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" }),
     "firebase-email-registration-login-screen"
   );
+  await expect(page.getByTestId("auth-startup-preview")).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByTestId("auth-login-preview")).toHaveCount(0, { timeout: 20_000 });
   await expect(page.getByPlaceholder("Email")).toBeVisible();
   await page.getByText("S'inscrire", { exact: true }).click();
   await page.getByPlaceholder("Prénom (optionnel)").fill("QuranAI E2E");
@@ -85,7 +87,7 @@ test("Firebase Auth Emulator registers a user and restores the session after rel
   expect(diagnostics.pageErrors).toEqual([]);
 });
 
-test("login remains interactive while the full Quran reader module is loading", async ({ page }) => {
+test("login preview stays visible but disabled while the full Quran reader module is loading", async ({ page }) => {
   const diagnostics = collectAuthDiagnostics(page);
   let releaseAppModule;
   let appModuleRequested = false;
@@ -100,14 +102,18 @@ test("login remains interactive while the full Quran reader module is loading", 
   try {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect.poll(() => appModuleRequested, { timeout: 10_000 }).toBe(true);
-    await expect(page.getByTestId("auth-startup-preview")).toBeVisible({ timeout: 5_000 });
-    await expect(page.getByRole("button", { name: "CONTINUER SANS COMPTE (HORS-LIGNE)" })).toBeEnabled();
-    await expect(page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toBeEnabled();
+    const preview = page.getByTestId("auth-startup-preview");
+    await expect(preview).toBeVisible({ timeout: 5_000 });
+    await expect(preview.getByTestId("auth-startup-login-disabled")).toBeVisible();
+    await expect(preview.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toBeDisabled();
+    await expect(preview.getByRole("button", { name: "CONTINUER SANS COMPTE (HORS-LIGNE)" })).toBeDisabled();
   } finally {
     releaseAppModule();
   }
 
   await expect(page.getByTestId("auth-startup-preview")).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByTestId("auth-login-preview")).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toBeEnabled({ timeout: 15_000 });
   expect(diagnostics.pageErrors).toEqual([]);
 });
 
@@ -134,14 +140,16 @@ test("stale Firebase sessions show a non-interactive login preview until auth is
     await expect.poll(() => appModuleRequested, { timeout: 10_000 }).toBe(true);
     const preview = page.getByTestId("auth-startup-preview");
     await expect(preview).toBeVisible({ timeout: 5_000 });
-    await expect(preview.locator("[inert]")).toHaveCount(1);
+    await expect(preview.getByTestId("auth-startup-login-disabled")).toBeVisible();
+    await expect(preview.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toBeDisabled();
     await expect(preview).toContainText("VÉRIFICATION DE LA SESSION");
   } finally {
     releaseAppModule();
   }
 
-  await expect(page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toBeEnabled();
+  await expect(page.getByTestId("auth-startup-preview")).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByTestId("auth-login-preview")).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toBeEnabled({ timeout: 15_000 });
 });
 
 test("offline guest can enter QuranAI on a mobile viewport", async ({ page }) => {
@@ -150,6 +158,9 @@ test("offline guest can enter QuranAI on a mobile viewport", async ({ page }) =>
   await page.goto("/");
   const guestButton = page.getByRole("button", { name: "CONTINUER SANS COMPTE (HORS-LIGNE)" });
   await expectLoginControl(page, diagnostics, guestButton, "offline-guest-login-screen");
+  await expect(page.getByTestId("auth-startup-preview")).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByTestId("auth-login-preview")).toHaveCount(0, { timeout: 20_000 });
+  await expect(guestButton).toBeEnabled();
   await guestButton.click();
   await expect(page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toHaveCount(0, { timeout: 15_000 });
   await expect(page.locator("#root")).not.toContainText("CHARGEMENT…");

@@ -18,11 +18,11 @@ describe("Firebase auth bootstrap", () => {
     expect(main).toContain('const App = lazy(() => import("./App.jsx"))');
     expect(main).toContain('import { LoginScreen } from "./components/sync/LoginScreen.jsx"');
     expect(main).toContain('data-testid="auth-startup-preview"');
-    expect(main).toContain("<LoginScreen onLoggedIn={onLoggedIn} />");
+    expect(main).toContain("<LoginScreen onLoggedIn={() => {}} />");
     expect(main).toContain("!shouldRestoreSavedSession(savedSession)");
-    expect(main).toContain("const interactiveLogin = !savedSession");
-    expect(main).toContain("interactiveLogin={interactiveLogin}");
-    expect(main).toContain("inert={!interactiveLogin}");
+    expect(main).toContain('data-testid="auth-startup-login-disabled"');
+    expect(main).toContain("disabled");
+    expect(main).toContain("checkingSession={Boolean(savedSession)}");
     expect(main).toContain("<Suspense fallback={");
     expect(main).not.toContain('import App from "./App.jsx"');
   });
@@ -35,7 +35,8 @@ describe("Firebase auth bootstrap", () => {
     expect(app).toContain("const [savedSession] = useState(() => getSavedSessionUser())");
     expect(app).toContain("const [showEarlyLogin] = useState(() => (!savedSession || !shouldRestoreSavedSession(savedSession)) && !hasPendingGoogleRedirect())");
     expect(app).toContain('data-testid="auth-login-preview"');
-    expect(app).toContain("inert={true}");
+    expect(app).toContain('data-testid="auth-login-preview-disabled"');
+    expect(app).toContain("disabled");
     expect(app).toContain("pointerEvents: \"none\"");
   });
   afterEach(() => {

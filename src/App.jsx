@@ -7509,9 +7509,14 @@ export default function App() {
         <style dangerouslySetInnerHTML={{ __html:
           `:root{--bg:#0c0e14;--surface:#13161f;--surface2:#1a1e2a;--border:#2a2f40;--border2:#363c52;--gold:#c9a84c;--gold2:#e8c96e;--text:#e8e4d8;--text2:#a89f8c;--text3:#6e6659;--red:#e05a5a;}*{box-sizing:border-box;margin:0;padding:0;}`
         }} />
-        <div inert={true} aria-hidden="true" style={{ pointerEvents: "none", userSelect: "none" }}>
-          <LoginScreen onLoggedIn={handleLoggedIn} />
-        </div>
+        <fieldset
+          disabled
+          data-testid="auth-login-preview-disabled"
+          aria-hidden="true"
+          style={{ border: 0, minWidth: 0, margin: 0, padding: 0, pointerEvents: "none", userSelect: "none" }}
+        >
+          <LoginScreen onLoggedIn={() => {}} />
+        </fieldset>
         <div role="status" aria-live="polite" style={{
           position: "fixed", top: 8, left: "50%", transform: "translateX(-50%)",
           zIndex: 10000, padding: "5px 10px", borderRadius: 8,

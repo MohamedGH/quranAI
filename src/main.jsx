@@ -7,28 +7,27 @@ import { getSavedSessionUser, hasPendingGoogleRedirect, shouldRestoreSavedSessio
 
 const App = lazy(() => import("./App.jsx"));
 
-function AppStartupFallback({ onLoggedIn, showLogin, interactiveLogin }) {
+function AppStartupFallback({ showLogin, checkingSession }) {
   if (showLogin) {
     return (
       <div data-testid="auth-startup-preview" aria-busy="true" style={{ position: "relative", minHeight: "100vh" }}>
-        <div
-          inert={!interactiveLogin}
-          aria-hidden={!interactiveLogin}
-          style={{ pointerEvents: interactiveLogin ? "auto" : "none", userSelect: interactiveLogin ? "auto" : "none" }}
+        <fieldset
+          disabled
+          data-testid="auth-startup-login-disabled"
+          aria-hidden="true"
+          style={{ border: 0, minWidth: 0, margin: 0, padding: 0, pointerEvents: "none", userSelect: "none" }}
         >
-          <LoginScreen onLoggedIn={onLoggedIn} />
+          <LoginScreen onLoggedIn={() => {}} />
+        </fieldset>
+        <div role="status" aria-live="polite" style={{
+          position: "fixed", top: 8, left: "50%", transform: "translateX(-50%)",
+          zIndex: 10000, padding: "5px 10px", borderRadius: 8,
+          border: "1px solid rgba(201,168,76,.35)", background: "rgba(12,14,20,.92)",
+          color: "#6e6659", fontSize: 8, letterSpacing: 1.5, fontFamily: "'Cinzel',serif",
+          whiteSpace: "nowrap",
+        }}>
+          {checkingSession ? "VÉRIFICATION DE LA SESSION…" : "CHARGEMENT DU LECTEUR…"}
         </div>
-        {!interactiveLogin && (
-          <div role="status" aria-live="polite" style={{
-            position: "fixed", top: 8, left: "50%", transform: "translateX(-50%)",
-            zIndex: 10000, padding: "5px 10px", borderRadius: 8,
-            border: "1px solid rgba(201,168,76,.35)", background: "rgba(12,14,20,.92)",
-            color: "#6e6659", fontSize: 8, letterSpacing: 1.5, fontFamily: "'Cinzel',serif",
-            whiteSpace: "nowrap",
-          }}>
-            VÉRIFICATION DE LA SESSION…
-          </div>
-        )}
       </div>
     );
   }
@@ -47,20 +46,15 @@ function AppStartupFallback({ onLoggedIn, showLogin, interactiveLogin }) {
 
 function AppStartup() {
   const [savedSession] = useState(() => getSavedSessionUser());
-  const [fallbackLoginCompleted, setFallbackLoginCompleted] = useState(false);
   const showLogin =
     (!savedSession || !shouldRestoreSavedSession(savedSession)) &&
-    !hasPendingGoogleRedirect() &&
-    !fallbackLoginCompleted;
-  const interactiveLogin = !savedSession;
-  const handleLoggedIn = () => setFallbackLoginCompleted(true);
+    !hasPendingGoogleRedirect();
 
   return (
     <Suspense fallback={
       <AppStartupFallback
-        onLoggedIn={handleLoggedIn}
         showLogin={showLogin}
-        interactiveLogin={interactiveLogin}
+        checkingSession={Boolean(savedSession)}
       />
     }>
       <App />

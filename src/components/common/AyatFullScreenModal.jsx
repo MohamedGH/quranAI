@@ -670,6 +670,8 @@ export function AyatFullScreenModal({
             const isPast         = wi < nextAvail;
             const isStart        = partSelectStep === 'end' && wi === partSelectStart;
             let bg = "transparent", border = "rgba(255,255,255,0.15)", color = "var(--text)", cursor = "pointer";
+            const globalWordColor = globalWordColors[normalizeAr(w)] || null;
+            if (globalWordColor) { bg = globalWordColor + "24"; border = globalWordColor; color = globalWordColor; }
 
             if (isPast || inExistingPart) {
               bg = isLearnedPart ? "rgba(76,175,129,.18)" : PART_COLORS[pi % PART_COLORS.length] ?? "rgba(62,184,160,.12)";
@@ -3030,6 +3032,13 @@ export function AyatFullScreenModal({
                     partSelectAyat={partSelectAyat}
                     partSelectStep={partSelectStep}
                     onStartPartCreate={onStartPartCreate}
+                    globalPartGroups={globalPartGroups}
+                    globalWordColors={globalWordColors}
+                    selectedGlobalWordColor={selectedGlobalWordColor}
+                    onSelectedGlobalWordColorChange={onSelectedGlobalWordColorChange}
+                    onCreateGlobalPartGroup={onCreateGlobalPartGroup}
+                    onUpdateGlobalPartGroup={onUpdateGlobalPartGroup}
+                    onDeleteGlobalPartGroup={onDeleteGlobalPartGroup}
                     onStartPartGroupSelection={onStartPartGroupSelection}
                     collections={collections}
                     ayatInCollections={ayatInCollections}

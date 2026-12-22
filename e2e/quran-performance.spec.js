@@ -215,7 +215,106 @@ const collectScrollProfile = async (page) => page.evaluate(async () => {
   };
 });
 
-const renderAndProfileFullSurah = async (page, expectedAyatCount = 286) => {
+const summarizeDetachedDomHeapSnapshot = snapshot => {
+  const meta = snapshot?.snapshot?.meta;
+  const nodes = snapshot?.nodes || [];
+  const edges = snapshot?.edges || [];
+  const strings = snapshot?.strings || [];
+  const nodeFields = meta?.node_fields || [];
+  const edgeFields = meta?.edge_fields || [];
+  const nodeWidth = nodeFields.length;
+  const edgeWidth = edgeFields.length;
+  const nodeField = Object.fromEntries(nodeFields.map((name, index) => [name, index]));
+  const edgeField = Object.fromEntries(edgeFields.map((name, index) => [name, index]));
+  const nodeTypes = meta?.node_types?.[nodeField.type] || [];
+  const edgeTypes = meta?.edge_types?.[edgeField.type] || [];
+
+  if (!nodeWidth || !edgeWidth || nodeField.detachedness == null) {
+    return {
+      supported: false,
+      reason: "Heap snapshot does not expose the expected V8 detachedness fields.",
+      nodeFields,
+    };
+  }
+
+  const getNodeName = offset => strings[nodes[offset + nodeField.name]] || "(unnamed)";
+  const getNodeType = offset => nodeTypes[nodes[offset + nodeField.type]] || "unknown";
+  const counts = new Map();
+  const sampledOffsets = new Map();
+  let detachedNativeNodeCount = 0;
+  let detachedNativeBytes = 0;
+
+  // V8 detachedness: 0 = unknown, 1 = attached, 2 = detached.
+  for (let offset = 0; offset < nodes.length; offset += nodeWidth) {
+    if (getNodeType(offset) !== "native" || nodes[offset + nodeField.detachedness] !== 2) continue;
+    const name = getNodeName(offset);
+    const bytes = nodes[offset + nodeField.self_size] || 0;
+    detachedNativeNodeCount += 1;
+    detachedNativeBytes += bytes;
+    const current = counts.get(name) || { name, count: 0, selfSizeBytes: 0 };
+    current.count += 1;
+    current.selfSizeBytes += bytes;
+    counts.set(name, current);
+    if (!sampledOffsets.has(name)) sampledOffsets.set(name, []);
+    if (sampledOffsets.get(name).length < 2) sampledOffsets.get(name).push(offset);
+  }
+
+  const topDetachedNativeTypes = [...counts.values()]
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 12)
+    .map(item => ({
+      name: item.name,
+      count: item.count,
+      selfSizeMB: Number((item.selfSizeBytes / 1024 / 1024).toFixed(2)),
+    }));
+
+  const sampleTargets = [...sampledOffsets.entries()]
+    .sort((a, b) => (counts.get(b[0])?.count || 0) - (counts.get(a[0])?.count || 0))
+    .slice(0, 6)
+    .flatMap(([, offsets]) => offsets);
+  const targetSet = new Set(sampleTargets);
+  const retainers = new Map(sampleTargets.map(offset => [offset, []]));
+
+  // Walk the heap graph once and record a few immediate strong retainers for
+  // representative detached native nodes; weak edges do not keep nodes alive.
+  let edgeOffset = 0;
+  for (let sourceOffset = 0; sourceOffset < nodes.length; sourceOffset += nodeWidth) {
+    const sourceName = getNodeName(sourceOffset);
+    const sourceType = getNodeType(sourceOffset);
+    const edgeCount = nodes[sourceOffset + nodeField.edge_count] || 0;
+    for (let edgeIndex = 0; edgeIndex < edgeCount; edgeIndex += 1, edgeOffset += edgeWidth) {
+      const targetOffset = edges[edgeOffset + edgeField.to_node];
+      if (!targetSet.has(targetOffset)) continue;
+      const edgeType = edgeTypes[edges[edgeOffset + edgeField.type]] || "unknown";
+      if (edgeType === "weak") continue;
+      const bucket = retainers.get(targetOffset);
+      if (!bucket || bucket.length >= 5) continue;
+      const rawEdgeName = edges[edgeOffset + edgeField.name_or_index];
+      const edgeName = ["property", "shortcut"].includes(edgeType)
+        ? strings[rawEdgeName] || String(rawEdgeName)
+        : String(rawEdgeName);
+      bucket.push({ sourceName, sourceType, edgeType, edgeName });
+    }
+  }
+
+  const sampleRetainers = sampleTargets.map(offset => ({
+    nodeName: getNodeName(offset),
+    nodeId: nodes[offset + nodeField.id],
+    retainers: retainers.get(offset) || [],
+  }));
+
+  return {
+    supported: true,
+    snapshotNodeCount: nodes.length / nodeWidth,
+    snapshotEdgeCount: edges.length / edgeWidth,
+    detachedNativeNodeCount,
+    detachedNativeSelfSizeMB: Number((detachedNativeBytes / 1024 / 1024).toFixed(2)),
+    topDetachedNativeTypes,
+    sampleRetainers,
+  };
+};
+
+const renderAndProfileFullSurah = async (page, expectedAyatCount = 286, { captureHeapSnapshot = false } = {}) => {
   const rows = page.locator(".ayat-scroll .ayat-row");
   const scroller = page.locator(".ayat-scroll");
   await expect(scroller).toBeVisible();
@@ -489,6 +588,26 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286) => {
     note: "performance.memory is deprecated/non-standard and is diagnostic only; compare only like-for-like counters.",
   };
 
+  if (captureHeapSnapshot) {
+    const chunks = [];
+    const onSnapshotChunk = ({ chunk }) => chunks.push(chunk);
+    try {
+      await cdp.send("HeapProfiler.enable");
+      cdp.on("HeapProfiler.addHeapSnapshotChunk", onSnapshotChunk);
+      await cdp.send("HeapProfiler.takeHeapSnapshot", { reportProgress: false });
+      const snapshot = JSON.parse(chunks.join(""));
+      profile.heapMeasurement.detachedDomSnapshot = summarizeDetachedDomHeapSnapshot(snapshot);
+    } catch (error) {
+      profile.heapMeasurement.detachedDomSnapshot = {
+        supported: false,
+        error: String(error?.message || error),
+      };
+    } finally {
+      chunks.length = 0;
+      cdp.off("HeapProfiler.addHeapSnapshotChunk", onSnapshotChunk);
+    }
+  }
+
   // Keep the CDP session limited to stable, non-experimental counters.
   await cdp.detach();
 
@@ -655,7 +774,7 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
         { width: 1440, height: 900 },
         { fullSurahList: true }
       );
-      const { profile, modeState } = await renderAndProfileFullSurah(page, 286);
+      const { profile, modeState } = await renderAndProfileFullSurah(page, 286, { captureHeapSnapshot: true });
       console.info("[QURANAI_FULL_SURAH_PROFILE][desktop]", JSON.stringify({ ...profile, modeState }));
 
       expect(profile.finalRowCount).toBe(286);
@@ -669,6 +788,8 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
       expect(profile.heapMeasurement.samples).toHaveLength(4);
       expect(profile.heapMeasurement.postGcIsolateHeapMedianMB).toBeGreaterThan(0);
       expect(profile.heapMeasurement.samples[3].domNodes).toBeGreaterThan(0);
+      expect(profile.heapMeasurement.detachedDomSnapshot?.supported).toBe(true);
+      expect(profile.heapMeasurement.detachedDomSnapshot?.snapshotNodeCount).toBeGreaterThan(0);
       expect(profile.firstAyatKey).toBe("2:1");
       expect(profile.lastAyatKey).toBe("2:286");
       expect(profile.scrollEvents).toBeGreaterThan(20);

@@ -121,6 +121,11 @@ export function AyatFullScreenModal({
   partSelectStep = null,
   partSelectStart = null,
   partGroupSelectionId = null,
+  globalPartGroups = [],
+  globalWordColors = {},
+  selectedGlobalWordColor = "#ffd166",
+  onSetGlobalWordColor,
+
   onStartPartGroupSelection,
   setPartSelectStart,
   setPartSelectStep,
@@ -186,7 +191,7 @@ export function AyatFullScreenModal({
   const partIndex = useMemo(() => buildFullscreenPartIndex(ld?.parts), [ld?.parts]);
   const { wordPartMap, wordsInParts, nextAvailableIndex: nextAvail } = partIndex;
   const allWordsAssigned = useMemo(() => ayatWords.length === 0 || ayatWords.every((_, index) => wordsInParts.has(index)), [ayatWords, wordsInParts]);
-  const fullscreenPartGroups = useMemo(() => buildFullscreenPartGroups(ld?.partGroups, ld?.parts), [ld?.partGroups, ld?.parts]);
+  const fullscreenPartGroups = useMemo(() => buildFullscreenPartGroups(globalPartGroups?.length ? globalPartGroups : ld?.partGroups, ld?.parts), [globalPartGroups, ld?.partGroups, ld?.parts]);
   const fullscreenPartSegments = useMemo(() => buildFullscreenPartSegments(ayatWords, wordPartMap), [ayatWords, wordPartMap]);
   const highlightWordSet = useMemo(() => {
     const highlightWords = new Set(String(ld?.highlight || "").trim().split(/\s+/).filter(Boolean).map(normalizeAr));
@@ -466,6 +471,10 @@ export function AyatFullScreenModal({
   // Word click handler for selection or aide-mémoire
   const handleInlineWordClick = (e, wi) => {
     e.stopPropagation();
+    if (aideMemoireClickMode === "wordColor") {
+      onSetGlobalWordColor?.(ayatWords[wi], selectedGlobalWordColor);
+      return;
+    }
     if (aideMemoireClickMode === 'highlight') {
       const normW = normalizeAr(ayatWords[wi] || '');
       const currentHl = (ld?.highlight || '').trim();

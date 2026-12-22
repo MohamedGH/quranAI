@@ -149,6 +149,17 @@ const collectScrollProfile = async (page) => page.evaluate(async () => {
   if (!profile || !scroller) throw new Error("Runtime profiler or Quran reader was not initialized.");
 
   const initialRowCount = scroller.querySelectorAll(".ayat-row").length;
+  const visitedAyatKeys = new Set();
+  let maxMountedRowCount = initialRowCount;
+  const collectMountedRows = () => {
+    const mountedRows = Array.from(scroller.querySelectorAll(".ayat-row"));
+    maxMountedRowCount = Math.max(maxMountedRowCount, mountedRows.length);
+    mountedRows.forEach(row => {
+      const key = row.getAttribute("data-ayat-key");
+      if (key) visitedAyatKeys.add(key);
+    });
+  };
+  collectMountedRows();
   await document.fonts?.ready;
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   profile.phase = "scroll";
@@ -166,16 +177,17 @@ const collectScrollProfile = async (page) => page.evaluate(async () => {
         Math.max(0, scroller.scrollHeight - scroller.clientHeight),
         scroller.scrollTop + 18
       );
+      collectMountedRows();
       if (now - startedAt < 2200) requestAnimationFrame(step);
       else resolve();
     };
     requestAnimationFrame(step);
   });
-  // Exercise the incremental-loading boundary explicitly, then allow React to commit new rows.
-  const beforePaginationRows = scroller.querySelectorAll(".ayat-row").length;
+  // Let the virtual window settle near the end of the list.
   scroller.scrollTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight - 120);
   scroller.dispatchEvent(new Event("scroll", { bubbles: true }));
   await new Promise(resolve => setTimeout(resolve, 180));
+  collectMountedRows();
   profile.enabled = false;
   profile.stopFrameSampling();
   scroller.removeEventListener("scroll", onScroll);
@@ -195,7 +207,8 @@ const collectScrollProfile = async (page) => page.evaluate(async () => {
     viewport: { width: innerWidth, height: innerHeight },
     initialRowCount,
     finalRowCount: scroller.querySelectorAll(".ayat-row").length,
-    paginationAddedRows: scroller.querySelectorAll(".ayat-row").length > beforePaginationRows,
+    visitedAyatCount: visitedAyatKeys.size,
+    maxMountedRowCount,
     initialScrollHeight,
     finalScrollHeight: scroller.scrollHeight,
     scrollEvents: profile.scrollEvents - scrollEventsBefore,
@@ -319,7 +332,6 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286, { captur
   const scroller = page.locator(".ayat-scroll");
   await expect(scroller).toBeVisible();
   await expect(rows.first()).toHaveAttribute("data-ayat-key", "2:1");
-
   const modeState = await page.evaluate(() => ({
     route: window.location.hash,
     page: localStorage.getItem("quran_page_mode"),
@@ -327,28 +339,21 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286, { captur
     quarter: localStorage.getItem("quran_quarter_hizb_mode"),
     juz: localStorage.getItem("quran_juz_mode"),
     masteryFilter: localStorage.getItem("quran_masteryFilterActive"),
-    recencyFilter: JSON.parse(localStorage.getItem("quran_study_recency_filter") || "\"all\""),
+    recencyFilter: JSON.parse(localStorage.getItem("quran_study_recency_filter") || "\\"all\\""),
   }));
   expect(modeState).toMatchObject({
-    route: "#/quran/2",
-    page: "false",
-    hizb: "false",
-    quarter: "false",
-    juz: "false",
-    masteryFilter: "false",
-    recencyFilter: "all",
+    route: "#/quran/2", page: "false", hizb: "false", quarter: "false", juz: "false",
+    masteryFilter: "false", recencyFilter: "all",
   });
-
   const initialRowCount = await rows.count();
   expect(initialRowCount).toBeGreaterThan(0);
   expect(initialRowCount).toBeLessThan(expectedAyatCount);
+  expect(initialRowCount).toBeLessThanOrEqual(60);
 
-  // Capture a stable baseline while only the initial 28 Ayats are mounted.
-  // This isolates the incremental cost of expanding the same reader to 286.
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Performance.enable");
   await cdp.send("HeapProfiler.enable");
-  const readMemorySnapshot = async (phase) => {
+  const readMemorySnapshot = async phase => {
     const [runtimeHeap, performanceResult, domCounters, legacyMemory, connectedDocumentNodeCount] = await Promise.all([
       cdp.send("Runtime.getHeapUsage"),
       cdp.send("Performance.getMetrics"),
@@ -368,9 +373,7 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286, { captur
         return count;
       }),
     ]);
-    const metrics = Object.fromEntries(
-      (performanceResult.metrics || []).map(({ name, value }) => [name, value])
-    );
+    const metrics = Object.fromEntries((performanceResult.metrics || []).map(({ name, value }) => [name, value]));
     const mb = value => value == null ? null : Number((value / 1024 / 1024).toFixed(1));
     return {
       phase,
@@ -393,14 +396,12 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286, { captur
     const middle = Math.floor(sorted.length / 2);
     return Number((sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2).toFixed(1));
   };
-  const numericSpread = values => values.length
-    ? Number((Math.max(...values) - Math.min(...values)).toFixed(1))
-    : null;
+  const numericSpread = values => values.length ? Number((Math.max(...values) - Math.min(...values)).toFixed(1)) : null;
   const baselineHeapSamples = [];
   for (let pass = 1; pass <= 3; pass += 1) {
     await cdp.send("HeapProfiler.collectGarbage");
     await page.waitForTimeout(100);
-    baselineHeapSamples.push(await readMemorySnapshot(`initial-28-after-gc-${pass}`));
+    baselineHeapSamples.push(await readMemorySnapshot(`initial-window-after-gc-${pass}`));
   }
   const baselineStableSamples = baselineHeapSamples.slice(-2);
   const baselineHeapMedianMB = median(baselineStableSamples.map(sample => sample.isolateHeapUsedMB));
@@ -408,53 +409,80 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286, { captur
   const baselineConnectedNodesMedian = median(baselineStableSamples.map(sample => sample.connectedDocumentNodeCount));
 
   await page.evaluate(() => {
-    const profile = window.__quranRuntimeProfile;
+    const runtime = window.__quranRuntimeProfile;
     const scrollerElement = document.querySelector(".ayat-scroll");
-    if (!profile || !scrollerElement) throw new Error("Full-surah runtime profiler is unavailable.");
-    profile.phase = "full-surah-render-and-scroll";
-    profile.enabled = true;
-    profile.frameIntervals.length = 0;
-    profile.longTasks.length = 0;
-    profile.layoutShifts.length = 0;
-    profile.scrollEvents = 0;
-    profile.previousFrame = 0;
-    profile.startedAt = performance.now();
-    profile.countScroll = () => { profile.scrollEvents += 1; };
-    scrollerElement.addEventListener("scroll", profile.countScroll, { passive: true });
-    profile.startFrameSampling();
+    if (!runtime || !scrollerElement) throw new Error("Full-surah runtime profiler is unavailable.");
+    runtime.phase = "virtualized-full-surah-traversal";
+    runtime.enabled = true;
+    runtime.frameIntervals.length = 0;
+    runtime.longTasks.length = 0;
+    runtime.layoutShifts.length = 0;
+    runtime.scrollEvents = 0;
+    runtime.previousFrame = 0;
+    runtime.startedAt = performance.now();
+    runtime.countScroll = () => { runtime.scrollEvents += 1; };
+    scrollerElement.addEventListener("scroll", runtime.countScroll, { passive: true });
+    runtime.startFrameSampling();
   });
 
-  // Exercise the real progressive renderer via repeated scroll-to-bottom events.
-  let currentRowCount = initialRowCount;
-  const maxScrollPasses = 80;
-  const bounds = await scroller.boundingBox();
-  if (!bounds) throw new Error("The full-surah scroll container has no visible bounds.");
-  await page.mouse.move(
-    Math.round(bounds.x + Math.max(20, bounds.width / 2)),
-    Math.round(bounds.y + Math.min(120, Math.max(40, bounds.height / 3)))
-  );
-
-  for (let pass = 0; pass < maxScrollPasses && currentRowCount < expectedAyatCount; pass += 1) {
-    await scroller.evaluate(element => {
-      element.scrollTop = Math.max(0, element.scrollHeight - element.clientHeight);
-      element.dispatchEvent(new Event("scroll", { bubbles: true }));
-    });
-    await page.waitForTimeout(35);
-    currentRowCount = await rows.count();
-  }
-
-  await expect(rows).toHaveCount(expectedAyatCount, { timeout: 15_000 });
-  await page.evaluate(() => {
-    const profile = window.__quranRuntimeProfile;
-    profile.rowsReadyAt = performance.now();
-  });
-
-  // Profile smooth scrolling through the full list after every Ayat is mounted.
-  await page.evaluate(async () => {
+  const traversal = await page.evaluate(async expectedCount => {
+    const runtime = window.__quranRuntimeProfile;
     const scrollerElement = document.querySelector(".ayat-scroll");
-    if (!scrollerElement) throw new Error("The full-surah scroll container disappeared.");
+    if (!scrollerElement) throw new Error("The Quran reader disappeared before traversal.");
+    const visited = new Map();
+    let maxMountedRowCount = 0;
+    const collectMountedRows = () => {
+      const mountedRows = Array.from(scrollerElement.querySelectorAll(".ayat-row"));
+      maxMountedRowCount = Math.max(maxMountedRowCount, mountedRows.length);
+      mountedRows.forEach(row => {
+        const key = row.getAttribute("data-ayat-key");
+        if (!key || visited.has(key)) return;
+        const arabic = row.querySelector(".ayat-arabic");
+        visited.set(key, {
+          arabicTextLength: (arabic?.textContent || "").trim().length,
+          contentVisibility: getComputedStyle(row).contentVisibility,
+          tajweedRendered: arabic?.dataset?.tajweedRendered === "true",
+          tajweedDeferred: arabic?.dataset?.tajweedDeferred === "true" && arabic?.dataset?.tajweedRendered === "false",
+          descendants: row.querySelectorAll("*").length,
+        });
+      });
+    };
+    const waitForVirtualCommit = async () => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await new Promise(resolve => setTimeout(resolve, 10));
+    };
+    collectMountedRows();
+    const traversalStartedAt = performance.now();
+    const step = Math.max(180, scrollerElement.clientHeight * 0.55);
+    let targetTop = 0;
+    let bottomRetries = 0;
+    for (let pass = 0; pass < 800; pass += 1) {
+      const maxScroll = Math.max(0, scrollerElement.scrollHeight - scrollerElement.clientHeight);
+      const nextTop = Math.min(targetTop, maxScroll);
+      scrollerElement.scrollTop = nextTop;
+      scrollerElement.dispatchEvent(new Event("scroll", { bubbles: true }));
+      await waitForVirtualCommit();
+      collectMountedRows();
+      const refreshedMaxScroll = Math.max(0, scrollerElement.scrollHeight - scrollerElement.clientHeight);
+      if (nextTop >= refreshedMaxScroll - 2) {
+        if (visited.has(`2:${expectedCount}`)) break;
+        bottomRetries += 1;
+        if (bottomRetries >= 10) break;
+        targetTop = refreshedMaxScroll;
+      } else {
+        targetTop = nextTop + step;
+      }
+    }
+    scrollerElement.scrollTop = Math.max(0, scrollerElement.scrollHeight - scrollerElement.clientHeight);
+    scrollerElement.dispatchEvent(new Event("scroll", { bubbles: true }));
+    await waitForVirtualCommit();
+    collectMountedRows();
+    runtime.rowsReadyAt = performance.now();
+    const renderAllMs = Number((runtime.rowsReadyAt - traversalStartedAt).toFixed(1));
+
+    // A second smooth pass records frame gaps while exercising recycled DOM rows.
     const maxScroll = Math.max(0, scrollerElement.scrollHeight - scrollerElement.clientHeight);
-    const durationMs = 2600;
+    const durationMs = 1800;
     await new Promise(resolve => {
       let startedAt = null;
       const animate = now => {
@@ -462,53 +490,34 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286, { captur
         const progress = Math.min(1, (now - startedAt) / durationMs);
         const phase = progress * Math.PI * 4;
         scrollerElement.scrollTop = maxScroll * (1 - Math.cos(phase)) / 2;
+        collectMountedRows();
         if (progress < 1) requestAnimationFrame(animate);
         else resolve();
       };
       requestAnimationFrame(animate);
     });
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  });
+    await waitForVirtualCommit();
+    collectMountedRows();
 
-  const profile = await page.evaluate((initialCount) => {
-    const runtime = window.__quranRuntimeProfile;
-    const scrollerElement = document.querySelector(".ayat-scroll");
-    const ayatRows = Array.from(scrollerElement?.querySelectorAll(".ayat-row") || []);
-    runtime.enabled = false;
-    runtime.stopFrameSampling();
-    scrollerElement?.removeEventListener("scroll", runtime.countScroll);
-
-    const frames = [...runtime.frameIntervals];
-    const sortedFrames = [...frames].sort((a, b) => a - b);
-    const percentile = (values, p) => values.length
-      ? values[Math.min(values.length - 1, Math.floor((values.length - 1) * p))]
-      : 0;
-    const tasks = [...runtime.longTasks];
-    const shifts = [...runtime.layoutShifts];
-    const keys = ayatRows.map(row => row.getAttribute("data-ayat-key"));
-    const contentVisibilityAutoCount = ayatRows.filter(row => getComputedStyle(row).contentVisibility === "auto").length;
-    const contentVisibilityVisibleCount = ayatRows.filter(row => getComputedStyle(row).contentVisibility === "visible").length;
-    const arabicRows = Array.from(scrollerElement?.querySelectorAll(".ayat-arabic") || []);
-    const arabicTextCharacterCount = arabicRows.reduce((sum, node) => sum + (node.textContent || "").trim().length, 0);
-    const tajweedRenderedRows = arabicRows.filter(node => node.dataset.tajweedRendered === "true").length;
-    const tajweedDeferredRows = arabicRows.filter(node => node.dataset.tajweedDeferred === "true" && node.dataset.tajweedRendered === "false").length;
-    const readerElements = Array.from(scrollerElement?.querySelectorAll("*") || []);
+    const visitedKeys = [...visited.keys()];
+    const details = [...visited.values()];
+    const finalRows = Array.from(scrollerElement.querySelectorAll(".ayat-row"));
+    const rowNodeCounts = finalRows.map(row => ({
+      key: row.getAttribute("data-ayat-key"),
+      elements: row.querySelectorAll("*").length,
+      textCharacters: (row.textContent || "").length,
+      arabicElements: row.querySelectorAll(".ayat-arabic *").length,
+    })).sort((a,b) => b.elements - a.elements);
+    const readerElements = Array.from(scrollerElement.querySelectorAll("*"));
     const tagCounts = {};
     const classCounts = {};
     readerElements.forEach(element => {
       const tag = element.tagName.toLowerCase();
       tagCounts[tag] = (tagCounts[tag] || 0) + 1;
-      element.classList.forEach(className => {
-        classCounts[className] = (classCounts[className] || 0) + 1;
-      });
+      element.classList.forEach(className => { classCounts[className] = (classCounts[className] || 0) + 1; });
     });
-    const rowNodeCounts = ayatRows.map(row => ({
-      key: row.getAttribute("data-ayat-key"),
-      elements: row.querySelectorAll("*").length,
-      textCharacters: (row.textContent || "").length,
-      arabicElements: row.querySelectorAll(".ayat-arabic *").length,
-    })).sort((a, b) => b.elements - a.elements);
-    const countNodesByType = (root) => {
+    const topEntries = (record, limit = 20) => Object.entries(record).sort((a,b) => b[1]-a[1]).slice(0,limit);
+    const countNodes = root => {
       const counts = { elements: 0, text: 0, comments: 0, other: 0 };
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_ALL);
       while (walker.nextNode()) {
@@ -520,57 +529,66 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286, { captur
       }
       return counts;
     };
-    const readerNodeCounts = countNodesByType(scrollerElement);
-    const wholeDocumentNodeCounts = countNodesByType(document);
-    const topEntries = (record, limit = 20) => Object.entries(record)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, limit);
-    const domStructure = {
-      readerElementCount: readerElements.length,
-      wholeDocumentElementCount: document.querySelectorAll("*").length,
-      readerNodeCounts,
-      wholeDocumentNodeCounts,
-      connectedDocumentNodeCount: 1 + wholeDocumentNodeCounts.elements + wholeDocumentNodeCounts.text + wholeDocumentNodeCounts.comments + wholeDocumentNodeCounts.other,
-      tagCounts: topEntries(tagCounts, 16),
-      classCounts: topEntries(classCounts, 24),
-      selectorCounts: {
-        ayatRows: ayatRows.length,
-        arabicContainers: arabicRows.length,
-        arabicDescendants: scrollerElement?.querySelectorAll(".ayat-arabic *").length || 0,
-        arabicSpans: scrollerElement?.querySelectorAll(".ayat-arabic span").length || 0,
-        tajweedCharSpans: scrollerElement?.querySelectorAll(".ayat-arabic .char-span").length || 0,
-        submenuWrappers: scrollerElement?.querySelectorAll(".submenu-anim-wrap").length || 0,
-        submenuDescendants: scrollerElement?.querySelectorAll(".submenu-anim-wrap *").length || 0,
-        buttons: scrollerElement?.querySelectorAll("button").length || 0,
-        svg: scrollerElement?.querySelectorAll("svg").length || 0,
-        svgPaths: scrollerElement?.querySelectorAll("svg path").length || 0,
-        editableSlots: scrollerElement?.querySelectorAll(".ui-edit-slot").length || 0,
-      },
-      rowDescendants: {
-        total: rowNodeCounts.reduce((sum, row) => sum + row.elements, 0),
-        mean: Number((rowNodeCounts.reduce((sum, row) => sum + row.elements, 0) / Math.max(1, rowNodeCounts.length)).toFixed(1)),
-        maximum: rowNodeCounts[0]?.elements || 0,
-        largestRows: rowNodeCounts.slice(0, 5),
+    const readerNodeCounts = countNodes(scrollerElement);
+    const wholeDocumentNodeCounts = countNodes(document);
+    return {
+      expectedCount,
+      visitedAyatKeys: visitedKeys,
+      uniqueAyatKeys: new Set(visitedKeys).size,
+      firstAyatKey: visitedKeys[0] || null,
+      lastAyatKey: visitedKeys[visitedKeys.length - 1] || null,
+      finalRowCount: finalRows.length,
+      maxMountedRowCount,
+      contentVisibilityAutoCount: details.filter(item => item.contentVisibility === "auto").length,
+      contentVisibilityVisibleCount: details.filter(item => item.contentVisibility === "visible").length,
+      arabicTextRowCount: details.filter(item => item.arabicTextLength > 0).length,
+      arabicTextCharacterCount: details.reduce((sum,item) => sum + item.arabicTextLength, 0),
+      tajweedRenderedRows: details.filter(item => item.tajweedRendered).length,
+      tajweedDeferredRows: details.filter(item => item.tajweedDeferred).length,
+      scrollHeight: scrollerElement.scrollHeight,
+      scrollEvents: runtime.scrollEvents,
+      renderAllMs,
+      totalProfileMs: Number((performance.now() - traversalStartedAt).toFixed(1)),
+      domStructure: {
+        readerElementCount: readerElements.length,
+        wholeDocumentElementCount: document.querySelectorAll("*").length,
+        readerNodeCounts,
+        wholeDocumentNodeCounts,
+        connectedDocumentNodeCount: 1 + wholeDocumentNodeCounts.elements + wholeDocumentNodeCounts.text + wholeDocumentNodeCounts.comments + wholeDocumentNodeCounts.other,
+        tagCounts: topEntries(tagCounts, 16),
+        classCounts: topEntries(classCounts, 24),
+        selectorCounts: {
+          ayatRows: finalRows.length,
+          arabicContainers: scrollerElement.querySelectorAll(".ayat-arabic").length,
+          arabicDescendants: scrollerElement.querySelectorAll(".ayat-arabic *").length,
+          arabicSpans: scrollerElement.querySelectorAll(".ayat-arabic span").length,
+          buttons: scrollerElement.querySelectorAll("button").length,
+          svg: scrollerElement.querySelectorAll("svg").length,
+          editableSlots: scrollerElement.querySelectorAll(".ui-edit-slot").length,
+        },
+        rowDescendants: {
+          total: rowNodeCounts.reduce((sum,row) => sum + row.elements, 0),
+          mean: Number((rowNodeCounts.reduce((sum,row) => sum + row.elements, 0) / Math.max(1,rowNodeCounts.length)).toFixed(1)),
+          maximum: rowNodeCounts[0]?.elements || 0,
+          largestRows: rowNodeCounts.slice(0,5),
+        },
       },
     };
+  }, expectedAyatCount);
 
+  const profile = await page.evaluate(traversalResult => {
+    const runtime = window.__quranRuntimeProfile;
+    const scrollerElement = document.querySelector(".ayat-scroll");
+    runtime.enabled = false;
+    runtime.stopFrameSampling();
+    scrollerElement?.removeEventListener("scroll", runtime.countScroll);
+    const frames = [...runtime.frameIntervals];
+    const sortedFrames = [...frames].sort((a,b) => a-b);
+    const percentile = (values,p) => values.length ? values[Math.min(values.length-1,Math.floor((values.length-1)*p))] : 0;
+    const tasks = [...runtime.longTasks];
+    const shifts = [...runtime.layoutShifts];
     return {
-      initialRowCount: initialCount,
-      finalRowCount: ayatRows.length,
-      uniqueAyatKeys: new Set(keys).size,
-      contentVisibilityAutoCount,
-      contentVisibilityVisibleCount,
-      arabicTextRowCount: arabicRows.length,
-      arabicTextCharacterCount,
-      tajweedRenderedRows,
-      tajweedDeferredRows,
-      domStructure,
-      firstAyatKey: keys[0] || null,
-      lastAyatKey: keys[keys.length - 1] || null,
-      scrollHeight: scrollerElement?.scrollHeight ?? 0,
-      scrollEvents: runtime.scrollEvents,
-      renderAllMs: Number((runtime.rowsReadyAt - runtime.startedAt).toFixed(1)),
-      totalProfileMs: Number((performance.now() - runtime.startedAt).toFixed(1)),
+      ...traversalResult,
       sampledFrames: frames.length,
       missedFramesOver25ms: frames.filter(value => value > 25).length,
       missedFramesOver50ms: frames.filter(value => value > 50).length,
@@ -578,23 +596,21 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286, { captur
       p95FrameGapMs: Number(percentile(sortedFrames, 0.95).toFixed(1)),
       longTaskCount: tasks.length,
       maxLongTaskMs: tasks.length ? Number(Math.max(...tasks.map(task => task.duration)).toFixed(1)) : 0,
-      longTaskTotalMs: Number(tasks.reduce((sum, task) => sum + task.duration, 0).toFixed(1)),
+      longTaskTotalMs: Number(tasks.reduce((sum,task) => sum + task.duration, 0).toFixed(1)),
       layoutShiftCount: shifts.length,
-      cumulativeLayoutShift: Number(shifts.reduce((sum, entry) => sum + entry.value, 0).toFixed(5)),
+      cumulativeLayoutShift: Number(shifts.reduce((sum,entry) => sum + entry.value, 0).toFixed(5)),
       heapUsedMB: performance.memory?.usedJSHeapSize
         ? Number((performance.memory.usedJSHeapSize / 1024 / 1024).toFixed(1))
         : null,
     };
-  }, initialRowCount);
+  }, traversal);
 
-  // Read final memory in the same V8 isolate and with the same counters as
-  // the initial 28-row baseline; compare stable post-GC samples only.
-  const heapSamples = [await readMemorySnapshot("full-list-before-gc")];
+  const heapSamples = [await readMemorySnapshot("virtual-window-before-gc")];
   for (let pass = 1; pass <= 3; pass += 1) {
     await cdp.send("HeapProfiler.collectGarbage");
     await page.waitForTimeout(100);
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    heapSamples.push(await readMemorySnapshot(`full-list-after-gc-${pass}`));
+    heapSamples.push(await readMemorySnapshot(`virtual-window-after-gc-${pass}`));
   }
   const stablePostGcSamples = heapSamples.slice(-2);
   const postGcHeapValues = stablePostGcSamples.map(sample => sample.isolateHeapUsedMB);
@@ -603,6 +619,9 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286, { captur
   const postGcConnectedNodes = median(stablePostGcSamples.map(sample => sample.connectedDocumentNodeCount));
   profile.heapMeasurement = {
     canonicalScope: "V8 isolate via Runtime.getHeapUsage",
+    samples: heapSamples,
+    postGcIsolateHeapMedianMB: median(postGcHeapValues),
+    postGcIsolateHeapSpreadMB: numericSpread(postGcHeapValues),
     baseline: {
       rowCount: initialRowCount,
       samples: baselineHeapSamples,
@@ -613,6 +632,8 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286, { captur
     },
     fullList: {
       rowCount: expectedAyatCount,
+      mountedRowCount: profile.finalRowCount,
+      maxMountedRowCount: profile.maxMountedRowCount,
       samples: heapSamples,
       postGcIsolateHeapMedianMB: median(postGcHeapValues),
       postGcIsolateHeapSpreadMB: numericSpread(postGcHeapValues),
@@ -625,32 +646,25 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286, { captur
       connectedDocumentNodes: baselineConnectedNodesMedian == null || postGcConnectedNodes == null ? null : postGcConnectedNodes - baselineConnectedNodesMedian,
     },
     postGcLegacyPerformanceMemoryMedianMB: median(postGcLegacyValues),
-    note: "performance.memory is deprecated/non-standard; incremental cost compares the same V8 isolate after repeated GC.",
+    note: "The complete logical surah is traversed while only a bounded DOM window is mounted; performance.memory is deprecated/non-standard.",
   };
 
   if (captureHeapSnapshot) {
     const chunks = [];
     const onSnapshotChunk = ({ chunk }) => chunks.push(chunk);
     try {
-      await cdp.send("HeapProfiler.enable");
       cdp.on("HeapProfiler.addHeapSnapshotChunk", onSnapshotChunk);
       await cdp.send("HeapProfiler.takeHeapSnapshot", { reportProgress: false });
       const snapshot = JSON.parse(chunks.join(""));
       profile.heapMeasurement.detachedDomSnapshot = summarizeDetachedDomHeapSnapshot(snapshot);
     } catch (error) {
-      profile.heapMeasurement.detachedDomSnapshot = {
-        supported: false,
-        error: String(error?.message || error),
-      };
+      profile.heapMeasurement.detachedDomSnapshot = { supported: false, error: String(error?.message || error) };
     } finally {
       chunks.length = 0;
       cdp.off("HeapProfiler.addHeapSnapshotChunk", onSnapshotChunk);
     }
   }
-
-  // Keep the CDP session limited to stable, non-experimental counters.
   await cdp.detach();
-
   return { profile, modeState };
 };
 
@@ -663,8 +677,8 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
 
     expect(profile.sampledFrames).toBeGreaterThan(10);
     expect(profile.scrollEvents).toBeGreaterThan(0);
-    expect(profile.finalRowCount).toBeGreaterThan(profile.initialRowCount);
-    expect(profile.paginationAddedRows).toBe(true);
+    expect(profile.maxMountedRowCount).toBeLessThanOrEqual(60);
+    expect(profile.visitedAyatCount).toBeGreaterThan(profile.initialRowCount);
     expect(pageErrors).toEqual([]);
     await expect(page.getByText(/Une erreur est survenue/)).toHaveCount(0);
   });
@@ -677,7 +691,8 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
 
     expect(profile.sampledFrames).toBeGreaterThan(10);
     expect(profile.scrollEvents).toBeGreaterThan(0);
-    expect(profile.finalRowCount).toBeGreaterThanOrEqual(profile.initialRowCount);
+    expect(profile.maxMountedRowCount).toBeLessThanOrEqual(60);
+    expect(profile.visitedAyatCount).toBeGreaterThan(profile.initialRowCount);
     expect(pageErrors).toEqual([]);
     await expect(page.getByText(/Une erreur est survenue/)).toHaveCount(0);
   });
@@ -804,10 +819,37 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test.describe("Full Surah list rendering (all Ayats mounted, no Page/Hizb/Juz mode)", () => {
+  test.describe("Full Surah list virtualization (all Ayats reachable, bounded mounted DOM)", () => {
     test.setTimeout(120_000);
 
-    test("profiles all 286 Al-Baqara Ayats rendered together on desktop", async ({ page }) => {
+
+    test("mounts a far-away Ayat on direct route navigation without expanding the DOM", async ({ page }) => {
+      const pageErrors = await enterQuranAndWaitForReader(
+        page,
+        { width: 390, height: 844 },
+        { fullSurahList: true }
+      );
+      await page.evaluate(() => { window.location.hash = "#/quran/2/200"; });
+      const target = page.locator('.ayat-row[data-ayat-key="2:200"]');
+      await expect(target).toBeVisible({ timeout: 15_000 });
+      const metrics = await page.evaluate(() => {
+        const container = document.querySelector(".ayat-scroll");
+        const row = container?.querySelector('.ayat-row[data-ayat-key="2:200"]');
+        if (!container || !row) return null;
+        const containerRect = container.getBoundingClientRect();
+        const rowRect = row.getBoundingClientRect();
+        return {
+          mountedRows: container.querySelectorAll(".ayat-row").length,
+          rowInViewport: rowRect.bottom > containerRect.top && rowRect.top < containerRect.bottom,
+        };
+      });
+      expect(metrics).not.toBeNull();
+      expect(metrics.mountedRows).toBeLessThanOrEqual(60);
+      expect(metrics.rowInViewport).toBe(true);
+      expect(pageErrors).toEqual([]);
+    });
+
+    test("profiles all 286 Al-Baqara Ayats through a bounded desktop window", async ({ page }) => {
       await installRuntimeProfiler(page);
       const pageErrors = await enterQuranAndWaitForReader(
         page,
@@ -817,7 +859,8 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
       const { profile, modeState } = await renderAndProfileFullSurah(page, 286, { captureHeapSnapshot: true });
       console.info("[QURANAI_FULL_SURAH_PROFILE][desktop]", JSON.stringify({ ...profile, modeState }));
 
-      expect(profile.finalRowCount).toBe(286);
+      expect(profile.finalRowCount).toBeLessThanOrEqual(60);
+      expect(profile.maxMountedRowCount).toBeLessThanOrEqual(60);
       expect(profile.uniqueAyatKeys).toBe(286);
       expect(profile.contentVisibilityAutoCount).toBe(286);
       expect(profile.contentVisibilityVisibleCount).toBe(0);
@@ -844,7 +887,7 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
       await expect(page.getByText(/Une erreur est survenue/)).toHaveCount(0);
     });
 
-    test("profiles all 286 Al-Baqara Ayats rendered together on mobile", async ({ page }) => {
+    test("profiles all 286 Al-Baqara Ayats through a bounded mobile window", async ({ page }) => {
       await installRuntimeProfiler(page);
       const pageErrors = await enterQuranAndWaitForReader(
         page,
@@ -854,7 +897,8 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
       const { profile, modeState } = await renderAndProfileFullSurah(page, 286);
       console.info("[QURANAI_FULL_SURAH_PROFILE][mobile]", JSON.stringify({ ...profile, modeState }));
 
-      expect(profile.finalRowCount).toBe(286);
+      expect(profile.finalRowCount).toBeLessThanOrEqual(60);
+      expect(profile.maxMountedRowCount).toBeLessThanOrEqual(60);
       expect(profile.uniqueAyatKeys).toBe(286);
       expect(profile.contentVisibilityAutoCount).toBe(286);
       expect(profile.contentVisibilityVisibleCount).toBe(0);

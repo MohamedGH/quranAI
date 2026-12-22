@@ -7,7 +7,6 @@
       "feature": "Initialisation, restauration de session et arrêt coordonné des lecteurs audio",
       "sourceFiles": [
         "src/utils/authBootstrap.js",
-        "src/App.jsx",
         "src/main.jsx",
         "src/utils/fullScreenAudio.js"
       ],
@@ -544,7 +543,8 @@
       "id": "quran.runtime-performance",
       "feature": "Mesures de fluidité du lecteur Coran et stabilité du layout",
       "sourceFiles": [
-        "src/utils/readingPerformance.js"
+        "src/utils/readingPerformance.js",
+        "src/App.jsx"
       ],
       "testFiles": [
         "tests/readingPerformance.test.js",

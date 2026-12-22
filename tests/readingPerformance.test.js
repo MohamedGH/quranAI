@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { estimateAyatRowIntrinsicSize } from "../src/utils/readingPerformance.js";
+import {
+  estimateAyatRowIntrinsicSize,
+  buildAyatVirtualLayout,
+  getAyatVirtualRange,
+  getAyatVirtualRangeAroundIndex,
+} from "../src/utils/readingPerformance.js";
 
 describe("Quran reading runtime layout estimates", () => {
   it("allocates more intrinsic height to longer ayats", () => {
@@ -22,5 +27,47 @@ describe("Quran reading runtime layout estimates", () => {
     const plain = estimateAyatRowIntrinsicSize({ text: "بسم الله الرحمن الرحيم", viewportWidth: 390 });
     const marked = estimateAyatRowIntrinsicSize({ text: "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ الرَّحِيمِ", viewportWidth: 390 });
     expect(marked).toBe(plain);
+  });
+
+  it("builds stable cumulative offsets and uses measured row heights when available", () => {
+    const ayats = [
+      { surahNumber: 2, numberInSurah: 1, text: "بسم الله" },
+      { surahNumber: 2, numberInSurah: 2, text: "الحمد لله" },
+      { surahNumber: 2, numberInSurah: 3, text: "قل هو الله أحد" },
+    ];
+    const layout = buildAyatVirtualLayout(ayats, {
+      fallbackSurahNum: 2, viewportWidth: 1440, heightByKey: { "2:2": 240 },
+    });
+    expect(layout.keys).toEqual(["2:1", "2:2", "2:3"]);
+    expect(layout.heights[1]).toBe(240);
+    expect(layout.offsets[0]).toBe(0);
+    expect(layout.offsets[3]).toBe(layout.totalHeight);
+    expect(layout.offsets[2] - layout.offsets[1]).toBe(240);
+  });
+
+  it("returns a bounded overscanned window with exact top and bottom spacers", () => {
+    const ayats = Array.from({ length: 100 }, (_, index) => ({
+      surahNumber: 2, numberInSurah: index + 1, text: "آية قصيرة",
+    }));
+    const layout = buildAyatVirtualLayout(ayats, { fallbackSurahNum: 2 });
+    const range = getAyatVirtualRange(layout, layout.offsets[50] + 4, 280, 180);
+    expect(range.startIndex).toBeLessThanOrEqual(50);
+    expect(range.endIndex).toBeGreaterThan(50);
+    expect(range.endIndex - range.startIndex).toBeLessThan(12);
+    expect(range.topSpacerHeight + layout.heights.slice(range.startIndex, range.endIndex).reduce((sum, h) => sum + h, 0) + range.bottomSpacerHeight)
+      .toBe(layout.totalHeight);
+  });
+
+  it("includes a far-away target and keeps its estimated position", () => {
+    const ayats = Array.from({ length: 286 }, (_, index) => ({
+      surahNumber: 2, numberInSurah: index + 1,
+      text: index === 199 ? "آية طويلة ".repeat(20) : "آية قصيرة",
+    }));
+    const layout = buildAyatVirtualLayout(ayats, { fallbackSurahNum: 2, viewportWidth: 390 });
+    const range = getAyatVirtualRangeAroundIndex(layout, 199, 10);
+    expect(range.startIndex).toBe(189);
+    expect(range.endIndex).toBe(210);
+    expect(range.topSpacerHeight).toBe(layout.offsets[189]);
+    expect(range.bottomSpacerHeight).toBe(layout.totalHeight - layout.offsets[210]);
   });
 });

@@ -1,10 +1,5 @@
-const QURANIC_MARKS = /[\u064B-\u065F\u0670\u06D6-\u06ED]/g;
+const QURANIC_MARKS = /[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]/g;
 
-/**
- * Estimate the off-screen block size of an Arabic verse before the browser
- * materializes it. This reduces large placeholder-to-content height changes
- * caused by content-visibility:auto, especially for long verses on mobile.
- */
 export function estimateAyatRowIntrinsicSize({
   text = "",
   viewportWidth = 390,
@@ -20,7 +15,7 @@ export function estimateAyatRowIntrinsicSize({
   const charactersPerLine = Math.max(10, Math.floor(availableWidth / (font * 0.56)));
   const normalizedText = String(text || "")
     .replace(QURANIC_MARKS, "")
-    .replace(/\s+/g, " ")
+    .replace(/\\s+/g, " ")
     .trim();
   const characterCount = normalizedText.length;
   const estimatedLines = Math.max(1, Math.ceil(characterCount / charactersPerLine));
@@ -28,4 +23,84 @@ export function estimateAyatRowIntrinsicSize({
     Math.ceil(Number(minHeight) || 88),
     Math.ceil((Number(verticalChrome) || 38) + estimatedLines * font * (Number(lineHeight) || 1.95))
   );
+}
+
+export function getAyatVirtualKey(ayat, fallbackSurahNum = null) {
+  const surahNum = ayat?.surahNumber ?? ayat?.surah?.number ?? fallbackSurahNum ?? "unknown";
+  const ayatNum = ayat?.numberInSurah ?? ayat?.number ?? "unknown";
+  return `${surahNum}:${ayatNum}`;
+}
+
+export function estimateAyatVirtualItemHeight(ayat, {
+  heightByKey = null,
+  viewportWidth = 390,
+  fontSize = 26,
+  fallbackSurahNum = null,
+  index = 0,
+} = {}) {
+  const key = getAyatVirtualKey(ayat, fallbackSurahNum);
+  const measured = heightByKey instanceof Map ? heightByKey.get(key) : heightByKey?.[key];
+  if (Number.isFinite(Number(measured)) && Number(measured) > 0) {
+    return Math.max(72, Math.ceil(Number(measured)));
+  }
+  return Math.max(116, estimateAyatRowIntrinsicSize({
+    text: ayat?.text || "",
+    viewportWidth,
+    fontSize,
+    horizontalPadding: 92,
+    lineHeight: 1.95,
+    verticalChrome: 62,
+    minHeight: 116,
+  }) + (index > 0 ? 4 : 0));
+}
+
+export function buildAyatVirtualLayout(ayats = [], options = {}) {
+  const items = Array.isArray(ayats) ? ayats : [];
+  const offsets = new Array(items.length + 1);
+  const heights = new Array(items.length);
+  const keys = new Array(items.length);
+  offsets[0] = 0;
+  for (let index = 0; index < items.length; index += 1) {
+    const key = getAyatVirtualKey(items[index], options.fallbackSurahNum);
+    keys[index] = key;
+    heights[index] = estimateAyatVirtualItemHeight(items[index], { ...options, index });
+    offsets[index + 1] = offsets[index] + heights[index];
+  }
+  return { itemCount: items.length, keys, heights, offsets, totalHeight: offsets[items.length] || 0 };
+}
+
+export function getAyatVirtualRange(layout, scrollTop = 0, viewportHeight = 0, overscanPx = 900) {
+  const itemCount = Math.max(0, Number(layout?.itemCount) || 0);
+  if (!itemCount) return { startIndex: 0, endIndex: 0, topSpacerHeight: 0, bottomSpacerHeight: 0 };
+  const offsets = layout.offsets;
+  const totalHeight = Number(layout.totalHeight) || 0;
+  const overscan = Math.max(0, Number(overscanPx) || 0);
+  const startOffset = Math.max(0, Number(scrollTop) - overscan);
+  const endOffset = Math.min(totalHeight, Number(scrollTop) + Math.max(0, Number(viewportHeight)) + overscan);
+  let startIndex = 0;
+  while (startIndex < itemCount - 1 && offsets[startIndex + 1] <= startOffset) startIndex += 1;
+  let endIndex = startIndex;
+  while (endIndex < itemCount && offsets[endIndex] < endOffset) endIndex += 1;
+  endIndex = Math.max(startIndex + 1, Math.min(itemCount, endIndex));
+  return {
+    startIndex,
+    endIndex,
+    topSpacerHeight: offsets[startIndex],
+    bottomSpacerHeight: Math.max(0, totalHeight - offsets[endIndex]),
+  };
+}
+
+export function getAyatVirtualRangeAroundIndex(layout, index, overscanItems = 8) {
+  const itemCount = Math.max(0, Number(layout?.itemCount) || 0);
+  if (!itemCount) return { startIndex: 0, endIndex: 0, topSpacerHeight: 0, bottomSpacerHeight: 0 };
+  const target = Math.max(0, Math.min(itemCount - 1, Math.floor(Number(index) || 0)));
+  const overscan = Math.max(0, Math.floor(Number(overscanItems) || 0));
+  const startIndex = Math.max(0, target - overscan);
+  const endIndex = Math.min(itemCount, target + overscan + 1);
+  return {
+    startIndex,
+    endIndex,
+    topSpacerHeight: layout.offsets[startIndex],
+    bottomSpacerHeight: Math.max(0, layout.totalHeight - layout.offsets[endIndex]),
+  };
 }

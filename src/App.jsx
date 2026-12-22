@@ -1073,7 +1073,13 @@ function AppInner({ currentUser, onSignOut }) {
     return group.id;
   }, []);
   const updateGlobalPartGroup = useCallback((groupId, changes) => {
-    setGlobalPartGroups(current => current.map(group => group.id === groupId ? { ...group, ...changes } : group));
+    setGlobalPartGroups(current => {
+      const groups = Array.isArray(current) ? current : [];
+      const exists = groups.some(group => group.id === groupId);
+      return exists
+        ? groups.map(group => group.id === groupId ? { ...group, ...changes } : group)
+        : [...groups, { id: groupId, name: "Bloc", color: "#5bc8f5", ...changes }];
+    });
   }, []);
   const deleteGlobalPartGroup = useCallback((groupId) => {
     setGlobalPartGroups(current => current.filter(group => group.id !== groupId));

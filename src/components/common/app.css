@@ -1268,7 +1268,7 @@
     .surah-footer-nav-btn{width:100%;justify-content:center;}
   }
   .ayat-row{border-bottom:1px solid rgba(42,47,64,.4);transition:background var(--transition);content-visibility:auto;contain-intrinsic-size:auto 112px;}
-  .ayat-row.page-start,.ayat-row.hizb-start,.ayat-row.quarter-start,.ayat-row.juz-start,.ayat-row.page-end,.ayat-row.hizb-end,.ayat-row.quarter-end,.ayat-row.juz-end{content-visibility:visible;scroll-margin-top:36px;}
+  .ayat-row.page-start,.ayat-row.hizb-start,.ayat-row.quarter-start,.ayat-row.juz-start,.ayat-row.page-end,.ayat-row.hizb-end,.ayat-row.quarter-end,.ayat-row.juz-end{scroll-margin-top:36px;}
   .ayat-row.page-odd:not(.playing):not(.learned){background-color:rgba(201,168,76,.025);}
   .ayat-row.page-even:not(.playing):not(.learned){background-color:rgba(86,212,188,.025);}
   .ayat-row.verse-odd:not(.playing):not(.learned){background-image:linear-gradient(rgba(255,255,255,.012),rgba(255,255,255,.012));}

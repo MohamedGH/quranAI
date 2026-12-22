@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 const normalizeAr = (s) => (s ? s.replace(/[ً-ٰٟ]/g, "").replace(/آ|أ|إ|ٱ/g, "ا").replace(/ى/g, "ي").trim() : "");
 
 const AYAT_INITIAL_RENDER_COUNT = 28;
-const AYAT_RENDER_BATCH_SIZE = 8;
+const AYAT_RENDER_BATCH_SIZE = 24;
 const AYAT_RENDER_AHEAD = 20;
 import { masteryColor } from "./components/common/Mastery.jsx";
 import { stopQuranAudioForFullscreen } from "./utils/fullScreenAudio.js";
@@ -5549,6 +5549,11 @@ function AppInner({ currentUser, onSignOut }) {
                         seenVisibleKeys.add(k);
                         return true;
                       });
+                      // Resolve neighboring verses in O(1) while rendering instead of
+                      // scanning the complete surah once for every visible row.
+                      const ayatIndexByNumber = new Map(
+                        ayats.map((item, index) => [Number(item.numberInSurah), index])
+                      );
 
                       return (
                         <>
@@ -5661,7 +5666,7 @@ function AppInner({ currentUser, onSignOut }) {
                       const ts        = timestampsMap[tskey(ayatSurahNum, ayat.numberInSurah)];
                       const inLoop    = !isOtherSurah && loopActive && ayat.numberInSurah >= loopStartNum && ayat.numberInSurah <= loopEndNum;
                       const isSelecting = !isOtherSurah && partSelectAyat === ayat.numberInSurah;
-                      const globalIdx = !isOtherSurah ? ayats.findIndex(a => a.numberInSurah === ayat.numberInSurah) : -1;
+                      const globalIdx = !isOtherSurah ? (ayatIndexByNumber.get(Number(ayat.numberInSurah)) ?? -1) : -1;
                       const prevAyat  = isCrossMode ? prevVisibleAyat : (globalIdx > 0 ? ayats[globalIdx - 1] : null);
                       const nextAyat  = isCrossMode ? (visIdx < visible.length - 1 ? visible[visIdx + 1] : null) : (globalIdx >= 0 && globalIdx < ayats.length - 1 ? ayats[globalIdx + 1] : null);
                       const ayatHizb  = getAyatHizb(ayat);

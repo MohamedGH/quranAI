@@ -320,11 +320,15 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286) => {
     const tasks = [...runtime.longTasks];
     const shifts = [...runtime.layoutShifts];
     const keys = ayatRows.map(row => row.getAttribute("data-ayat-key"));
+    const contentVisibilityAutoCount = ayatRows.filter(row => getComputedStyle(row).contentVisibility === "auto").length;
+    const contentVisibilityVisibleCount = ayatRows.filter(row => getComputedStyle(row).contentVisibility === "visible").length;
 
     return {
       initialRowCount: initialCount,
       finalRowCount: ayatRows.length,
       uniqueAyatKeys: new Set(keys).size,
+      contentVisibilityAutoCount,
+      contentVisibilityVisibleCount,
       firstAyatKey: keys[0] || null,
       lastAyatKey: keys[keys.length - 1] || null,
       scrollHeight: scrollerElement?.scrollHeight ?? 0,
@@ -515,6 +519,8 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
 
       expect(profile.finalRowCount).toBe(286);
       expect(profile.uniqueAyatKeys).toBe(286);
+      expect(profile.contentVisibilityAutoCount).toBe(286);
+      expect(profile.contentVisibilityVisibleCount).toBe(0);
       expect(profile.firstAyatKey).toBe("2:1");
       expect(profile.lastAyatKey).toBe("2:286");
       expect(profile.scrollEvents).toBeGreaterThan(20);
@@ -539,6 +545,8 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
 
       expect(profile.finalRowCount).toBe(286);
       expect(profile.uniqueAyatKeys).toBe(286);
+      expect(profile.contentVisibilityAutoCount).toBe(286);
+      expect(profile.contentVisibilityVisibleCount).toBe(0);
       expect(profile.firstAyatKey).toBe("2:1");
       expect(profile.lastAyatKey).toBe("2:286");
       expect(profile.scrollEvents).toBeGreaterThan(20);

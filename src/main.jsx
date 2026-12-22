@@ -14,7 +14,6 @@ function AppStartupFallback({ showLogin, checkingSession }) {
         <fieldset
           disabled
           data-testid="auth-startup-login-disabled"
-          aria-hidden="true"
           style={{ border: 0, minWidth: 0, margin: 0, padding: 0, pointerEvents: "none", userSelect: "none" }}
         >
           <LoginScreen onLoggedIn={() => {}} />

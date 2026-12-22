@@ -7512,7 +7512,6 @@ export default function App() {
         <fieldset
           disabled
           data-testid="auth-login-preview-disabled"
-          aria-hidden="true"
           style={{ border: 0, minWidth: 0, margin: 0, padding: 0, pointerEvents: "none", userSelect: "none" }}
         >
           <LoginScreen onLoggedIn={() => {}} />

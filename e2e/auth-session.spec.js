@@ -104,7 +104,9 @@ test("login preview stays visible but disabled while the full Quran reader modul
     await expect.poll(() => appModuleRequested, { timeout: 10_000 }).toBe(true);
     const preview = page.getByTestId("auth-startup-preview");
     await expect(preview).toBeVisible({ timeout: 5_000 });
-    await expect(preview.getByTestId("auth-startup-login-disabled")).toBeVisible();
+    const disabledLogin = preview.getByTestId("auth-startup-login-disabled");
+    await expect(disabledLogin).toBeVisible();
+    await expect(disabledLogin).not.toHaveAttribute("aria-hidden", "true");
     await expect(preview.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toBeDisabled();
     await expect(preview.getByRole("button", { name: "CONTINUER SANS COMPTE (HORS-LIGNE)" })).toBeDisabled();
   } finally {
@@ -140,7 +142,9 @@ test("stale Firebase sessions show a non-interactive login preview until auth is
     await expect.poll(() => appModuleRequested, { timeout: 10_000 }).toBe(true);
     const preview = page.getByTestId("auth-startup-preview");
     await expect(preview).toBeVisible({ timeout: 5_000 });
-    await expect(preview.getByTestId("auth-startup-login-disabled")).toBeVisible();
+    const disabledLogin = preview.getByTestId("auth-startup-login-disabled");
+    await expect(disabledLogin).toBeVisible();
+    await expect(disabledLogin).not.toHaveAttribute("aria-hidden", "true");
     await expect(preview.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toBeDisabled();
     await expect(preview).toContainText("VÉRIFICATION DE LA SESSION");
   } finally {

@@ -331,7 +331,7 @@ export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLDat
                 isSelectingThisAyat={partSelectAyat === ayat.numberInSurah}
                 partSelectStep={partSelectStep}
                 onStartPartCreate={() => onStartPartCreate?.(ayat.numberInSurah)}
-                onStartPartGroupSelection={(groupId) => onStartPartGroupSelection?.(ayat.numberInSurah, groupId)}
+                onStartPartGroupSelection={(groupId) => onStartPartGroupSelection?.(surahNum, ayat.numberInSurah, groupId)}
                 clickMode={aideMemoireClickMode} setClickMode={(mode) => setAideMemoireClickMode?.(ayat.numberInSurah, mode)}
                 translationLang={translationLang}
                 ayatTranslation={ayatTranslation}

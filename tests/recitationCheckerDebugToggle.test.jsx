@@ -42,9 +42,9 @@ describe("RecitationChecker debug toggle", () => {
     fireEvent.click(screen.getByText("🎙 CORRECTION DE RÉCITATION"));
     const toggle = screen.getByRole("button", { name: "Mode debug de récitation" });
 
-    expect(toggle).toHaveAttribute("aria-pressed", "false");
-    expect(toggle).toHaveTextContent("DEBUG DÉSACTIVÉ");
-    expect(screen.queryByTestId("recitation-debug-panel")).not.toBeInTheDocument();
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    expect(toggle.textContent).toContain("DEBUG DÉSACTIVÉ");
+    expect(screen.queryByTestId("recitation-debug-panel")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "✏️ TEXTE" }));
     fireEvent.change(screen.getByPlaceholderText("اكتب الآية هنا…"), {
@@ -52,19 +52,19 @@ describe("RecitationChecker debug toggle", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "VÉRIFIER" }));
 
-    expect(screen.getByText("100%")).toBeInTheDocument();
-    expect(screen.queryByTestId("recitation-debug-panel")).not.toBeInTheDocument();
+    expect(screen.getByText("100%")).not.toBeNull();
+    expect(screen.queryByTestId("recitation-debug-panel")).toBeNull();
 
     fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-pressed", "true");
-    expect(toggle).toHaveTextContent("DEBUG ACTIVÉ");
-    expect(screen.getByTestId("recitation-debug-panel")).toBeInTheDocument();
-    expect(screen.getByText("DÉTAIL MOT PAR MOT · LETTRE PAR LETTRE")).toBeInTheDocument();
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(toggle.textContent).toContain("DEBUG ACTIVÉ");
+    expect(screen.getByTestId("recitation-debug-panel")).not.toBeNull();
+    expect(screen.getByText("DÉTAIL MOT PAR MOT · LETTRE PAR LETTRE")).not.toBeNull();
     expect(localStorage.getItem(DEBUG_STORAGE_KEY)).toBe("true");
 
     fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-pressed", "false");
-    expect(screen.queryByTestId("recitation-debug-panel")).not.toBeInTheDocument();
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByTestId("recitation-debug-panel")).toBeNull();
     expect(localStorage.getItem(DEBUG_STORAGE_KEY)).toBe("false");
   });
 });

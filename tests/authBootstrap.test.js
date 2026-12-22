@@ -19,6 +19,11 @@ describe("Firebase auth bootstrap", () => {
     expect(app).toContain('reason: "no-pending-google-redirect"');
     expect(app).toContain("return getInitialGoogleRedirectResult().finally(() =>");
     expect(app).toContain("clearPendingGoogleRedirect()");
+    expect(app).toContain("const [savedSession] = useState(() => getSavedSessionUser())");
+    expect(app).toContain("const [showEarlyLogin] = useState(() => !savedSession && !hasPendingGoogleRedirect())");
+    expect(app).toContain('data-testid="auth-login-preview"');
+    expect(app).toContain("inert={true}");
+    expect(app).toContain("pointerEvents: \"none\"");
   });
   afterEach(() => {
     vi.useRealTimers();

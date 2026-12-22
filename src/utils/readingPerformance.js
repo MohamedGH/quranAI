@@ -1,4 +1,4 @@
-const QURANIC_MARKS = /[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]/g;
+const QURANIC_MARKS = /[\u064B-\u065F\u0670\u06D6-\u06ED]/g;
 
 export function estimateAyatRowIntrinsicSize({
   text = "",
@@ -15,7 +15,7 @@ export function estimateAyatRowIntrinsicSize({
   const charactersPerLine = Math.max(10, Math.floor(availableWidth / (font * 0.56)));
   const normalizedText = String(text || "")
     .replace(QURANIC_MARKS, "")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
   const characterCount = normalizedText.length;
   const estimatedLines = Math.max(1, Math.ceil(characterCount / charactersPerLine));
@@ -28,7 +28,7 @@ export function estimateAyatRowIntrinsicSize({
 export function getAyatVirtualKey(ayat, fallbackSurahNum = null) {
   const surahNum = ayat?.surahNumber ?? ayat?.surah?.number ?? fallbackSurahNum ?? "unknown";
   const ayatNum = ayat?.numberInSurah ?? ayat?.number ?? "unknown";
-  return `${surahNum}:${ayatNum}`;
+  return String(surahNum) + ":" + String(ayatNum);
 }
 
 export function estimateAyatVirtualItemHeight(ayat, {

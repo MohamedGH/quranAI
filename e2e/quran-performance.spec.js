@@ -339,7 +339,7 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286, { captur
     quarter: localStorage.getItem("quran_quarter_hizb_mode"),
     juz: localStorage.getItem("quran_juz_mode"),
     masteryFilter: localStorage.getItem("quran_masteryFilterActive"),
-    recencyFilter: JSON.parse(localStorage.getItem("quran_study_recency_filter") || "\\"all\\""),
+    recencyFilter: JSON.parse(localStorage.getItem("quran_study_recency_filter") || '"all"'),
   }));
   expect(modeState).toMatchObject({
     route: "#/quran/2", page: "false", hizb: "false", quarter: "false", juz: "false",

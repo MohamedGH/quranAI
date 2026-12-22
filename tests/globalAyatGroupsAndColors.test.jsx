@@ -24,13 +24,21 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(app).toContain('setPartGroupSelectionAyat(ayatNum)');
   });
 
-  it("le clic sur le nom d'un groupe dans le corps de l'Ayat lance l'ajout de partie pour cet Ayat uniquement", () => {
+  it("affiche chaque groupe comme une enveloppe contenant ses parties dans le corps de l'Ayat", () => {
     const app = source("../src/App.jsx");
-    expect(app).toContain('data-testid={"inline-part-group-name-" + group.id}');
-    expect(app).toContain('data-testid={`ayat-group-add-part-${group.id}`}');
+    expect(app).toContain("const partGroupCatalog = new Map(");
+    expect(app).toContain("partGroupCatalog.get(run.groupId)");
+    expect(app).toContain('data-testid={`ayat-group-${group.id}`}');
+    expect(app).toContain('data-testid={`inline-part-group-name-${group.id}`}');
+    expect(app).toContain('borderRadius:9');
+    expect(app).toContain('run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index))');
+    expect(app).not.toContain('data-testid={"inline-part-group-name-" + group.id}');
+  });
+
+  it("le clic sur le nom du groupe dans son enveloppe lance l'ajout pour cet Ayat uniquement", () => {
+    const app = source("../src/App.jsx");
     expect(app).toContain('handleStartPartGroupSelection(ayat.numberInSurah, group.id)');
     expect(app).toContain('setPartGroupSelectionAyat(ayatNum)');
-    expect(app).not.toContain('editingInlinePartGroupId');
   });
 
   it("donne priorité à la couleur individuelle de la partie sur celle du groupe", () => {

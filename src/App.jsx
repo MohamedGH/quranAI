@@ -5727,6 +5727,12 @@ function AppInner({ currentUser, onSignOut }) {
                             if (seg2 && seg2.pi === pi) { seg2.words.push({ w, wi }); }
                             else { seg2 = { pi, words: [{ w, wi }] }; segments2.push(seg2); }
                           });
+                          const partGroupCatalog = new Map(
+                            [
+                              ...(Array.isArray(ld.partGroups) ? ld.partGroups : []),
+                              ...(Array.isArray(globalPartGroups) ? globalPartGroups : []),
+                            ].map(group => [group.id, group])
+                          );
                           const groupedAyatRuns = [];
                             segments2.forEach((seg, index) => {
                               const part = seg.pi !== undefined ? (ld.parts || [])[seg.pi] : null;
@@ -5744,7 +5750,7 @@ function AppInner({ currentUser, onSignOut }) {
                                 const canPlay   = hasPart && !!ts?.words;
                                 const segBg     = hasPart ? (isPlaying ? "rgba(62,184,160,.28)" : isLearned ? "rgba(76,175,129,.18)" : PART_COLORS[pi%PART_COLORS.length]) : "transparent";
                                 const segBorder = hasPart ? `1px solid ${isPlaying ? "var(--teal2)" : isLearned ? "var(--green)" : PART_BORDERS[pi%PART_BORDERS.length]}` : "none";
-                                const group = part?.groupId ? (globalPartGroups || ld.partGroups || []).find(g => g.id === part.groupId) : null;
+                                const group = part?.groupId ? partGroupCatalog.get(part.groupId) : null;
                                 const effectivePartColor = part?.color || group?.color;
                                 const isGroupTarget = isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, ayat.numberInSurah);
                                 const isInTargetGroup = isGroupTarget && part?.groupId === partGroupSelectionId;
@@ -5772,19 +5778,6 @@ function AppInner({ currentUser, onSignOut }) {
                                       outline:isInTargetGroup ? "2px solid var(--gold2)" : "none",
                                       transition:"all .15s",
                                     }}>
-                                    {group && (
-                                      <button
-                                        type="button"
-                                        data-testid={"inline-part-group-name-" + group.id}
-                                        aria-label={"Ajouter une partie au groupe " + (group.name || "Bloc")}
-                                        title={"Cliquer pour ajouter une partie au groupe " + (group.name || "Bloc")}
-                                        onClick={event => {
-                                          event.stopPropagation();
-                                          handleStartPartGroupSelection(ayat.numberInSurah, group.id);
-                                        }}
-                                        style={{ display:"inline-block", marginInlineEnd:6, padding:"1px 6px", borderRadius:5, border:"1px solid " + (group.color || "#5bc8f5"), background:(group.color || "#5bc8f5") + "20", color:group.color || "#5bc8f5", fontSize:9, fontWeight:700, cursor:"pointer" }}
-                                      >▦ {group.name || "Bloc"} ＋</button>
-                                    )}
                                     {seg.words.map(({w,wi},wii) => {
                                       const isUnk = _unkSet.has(wi);
                                       const isHl  = _hlSet.has(wi);
@@ -5828,28 +5821,38 @@ return (
                             <div className="ayat-arabic">
                               {groupedAyatRuns.map((run, ri) => {
                                 if (!run.groupId) return run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index));
-                                const group = (ld.partGroups || []).find(g => g.id === run.groupId);
+                                const group = partGroupCatalog.get(run.groupId);
                                 if (!group) return run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index));
-                                return <span key={`ayat-group-${ri}`} data-testid={`ayat-group-${group.id}`}>
+                                const isGroupSelectionActive = isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, ayat.numberInSurah);
+                                const isActiveTargetGroup = isGroupSelectionActive && partGroupSelectionId === group.id;
+                                return <span
+                                  key={`ayat-group-${ri}`}
+                                  data-testid={`ayat-group-${group.id}`}
+                                  style={{
+                                    display:"inline-block", verticalAlign:"middle", margin:"3px 4px", padding:"3px 6px",
+                                    borderRadius:9,
+                                    border:isActiveTargetGroup ? "3px solid var(--gold2)" : `2px solid ${group.color || "#5bc8f5"}`,
+                                    background:(group.color || "#5bc8f5") + "12",
+                                    outline:isActiveTargetGroup ? "2px solid rgba(201,168,76,.35)" : "none",
+                                  }}>
                                   <button
                                     type="button"
-                                    data-testid={`ayat-group-add-part-${group.id}`}
+                                    data-testid={`inline-part-group-name-${group.id}`}
                                     aria-label={`Ajouter une partie au groupe ${group.name || "Bloc"}`}
-                                    title={`Ajouter une partie au groupe ${group.name || "Bloc"}`}
+                                    title={`Cliquer pour ajouter une partie au groupe ${group.name || "Bloc"}`}
+                                    aria-pressed={isActiveTargetGroup}
                                     onClick={event => {
                                       event.stopPropagation();
                                       handleStartPartGroupSelection(ayat.numberInSurah, group.id);
                                     }}
                                     style={{
-                                      display:"inline-block", verticalAlign:"middle", margin:"3px 4px", padding:"3px 6px",
-                                      borderRadius:9,
-                                      border:isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, ayat.numberInSurah) && partGroupSelectionId === group.id ? "3px solid var(--gold2)" : `2px solid ${group.color || "#5bc8f5"}`,
-                                      background:(group.color || "#5bc8f5") + "12",
-                                      color:group.color || "#5bc8f5",
-                                      cursor:"pointer",
-                                      outline:isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, ayat.numberInSurah) && partGroupSelectionId === group.id ? "2px solid rgba(201,168,76,.35)" : "none",
+                                      display:"block", width:"100%", textAlign:"start", margin:"0 0 3px", padding:"0 0 2px",
+                                      border:0, borderBottom:`1px solid ${group.color || "#5bc8f5"}55`,
+                                      borderRadius:0, background:"transparent", color:group.color || "#5bc8f5",
+                                      fontSize:8, lineHeight:1.3, letterSpacing:1, fontFamily:"'Cinzel',serif",
+                                      fontWeight:700, cursor:"pointer",
                                     }}>
-                                    ▦ {group.name || "Bloc"} ＋
+                                    ▦ {group.name || "Bloc"} {isActiveTargetGroup ? "· AJOUTER UNE PARTIE" : "＋"}
                                   </button>
                                   {run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index))}
                                 </span>;

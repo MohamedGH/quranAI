@@ -5675,6 +5675,10 @@ function AppInner({ currentUser, onSignOut }) {
                                 // preview: between startIdx and current (we can't hover in React without extra state,
                                 // so we just highlight the chosen start word)
                                 let bg = "transparent", border = "var(--border)", color = "var(--text2)", cursor = "pointer";
+                                const globalWordColor = globalWordColors[normalizeAr(w)] || null;
+                                if (globalWordColor && !inExistingPart && !partSelectGroupId && !partSelectStep) {
+                                  bg = globalWordColor + "24"; border = globalWordColor; color = globalWordColor;
+                                }
                                 if (isPast || (inExistingPart && !partSelectGroupId)) {
                                   bg = isLearned ? "rgba(76,175,129,.15)" : PART_COLORS[pi % PART_COLORS.length] ?? "rgba(62,184,160,.1)";
                                   border = isLearned ? "var(--green)" : PART_BORDERS[pi % PART_BORDERS.length] ?? "var(--teal)";
@@ -5729,7 +5733,8 @@ function AppInner({ currentUser, onSignOut }) {
                                 const canPlay   = hasPart && !!ts?.words;
                                 const segBg     = hasPart ? (isPlaying ? "rgba(62,184,160,.28)" : isLearned ? "rgba(76,175,129,.18)" : PART_COLORS[pi%PART_COLORS.length]) : "transparent";
                                 const segBorder = hasPart ? `1px solid ${isPlaying ? "var(--teal2)" : isLearned ? "var(--green)" : PART_BORDERS[pi%PART_BORDERS.length]}` : "none";
-                                const group = part?.groupId ? (ld.partGroups || []).find(g => g.id === part.groupId) : null;
+                                const group = part?.groupId ? (globalPartGroups || ld.partGroups || []).find(g => g.id === part.groupId) : null;
+                                const effectivePartColor = part?.color || group?.color;
                                 const isGroupTarget = !!partGroupSelectionId;
                                 const isInTargetGroup = isGroupTarget && part?.groupId === partGroupSelectionId;
                                 return (
@@ -5749,8 +5754,8 @@ function AppInner({ currentUser, onSignOut }) {
                                     title={isGroupTarget ? (part ? (isInTargetGroup ? "Déjà dans ce bloc" : "Ajouter cette partie au bloc") : "Aucune partie à sélectionner") : (canPlay ? (isPlaying?"Stopper":"Lire cette partie") : undefined)}
                                     style={{
                                       display:"inline-block",
-                                      background:group ? (group.color || "#5bc8f5") + "24" : (isGroupTarget && part ? "rgba(201,168,76,.12)" : segBg),
-                                      border:group ? `2px solid ${group.color || "#5bc8f5"}` : (isGroupTarget && part ? "2px dashed var(--gold2)" : segBorder),
+                                      background:effectivePartColor ? effectivePartColor + "24" : (isGroupTarget && part ? "rgba(201,168,76,.12)" : segBg),
+                                      border:effectivePartColor ? `2px solid ${effectivePartColor}` : (isGroupTarget && part ? "2px dashed var(--gold2)" : segBorder),
                                       borderRadius:6, padding:"1px 7px", margin:"2px 2px",
                                       cursor:isGroupTarget && part ? "pointer" : (canPlay?"pointer":"default"),
                                       outline:isInTargetGroup ? "2px solid var(--gold2)" : "none",
@@ -5764,10 +5769,11 @@ function AppInner({ currentUser, onSignOut }) {
                                       const wRevDate = isRevW ? getWordReviseDate(ld, wi) : null;
                                       const timeColor = isRevW ? getReviseTimeColor(wRevDate) : null;
 
-                                      const wColor  = isUnk ? "#ff7eb3" : isHl ? "#ffd166" : isRevW ? timeColor.hex : undefined;
+                                      const globalWordColor = globalWordColors[normalizeAr(w)] || null;
+                                      const wColor  = isUnk ? "#ff7eb3" : isHl ? "#ffd166" : isRevW ? timeColor.hex : globalWordColor || undefined;
                                       const wShadow = isUnk ? "0 0 8px rgba(255,126,179,.5)" : isHl ? "0 0 8px rgba(255,209,102,.6)" : isRevW ? timeColor.rgbaGlow : "none";
                                       const wDecor  = isUnk ? "underline dotted #ff7eb3" : isRevW && !wRevChars?.length ? `underline wavy ${timeColor.hex}` : "none";
-                                      const wBg     = isUnk ? "rgba(255,126,179,.15)" : isHl ? "rgba(255,209,102,.12)" : isRevW && !wRevChars?.length ? timeColor.rgbaBg : "transparent";
+                                      const wBg     = isUnk ? "rgba(255,126,179,.15)" : isHl ? "rgba(255,209,102,.12)" : isRevW && !wRevChars?.length ? timeColor.rgbaBg : globalWordColor ? globalWordColor + "24" : "transparent";
                                       const renderCh = (ch,ci,arr2) => {
                                         if(isUnk||isHl) return <span key={ci}>{ch}</span>;
                                         const tajStyle = hasAnyTajweed ? getTajweedStyleForChar(arr2, ci, { showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab, showGhunnah, showTajweedTone }) : null;

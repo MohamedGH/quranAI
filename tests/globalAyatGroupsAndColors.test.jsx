@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { assignPartToGroup, isPartGroupSelectionForAyat } from "../src/utils/partGroupSelection.js";
 
 const source = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -41,5 +42,33 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
   it("amène le texte de l'Ayat à l'écran lors du lancement de l'ajout d'une partie", () => {
     const app = source("../src/App.jsx");
     expect(app).toContain('ayatRefs.current[ayatNum]?.scrollIntoView?.({ behavior: "smooth", block: "center" })');
+  });
+});
+
+describe("sélection d'une partie existante dans un Ayat", () => {
+  it("n'active le mode ajout au bloc que pour l'Ayat ciblé", () => {
+    expect(isPartGroupSelectionForAyat("group-1", 7, 7)).toBe(true);
+    expect(isPartGroupSelectionForAyat("group-1", 7, 8)).toBe(false);
+    expect(isPartGroupSelectionForAyat("group-1", "7", 7)).toBe(true);
+    expect(isPartGroupSelectionForAyat(null, 7, 7)).toBe(false);
+  });
+
+  it("permet d'ajouter successivement les parties restantes sans modifier les autres", () => {
+    const initial = [
+      { id: "part-1", groupId: null, start: 0, end: 2 },
+      { id: "part-2", groupId: null, start: 3, end: 5 },
+      { id: "part-3", groupId: "other-group", start: 6, end: 8 },
+    ];
+
+    const afterFirstClick = assignPartToGroup(initial, "part-1", "target-group");
+    expect(afterFirstClick).not.toBe(initial);
+    expect(afterFirstClick.map(part => part.groupId)).toEqual(["target-group", null, "other-group"]);
+    expect(initial[0].groupId).toBe(null);
+
+    const afterSecondClick = assignPartToGroup(afterFirstClick, "part-2", "target-group");
+    expect(afterSecondClick.map(part => part.groupId)).toEqual(["target-group", "target-group", "other-group"]);
+    expect(afterSecondClick[2]).toBe(afterFirstClick[2]);
+
+    expect(assignPartToGroup(afterSecondClick, "missing-part", "target-group")).toBe(afterSecondClick);
   });
 });

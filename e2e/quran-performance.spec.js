@@ -345,7 +345,7 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286) => {
         ? Number((performance.memory.usedJSHeapSize / 1024 / 1024).toFixed(1))
         : null,
     };
-  }, initialCount = initialRowCount);
+  }, initialRowCount);
 
   return { profile, modeState };
 };

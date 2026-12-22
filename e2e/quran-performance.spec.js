@@ -314,4 +314,32 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test("toggles ayat auto-scroll from the submenu and keeps the preference for following ayats", async ({ page }) => {
+    const pageErrors = await enterQuranAndWaitForReader(page, { width: 1440, height: 900 });
+    const firstAyat = page.locator(".ayat-row").first();
+    const ayatMain = firstAyat.locator(".ayat-main");
+    await ayatMain.click();
+
+    const toggle = firstAyat.getByTestId("ayat-auto-scroll-debug-toggle");
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect(toggle).toHaveAttribute("aria-label", "Désactiver le défilement automatique");
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(toggle).toHaveAttribute("aria-label", "Activer le défilement automatique");
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("quran_disable_ayat_auto_scroll"))).toBe("true");
+
+    await ayatMain.click();
+    await ayatMain.click();
+    const reopenedToggle = firstAyat.getByTestId("ayat-auto-scroll-debug-toggle");
+    await expect(reopenedToggle).toBeVisible();
+    await expect(reopenedToggle).toHaveAttribute("aria-pressed", "true");
+
+    await reopenedToggle.click();
+    await expect(reopenedToggle).toHaveAttribute("aria-pressed", "false");
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("quran_disable_ayat_auto_scroll"))).toBe("false");
+    expect(pageErrors).toEqual([]);
+  });
+
 });

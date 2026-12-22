@@ -523,8 +523,7 @@
         "src/components/common/AyatFullScreenModal.jsx",
         "src/components/audio/PartAudioPlayer.jsx",
         "src/utils/fullscreenLearning.js",
-        "src/utils/partGroupSelection.js",
-        "src/App.jsx"
+        "src/utils/partGroupSelection.js"
       ],
       "testFiles": [
         "tests/submenuPartGroupSelection.test.jsx",

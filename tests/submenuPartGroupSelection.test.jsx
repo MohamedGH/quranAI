@@ -39,6 +39,7 @@ describe("sélection d'un groupe de parties depuis l'Ayat", () => {
     expect(app).toContain("if (!disableAyatAutoScroll) requestAnimationFrame(() => ayatBodyRefs.current[ayatNum]?.scrollIntoView?.(");
     expect(app).toContain("disableAutoScroll={disableAyatAutoScroll}");
     expect(submenu).toContain('data-testid="ayat-auto-scroll-debug-toggle"');
+    expect(submenu).toContain('aria-label={disableAutoScroll ? "Activer le défilement automatique" : "Désactiver le défilement automatique"}');
     expect(submenu).toContain("aria-pressed={Boolean(disableAutoScroll)}");
   });
 

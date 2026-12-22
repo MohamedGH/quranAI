@@ -1110,10 +1110,35 @@ function AppInner({ currentUser, onSignOut }) {
           ? previous
           : { startIndex: range.startIndex, endIndex: range.endIndex }
       ));
+
+      const alignMountedRow = row => {
+        if (!row?.nodeType || !container) return;
+        const containerRect = container.getBoundingClientRect();
+        const rowRect = row.getBoundingClientRect();
+        const viewportTop = containerRect.top + container.clientTop;
+        const viewportBottom = viewportTop + container.clientHeight;
+        const viewportCenter = (viewportTop + viewportBottom) / 2;
+        const block = options.block || "center";
+        let delta = 0;
+        if (block === "start") delta = rowRect.top - viewportTop;
+        else if (block === "end") delta = rowRect.bottom - viewportBottom;
+        else if (block === "nearest") {
+          if (rowRect.top < viewportTop) delta = rowRect.top - viewportTop;
+          else if (rowRect.bottom > viewportBottom) delta = rowRect.bottom - viewportBottom;
+        } else {
+          delta = rowRect.top + rowRect.height / 2 - viewportCenter;
+        }
+        if (Math.abs(delta) <= 1) return;
+        container.scrollTo({
+          top: Math.max(0, container.scrollTop + delta),
+          behavior: options.behavior === "smooth" ? "smooth" : "auto",
+        });
+      };
+
       requestAnimationFrame(() => requestAnimationFrame(() => {
         const mounted = ayatRefs.current[ayatNumber];
         if (mounted?.nodeType === 1) {
-          mounted.scrollIntoView(options);
+          alignMountedRow(mounted);
           return;
         }
         const topSpacer = container.querySelector('[data-quran-virtual-spacer="top"]');
@@ -1128,11 +1153,11 @@ function AppInner({ currentUser, onSignOut }) {
         else if (block === "end") targetTop += rowHeight - container.clientHeight;
         container.scrollTo({
           top: Math.max(0, targetTop),
-          behavior: options.behavior === "instant" ? "auto" : (options.behavior || "auto"),
+          behavior: options.behavior === "smooth" ? "smooth" : "auto",
         });
         requestAnimationFrame(() => requestAnimationFrame(() => {
           const newlyMounted = ayatRefs.current[ayatNumber];
-          if (newlyMounted?.nodeType === 1) newlyMounted.scrollIntoView(options);
+          if (newlyMounted?.nodeType === 1) alignMountedRow(newlyMounted);
         }));
       }));
     },

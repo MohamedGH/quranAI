@@ -848,7 +848,7 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
       });
       expect(metrics).not.toBeNull();
       expect(metrics.mountedRows).toBeLessThanOrEqual(60);
-      expect(metrics.rowInViewport).toBe(true);
+      expect(metrics.rowInViewport, `Le verset 2:200 doit être visible après le saut : ${JSON.stringify(metrics)}`).toBe(true);
       expect(pageErrors).toEqual([]);
     });
 

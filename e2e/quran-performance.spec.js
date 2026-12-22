@@ -329,6 +329,56 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286) => {
     const arabicTextCharacterCount = arabicRows.reduce((sum, node) => sum + (node.textContent || "").trim().length, 0);
     const tajweedRenderedRows = arabicRows.filter(node => node.dataset.tajweedRendered === "true").length;
     const tajweedDeferredRows = arabicRows.filter(node => node.dataset.tajweedDeferred === "true" && node.dataset.tajweedRendered === "false").length;
+    const readerElements = Array.from(scrollerElement?.querySelectorAll("*") || []);
+    const tagCounts = {};
+    const classCounts = {};
+    readerElements.forEach(element => {
+      const tag = element.tagName.toLowerCase();
+      tagCounts[tag] = (tagCounts[tag] || 0) + 1;
+      element.classList.forEach(className => {
+        classCounts[className] = (classCounts[className] || 0) + 1;
+      });
+    });
+    const rowNodeCounts = ayatRows.map(row => ({
+      key: row.getAttribute("data-ayat-key"),
+      elements: row.querySelectorAll("*").length,
+      textCharacters: (row.textContent || "").length,
+      arabicElements: row.querySelectorAll(".ayat-arabic *").length,
+    })).sort((a, b) => b.elements - a.elements);
+    const textWalker = scrollerElement
+      ? document.createTreeWalker(scrollerElement, NodeFilter.SHOW_TEXT)
+      : null;
+    let readerTextNodeCount = 0;
+    while (textWalker?.nextNode()) readerTextNodeCount += 1;
+    const topEntries = (record, limit = 20) => Object.entries(record)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, limit);
+    const domStructure = {
+      readerElementCount: readerElements.length,
+      wholeDocumentElementCount: document.querySelectorAll("*").length,
+      readerTextNodeCount,
+      tagCounts: topEntries(tagCounts, 16),
+      classCounts: topEntries(classCounts, 24),
+      selectorCounts: {
+        ayatRows: ayatRows.length,
+        arabicContainers: arabicRows.length,
+        arabicDescendants: scrollerElement?.querySelectorAll(".ayat-arabic *").length || 0,
+        arabicSpans: scrollerElement?.querySelectorAll(".ayat-arabic span").length || 0,
+        tajweedCharSpans: scrollerElement?.querySelectorAll(".ayat-arabic .char-span").length || 0,
+        submenuWrappers: scrollerElement?.querySelectorAll(".submenu-anim-wrap").length || 0,
+        submenuDescendants: scrollerElement?.querySelectorAll(".submenu-anim-wrap *").length || 0,
+        buttons: scrollerElement?.querySelectorAll("button").length || 0,
+        svg: scrollerElement?.querySelectorAll("svg").length || 0,
+        svgPaths: scrollerElement?.querySelectorAll("svg path").length || 0,
+        editableSlots: scrollerElement?.querySelectorAll(".ui-edit-slot").length || 0,
+      },
+      rowDescendants: {
+        total: rowNodeCounts.reduce((sum, row) => sum + row.elements, 0),
+        mean: Number((rowNodeCounts.reduce((sum, row) => sum + row.elements, 0) / Math.max(1, rowNodeCounts.length)).toFixed(1)),
+        maximum: rowNodeCounts[0]?.elements || 0,
+        largestRows: rowNodeCounts.slice(0, 5),
+      },
+    };
 
     return {
       initialRowCount: initialCount,
@@ -340,6 +390,7 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286) => {
       arabicTextCharacterCount,
       tajweedRenderedRows,
       tajweedDeferredRows,
+      domStructure,
       firstAyatKey: keys[0] || null,
       lastAyatKey: keys[keys.length - 1] || null,
       scrollHeight: scrollerElement?.scrollHeight ?? 0,

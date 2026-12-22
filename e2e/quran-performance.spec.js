@@ -304,7 +304,7 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286) => {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   });
 
-  const profile = await page.evaluate(() => {
+  const profile = await page.evaluate((initialCount) => {
     const runtime = window.__quranRuntimeProfile;
     const scrollerElement = document.querySelector(".ayat-scroll");
     const ayatRows = Array.from(scrollerElement?.querySelectorAll(".ayat-row") || []);
@@ -322,7 +322,7 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286) => {
     const keys = ayatRows.map(row => row.getAttribute("data-ayat-key"));
 
     return {
-      initialRowCount,
+      initialRowCount: initialCount,
       finalRowCount: ayatRows.length,
       uniqueAyatKeys: new Set(keys).size,
       firstAyatKey: keys[0] || null,
@@ -345,7 +345,7 @@ const renderAndProfileFullSurah = async (page, expectedAyatCount = 286) => {
         ? Number((performance.memory.usedJSHeapSize / 1024 / 1024).toFixed(1))
         : null,
     };
-  });
+  }, initialCount = initialRowCount);
 
   return { profile, modeState };
 };

@@ -17,7 +17,7 @@ export const getStartupRouteToRestore = (currentHash, storedRoute) => {
 };
 
 export const persistCurrentRoute = (pathname, search = "", storage) => {
-  const route = \`${String(pathname || "")}${String(search || "")}\`;
+  const route = String(pathname || "") + String(search || "");
   if (!isValidStoredRoute(route) || !storage?.setItem) return false;
   try {
     storage.setItem(LAST_ROUTE_STORAGE_KEY, route);

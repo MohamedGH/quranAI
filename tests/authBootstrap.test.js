@@ -19,6 +19,7 @@ describe("startup route restoration", () => {
     expect(main.indexOf("getStartupRouteToRestore")).toBeLessThan(main.indexOf('rootElement.innerHTML ='));
     expect(main.indexOf("getStartupRouteToRestore")).toBeLessThan(main.indexOf('import("./App.jsx")'));
     expect(getStartupRouteToRestore("", "/quran/18/12?mode=page&page=293")).toBe("/quran/18/12?mode=page&page=293");
+    expect(getStartupRouteToRestore("", "/revision/Al-Baqara?verset=255")).toBe("/revision/Al-Baqara?verset=255");
     expect(LAST_ROUTE_STORAGE_KEY).toBe("quran_last_app_route_v1");
   });
 

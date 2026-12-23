@@ -1,3 +1,10 @@
+// Restore the last destination before HashRouter reads the URL.
+import { getStartupRouteToRestore, LAST_ROUTE_STORAGE_KEY } from "./utils/startupRoute.js";
+const savedStartupRoute = getStartupRouteToRestore(window.location.hash, window.localStorage.getItem(LAST_ROUTE_STORAGE_KEY));
+if (savedStartupRoute) {
+  window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#${savedStartupRoute}`);
+}
+
 // Render a useful first frame without waiting for React, Firebase or the Quran reader bundle.
 const rootElement = document.getElementById("root");
 

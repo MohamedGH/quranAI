@@ -1,6 +1,12 @@
 // Restore the last destination before HashRouter reads the URL.
 import { getStartupRouteToRestore, LAST_ROUTE_STORAGE_KEY } from "./utils/startupRoute.js";
-const savedStartupRoute = getStartupRouteToRestore(window.location.hash, window.localStorage.getItem(LAST_ROUTE_STORAGE_KEY));
+const savedStartupRoute = (() => {
+  try {
+    return getStartupRouteToRestore(window.location.hash, window.localStorage.getItem(LAST_ROUTE_STORAGE_KEY));
+  } catch {
+    return null;
+  }
+})();
 if (savedStartupRoute) {
   window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#${savedStartupRoute}`);
 }

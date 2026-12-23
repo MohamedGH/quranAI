@@ -59,6 +59,18 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(learning).toContain('data-testid="global-word-color"');
   });
 
+  it("donne un retour visuel immédiat et conserve le mode coloration après chaque clic", () => {
+    const app = source("../src/App.jsx");
+    expect(app).toContain('if (aideMemoireClickMode === "wordColor")');
+    expect(app).toContain('data-testid={`global-word-color-word-${wi}`}');
+    expect(app).toContain('title={appliedColor');
+    expect(app).toContain('background: appliedColor ? appliedColor + "24" : selectedGlobalWordColor + "12"');
+    expect(app).toContain("setGlobalWordColor(ayatWords[wi], selectedGlobalWordColor)");
+    const clickHandler = app.slice(app.indexOf("const handleInlineWordClick"), app.indexOf("// Revise highlighting"));
+    expect(clickHandler).not.toContain("setAideMemoireClickMode");
+    expect(clickHandler).not.toContain("delete next[ayat.numberInSurah]");
+  });
+
   it("défile vers le corps de l'Ayat lors de l'activation du mode d'ajout au groupe", () => {
     const app = source("../src/App.jsx");
     expect(app).toContain("const ayatBodyRefs = useRef({})");

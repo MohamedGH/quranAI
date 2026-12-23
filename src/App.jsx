@@ -1,4 +1,5 @@
 import { isQalqala, getMaddType, isIzhar, isIdgham, getTajweedStyleForChar } from "./utils/tajweedRules.js";
+import { persistCurrentRoute } from "./utils/startupRoute.js";
 import { createPortal } from "react-dom";
 const normalizeAr = (s) => (s ? s.replace(/[ً-ٰٟ]/g, "").replace(/آ|أ|إ|ٱ/g, "ا").replace(/ى/g, "ي").trim() : "");
 
@@ -494,6 +495,13 @@ function AppInner({ currentUser, onSignOut }) {
   const parsedRoute     = useMemo(() => parseQuranRoute(location.pathname, location.search), [location.pathname, location.search]);
   const urlSegs         = location.pathname.replace(/^\//, '').split('/');
   const activePage      = parsedRoute.activePage || urlSegs[0] || 'quran';
+
+  // Persist the authenticated destination before the next browser startup.
+  useEffect(() => {
+    if (location.pathname !== "/") {
+      persistCurrentRoute(location.pathname, location.search, window.localStorage);
+    }
+  }, [location.pathname, location.search]);
   const isBookRoute     = Boolean(parsedRoute.isBook3D || parsedRoute.isBook2D);
   const allow3D         = isElementVisible(uiElementsVisibility, "quran3dAccess");
   const urlSurahNum     = isBookRoute ? NaN : (parsedRoute.surahNum ?? parseInt(urlSegs[1]));

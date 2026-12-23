@@ -8,7 +8,8 @@
       "sourceFiles": [
         "src/utils/authBootstrap.js",
         "src/main.jsx",
-        "src/utils/fullScreenAudio.js"
+        "src/utils/fullScreenAudio.js",
+        "src/utils/startupRoute.js"
       ],
       "testFiles": [
         "tests/authBootstrap.test.js",

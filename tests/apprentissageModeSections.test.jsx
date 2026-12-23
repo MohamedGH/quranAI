@@ -49,12 +49,12 @@ const readSource = () => readFileSync(resolve(process.cwd(), "src/components/mod
 
 afterEach(() => cleanup());
 
-function GroupRenameHarness() {
+function GroupRenameHarness({ groups = [{ id: "group-1", name: "Bloc initial", color: "#5bc8f5" }] } = {}) {
   const [data, setData] = useState({
     learned: false,
     readCount: 0,
     parts: [],
-    partGroups: [{ id: "group-1", name: "Bloc initial", color: "#5bc8f5" }],
+    partGroups: groups,
     wordsLearned: {},
     unknownWords: [],
     highlight: "",
@@ -237,6 +237,63 @@ describe("sections repliables indépendamment dans le mode Apprentissage", () =>
     render(<FullscreenLearningHarness />);
     expect(screen.getByRole("button", { name: /DÉCOUPER/i }).disabled).toBe(false);
   });
+  it("déplie et replie toutes les sections en une action sans supprimer leurs données", () => {
+    render(<GroupRenameHarness />);
+    fireEvent.click(screen.getByTestId("expand-all-learning-sections"));
+
+    expect(screen.getByTestId("parts-content")).toBeTruthy();
+    expect(screen.getByTestId("annotations-content")).toBeTruthy();
+    expect(screen.getByTestId("main-ayat-content")).toBeTruthy();
+    expect(screen.getByTestId("highlight-annotations-content")).toBeTruthy();
+    expect(screen.getByTestId("unknown-words-content")).toBeTruthy();
+    expect(screen.getByTestId("part-group-content-group-1")).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("collapse-all-learning-sections"));
+    expect(screen.queryByTestId("parts-content")).toBeNull();
+    expect(screen.queryByTestId("annotations-content")).toBeNull();
+    expect(screen.queryByTestId("main-ayat-content")).toBeNull();
+
+    expect(readSavedState().partGroups).toEqual([
+      { id: "group-1", name: "Bloc initial", color: "#5bc8f5" },
+    ]);
+  });
+
+  it("garde chaque bloc indépendant et laisse ses commandes accessibles lorsqu'il est replié", () => {
+    render(<GroupRenameHarness groups={[
+      { id: "group-1", name: "Bloc un", color: "#5bc8f5" },
+      { id: "group-2", name: "Bloc deux", color: "#c878ff" },
+    ]} />);
+    const firstToggle = screen.getByTestId("toggle-part-group-group-1");
+    const secondToggle = screen.getByTestId("toggle-part-group-group-2");
+
+    fireEvent.click(firstToggle);
+    expect(screen.queryByTestId("part-group-content-group-1")).toBeNull();
+    expect(screen.getByTestId("part-group-content-group-2")).toBeTruthy();
+    expect(screen.getByTestId("toggle-part-group-group-1").getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByTestId("toggle-part-group-group-2").getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: /Ajouter une partie/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Renommer le bloc Bloc un" })).toBeTruthy();
+  });
+
+  it("permet de replier les sous-sections d'annotations séparément", () => {
+    render(<GroupRenameHarness />);
+    fireEvent.click(screen.getByTestId("expand-all-learning-sections"));
+
+    fireEvent.click(screen.getByTestId("toggle-highlight-annotations"));
+    expect(screen.queryByTestId("highlight-annotations-content")).toBeNull();
+    expect(screen.getByTestId("unknown-words-content")).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("toggle-unknown-words"));
+    expect(screen.queryByTestId("unknown-words-content")).toBeNull();
+    expect(screen.queryByTestId("highlight-annotations-content")).toBeNull();
+  });
+
+  it("affiche les compteurs de blocs et de parties dans les en-têtes", () => {
+    render(<GroupRenameHarness />);
+    expect(screen.getByText("1 bloc · 0 partie")).toBeTruthy();
+    expect(screen.getByTestId("part-group-count-group-1").textContent).toContain("0 partie");
+  });
+
   it("expose des commandes accessibles pour les trois sections principales", () => {
     const source = readSource();
     for (const id of ["toggle-annotations", "toggle-main-ayat", "toggle-parts"]) {

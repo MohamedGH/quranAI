@@ -85,6 +85,28 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
     [...(Array.isArray(ld.partGroups) ? ld.partGroups : []), ...(Array.isArray(globalPartGroups) ? globalPartGroups : [])].forEach(group => groupsById.set(group.id, group));
     return [...groupsById.values()];
   }, [ld.partGroups, globalPartGroups]);
+
+  const allGroupsExpanded = partGroups.every(group => openPartGroups[group.id] !== false);
+  const allGroupsCollapsed = partGroups.every(group => openPartGroups[group.id] === false);
+  const allSectionsExpanded = partsOpen && annotationsOpen && highlightOpen && unknownWordsOpen && mainAyatOpen && allGroupsExpanded;
+  const allSectionsCollapsed = !partsOpen && !annotationsOpen && !highlightOpen && !unknownWordsOpen && !mainAyatOpen && allGroupsCollapsed;
+  const expandAllSections = () => {
+    setPartsOpen(true);
+    setAnnotationsOpen(true);
+    setHighlightOpen(true);
+    setUnknownWordsOpen(true);
+    setMainAyatOpen(true);
+    setOpenPartGroups({});
+  };
+  const collapseAllSections = () => {
+    setPartsOpen(false);
+    setAnnotationsOpen(false);
+    setHighlightOpen(false);
+    setUnknownWordsOpen(false);
+    setMainAyatOpen(false);
+    setOpenPartGroups(Object.fromEntries(partGroups.map(group => [group.id, false])));
+    if (clickMode) setClickMode?.(null);
+  };
   const createPartGroup = () => {
     const id = "group-" + Date.now();
     const name = newGroupName.trim() || `Bloc ${partGroups.length + 1}`;
@@ -181,6 +203,35 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
 
   return (
     <div className="learn-section">
+      <div className="learning-section-toolbar" data-testid="learning-section-toolbar" role="group" aria-label="Commandes d'affichage des sections">
+        <div className="learning-section-toolbar-summary">
+          <span className="learning-section-toolbar-title">AFFICHAGE</span>
+          <span className="learning-section-toolbar-details">
+            {partGroups.length} bloc{partGroups.length > 1 ? "s" : ""} · {(ld.parts || []).length} partie{(ld.parts || []).length > 1 ? "s" : ""}
+          </span>
+        </div>
+        <div className="learning-section-toolbar-actions">
+          <button
+            type="button"
+            className="btn-small"
+            data-testid="expand-all-learning-sections"
+            aria-label="Déplier toutes les sections d'apprentissage"
+            title="Afficher toutes les sections, sous-sections et groupes"
+            disabled={allSectionsExpanded}
+            onClick={expandAllSections}
+          >＋ TOUT DÉPLIER</button>
+          <button
+            type="button"
+            className="btn-small"
+            data-testid="collapse-all-learning-sections"
+            aria-label="Replier toutes les sections d'apprentissage"
+            title="Masquer toutes les sections, sous-sections et groupes"
+            disabled={allSectionsCollapsed}
+            onClick={collapseAllSections}
+          >－ TOUT REPLIER</button>
+        </div>
+      </div>
+
       {/* MODAL DE DEBUG TRADUCTION */}
       {showDebugModal && (
         <TranslationDebugModal
@@ -207,7 +258,10 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
             fontFamily:"'Cinzel',serif"
           }}>
             <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-              <span style={{ fontSize:9, letterSpacing:2, color:"var(--text3)" }}>PARTIES</span>
+              <span style={{ fontSize:9, letterSpacing:2, color:"var(--text3)" }}>PARTIES & GROUPES</span>
+              <span className="learning-section-summary-chip">
+                {partGroups.length} bloc{partGroups.length > 1 ? "s" : ""} · {(ld.parts || []).length} partie{(ld.parts || []).length > 1 ? "s" : ""}
+              </span>
               {ld.parts?.length > 0 && (
                 <span style={{ fontSize:8, padding:"2px 8px", borderRadius:10,
                   background: allPartsLearned ? "rgba(76,175,129,.15)" : "rgba(201,168,76,.1)",
@@ -217,8 +271,7 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
                 </span>
               )}
             </div>
-            <span style={{ fontSize:10, color:"var(--text3)", transition:"transform .2s",
-              display:"inline-block", transform: partsOpen ? "rotate(180deg)" : "rotate(0deg)" }}>▾</span>
+            <span className="learning-section-chevron" aria-hidden="true">{partsOpen ? "▾" : "▸"}</span>
           </button>
         </EditableUiSlot>
 
@@ -359,8 +412,7 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
               </span>
             )}
           </div>
-          <span style={{ fontSize:10, color:"var(--text3)", transition:"transform .2s",
-            display:"inline-block", transform: annotationsOpen || clickMode ? "rotate(180deg)" : "rotate(0deg)" }}>▾</span>
+          <span className="learning-section-chevron" aria-hidden="true">{annotationsOpen || clickMode ? "▾" : "▸"}</span>
         </button>
 
         {(annotationsOpen || clickMode) && (
@@ -648,7 +700,13 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
                               aria-controls={"study-part-group-content-" + group.id}
                               onClick={() => togglePartGroup(group.id)}
                               style={{ color:group.color || "#5bc8f5", fontSize:10, letterSpacing:1, flex:1, textAlign:"left", background:"transparent", border:0, padding:0, cursor:"pointer", fontWeight:700 }}
-                            >▦ {group.name || "Bloc"} <span aria-hidden="true">{groupOpen ? "▾" : "▸"}</span></button>
+                            >▦ {group.name || "Bloc"}
+                         <span className="learning-section-chevron" aria-hidden="true">{groupOpen ? "▾" : "▸"}</span>
+                       </button>
+                       <span className="learning-section-summary-chip" data-testid={"part-group-count-" + group.id}>
+                         {groupedParts.length} partie{groupedParts.length > 1 ? "s" : ""}
+                         {groupedParts.length > 0 ? ` · ${groupedParts.filter(part => part.learned).length}/${groupedParts.length} apprises` : ""}
+                       </span>
                             <button type="button" className="btn-small" data-testid="edit-part-group-name"
                               aria-label={"Renommer le bloc " + (group.name || "sans nom")}
                               title="Renommer ce bloc"

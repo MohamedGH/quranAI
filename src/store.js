@@ -119,7 +119,7 @@ const uiSlice = createSlice({
     quranReadingTier:    initQuranReadingTier,
     glowIntensity:       (() => {
       const v = Number(load("quran_glowIntensity", 1.0));
-      return Number.isFinite(v) ? Math.max(0, Math.min(2, Math.round(v * 20) / 20)) : 1.0;
+      return Number.isFinite(v) ? Math.max(0, Math.min(20, Math.round(v * 20) / 20)) : 1.0;
     })(),
   },
   reducers: {
@@ -746,7 +746,7 @@ const uiSlice = createSlice({
     },
     setGlowIntensity: (s, a) => {
       const raw = Number(a.payload);
-      const next = Number.isFinite(raw) ? Math.max(0, Math.min(2, Math.round(raw * 20) / 20)) : 1.0;
+      const next = Number.isFinite(raw) ? Math.max(0, Math.min(20, Math.round(raw * 20) / 20)) : 1.0;
       s.glowIntensity = next;
       save("quran_glowIntensity", next);
     },

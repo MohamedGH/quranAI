@@ -66,6 +66,23 @@ describe("Firebase auth bootstrap", () => {
     expect(main).toContain("await Promise.all([recoverySetup, diagnosticsSetup])");
   });
 
+  it("maintient un écran de chargement unique et continu jusqu'à l'écran final", () => {
+    const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+    const main = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
+    const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+    expect(html).toContain('id="quranai-startup-shell"');
+    expect(html).toContain('data-testid="startup-shell"');
+    expect(html).toContain("background: #0c0e14");
+    expect(html).toContain("@keyframes quranai-startup-progress");
+    expect(main).toContain('!document.getElementById("quranai-startup-shell")');
+    expect(app).toContain("function StartupLoadingScreen");
+    expect(app).toContain('<StartupLoadingScreen data-testid="auth-bootstrap-loading" />');
+    expect(app).not.toContain("RESTAURATION DE VOTRE SESSION…");
+    expect(app).toContain("initialScreenReady");
+    expect(app).toContain("setSettledSurahNum(targetSurahNum)");
+    expect(app).toContain("6000");
+  });
+
   it("ne charge pas les modes d'étude inutilisés dans le bundle App initial", () => {
     const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
     const submenu = readFileSync(new URL("../src/components/modes/Submenu.jsx", import.meta.url), "utf8");

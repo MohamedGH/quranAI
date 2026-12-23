@@ -104,7 +104,7 @@ export const BOOK3D_PARTICLES = Object.freeze({
   spawnWindowSec: 0.65,
   maxRise: 2.65,
   minGlowIntensity: 0,
-  maxGlowIntensity: 2.0,
+  maxGlowIntensity: 20.0,
   defaultGlowIntensity: 1.0,
 });
 
@@ -113,6 +113,50 @@ export const clampGlowIntensity = (val) => {
   if (!Number.isFinite(num)) return BOOK3D_PARTICLES.defaultGlowIntensity;
   const clamped = Math.max(BOOK3D_PARTICLES.minGlowIntensity, Math.min(BOOK3D_PARTICLES.maxGlowIntensity, num));
   return Math.round(clamped * 20) / 20;
+};
+
+/**
+ * Computes responsive aura, particle shader strength, and scene glow lighting across 0..20 intensity.
+ * Preserves exact auraOpacity * glowLevel below saturation so unit assertions around 1.8 stay exact,
+ * while scaling halo radius, particle radiance, and rim/candle lighting cleanly up to 20 (2000%).
+ */
+export const computeGlowVisualParams = (glowLevel = 1.0, auraFactor = 1.0, showGlow = true) => {
+  const level = clampGlowIntensity(glowLevel);
+  const glowActive = Boolean(showGlow) && level > 0.01;
+  const auraOpacity = glowActive
+    ? Math.min(0.95, BOOK3D_PARTICLES.auraOpacity * Math.max(0, Number(auraFactor) || 0) * level)
+    : 0;
+  const haloScaleMultiplier =
+    level <= 1
+      ? 0.72 + 0.28 * level
+      : 1.0 + Math.sqrt(level - 1) * 0.42;
+  const uGlowStrength = glowActive
+    ? Math.max(
+        0.7,
+        BOOK3D_PARTICLES.defaultGlowStrength *
+          (0.4 + 0.6 * Math.min(level, 2) + Math.sqrt(Math.max(0, level - 2)) * 1.45)
+      )
+    : 0.75;
+  const candleIntensity = glowActive
+    ? 0.7 * (0.65 + 0.35 * Math.min(level, 1) + Math.sqrt(Math.max(0, level - 1)) * 0.16)
+    : 0.4;
+  const rimIntensity = glowActive
+    ? 0.55 * (1 + Math.sqrt(Math.max(0, level - 1)) * 0.25)
+    : 0.4;
+  const dustMaxSize = glowActive
+    ? Math.min(26, BOOK3D_PARTICLES.maxSize + Math.max(0, level - 1) * 0.32)
+    : BOOK3D_PARTICLES.maxSize;
+
+  return Object.freeze({
+    level,
+    glowActive,
+    auraOpacity,
+    haloScaleMultiplier,
+    uGlowStrength,
+    candleIntensity,
+    rimIntensity,
+    dustMaxSize,
+  });
 };
 
 /**
@@ -423,6 +467,34 @@ export const generateParticleFieldData = (count = BOOK3D_PARTICLES.hardwareCount
  * currently open spread (e.g., transitioning seamlessly from last ayah of right page to
  * first ayah of left page without turning the page) or requires turning the page.
  */
+const normalizeSpreadAyahEntry = (a, pageNum, side, spreadIdx = 0) => ({
+  number: a?.number ?? null,
+  surahNum: a?.surah?.number ?? a?.surahNum,
+  ayahNum: a?.numberInSurah ?? a?.ayahNum,
+  surahName: a?.surah?.name ?? a?.surahName ?? "",
+  surahEng: a?.surah?.englishName ?? a?.surahEng ?? "",
+  text: a?.text ?? "",
+  pageNum,
+  side,
+  spreadIdx,
+});
+
+export const computeSpreadAyahList = ({
+  rPage,
+  lPage,
+  isSingleMode = false,
+  pageCache = {},
+}) => {
+  const rightList = Array.isArray(pageCache[rPage])
+    ? pageCache[rPage].map((a) => normalizeSpreadAyahEntry(a, rPage, "right"))
+    : [];
+  const leftList =
+    !isSingleMode && lPage && lPage !== rPage && Array.isArray(pageCache[lPage])
+      ? pageCache[lPage].map((a) => normalizeSpreadAyahEntry(a, lPage, "left"))
+      : [];
+  return [...rightList, ...leftList].map((item, idx) => ({ ...item, spreadIdx: idx }));
+};
+
 export const resolveSpreadPlaybackStep = ({
   currentAudioAyah,
   rPage,
@@ -440,25 +512,7 @@ export const resolveSpreadPlaybackStep = ({
     });
   }
 
-  const normalizeEntry = (a, pageNum, side) => ({
-    surahNum: a?.surah?.number ?? a?.surahNum,
-    ayahNum: a?.numberInSurah ?? a?.ayahNum,
-    surahName: a?.surah?.name ?? a?.surahName ?? "",
-    surahEng: a?.surah?.englishName ?? a?.surahEng ?? "",
-    text: a?.text ?? "",
-    pageNum,
-    side,
-  });
-
-  const rightList = Array.isArray(pageCache[rPage])
-    ? pageCache[rPage].map((a) => normalizeEntry(a, rPage, "right"))
-    : [];
-  const leftList =
-    !isSingleMode && lPage && lPage !== rPage && Array.isArray(pageCache[lPage])
-      ? pageCache[lPage].map((a) => normalizeEntry(a, lPage, "left"))
-      : [];
-
-  const visibleAyahs = [...rightList, ...leftList];
+  const visibleAyahs = computeSpreadAyahList({ rPage, lPage, isSingleMode, pageCache });
   const currIdx = visibleAyahs.findIndex(
     (a) => a.surahNum === currentAudioAyah.surahNum && a.ayahNum === currentAudioAyah.ayahNum
   );
@@ -486,7 +540,7 @@ export const resolveSpreadPlaybackStep = ({
   const nextPageList = Array.isArray(pageCache[targetNextPage]) ? pageCache[targetNextPage] : null;
   const nextAyah =
     nextPageList && nextPageList.length > 0
-      ? normalizeEntry(nextPageList[0], targetNextPage, "right")
+      ? normalizeSpreadAyahEntry(nextPageList[0], targetNextPage, "right", 0)
       : null;
 
   return Object.freeze({
@@ -494,6 +548,117 @@ export const resolveSpreadPlaybackStep = ({
     needsTurnNext: true,
     targetNextPage,
     nextAyah,
+  });
+};
+
+export const resolveSpreadPrevStep = ({
+  currentAudioAyah,
+  rPage,
+  lPage,
+  isSingleMode = false,
+  pageCache = {},
+}) => {
+  const visibleAyahs = computeSpreadAyahList({ rPage, lPage, isSingleMode, pageCache });
+  if (!currentAudioAyah) {
+    return Object.freeze({
+      action: visibleAyahs.length ? "play_ayah" : "stop",
+      needsTurnPrev: false,
+      targetPrevPage: null,
+      prevAyah: visibleAyahs[0] || null,
+    });
+  }
+
+  const currIdx = visibleAyahs.findIndex(
+    (a) => a.surahNum === currentAudioAyah.surahNum && a.ayahNum === currentAudioAyah.ayahNum
+  );
+
+  if (currIdx > 0) {
+    return Object.freeze({
+      action: "play_ayah",
+      needsTurnPrev: false,
+      targetPrevPage: null,
+      prevAyah: visibleAyahs[currIdx - 1],
+    });
+  }
+
+  if (!rPage || rPage <= 1) {
+    return Object.freeze({
+      action: visibleAyahs.length ? "play_ayah" : "stop",
+      needsTurnPrev: false,
+      targetPrevPage: null,
+      prevAyah: visibleAyahs[0] || null,
+    });
+  }
+
+  const targetPrevPage = rPage - 1;
+  const prevPageList = Array.isArray(pageCache[targetPrevPage]) ? pageCache[targetPrevPage] : null;
+  const prevAyah =
+    prevPageList && prevPageList.length > 0
+      ? normalizeSpreadAyahEntry(
+          prevPageList[prevPageList.length - 1],
+          targetPrevPage,
+          isSingleMode ? "right" : "left",
+          prevPageList.length - 1
+        )
+      : null;
+
+  return Object.freeze({
+    action: "turn_prev_and_play",
+    needsTurnPrev: true,
+    targetPrevPage,
+    prevAyah,
+  });
+};
+
+export const resolveSpreadLoopStep = ({
+  currentAudioAyah,
+  visibleAyahs = [],
+  loopStartIdx = 0,
+  loopEndIdx = 0,
+  loopCount = 0,
+  loopMax = 0,
+}) => {
+  if (!Array.isArray(visibleAyahs) || visibleAyahs.length === 0) {
+    return Object.freeze({ action: "stop_loop", nextAyah: null, nextLoopCount: 0 });
+  }
+  const maxIdx = visibleAyahs.length - 1;
+  const start = Math.max(0, Math.min(maxIdx, Number(loopStartIdx) || 0));
+  const end = Math.max(start, Math.min(maxIdx, Number(loopEndIdx) ?? start));
+  const currIdx = currentAudioAyah
+    ? visibleAyahs.findIndex(
+        (a) => a.surahNum === currentAudioAyah.surahNum && a.ayahNum === currentAudioAyah.ayahNum
+      )
+    : -1;
+
+  if (currIdx < start || currIdx > end) {
+    return Object.freeze({
+      action: "play_ayah",
+      nextAyah: visibleAyahs[start],
+      nextLoopCount: loopCount,
+    });
+  }
+  if (currIdx < end) {
+    return Object.freeze({
+      action: "play_ayah",
+      nextAyah: visibleAyahs[currIdx + 1],
+      nextLoopCount: loopCount,
+    });
+  }
+
+  const nc = (Number(loopCount) || 0) + 1;
+  const max = Number(loopMax) || 0;
+  if (max === 0 || nc < max) {
+    return Object.freeze({
+      action: "restart_loop",
+      nextAyah: visibleAyahs[start],
+      nextLoopCount: nc,
+    });
+  }
+
+  return Object.freeze({
+    action: "stop_loop",
+    nextAyah: null,
+    nextLoopCount: 0,
   });
 };
 

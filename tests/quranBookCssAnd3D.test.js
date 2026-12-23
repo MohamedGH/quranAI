@@ -43,11 +43,14 @@ import {
   detectSoftwareWebGL,
   buildPageRenderCacheKey,
   createPageCanvasCache,
+  resolveSpreadPrevStep,
+  resolveSpreadLoopStep,
 } from "../src/utils/quranBookEngine.js";
 import * as reciterAudio from "../src/utils/reciterAudio.js";
 import { QuranBookPage } from "../src/components/pages/QuranBookPage.jsx";
 import {
   QuranBook3DPage,
+  renderPageToCanvas,
   createParticleGlowTexture,
   createAuraGlowTexture,
 } from "../src/components/pages/QuranBook3DPage.jsx";
@@ -1147,6 +1150,194 @@ describe("CSS Quran & 3D Quran Engine + Component Fixes", () => {
       expect(open.leftWingRotZ).toBe(-BOOK3D_SPEC.wingTilt);
       expect(open.particleEmissionFactor).toBe(1);
       expect(open.auraFactor).toBe(1);
+    });
+
+    it("fills the full vertical Mushaf page area in renderPageToCanvas without empty bottom voids", () => {
+      const drawnYCoords = [];
+      const richCtx = {
+        fillStyle: "",
+        strokeStyle: "",
+        lineWidth: 1,
+        font: "",
+        textAlign: "right",
+        textBaseline: "middle",
+        direction: "rtl",
+        fillRect: vi.fn(),
+        strokeRect: vi.fn(),
+        beginPath: vi.fn(),
+        moveTo: vi.fn(),
+        lineTo: vi.fn(),
+        arc: vi.fn(),
+        fill: vi.fn(),
+        stroke: vi.fn(),
+        save: vi.fn(),
+        restore: vi.fn(),
+        fillText: vi.fn((_t, _x, y) => {
+          drawnYCoords.push(y);
+        }),
+        measureText: vi.fn((txt) => ({ width: String(txt || "").length * 9 })),
+        createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+        createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+      };
+      vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => richCtx);
+
+      // Simulate sparse opening Mushaf page (Al-Fatiha style: 7 ayahs) -> adaptive line height & font size fill full frame
+      const sparseAyahs = Array.from({ length: 7 }, (_, i) => ({
+        surah: { number: 1, name: "الفاتحة", englishName: "Al-Fatihah" },
+        numberInSurah: i + 1,
+        text: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ",
+      }));
+
+      const { boxes } = renderPageToCanvas(
+        sparseAyahs,
+        603, // distinct page num to avoid prior test cache hit
+        { showQalqala: false, showMadd: false, showIzhar: false, showIdgham: false, showTajweedTone: false },
+        null,
+        false,
+        "hd"
+      );
+
+      expect(boxes.length).toBe(7);
+      const minY = Math.min(...drawnYCoords);
+      const maxY = Math.max(...drawnYCoords);
+      // Full HD canvas height is 1536 -> vertical span must cover most of the page frame (> 550px) rather than squishing into top quarter
+      expect(maxY - minY).toBeGreaterThan(550);
+    });
+
+    it("exposes all main player controls (prev, -5s, next, loop bar, silence, tajweed coach, full reciter sheet) in Book 3D", async () => {
+      const stub = {
+        fillStyle: "",
+        strokeStyle: "",
+        lineWidth: 1,
+        font: "",
+        textAlign: "right",
+        textBaseline: "middle",
+        direction: "rtl",
+        fillRect: vi.fn(),
+        strokeRect: vi.fn(),
+        beginPath: vi.fn(),
+        moveTo: vi.fn(),
+        lineTo: vi.fn(),
+        arc: vi.fn(),
+        fill: vi.fn(),
+        stroke: vi.fn(),
+        save: vi.fn(),
+        restore: vi.fn(),
+        fillText: vi.fn(),
+        drawImage: vi.fn(),
+        measureText: vi.fn((txt) => ({ width: String(txt || "").length * 10 })),
+        createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+        createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+      };
+      vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation((t) => (t === "2d" ? stub : null));
+      vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(() => Promise.resolve());
+      vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+      vi.spyOn(reciterAudio, "fetchQuranPage").mockImplementation(async (p) => {
+        if (p === 1) {
+          return [
+            { surah: { number: 2, name: "البقرة", englishName: "Al-Baqarah" }, numberInSurah: 1, text: "آية ١" },
+            { surah: { number: 2, name: "البقرة", englishName: "Al-Baqarah" }, numberInSurah: 2, text: "آية ٢" },
+          ];
+        }
+        return [];
+      });
+
+      render(
+        React.createElement(
+          Provider,
+          { store },
+          React.createElement(
+            MemoryRouter,
+            null,
+            React.createElement(QuranBook3DPage, {
+              surahs: [{ number: 2, name: "البقرة", englishName: "Al-Baqarah" }],
+            })
+          )
+        )
+      );
+
+      await waitFor(() => {
+        expect(document.querySelector('[data-testid="q3d-audio-footer"]')).toBeTruthy();
+      });
+
+      // Verify all main player controls exist cleanly in 3D Book footer
+      expect(document.querySelector('[data-testid="q3d-prev-ayah-btn"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="q3d-rewind-btn"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="q3d-play-btn"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="q3d-next-ayah-btn"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="q3d-playback-rate-select"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="q3d-loop-btn"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="q3d-reciter-select"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="q3d-reciter-sheet-btn"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="q3d-audio-progress-track"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="q3d-silent-audio-el"]')).toBeTruthy();
+      // In simplified mode ("beginner"), opens PlayerAudioOptionsModal with Coach/Silence/Loop/Reciter
+      act(() => {
+        store.dispatch(uiActions.setUxMode("beginner"));
+      });
+      await waitFor(() => {
+        expect(document.querySelector('[data-testid="q3d-audio-options-btn"]')).toBeTruthy();
+      });
+      // Switching to expert mode reveals inline Silence & Tajweed Coach triggers directly in the Book 3D footer
+      act(() => {
+        store.dispatch(uiActions.setUxMode("expert"));
+      });
+      await waitFor(() => {
+        expect(document.querySelector(".silence-control-container")).toBeTruthy();
+        expect(document.querySelector(".tajweed-coach-control")).toBeTruthy();
+      });
+
+      const audioEl = document.querySelector('[data-testid="q3d-audio-el"]');
+
+      // Start playback & test next/prev controls
+      fireEvent.click(document.querySelector('[data-testid="q3d-play-btn"]'));
+      await waitFor(() => expect(audioEl.getAttribute("src")).toContain("002001.mp3"));
+
+      fireEvent.click(document.querySelector('[data-testid="q3d-next-ayah-btn"]'));
+      await waitFor(() => expect(audioEl.getAttribute("src")).toContain("002002.mp3"));
+
+      fireEvent.click(document.querySelector('[data-testid="q3d-prev-ayah-btn"]'));
+      await waitFor(() => expect(audioEl.getAttribute("src")).toContain("002001.mp3"));
+
+      // Open Loop Bar & test single-ayah loop enforcement
+      fireEvent.click(document.querySelector('[data-testid="q3d-loop-btn"]'));
+      await waitFor(() => expect(document.querySelector('[data-testid="q3d-loop-bar"]')).toBeTruthy());
+      fireEvent.change(document.querySelector('[data-testid="q3d-loop-start-input"]'), { target: { value: "1" } });
+      fireEvent.change(document.querySelector('[data-testid="q3d-loop-end-input"]'), { target: { value: "1" } });
+      fireEvent.click(document.querySelector('[data-testid="q3d-loop-go-btn"]'));
+
+      fireEvent.ended(audioEl);
+      await waitFor(() => {
+        expect(document.querySelector('[data-testid="q3d-loop-cycle-badge"]').textContent).toContain("2");
+      });
+      expect(audioEl.getAttribute("src")).toContain("002001.mp3");
+
+      // Open Full Reciter Searchable Sheet
+      fireEvent.click(document.querySelector('[data-testid="q3d-reciter-sheet-btn"]'));
+      await waitFor(() => expect(document.querySelector('.reciter-sheet')).toBeTruthy());
+
+      // Pure resolver sanity checks
+      const prevRes = resolveSpreadPrevStep({
+        currentAudioAyah: { surahNum: 2, ayahNum: 1 },
+        rPage: 3,
+        lPage: 4,
+        pageCache: {
+          2: [{ surah: { number: 2, name: "البقرة", englishName: "Al-Baqarah" }, numberInSurah: 9, text: "v9" }],
+          3: [{ surah: { number: 2, name: "البقرة", englishName: "Al-Baqarah" }, numberInSurah: 1, text: "v1" }],
+        },
+      });
+      expect(prevRes.action).toBe("turn_prev_and_play");
+      expect(prevRes.targetPrevPage).toBe(2);
+
+      const loopStop = resolveSpreadLoopStep({
+        currentAudioAyah: { surahNum: 2, ayahNum: 1 },
+        visibleAyahs: [{ surahNum: 2, ayahNum: 1 }],
+        loopStartIdx: 0,
+        loopEndIdx: 0,
+        loopCount: 1,
+        loopMax: 2,
+      });
+      expect(loopStop.action).toBe("stop_loop");
     });
   });
 });

@@ -114,7 +114,12 @@ vi.mock("three", async (importOriginal) => {
 import * as THREE from "three";
 import { store, uiActions, sel } from "../src/store.js";
 import * as reciterAudio from "../src/utils/reciterAudio.js";
-import { BOOK3D_ZOOM, BOOK3D_PARTICLES, computeResponsive3DFov } from "../src/utils/quranBookEngine.js";
+import {
+  BOOK3D_ZOOM,
+  BOOK3D_PARTICLES,
+  computeResponsive3DFov,
+  computeGlowVisualParams,
+} from "../src/utils/quranBookEngine.js";
 import { QuranBook3DPage, resetBook3DWebGLCache } from "../src/components/pages/QuranBook3DPage.jsx";
 import { OptionsModal } from "../src/components/sync/OptionsModal.jsx";
 
@@ -688,6 +693,138 @@ describe("3D Quran Mode: Camera Translation, Particle Glow Texture & Volumetric 
     fireEvent.change(optSlider, { target: { value: "1.45" } });
     expect(sel.glowIntensity(store.getState())).toBe(1.45);
     unmountOpts();
+  });
+
+  it("supports glow intensity up to 20 (2000%) with preset 20 and scales halo/particle/light parameters", async () => {
+    const rafQueue = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+
+    const p1 = computeGlowVisualParams(1, 1, true);
+    const p20 = computeGlowVisualParams(20, 1, true);
+    expect(BOOK3D_PARTICLES.maxGlowIntensity).toBe(20);
+    expect(p20.uGlowStrength).toBeGreaterThan(p1.uGlowStrength * 3);
+    expect(p20.haloScaleMultiplier).toBeGreaterThan(p1.haloScaleMultiplier * 2);
+    expect(p20.candleIntensity).toBeGreaterThan(p1.candleIntensity * 1.5);
+    expect(p20.candleIntensity).toBeLessThanOrEqual(2.2);
+    expect(p20.rimIntensity).toBeGreaterThan(p1.rimIntensity * 2);
+
+    const { unmount } = render(
+      React.createElement(
+        Provider,
+        { store },
+        React.createElement(
+          MemoryRouter,
+          null,
+          React.createElement(QuranBook3DPage, {
+            surahs: [{ number: 1, name: "الفاتحة", englishName: "Al-Fatiha" }],
+          })
+        )
+      )
+    );
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-testid="q3d-webgl-container"]')).toBeTruthy();
+    });
+
+    const settingsBtn = Array.from(document.querySelectorAll("button")).find((b) =>
+      b.textContent.includes("⚙️ 3D")
+    );
+    fireEvent.click(settingsBtn);
+
+    const preset20 = document.querySelector('[data-testid="q3d-glow-preset-20"]');
+    expect(preset20).toBeTruthy();
+    expect(preset20.textContent).toBe("2000%");
+    fireEvent.click(preset20);
+    expect(sel.glowIntensity(store.getState())).toBe(20);
+
+    let simNow = performance.now() + 16;
+    act(() => {
+      for (let i = 0; i < 24 && rafQueue.length > 0; i++) {
+        simNow += 50;
+        const fn = rafQueue.shift();
+        fn(simNow);
+      }
+    });
+
+    const dustShader = mockRendererState.shaderMaterials[0];
+    const auraSprite = mockRendererState.sprites[0];
+    expect(dustShader.uniforms.uGlowStrength.value).toBeCloseTo(p20.uGlowStrength, 2);
+    expect(auraSprite.scale.x).toBeGreaterThan(6.4 * 2);
+
+    unmount();
+  });
+
+  it("turns spread immediately and continues audio when screen turns off (document.hidden === true) without rAF", async () => {
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation(() => 1);
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(() => Promise.resolve());
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+
+    vi.spyOn(reciterAudio, "fetchQuranPage").mockImplementation(async (p) => {
+      if (p === 1) {
+        return [{ surah: { number: 2, name: "البقرة", englishName: "Al-Baqarah" }, numberInSurah: 1, text: "آية ١" }];
+      }
+      if (p === 2) {
+        return [{ surah: { number: 2, name: "البقرة", englishName: "Al-Baqarah" }, numberInSurah: 2, text: "آية ٢" }];
+      }
+      if (p === 3) {
+        return [{ surah: { number: 2, name: "البقرة", englishName: "Al-Baqarah" }, numberInSurah: 3, text: "آية ٣" }];
+      }
+      return [];
+    });
+
+    const { unmount } = render(
+      React.createElement(
+        Provider,
+        { store },
+        React.createElement(
+          MemoryRouter,
+          null,
+          React.createElement(QuranBook3DPage, {
+            surahs: [{ number: 2, name: "البقرة", englishName: "Al-Baqarah" }],
+          })
+        )
+      )
+    );
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-testid="q3d-webgl-container"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="q3d-play-btn"]')).toBeTruthy();
+    });
+
+    const playBtn = document.querySelector('[data-testid="q3d-play-btn"]');
+    const audioEl = document.querySelector('[data-testid="q3d-audio-el"]');
+
+    // Wait briefly so pageCache[1..4] resolves cleanly
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+
+    fireEvent.click(playBtn);
+    await waitFor(() => expect(audioEl.getAttribute("src")).toContain("002001.mp3"));
+
+    // Simulate screen off / app backgrounded (document.hidden = true) where rAF stops ticking!
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+
+    try {
+      // End Ayah 1 (Right page) -> Ayah 2 (Left page)
+      fireEvent.ended(audioEl);
+      await waitFor(() => expect(audioEl.getAttribute("src")).toContain("002002.mp3"));
+
+      // End Ayah 2 (Left page) while screen is off -> MUST NOT hang waiting on rAF! Snaps to spread 2 and plays Ayah 3!
+      fireEvent.ended(audioEl);
+      await waitFor(() => expect(audioEl.getAttribute("src")).toContain("002003.mp3"));
+      expect(playBtn.textContent).toBe("⏸");
+    } finally {
+      Object.defineProperty(document, "hidden", { value: false, configurable: true });
+      Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+      unmount();
+    }
   });
 });
 

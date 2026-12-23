@@ -14,7 +14,7 @@ if (savedStartupRoute) {
 // Render a useful first frame without waiting for React, Firebase or the Quran reader bundle.
 const rootElement = document.getElementById("root");
 
-if (rootElement) {
+if (rootElement && !document.getElementById("quranai-startup-shell")) {
   rootElement.innerHTML = `
     <div
       id="quranai-startup-shell"

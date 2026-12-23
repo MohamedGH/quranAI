@@ -386,8 +386,55 @@ import {
   detectEdgeSwipeGesture,
 } from "./utils/swipeNavigation.js";
 
+function StartupLoadingScreen({ "data-testid": testId = "app-startup-loading", overlay = false }) {
+  return (
+    <div
+      data-testid={testId}
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+      style={{
+        ...(overlay
+          ? { position: "fixed", inset: 0, zIndex: 99999 }
+          : { minHeight: "100vh" }),
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 18,
+        padding: 24,
+        background: "#0c0e14",
+        color: "#e8e4d8",
+        fontFamily: "Georgia,serif",
+        textAlign: "center",
+        boxSizing: "border-box",
+      }}
+    >
+      <div aria-hidden="true" style={{ fontSize: 42, lineHeight: 1, color: "#c9a84c" }}>☽</div>
+      <div style={{ fontFamily: "Georgia,serif", fontSize: 12, fontWeight: 700, letterSpacing: 5, color: "#e8c96e" }}>QURANAI</div>
+      <div style={{ width: 148, height: 2, overflow: "hidden", borderRadius: 2, background: "#2a2f40" }}>
+        <div style={{ width: "45%", height: "100%", borderRadius: 2, background: "#c9a84c", animation: "quranai-startup-progress 1.2s ease-in-out infinite alternate" }} />
+      </div>
+      <div style={{ fontFamily: "Georgia,serif", fontSize: 9, letterSpacing: 2, color: "#6e6659" }}>CHARGEMENT DU LECTEUR…</div>
+    </div>
+  );
+}
+
+function StartupRouteReady({ onReady }) {
+  useEffect(() => {
+    onReady();
+  }, [onReady]);
+  return null;
+}
+
 function AppInner({ currentUser, onSignOut }) {
   const dispatch = useDispatch();
+  const [settledSurahNum, setSettledSurahNum] = useState(null);
+  const [initialRouteReady, setInitialRouteReady] = useState(false);
+  const [book3dReady, setBook3dReady] = useState(false);
+  const [initialScreenReady, setInitialScreenReady] = useState(false);
+  const markInitialRouteReady = useCallback(() => setInitialRouteReady(true), []);
+  const markBook3dReady = useCallback(() => setBook3dReady(true), []);
   const [partSelectGroupId, setPartSelectGroupId] = useState(null); // sélection de plages de mots (création de partie)
   const [partGroupSelectionId, setPartGroupSelectionId] = useState(null);
   const [partGroupSelectionAyat, setPartGroupSelectionAyat] = useState(null);
@@ -532,6 +579,13 @@ function AppInner({ currentUser, onSignOut }) {
     }
     if (parsedRoute.isBook3D) {
       dispatch(uiActions.setQuranReadingTier(QURAN_READING_TIERS.BOOK3D));
+      if (mainAudioRef.current && !mainAudioRef.current.paused) {
+        safePauseAudio(mainAudioRef.current);
+      }
+      if (isPlayingRef.current) {
+        setIsMainPlaying(false);
+        setPlayingAyatNum(null);
+      }
     } else if (parsedRoute.view === QURAN_READING_TIERS.FULLSCREEN) {
       dispatch(uiActions.setQuranReadingTier(QURAN_READING_TIERS.FULLSCREEN));
       dispatch(uiActions.setFullScreenSelectedAyat(true));
@@ -2283,9 +2337,9 @@ function AppInner({ currentUser, onSignOut }) {
     } catch {}
   }, []);
 
-  // Enregistrer les action handlers Media Session une seule fois
+  // Enregistrer les action handlers Media Session (hors Livre 3D qui gère ses propres contrôles)
   useEffect(() => {
-    if (!('mediaSession' in navigator)) return;
+    if (parsedRoute.isBook3D || !('mediaSession' in navigator)) return;
     const handlers = {
       play:         () => { setIsMainPlaying(true); playWhenReady(); },
       pause:        () => { setIsMainPlaying(false); safePauseAudio(mainAudioRef.current); },
@@ -2317,7 +2371,7 @@ function AppInner({ currentUser, onSignOut }) {
         try { navigator.mediaSession.setActionHandler(action, null); } catch {}
       });
     };
-  }, []); // eslint-disable-line
+  }, [parsedRoute.isBook3D]); // eslint-disable-line
 
   // Mettre à jour Media Session quand l'ayat change
   useEffect(() => {
@@ -2583,7 +2637,7 @@ function AppInner({ currentUser, onSignOut }) {
       const initialWindow = getAyatVirtualRangeAroundIndex(initialLayout, restoredIdx, 10);
       setVirtualWindow({ startIndex: initialWindow.startIndex, endIndex: initialWindow.endIndex });
       setVirtualMetricsVersion(version => version + 1);
-      setAyats(ayahList); setLoadingAyats(false);
+      setAyats(ayahList); setLoadingAyats(false); setSettledSurahNum(targetSurahNum);
       setMainAyatIdx(restoredIdx);
       prevMainAyatIdxRef.current = restoredIdx;
       setactivePageCoran(null); // reset; will be derived from mainAyatIdx
@@ -2642,6 +2696,11 @@ function AppInner({ currentUser, onSignOut }) {
             }
           });
         }, 0);
+      }
+    }).catch(() => {
+      if (!cancelled) {
+        setLoadingAyats(false);
+        setSettledSurahNum(targetSurahNum);
       }
     });
     return () => { cancelled = true; };
@@ -3624,6 +3683,47 @@ function AppInner({ currentUser, onSignOut }) {
   const loopStartNum = ayats[loopStart]?.numberInSurah || 1;
   const loopEndNum   = ayats[Math.min(loopEnd, ayats.length - 1)]?.numberInSurah || 1;
 
+  const hasInitialSurahTarget =
+    activePage === "quran" &&
+    !isBookRoute &&
+    !(isChild && !isQuranUnlocked) &&
+    (Number.isFinite(urlSurahNum) || Boolean(lastSelectedSurah) || isPriority3DProfile(uxMode));
+  const isPendingPriority3DRedirect =
+    activePage === "quran" &&
+    !isBookRoute &&
+    isPriority3DProfile(uxMode) &&
+    isQuranUnlocked &&
+    allow3D &&
+    !Number.isFinite(urlSurahNum) &&
+    !parsedRoute.view &&
+    quranReadingTier !== QURAN_READING_TIERS.LIST &&
+    quranReadingTier !== QURAN_READING_TIERS.FULLSCREEN;
+  const invalidExplicitSurah =
+    Number.isFinite(urlSurahNum) &&
+    !loadingSurahs &&
+    surahs.length > 0 &&
+    !surahs.some((s) => s.number === urlSurahNum);
+  const isInitialSurahReady =
+    !hasInitialSurahTarget ||
+    invalidExplicitSurah ||
+    (Boolean(selectedSurah) && settledSurahNum === selectedSurah.number && !loadingAyats);
+  const isInitialLazyReady = parsedRoute.isBook3D ? book3dReady : initialRouteReady;
+
+  useEffect(() => {
+    if (initialScreenReady) return;
+    if (!loadingSurahs && isInitialSurahReady && isInitialLazyReady) {
+      setInitialScreenReady(true);
+    }
+  }, [initialScreenReady, loadingSurahs, isInitialSurahReady, isInitialLazyReady]);
+
+  useEffect(() => {
+    if (initialScreenReady) return undefined;
+    const timer = setTimeout(() => {
+      setInitialScreenReady(true);
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, [initialScreenReady]);
+
   return (
     <ArabicKeyboardContext.Provider value={{ show: showArabicKeyboard, setShow: setShowArabicKeyboard, activeInput: activeArabicInput }}>
     <>
@@ -4200,7 +4300,7 @@ function AppInner({ currentUser, onSignOut }) {
             </EditableUiSlot>
           </aside>
 
-          <Suspense fallback={<div className="loading" role="status" aria-live="polite"><div className="loading-ring" /><span>CHARGEMENT DE LA PAGE...</span></div>}>
+          <Suspense fallback={!initialScreenReady ? <StartupLoadingScreen data-testid="app-startup-loading" overlay /> : <div className="loading" role="status" aria-live="polite"><div className="loading-ring" /><span>CHARGEMENT DE LA PAGE...</span></div>}>
           <Routes>
             <Route path="/" element={<Navigate to="/quran" replace />} />
             <Route path="/offline" element={<AnimatedPage pageKey="offline"><OfflinePage /></AnimatedPage>} />
@@ -4350,7 +4450,7 @@ function AppInner({ currentUser, onSignOut }) {
                 <Navigate to="/quran" replace />
               ) : (
                 <AnimatedPage pageKey="quran-book3d">
-                  <Suspense fallback={<div className="loading"><div className="loading-ring" /><span>CHARGEMENT DU LIVRE 3D...</span></div>}>
+                  <Suspense fallback={!initialScreenReady ? <StartupLoadingScreen data-testid="app-startup-loading" overlay /> : <div className="loading"><div className="loading-ring" /><span>CHARGEMENT DU LIVRE 3D...</span></div>}>
                     <QuranBook3DPage
                     surahs={surahs}
                     learnData={learnData}
@@ -4374,6 +4474,7 @@ function AppInner({ currentUser, onSignOut }) {
                     toggleGhunnah={toggleGhunnah}
                     toggleTajweedTone={toggleTajweedTone}
                   />
+                  <StartupRouteReady onReady={markBook3dReady} />
                   </Suspense>
                 </AnimatedPage>
               )
@@ -7096,6 +7197,9 @@ return (
             )} />
             <Route path="*" element={<Navigate to="/quran" replace />} />
           </Routes>
+          {!parsedRoute.isBook3D && !isPendingPriority3DRedirect && (
+            <StartupRouteReady onReady={markInitialRouteReady} />
+          )}
           </Suspense>
         </div>
 
@@ -7556,8 +7660,8 @@ return (
           style={{ display: "none" }}
         />
 
-        {/* MAIN PLAYER */}
-        {selectedSurah && ayats.length > 0 && (
+        {/* MAIN PLAYER (masqué en mode Livre 3D où le lecteur intégré gère tous les contrôles) */}
+        {!parsedRoute.isBook3D && selectedSurah && ayats.length > 0 && (
           <div
             className="main-player"
             onTouchStart={handlePlayerTouchStart}
@@ -7915,6 +8019,7 @@ return (
       )}
       {showUxWizard && <Suspense fallback={null}><UxLevelWizardModal /></Suspense>}
       {showChildCelebrationModal && <Suspense fallback={null}><ChildUnlockQuranCelebrationModal /></Suspense>}
+      {!initialScreenReady && <StartupLoadingScreen data-testid="app-startup-loading" overlay />}
     </>
     </ArabicKeyboardContext.Provider>
   );
@@ -8055,22 +8160,7 @@ export default function App() {
   };
 
   if (!authReady && user === undefined) {
-    return (
-      <div
-        data-testid="auth-bootstrap-loading"
-        role="status"
-        aria-live="polite"
-        aria-busy="true"
-        style={{
-          minHeight:"100vh", background:"var(--bg)",
-          display:"flex", alignItems:"center", justifyContent:"center",
-          flexDirection:"column", gap:16, fontFamily:"'Cinzel',serif",
-        }}
-      >
-        <div aria-hidden="true" style={{fontSize:40,color:"var(--gold2)"}}>☽</div>
-        <div style={{fontSize:10, letterSpacing:3, color:"var(--text3)"}}>RESTAURATION DE VOTRE SESSION…</div>
-      </div>
-    );
+    return <StartupLoadingScreen data-testid="auth-bootstrap-loading" />;
   }
 
   if (!user) {

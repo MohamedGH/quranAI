@@ -348,7 +348,7 @@ export function OptionsModal({ onClose, onOpenReminders }) {
               data-testid="options-glow-intensity-slider"
               type="range"
               min={0}
-              max={2}
+              max={20}
               step={0.05}
               value={glowIntensity ?? 1}
               onChange={e => dispatch(uiActions.setGlowIntensity(Number(e.target.value)))}

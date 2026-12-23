@@ -21,10 +21,17 @@
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Cinzel:wght@500;700&family=Scheherazade+New:wght@400;700&display=swap" />
     <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Cinzel:wght@500;700&family=Scheherazade+New:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
     <noscript><link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Cinzel:wght@500;700&family=Scheherazade+New:wght@400;700&display=swap" rel="stylesheet" /></noscript>
+    <style>
+      html, body { margin: 0; padding: 0; background: #0c0e14; color: #e8e4d8; }
+      @keyframes quranai-startup-progress {
+        from { transform: translateX(-20%); }
+        to { transform: translateX(145%); }
+      }
+    </style>
   </head>
 
-  <body>
-    <div id="root"></div>
+  <body style="margin:0;background:#0c0e14;color:#e8e4d8;">
+    <div id="root"><div id="quranai-startup-shell" data-testid="startup-shell" role="status" aria-live="polite" aria-busy="true" style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:#0c0e14;color:#e8e4d8;font-family:Georgia,serif;text-align:center;box-sizing:border-box;"><div aria-hidden="true" style="font-size:42px;line-height:1;color:#c9a84c;">☽</div><div style="font-family:Georgia,serif;font-size:12px;font-weight:700;letter-spacing:5px;color:#e8c96e;">QURANAI</div><div style="width:148px;height:2px;overflow:hidden;border-radius:2px;background:#2a2f40;"><div style="width:45%;height:100%;border-radius:2px;background:#c9a84c;animation:quranai-startup-progress 1.2s ease-in-out infinite alternate;"></div></div><div style="font-family:Georgia,serif;font-size:9px;letter-spacing:2px;color:#6e6659;">CHARGEMENT DU LECTEUR…</div></div></div>
 
     <script type="module" src="/src/main.jsx"></script>
   </body>

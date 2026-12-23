@@ -6120,6 +6120,35 @@ function AppInner({ currentUser, onSignOut }) {
                               {ayatWords.map((w, wi) => {
                                 // Aide mémoire display
                                 const aideMemoireClickMode = aideMemoireClickModes[ayat.numberInSurah]||null;
+                                if (aideMemoireClickMode === "wordColor") {
+                                  const appliedColor = globalWordColors[normalizeAr(w)] || null;
+                                  return (
+                                    <span
+                                      key={wi}
+                                      data-testid={`global-word-color-word-${wi}`}
+                                      aria-label={appliedColor
+                                        ? `Mot coloré globalement en ${appliedColor}`
+                                        : `Appliquer la couleur ${selectedGlobalWordColor} à toutes les occurrences de ce mot`}
+                                      title={appliedColor
+                                        ? `Couleur globale appliquée : ${appliedColor}`
+                                        : "Cliquer pour colorer toutes les occurrences de ce mot"}
+                                      onClick={e => handleInlineWordClick(e, wi)}
+                                      style={{
+                                        display:"inline-block",
+                                        cursor:"pointer",
+                                        padding:"2px 5px",
+                                        margin:"2px 3px",
+                                        borderRadius:5,
+                                        border: appliedColor ? `2px solid ${appliedColor}` : `1px dashed ${selectedGlobalWordColor}`,
+                                        background: appliedColor ? appliedColor + "24" : selectedGlobalWordColor + "12",
+                                        color: appliedColor || "var(--text2)",
+                                        boxShadow: appliedColor ? `0 0 0 2px ${appliedColor}22` : "none",
+                                        transition:"all .15s",
+                                        fontFamily:"'Amiri Quran',serif",
+                                      }}
+                                    >{w}{wi < ayatWords.length-1 ? " " : ""}</span>
+                                  );
+                                }
                         if (aideMemoireClickMode === 'highlight') {
                                   const normW = normalizeAr(w);
                                   const isHl = ld?.highlight?.trim()?.split(/\s+/).some(hw => normalizeAr(hw) === normW);

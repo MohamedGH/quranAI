@@ -25,6 +25,20 @@ export function estimateAyatRowIntrinsicSize({
   );
 }
 
+export function buildAyatIndexByNumber(ayats = []) {
+  const items = Array.isArray(ayats) ? ayats : [];
+  const indexByNumber = new Map();
+
+  for (let index = 0; index < items.length; index += 1) {
+    const number = Number(items[index]?.numberInSurah);
+    if (Number.isFinite(number) && number > 0) {
+      indexByNumber.set(number, index);
+    }
+  }
+
+  return indexByNumber;
+}
+
 export function getAyatVirtualKey(ayat, fallbackSurahNum = null) {
   const surahNum = ayat?.surahNumber ?? ayat?.surah?.number ?? fallbackSurahNum ?? "unknown";
   const ayatNum = ayat?.numberInSurah ?? ayat?.number ?? "unknown";

@@ -45,6 +45,7 @@ import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
 import { safeGetItem, safeSetItem, safeRemoveItem } from "./utils/safeStorage.js";
 import {
   estimateAyatRowIntrinsicSize,
+  buildAyatIndexByNumber,
   buildAyatVirtualLayout,
   getAyatVirtualRange,
   getAyatVirtualRangeAroundIndex,
@@ -1066,6 +1067,13 @@ function AppInner({ currentUser, onSignOut }) {
     fallbackSurahNum: selectedSurah?.number,
   }), [ayats, virtualMetricsVersion, virtualViewportWidth, ayatFontSize, selectedSurah?.number]);
   virtualLayoutRef.current = virtualLayout;
+
+  // Keep the verse-number lookup stable across unrelated App renders.
+  // Audio, selection and UI-state updates must not rebuild this Map.
+  const ayatIndexByNumber = useMemo(
+    () => buildAyatIndexByNumber(ayats),
+    [ayats]
+  );
 
   useEffect(() => {
     const handleResize = () => {
@@ -5769,11 +5777,6 @@ function AppInner({ currentUser, onSignOut }) {
                         seenVisibleKeys.add(k);
                         return true;
                       });
-                      // Resolve neighboring verses in O(1) while rendering instead of
-                      // scanning the complete surah once for every visible row.
-                      const ayatIndexByNumber = new Map(
-                        ayats.map((item, index) => [Number(item.numberInSurah), index])
-                      );
                       const isVirtualized = !curPage && !curQuarter && !curHizb && !curJuz && !isFilterActive;
                       const virtualStart = isVirtualized
                         ? Math.max(0, Math.min(virtualWindow.startIndex, Math.max(0, visible.length - 1)))

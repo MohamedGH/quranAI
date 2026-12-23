@@ -1,12 +1,30 @@
 import { describe, expect, it } from "vitest";
 import {
   estimateAyatRowIntrinsicSize,
+  buildAyatIndexByNumber,
   buildAyatVirtualLayout,
   getAyatVirtualRange,
   getAyatVirtualRangeAroundIndex,
 } from "../src/utils/readingPerformance.js";
 
 describe("Quran reading runtime layout estimates", () => {
+  it("builds a reusable numeric index for every valid Ayat number", () => {
+    const ayats = [
+      { numberInSurah: 1, text: "بسم الله" },
+      { numberInSurah: "2", text: "الحمد لله" },
+      { numberInSurah: null, text: "invalid" },
+      { numberInSurah: 4, text: "قل هو الله أحد" },
+    ];
+
+    const indexByNumber = buildAyatIndexByNumber(ayats);
+
+    expect([...indexByNumber.entries()]).toEqual([[1, 0], [2, 1], [4, 3]]);
+    expect(indexByNumber.get(1)).toBe(0);
+    expect(indexByNumber.get(2)).toBe(1);
+    expect(indexByNumber.get(4)).toBe(3);
+    expect(indexByNumber.size).toBe(3);
+  });
+
   it("allocates more intrinsic height to longer ayats", () => {
     const short = estimateAyatRowIntrinsicSize({ text: "بِسْمِ اللَّهِ", viewportWidth: 390 });
     const long = estimateAyatRowIntrinsicSize({

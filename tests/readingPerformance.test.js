@@ -3,6 +3,7 @@ import {
   estimateAyatRowIntrinsicSize,
   buildAyatIndexByNumber,
   buildAyatVirtualLayout,
+  findAyatVirtualIndexAtOffset,
   getAyatVirtualRange,
   getAyatVirtualRangeAroundIndex,
 } from "../src/utils/readingPerformance.js";
@@ -87,5 +88,32 @@ describe("Quran reading runtime layout estimates", () => {
     expect(range.endIndex).toBe(210);
     expect(range.topSpacerHeight).toBe(layout.offsets[189]);
     expect(range.bottomSpacerHeight).toBe(layout.totalHeight - layout.offsets[210]);
+  });
+
+  it("reuses precomputed baseHeights while still preferring measured row heights", () => {
+    const ayats = [
+      { surahNumber: 2, numberInSurah: 1, text: "أ" },
+      { surahNumber: 2, numberInSurah: 2, text: "ب" },
+      { surahNumber: 2, numberInSurah: 3, text: "ج" },
+    ];
+    const layout = buildAyatVirtualLayout(ayats, {
+      fallbackSurahNum: 2,
+      baseHeights: [120, 150, 180],
+      heightByKey: { "2:2": 210 },
+    });
+    expect(layout.heights).toEqual([120, 210, 180]);
+    expect(layout.offsets).toEqual([0, 120, 330, 510]);
+    expect(layout.totalHeight).toBe(510);
+  });
+
+  it("finds the virtual ayat index at a given scroll offset via binary search", () => {
+    const ayats = Array.from({ length: 286 }, (_, index) => ({
+      surahNumber: 2, numberInSurah: index + 1, text: "آية",
+    }));
+    const layout = buildAyatVirtualLayout(ayats, { fallbackSurahNum: 2 });
+    expect(findAyatVirtualIndexAtOffset(layout, 0)).toBe(0);
+    expect(findAyatVirtualIndexAtOffset(layout, layout.offsets[140] + 10)).toBe(140);
+    expect(findAyatVirtualIndexAtOffset(layout, layout.totalHeight + 500)).toBe(285);
+    expect(findAyatVirtualIndexAtOffset({ itemCount: 0, offsets: [0] }, 0)).toBe(-1);
   });
 });

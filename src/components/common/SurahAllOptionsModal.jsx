@@ -27,6 +27,8 @@ export function SurahAllOptionsModal({
   tjIqlab,
   tjToggleGhunnah,
   tjGhunnah,
+  tjToggleShadda,
+  tjShadda,
   onOpenColorPicker,
   // Options
   pageMode,
@@ -113,6 +115,9 @@ export function SurahAllOptionsModal({
   const tajweedPalette = useSelector(sel.tajweedPalette) || "classic";
   const tajweedCustomColors = useSelector(sel.tajweedCustomColors) || {};
   const activeTjColors = getActiveTajweedColors(tajweedPalette, tajweedCustomColors);
+  const storeShowShadda = useSelector(sel.showShadda);
+  const resolvedShadda = tjShadda !== undefined ? tjShadda : storeShowShadda;
+  const resolvedToggleShadda = tjToggleShadda || (() => dispatch(uiActions.toggleShadda()));
   const isCoachEnabled = useSelector(sel.tajweedCoachEnabled);
   const uxMode = useSelector(sel.uxMode);
   const isChild = uxMode === "child";
@@ -317,6 +322,7 @@ export function SurahAllOptionsModal({
                   { toggle: tjToggleIkhfa, on: tjIkhfa, label: "إخفاء", sub: "Ikhfâ (Dissimulation)", color: activeTjColors.ikhfa || "#c084fc" },
                   { toggle: tjToggleIqlab, on: tjIqlab, label: "إقلاب", sub: "Iqlâb (Transformation)", color: activeTjColors.iqlab || "#2dd4bf" },
                   { toggle: tjToggleGhunnah, on: tjGhunnah, label: "غنة", sub: "Ghunnah (Nasalisation)", color: activeTjColors.ghunnah || "#10b981" },
+                  { toggle: resolvedToggleShadda, on: resolvedShadda, label: "شَدَّة", sub: "Chaddah (Doublement)", color: activeTjColors.shadda || "#ef4444" },
                 ].map(({ toggle, on, label, sub, color }) => (
                   <button
                     key={label}

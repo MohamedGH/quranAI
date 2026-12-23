@@ -91,6 +91,7 @@ export function AyatFullScreenModal({
   showIkhfa = false,
   showIqlab = false,
   showGhunnah = false,
+  showShadda,
   showTajweedTone = false,
   toggleQalqala,
   toggleMadd,
@@ -99,6 +100,7 @@ export function AyatFullScreenModal({
   toggleIkhfa,
   toggleIqlab,
   toggleGhunnah,
+  toggleShadda,
   toggleTajweedTone,
   isPlaying = false,
   onTogglePlay,
@@ -218,6 +220,7 @@ export function AyatFullScreenModal({
   const storeShowIkhfa = useSelector(sel.showIkhfa);
   const storeShowIqlab = useSelector(sel.showIqlab);
   const storeShowGhunnah = useSelector(sel.showGhunnah);
+  const storeShowShadda = useSelector(sel.showShadda);
   const storeShowQalqala = useSelector(sel.showQalqala);
   const storeShowMadd = useSelector(sel.showMadd);
   const storeShowIzhar = useSelector(sel.showIzhar);
@@ -231,6 +234,7 @@ export function AyatFullScreenModal({
   const tjIkhfa = showIkhfa !== undefined ? showIkhfa : storeShowIkhfa;
   const tjIqlab = showIqlab !== undefined ? showIqlab : storeShowIqlab;
   const tjGhunnah = showGhunnah !== undefined ? showGhunnah : storeShowGhunnah;
+  const tjShadda = showShadda !== undefined ? showShadda : storeShowShadda;
   const tjTone = showTajweedTone !== undefined ? showTajweedTone : storeShowTajweedTone;
 
   const tjToggleQalqala = toggleQalqala || (() => dispatch(uiActions.toggleQalqala()));
@@ -240,9 +244,10 @@ export function AyatFullScreenModal({
   const tjToggleIkhfa = toggleIkhfa || (() => dispatch(uiActions.toggleIkhfa()));
   const tjToggleIqlab = toggleIqlab || (() => dispatch(uiActions.toggleIqlab()));
   const tjToggleGhunnah = toggleGhunnah || (() => dispatch(uiActions.toggleGhunnah()));
+  const tjToggleShadda = toggleShadda || (() => dispatch(uiActions.toggleShadda()));
   const tjToggleTone = toggleTajweedTone || (() => dispatch(uiActions.toggleTajweedTone()));
 
-  const activeTajweedCount = [tjQalqala, tjMadd, tjIzhar, tjIdgham, tjIkhfa, tjIqlab, tjGhunnah, tjTone].filter(Boolean).length;
+  const activeTajweedCount = [tjQalqala, tjMadd, tjIzhar, tjIdgham, tjIkhfa, tjIqlab, tjGhunnah, tjShadda, tjTone].filter(Boolean).length;
   const anyTajweedActive = activeTajweedCount > 0;
 
   // Touch swipe & pinch handling for mobile / tablet
@@ -566,6 +571,7 @@ export function AyatFullScreenModal({
           showIkhfa: tjIkhfa,
           showIqlab: tjIqlab,
           showGhunnah: tjGhunnah,
+          showShadda: tjShadda,
           showTajweedTone: tjTone,
         })
       : null;
@@ -587,6 +593,7 @@ export function AyatFullScreenModal({
           showIkhfa={tjIkhfa}
           showIqlab={tjIqlab}
           showGhunnah={tjGhunnah}
+          showShadda={tjShadda}
           showTajweedTone={tjTone}
         />
       );
@@ -607,6 +614,7 @@ export function AyatFullScreenModal({
           showIkhfa={tjIkhfa}
           showIqlab={tjIqlab}
           showGhunnah={tjGhunnah}
+          showShadda={tjShadda}
           showTajweedTone={tjTone}
         />
       );
@@ -889,6 +897,7 @@ export function AyatFullScreenModal({
           showIkhfa={tjIkhfa}
           showIqlab={tjIqlab}
           showGhunnah={tjGhunnah}
+          showShadda={tjShadda}
           showTajweedTone={tjTone}
         />
       );
@@ -1658,7 +1667,7 @@ export function AyatFullScreenModal({
             <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 4 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <span style={{ fontSize: 11, fontFamily: "'Cinzel',serif", fontWeight: 700, color: "var(--gold2)", letterSpacing: 0.8 }}>
-                  🎨 RÈGLES TAJWEED ({activeTajweedCount}/8)
+                  🎨 RÈGLES TAJWEED ({activeTajweedCount}/9)
                 </span>
                 <button
                   onClick={() => setShowTajweedGuide(true)}
@@ -1803,6 +1812,23 @@ export function AyatFullScreenModal({
                   }}
                 >
                   Ghunnah {tjGhunnah ? "✓" : ""}
+                </button>
+
+                <button
+                  onClick={tjToggleShadda}
+                  style={{
+                    padding: "6px 8px",
+                    borderRadius: 8,
+                    border: `1px solid ${tjShadda ? "#ef4444" : "rgba(255,255,255,0.12)"}`,
+                    background: tjShadda ? "rgba(239,68,68,0.2)" : "rgba(255,255,255,0.04)",
+                    color: tjShadda ? "#fca5a5" : "var(--text2)",
+                    fontSize: 10,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    textAlign: "center",
+                  }}
+                >
+                  Chaddah {tjShadda ? "✓" : ""}
                 </button>
               </div>
             </div>
@@ -2031,6 +2057,31 @@ export function AyatFullScreenModal({
               <span>Ghunnah</span>
               {tjGhunnah && <span style={{ fontSize: 10 }}>✓</span>}
             </button>
+
+            {/* Chaddah */}
+            <button
+              id="btn-fs-tajweed-shadda"
+              onClick={tjToggleShadda}
+              title="Chaddah (Doublement sur ّ)"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 5,
+                padding: "4px 9px",
+                borderRadius: 6,
+                border: `1px solid ${tjShadda ? "#ef4444" : "rgba(255,255,255,0.12)"}`,
+                background: tjShadda ? "rgba(239,68,68,0.18)" : "rgba(255,255,255,0.04)",
+                color: tjShadda ? "#fca5a5" : "var(--text2)",
+                fontSize: 11,
+                fontWeight: 600,
+                cursor: "pointer",
+                transition: "all .15s",
+              }}
+            >
+              <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#ef4444", display: "inline-block" }} />
+              <span>Chaddah</span>
+              {tjShadda && <span style={{ fontSize: 10 }}>✓</span>}
+            </button>
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -2201,6 +2252,17 @@ export function AyatFullScreenModal({
                   <div style={{ color: "#fde68a", fontWeight: 700, fontSize: 13 }}>Idghâm / Assimilation (إِدْغَام)</div>
                   <div style={{ fontSize: 12, color: "var(--text2)", marginTop: 2 }}>
                     Fusion du Noun Sakin ou Tanwin dans les lettres de <strong>ي, ر, م, ل, و, ن</strong> (يرملون) avec ou sans grésillement (Ghunna).
+                  </div>
+                </div>
+              </div>
+
+              {/* Chaddah */}
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: 8, background: "rgba(239,68,68,0.1)", borderRadius: 8, border: "1px solid rgba(239,68,68,0.3)" }}>
+                <span style={{ width: 14, height: 14, borderRadius: "50%", background: "#ef4444", marginTop: 3, flexShrink: 0 }} />
+                <div>
+                  <div style={{ color: "#fca5a5", fontWeight: 700, fontSize: 13 }}>Chaddah / Doublement (شَدَّة)</div>
+                  <div style={{ fontSize: 12, color: "var(--text2)", marginTop: 2 }}>
+                    Gémination et appui marqué sur la lettre portant le signe <strong>ّ</strong> (deux lettres identiques fusionnées).
                   </div>
                 </div>
               </div>

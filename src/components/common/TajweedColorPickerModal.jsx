@@ -80,6 +80,13 @@ const TAJWEED_RULE_DEFINITIONS = [
     example: "إِنَّ · ثُمَّ · عَمَّ",
   },
   {
+    id: "shadda",
+    label: "Chaddah (Doublement)",
+    labelAr: "شَدَّة",
+    sub: "Appui et gémination sur les lettres portant une Chaddah (ّ)",
+    example: "رَبِّ · إِيَّاكَ · ٱلرَّحْمَٰنِ",
+  },
+  {
     id: "tafkhim",
     label: "Tafkhīm (Lettres Graves)",
     labelAr: "تفخيم",
@@ -136,6 +143,7 @@ export function TajweedColorPickerModal({ isOpen, onClose }) {
       showMadd: true,
       showIzhar: true,
       showIdgham: true,
+      showShadda: true,
       showTajweedTone: true,
       colors: currentActiveColors,
     };

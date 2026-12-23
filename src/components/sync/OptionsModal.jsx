@@ -19,6 +19,7 @@ export function OptionsModal({ onClose, onOpenReminders }) {
   const showMadd              = useSelector(sel.showMadd);
   const showIzhar             = useSelector(sel.showIzhar);
   const showIdgham            = useSelector(sel.showIdgham);
+  const showShadda            = useSelector(sel.showShadda);
   const showParts             = useSelector(sel.showParts);
   const spellCheck            = useSelector(sel.spellCheck);
   const announceNum           = useSelector(sel.announceNum);
@@ -226,6 +227,7 @@ export function OptionsModal({ onClose, onOpenReminders }) {
           <Row label="MADD مَدّ" on={showMadd} onToggle={() => dispatch(uiActions.toggleMadd())} color="#f09de0" />
           <Row label="IZHAR إظهار" on={showIzhar} onToggle={() => dispatch(uiActions.toggleIzhar())} color="#4caf81" />
           <Row label="IDGHAM إدغام" on={showIdgham} onToggle={() => dispatch(uiActions.toggleIdgham())} color="#ffd166" />
+          <Row label="CHADDAH شَدَّة" on={showShadda} onToggle={() => dispatch(uiActions.toggleShadda())} color="#ef4444" />
           <Section title="AFFICHAGE" />
           <div style={{
             display: "flex", flexDirection: "column", gap: 8,

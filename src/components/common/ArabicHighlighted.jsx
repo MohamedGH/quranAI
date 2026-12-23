@@ -163,6 +163,19 @@ export const PlayingArabicHighlighted = React.memo(function PlayingArabicHighlig
   );
 });
 
+const STATIC_TAJWEED_CACHE_LIMIT = 600;
+const staticTajweedCache = new Map();
+const customColorKeyCache = new WeakMap();
+
+function getCustomColorCacheKey(customObj) {
+  if (!customObj || typeof customObj !== "object") return "";
+  let cached = customColorKeyCache.get(customObj);
+  if (cached !== undefined) return cached;
+  cached = JSON.stringify(customObj);
+  customColorKeyCache.set(customObj, cached);
+  return cached;
+}
+
 // Share one IntersectionObserver for all Ayat in the active reader. Each row
 // keeps its text in the DOM, but expensive per-character Tajweed metadata is
 // materialized only close to the visible scroll window.
@@ -236,8 +249,19 @@ const ArabicHighlightedRenderer = React.forwardRef(function ArabicHighlightedRen
 
   // Avoid retaining per-character objects for every off-screen Ayat. The underlying
   // Arabic text remains present; only decorative Tajweed spans are deferred.
-  const wordData = useMemo(() => {
+  const renderedContent = useMemo(() => {
     if (!shouldRenderTajweed && !preserveCharSpans) return null;
+
+    const canUseStaticFlat = !preserveCharSpans;
+    const canUseCache = Boolean(
+      text && shouldRenderTajweed && canUseStaticFlat && (!timestamps?.words || timestamps.words.length === 0)
+    );
+    const cacheKey = canUseCache
+      ? `${showQalqala ? 1 : 0}${showMadd ? 1 : 0}${showIzhar ? 1 : 0}${showIdgham ? 1 : 0}${showIkhfa ? 1 : 0}${showIqlab ? 1 : 0}${showGhunnah ? 1 : 0}${effectiveShowShadda ? 1 : 0}${showTajweedTone ? 1 : 0}|${activePalette}|${getCustomColorCacheKey(activeCustom)}|${text}`
+      : null;
+    if (cacheKey && staticTajweedCache.has(cacheKey)) {
+      return staticTajweedCache.get(cacheKey);
+    }
 
     let wordsWithChars = [];
     if (timestamps?.words && timestamps.words.length > 0) {
@@ -246,7 +270,7 @@ const ArabicHighlightedRenderer = React.forwardRef(function ArabicHighlightedRen
       const rawWords = text.split(" ");
       wordsWithChars = rawWords.map(w => [...w].map(ch => ({ char: ch, start: 0, end: 0 })));
     } else {
-      return [];
+      return null;
     }
 
     const fullChars = [];
@@ -265,7 +289,48 @@ const ArabicHighlightedRenderer = React.forwardRef(function ArabicHighlightedRen
       showGhunnah, showShadda: effectiveShowShadda, showTajweedTone, colors: activeColors,
     };
 
-    return wordsWithChars.map((chars, wi) => chars.map((c, ci) => {
+    if (canUseStaticFlat) {
+      // Static reader path: omit per-word wrapper <span> elements and coalesce
+      // consecutive unstyled characters (including spaces) into plain strings,
+      // while keeping one .char-span per Tajweed-styled character.
+      const flatNodes = [];
+      let textBuf = "";
+      let spanKey = 0;
+      const wordCount = wordsWithChars.length;
+      for (let wi = 0; wi < wordCount; wi += 1) {
+        const chars = wordsWithChars[wi];
+        const mapRow = wordCharMap[wi];
+        for (let ci = 0; ci < chars.length; ci += 1) {
+          const ch = chars[ci].char;
+          const fullIdx = mapRow?.[ci] ?? -1;
+          const tajStyle = fullIdx !== -1 && shouldRenderTajweed
+            ? getTajweedStyleForChar(fullChars, fullIdx, tajweedOptions) || undefined
+            : undefined;
+          if (tajStyle) {
+            if (textBuf) {
+              flatNodes.push(textBuf);
+              textBuf = "";
+            }
+            flatNodes.push(<span key={spanKey++} className="char-span" style={tajStyle}>{ch}</span>);
+          } else {
+            textBuf += ch;
+          }
+        }
+        if (wi < wordCount - 1) textBuf += " ";
+      }
+      if (textBuf) flatNodes.push(textBuf);
+      const result = { flat: true, nodes: flatNodes };
+      if (cacheKey) {
+        if (staticTajweedCache.size >= STATIC_TAJWEED_CACHE_LIMIT) {
+          const oldestKey = staticTajweedCache.keys().next().value;
+          staticTajweedCache.delete(oldestKey);
+        }
+        staticTajweedCache.set(cacheKey, result);
+      }
+      return result;
+    }
+
+    const computed = wordsWithChars.map((chars, wi) => chars.map((c, ci) => {
       const fullIdx = wordCharMap[wi]?.[ci] ?? -1;
       if (fullIdx === -1) return { char: c.char, start: c.start, end: c.end, tajStyle: undefined };
       const tajStyle = shouldRenderTajweed
@@ -273,10 +338,11 @@ const ArabicHighlightedRenderer = React.forwardRef(function ArabicHighlightedRen
         : undefined;
       return { char: c.char, start: c.start, end: c.end, tajStyle };
     }));
+    return { flat: false, words: computed };
   }, [
     text, timestamps, showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab,
     showGhunnah, effectiveShowShadda, showTajweedTone, shouldRenderTajweed,
-    activeColors, preserveCharSpans,
+    activePalette, activeCustom, activeColors, preserveCharSpans,
   ]);
 
   const dataAttributes = {
@@ -284,20 +350,28 @@ const ArabicHighlightedRenderer = React.forwardRef(function ArabicHighlightedRen
     "data-tajweed-deferred": deferTajweedUntilVisible ? "true" : "false",
   };
 
-  if (!wordData || wordData.length === 0) {
+  if (!renderedContent) {
     return <div className="ayat-arabic" ref={setElementRef} {...dataAttributes}>{text}</div>;
+  }
+
+  if (renderedContent.flat) {
+    return (
+      <div className="ayat-arabic" ref={setElementRef} {...dataAttributes}>
+        {renderedContent.nodes}
+      </div>
+    );
   }
 
   return (
     <div className="ayat-arabic" ref={setElementRef} {...dataAttributes}>
-      {wordData.map((chars, wi) => (
+      {renderedContent.words.map((chars, wi) => (
         <span key={wi}>
           {chars.map((c, ci) => (
             preserveCharSpans || c.tajStyle
               ? <span key={ci} className="char-span" style={c.tajStyle}>{c.char}</span>
               : c.char
           ))}
-          {wi < wordData.length - 1 ? " " : ""}
+          {wi < renderedContent.words.length - 1 ? " " : ""}
         </span>
       ))}
     </div>

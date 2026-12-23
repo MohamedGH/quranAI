@@ -57,15 +57,16 @@ export function estimateAyatVirtualItemHeight(ayat, {
   if (Number.isFinite(Number(measured)) && Number(measured) > 0) {
     return Math.max(72, Math.ceil(Number(measured)));
   }
-  return Math.max(116, estimateAyatRowIntrinsicSize({
+  const isWide = (Number(viewportWidth) || 390) >= 768;
+  return Math.max(110, estimateAyatRowIntrinsicSize({
     text: ayat?.text || "",
     viewportWidth,
     fontSize,
-    horizontalPadding: 92,
-    lineHeight: 1.95,
-    verticalChrome: 62,
-    minHeight: 116,
-  }) + (index > 0 ? 4 : 0));
+    horizontalPadding: isWide ? 220 : 92,
+    lineHeight: isWide ? 1.65 : 1.9,
+    verticalChrome: isWide ? 42 : 58,
+    minHeight: 110,
+  }));
 }
 
 export function buildAyatVirtualLayout(ayats = [], options = {}) {
@@ -73,14 +74,41 @@ export function buildAyatVirtualLayout(ayats = [], options = {}) {
   const offsets = new Array(items.length + 1);
   const heights = new Array(items.length);
   const keys = new Array(items.length);
+  const heightByKey = options.heightByKey || null;
+  const baseHeights = Array.isArray(options.baseHeights) && options.baseHeights.length === items.length
+    ? options.baseHeights
+    : null;
+  const isMap = heightByKey instanceof Map;
   offsets[0] = 0;
   for (let index = 0; index < items.length; index += 1) {
     const key = getAyatVirtualKey(items[index], options.fallbackSurahNum);
     keys[index] = key;
-    heights[index] = estimateAyatVirtualItemHeight(items[index], { ...options, index });
+    if (baseHeights) {
+      const measured = isMap ? heightByKey.get(key) : heightByKey?.[key];
+      heights[index] = (Number.isFinite(Number(measured)) && Number(measured) > 0)
+        ? Math.max(72, Math.ceil(Number(measured)))
+        : baseHeights[index];
+    } else {
+      heights[index] = estimateAyatVirtualItemHeight(items[index], { ...options, index });
+    }
     offsets[index + 1] = offsets[index] + heights[index];
   }
   return { itemCount: items.length, keys, heights, offsets, totalHeight: offsets[items.length] || 0 };
+}
+
+export function findAyatVirtualIndexAtOffset(layout, offset = 0) {
+  const itemCount = Math.max(0, Number(layout?.itemCount) || 0);
+  if (!itemCount) return -1;
+  const offsets = layout.offsets;
+  const target = Math.max(0, Number(offset) || 0);
+  let low = 0;
+  let high = itemCount - 1;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (offsets[mid + 1] <= target) low = mid + 1;
+    else high = mid;
+  }
+  return low;
 }
 
 export function getAyatVirtualRange(layout, scrollTop = 0, viewportHeight = 0, overscanPx = 900) {
@@ -91,8 +119,7 @@ export function getAyatVirtualRange(layout, scrollTop = 0, viewportHeight = 0, o
   const overscan = Math.max(0, Number(overscanPx) || 0);
   const startOffset = Math.max(0, Number(scrollTop) - overscan);
   const endOffset = Math.min(totalHeight, Number(scrollTop) + Math.max(0, Number(viewportHeight)) + overscan);
-  let startIndex = 0;
-  while (startIndex < itemCount - 1 && offsets[startIndex + 1] <= startOffset) startIndex += 1;
+  const startIndex = findAyatVirtualIndexAtOffset(layout, startOffset);
   let endIndex = startIndex;
   while (endIndex < itemCount && offsets[endIndex] < endOffset) endIndex += 1;
   endIndex = Math.max(startIndex + 1, Math.min(itemCount, endIndex));

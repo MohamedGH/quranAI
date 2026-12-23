@@ -16,6 +16,7 @@ import {
   isQalqala,
   isIzhar,
   isIdgham,
+  isShadda,
   getMaddType,
 } from "../../utils/tajweedRules.js";
 import {
@@ -226,7 +227,8 @@ function renderPageToCanvas(
       tajweedOpts?.showQalqala ||
       tajweedOpts?.showMadd ||
       tajweedOpts?.showIzhar ||
-      tajweedOpts?.showIdgham
+      tajweedOpts?.showIdgham ||
+      tajweedOpts?.showShadda
   );
 
   for (let gIdx = 0; gIdx < surahGroups.length; gIdx++) {
@@ -293,6 +295,8 @@ function renderPageToCanvas(
             wordColor = "#059669";
           } else if (tajweedOpts.showIdgham && chars.some((_, idx) => isIdgham(chars, idx))) {
             wordColor = "#d97706";
+          } else if (tajweedOpts.showShadda && chars.some((_, idx) => isShadda(chars, idx))) {
+            wordColor = "#dc2626";
           }
         }
 
@@ -664,11 +668,13 @@ export function QuranBook3DPage({
   showMadd: propShowMadd,
   showIzhar: propShowIzhar,
   showIdgham: propShowIdgham,
+  showShadda: propShowShadda,
   showTajweedTone: propShowTajweedTone,
   toggleQalqala: propToggleQalqala,
   toggleMadd: propToggleMadd,
   toggleIzhar: propToggleIzhar,
   toggleIdgham: propToggleIdgham,
+  toggleShadda: propToggleShadda,
   toggleTajweedTone: propToggleTajweedTone,
 }) {
   const navigate = useNavigate();
@@ -680,6 +686,7 @@ export function QuranBook3DPage({
   const reduxShowMadd = useSelector(sel.showMadd);
   const reduxShowIzhar = useSelector(sel.showIzhar);
   const reduxShowIdgham = useSelector(sel.showIdgham);
+  const reduxShowShadda = useSelector(sel.showShadda);
   const reduxShowTajweedTone = useSelector(sel.showTajweedTone);
   const uiEditMode = useSelector(sel.uiEditMode);
   const uxMode = useSelector(sel.uxMode);
@@ -695,12 +702,14 @@ export function QuranBook3DPage({
   const showMadd = propShowMadd ?? reduxShowMadd;
   const showIzhar = propShowIzhar ?? reduxShowIzhar;
   const showIdgham = propShowIdgham ?? reduxShowIdgham;
+  const showShadda = propShowShadda ?? reduxShowShadda;
   const showTajweedTone = propShowTajweedTone ?? reduxShowTajweedTone;
 
   const toggleQalqala = propToggleQalqala || (() => dispatch(uiActions.toggleQalqala()));
   const toggleMadd = propToggleMadd || (() => dispatch(uiActions.toggleMadd()));
   const toggleIzhar = propToggleIzhar || (() => dispatch(uiActions.toggleIzhar()));
   const toggleIdgham = propToggleIdgham || (() => dispatch(uiActions.toggleIdgham()));
+  const toggleShadda = propToggleShadda || (() => dispatch(uiActions.toggleShadda()));
   const toggleTajweedTone = propToggleTajweedTone || (() => dispatch(uiActions.toggleTajweedTone()));
 
   const [spread, setSpread] = useState(() => Math.max(1, Math.min(Math.ceil(_MUSHAF_PAGES / 2), Number(safeGetItem("quran_book3d_spread", 1)) || 1)));
@@ -938,7 +947,7 @@ export function QuranBook3DPage({
   const updatePageTextures = useCallback(() => {
     const tier = getResolutionTier();
     const activeKey = selectedAyah ? `${selectedAyah.surahNum}:${selectedAyah.ayahNum}` : null;
-    const tajweedOpts = { showQalqala, showMadd, showIzhar, showIdgham, showTajweedTone };
+    const tajweedOpts = { showQalqala, showMadd, showIzhar, showIdgham, showShadda, showTajweedTone };
 
     const { canvas: rCanvas, boxes: rBoxes } = renderPageToCanvas(
       rData,
@@ -991,6 +1000,7 @@ export function QuranBook3DPage({
     showMadd,
     showIzhar,
     showIdgham,
+    showShadda,
     showTajweedTone,
     isSingleMode,
     getResolutionTier,
@@ -1955,7 +1965,7 @@ export function QuranBook3DPage({
     const targetSpread = spread + 1;
     const { rPage: nextRPage, lPage: nextLPage } = computeSpreadPages(targetSpread, isSingleMode);
     const tier = getResolutionTier();
-    const tajOpts = { showQalqala, showMadd, showIzhar, showIdgham, showTajweedTone };
+    const tajOpts = { showQalqala, showMadd, showIzhar, showIdgham, showShadda, showTajweedTone };
 
     // Ensure next spread pages are fetched if missing
     loadPage(nextRPage);
@@ -2014,6 +2024,7 @@ export function QuranBook3DPage({
     showMadd,
     showIzhar,
     showIdgham,
+    showShadda,
     showTajweedTone,
   ]);
 
@@ -2031,7 +2042,7 @@ export function QuranBook3DPage({
     const targetSpread = spread - 1;
     const { rPage: prevRPage, lPage: prevLPage } = computeSpreadPages(targetSpread, isSingleMode);
     const tier = getResolutionTier();
-    const tajOpts = { showQalqala, showMadd, showIzhar, showIdgham, showTajweedTone };
+    const tajOpts = { showQalqala, showMadd, showIzhar, showIdgham, showShadda, showTajweedTone };
 
     loadPage(prevRPage);
     if (prevLPage) loadPage(prevLPage);
@@ -2090,6 +2101,7 @@ export function QuranBook3DPage({
     showMadd,
     showIzhar,
     showIdgham,
+    showShadda,
     showTajweedTone,
   ]);
 
@@ -2609,6 +2621,7 @@ export function QuranBook3DPage({
     showMadd,
     showIzhar,
     showIdgham,
+    showShadda,
     showTajweedTone,
   ].filter(Boolean).length;
 
@@ -3890,6 +3903,24 @@ export function QuranBook3DPage({
                   <div style={{ fontSize: 11, color: "#94a3b8" }}>Lettres ي ر م ل و ن</div>
                 </div>
                 <input type="checkbox" checked={showIdgham} onChange={toggleIdgham} />
+              </label>
+
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  padding: "10px 14px",
+                  background: "rgba(255,255,255,0.05)",
+                  borderRadius: 10,
+                  cursor: "pointer",
+                }}
+              >
+                <div>
+                  <div style={{ color: "#ef4444", fontWeight: 700 }}>Chaddah (Doublement)</div>
+                  <div style={{ fontSize: 11, color: "#94a3b8" }}>Lettres portant une Chaddah (ّ)</div>
+                </div>
+                <input type="checkbox" checked={showShadda} onChange={toggleShadda} />
               </label>
             </div>
           </div>

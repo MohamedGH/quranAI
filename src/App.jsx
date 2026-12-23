@@ -39,15 +39,16 @@ import { OfflineIndicator } from "./components/common/OfflineIndicator.jsx";
 import { getPlayableAudioUrl, getStorageUsage, getAllSurahsOfflineStatus } from "./utils/offlineManager.js";
 const ArchitecturePdfModal = lazy(() => import("./components/common/ArchitecturePdfModal.jsx").then(m => ({ default: m.ArchitecturePdfModal })));
 import { SurahHeader } from "./components/common/SurahHeader.jsx";
-import { EditableUiSlot } from "./components/common/EditableUiSlot.jsx";
+import { EditableUiSlot, FastUiSlot } from "./components/common/EditableUiSlot.jsx";
 import { UiElementPositionRestorer } from "./components/common/UiElementPositionRestorer.jsx";
 import { isElementVisible } from "./utils/uiVisibilityManager.js";
 import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
 import { safeGetItem, safeSetItem, safeRemoveItem } from "./utils/safeStorage.js";
 import {
-  estimateAyatRowIntrinsicSize,
   buildAyatIndexByNumber,
+  estimateAyatVirtualItemHeight,
   buildAyatVirtualLayout,
+  findAyatVirtualIndexAtOffset,
   getAyatVirtualRange,
   getAyatVirtualRangeAroundIndex,
 } from "./utils/readingPerformance.js";
@@ -1003,6 +1004,7 @@ function AppInner({ currentUser, onSignOut }) {
   const toggleIkhfa        = () => dispatch(uiActions.toggleIkhfa());
   const toggleIqlab        = () => dispatch(uiActions.toggleIqlab());
   const toggleGhunnah      = () => dispatch(uiActions.toggleGhunnah());
+  const toggleShadda       = () => dispatch(uiActions.toggleShadda());
   const toggleTajweedTone  = () => dispatch(uiActions.toggleTajweedTone());
   const toggleAnnounceNum  = () => dispatch(uiActions.toggleAnnounceNum());
   const toggleSpellCheck   = () => dispatch(uiActions.toggleSpellCheck());
@@ -1097,13 +1099,20 @@ function AppInner({ currentUser, onSignOut }) {
   }, [recitatorId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [virtualWindow, setVirtualWindow] = useState({ startIndex: 0, endIndex: 18 });
+  const virtualWindowRef = useRef(virtualWindow);
+  virtualWindowRef.current = virtualWindow;
   const [virtualMetricsVersion, setVirtualMetricsVersion] = useState(0);
   const [virtualViewportWidth, setVirtualViewportWidth] = useState(() => typeof window !== "undefined" ? window.innerWidth : 390);
   const virtualHeightsRef = useRef({});
   const virtualLayoutRef = useRef(null);
   const virtualResizeObserverRef = useRef(null);
   const virtualObservedRowsRef = useRef(new Map());
+  const virtualRowRefCallbacksRef = useRef(new Map());
+  const scrollIndicatorTimerRef = useRef(0);
+  const virtualMetricsTimerRef = useRef(0);
   const virtualMetricsRafRef = useRef(0);
+  const virtualListStartOffsetRef = useRef(0);
+  const virtualListOffsetMeasuredRef = useRef(false);
   const lastVirtualRouteScrollRef = useRef(null);
   // Current verse under the reader viewport; independent from the audio/selected verse.
   const [scrollCurrentHizbAyatKey, setScrollCurrentHizbAyatKey] = useState(null);
@@ -1122,12 +1131,23 @@ function AppInner({ currentUser, onSignOut }) {
   const showStudyRecency       = useSelector(sel.showStudyRecency);
   const studyRecencyFilter     = useSelector(sel.studyRecencyFilter);
 
+  const baseEstimatedHeights = useMemo(
+    () => (ayats || []).map((ayat, index) => estimateAyatVirtualItemHeight(ayat, {
+      viewportWidth: virtualViewportWidth,
+      fontSize: ayatFontSize,
+      fallbackSurahNum: selectedSurah?.number,
+      index,
+    })),
+    [ayats, virtualViewportWidth, ayatFontSize, selectedSurah?.number]
+  );
+
   const virtualLayout = useMemo(() => buildAyatVirtualLayout(ayats || [], {
     heightByKey: virtualHeightsRef.current,
+    baseHeights: baseEstimatedHeights,
     viewportWidth: virtualViewportWidth,
     fontSize: ayatFontSize,
     fallbackSurahNum: selectedSurah?.number,
-  }), [ayats, virtualMetricsVersion, virtualViewportWidth, ayatFontSize, selectedSurah?.number]);
+  }), [ayats, baseEstimatedHeights, virtualMetricsVersion, virtualViewportWidth, ayatFontSize, selectedSurah?.number]);
   virtualLayoutRef.current = virtualLayout;
 
   // Keep the verse-number lookup stable across unrelated App renders.
@@ -1140,6 +1160,7 @@ function AppInner({ currentUser, onSignOut }) {
   useEffect(() => {
     const handleResize = () => {
       virtualHeightsRef.current = {};
+      virtualListOffsetMeasuredRef.current = false;
       setVirtualViewportWidth(window.innerWidth);
       setVirtualMetricsVersion(version => version + 1);
     };
@@ -1147,25 +1168,47 @@ function AppInner({ currentUser, onSignOut }) {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  const updateAyatVirtualWindow = useCallback((container = ayatScrollRef.current) => {
+  const updateAyatVirtualWindow = useCallback((container = ayatScrollRef.current, forceMeasure = false) => {
     const layout = virtualLayoutRef.current;
     if (!container || !layout?.itemCount ||
         pageMode || hizbMode || quarterHizbMode || juzMode) return;
-    const topSpacer = container.querySelector('[data-quran-virtual-spacer="top"]');
-    const containerRect = container.getBoundingClientRect();
-    const listStartOffset = topSpacer
-      ? container.scrollTop + topSpacer.getBoundingClientRect().top - containerRect.top
-      : 0;
-    const range = getAyatVirtualRange(
-      layout,
-      Math.max(0, container.scrollTop - listStartOffset),
-      container.clientHeight,
-      Math.max(900, container.clientHeight * 1.25),
-    );
+    let listStartOffset = virtualListStartOffsetRef.current;
+    if (forceMeasure || !virtualListOffsetMeasuredRef.current) {
+      const topSpacer = container.querySelector('[data-quran-virtual-spacer="top"]');
+      const containerRect = container.getBoundingClientRect();
+      listStartOffset = topSpacer
+        ? container.scrollTop + topSpacer.getBoundingClientRect().top - containerRect.top
+        : 0;
+      virtualListStartOffsetRef.current = listStartOffset;
+      virtualListOffsetMeasuredRef.current = Boolean(topSpacer);
+    }
+    const clientHeight = container.clientHeight;
+    const viewStart = Math.max(0, container.scrollTop - listStartOffset);
+    const viewEnd = viewStart + clientHeight;
+    const buffer = 550;
+    const prevWin = virtualWindowRef.current;
+    if (
+      prevWin &&
+      prevWin.startIndex >= 0 &&
+      prevWin.endIndex > prevWin.startIndex &&
+      prevWin.endIndex <= layout.itemCount &&
+      (prevWin.endIndex - prevWin.startIndex) <= 60
+    ) {
+      const coveredStart = layout.offsets[prevWin.startIndex];
+      const coveredEnd = layout.offsets[prevWin.endIndex];
+      const topSafe = prevWin.startIndex === 0 || coveredStart <= viewStart - buffer;
+      const bottomSafe = prevWin.endIndex === layout.itemCount || coveredEnd >= viewEnd + buffer;
+      if (topSafe && bottomSafe) return;
+    }
+    const overscan = Math.max(1500, Math.min(2200, clientHeight * 2.6));
+    const range = getAyatVirtualRange(layout, viewStart, clientHeight, overscan);
+    const nextRange = { startIndex: range.startIndex, endIndex: range.endIndex };
+    if (prevWin && prevWin.startIndex === nextRange.startIndex && prevWin.endIndex === nextRange.endIndex) return;
+    virtualWindowRef.current = nextRange;
     setVirtualWindow(previous => (
-      previous.startIndex === range.startIndex && previous.endIndex === range.endIndex
+      previous.startIndex === nextRange.startIndex && previous.endIndex === nextRange.endIndex
         ? previous
-        : { startIndex: range.startIndex, endIndex: range.endIndex }
+        : nextRange
     ));
   }, [pageMode, hizbMode, quarterHizbMode, juzMode]);
 
@@ -1240,6 +1283,48 @@ function AppInner({ currentUser, onSignOut }) {
     },
   }), []);
 
+  const getVirtualRowRef = useCallback((ayatCompositeKey, ayatNumber, globalIdx, isOtherSurah, isVirtualized) => {
+    const cache = virtualRowRefCallbacksRef.current;
+    const existing = cache.get(ayatCompositeKey);
+    if (
+      existing &&
+      existing.globalIdx === globalIdx &&
+      existing.isOtherSurah === isOtherSurah &&
+      existing.isVirtualized === isVirtualized
+    ) {
+      return existing.fn;
+    }
+    const fn = el => {
+      const previousObserved = virtualObservedRowsRef.current.get(ayatCompositeKey);
+      if (previousObserved && previousObserved !== el) {
+        virtualResizeObserverRef.current?.unobserve(previousObserved);
+        virtualObservedRowsRef.current.delete(ayatCompositeKey);
+      }
+      if (el) {
+        ayatRefs.current[ayatCompositeKey] = el;
+        if (!isOtherSurah) ayatRefs.current[ayatNumber] = el;
+        if (!isOtherSurah && virtualResizeObserverRef.current) {
+          virtualObservedRowsRef.current.set(ayatCompositeKey, el);
+          virtualResizeObserverRef.current.observe(el);
+        }
+      } else {
+        const observed = virtualObservedRowsRef.current.get(ayatCompositeKey);
+        if (observed) virtualResizeObserverRef.current?.unobserve(observed);
+        virtualObservedRowsRef.current.delete(ayatCompositeKey);
+        const anchor = isVirtualized && !isOtherSurah
+          ? createVirtualAyatAnchor(globalIdx, Number(ayatNumber))
+          : null;
+        ayatRefs.current[ayatCompositeKey] = anchor;
+        if (!isOtherSurah) {
+          if (anchor) ayatRefs.current[ayatNumber] = anchor;
+          else delete ayatRefs.current[ayatNumber];
+        }
+      }
+    };
+    cache.set(ayatCompositeKey, { globalIdx, isOtherSurah, isVirtualized, fn });
+    return fn;
+  }, [createVirtualAyatAnchor]);
+
   useEffect(() => {
     if (!ayats?.length) return;
     ayats.forEach((ayat, index) => {
@@ -1290,6 +1375,7 @@ function AppInner({ currentUser, onSignOut }) {
 
   useEffect(() => {
     virtualHeightsRef.current = {};
+    virtualListOffsetMeasuredRef.current = false;
     setVirtualMetricsVersion(version => version + 1);
     setVirtualWindow({ startIndex: 0, endIndex: 18 });
   }, [selectedSurah?.number, ayatFontSize]);
@@ -1300,7 +1386,10 @@ function AppInner({ currentUser, onSignOut }) {
     if (typeof ResizeObserver === "undefined") return undefined;
     const observer = new ResizeObserver(entries => {
       const container = ayatScrollRef.current;
-      const containerRect = container?.getBoundingClientRect();
+      const layout = virtualLayoutRef.current;
+      const listOffset = virtualListStartOffsetRef.current || 0;
+      const scrollTop = container?.scrollTop || 0;
+      let containerRect = null;
       let changed = false;
       let scrollAdjustment = 0;
       for (const entry of entries) {
@@ -1313,22 +1402,37 @@ function AppInner({ currentUser, onSignOut }) {
         );
         if (measuredHeight <= 0) continue;
         const previousHeight = virtualHeightsRef.current[key] ||
-          virtualLayoutRef.current?.heights?.[index] || measuredHeight;
+          layout?.heights?.[index] || measuredHeight;
         const delta = measuredHeight - previousHeight;
-        if (Math.abs(delta) <= 1) continue;
+        if (Math.abs(delta) <= 3) continue;
         virtualHeightsRef.current[key] = measuredHeight;
         changed = true;
-        if (container && containerRect) {
+        // Avoid calling getBoundingClientRect() on rows below the viewport.
+        if (container && layout && (listOffset + layout.offsets[index] + previousHeight) <= scrollTop + 120) {
+          if (!containerRect) containerRect = container.getBoundingClientRect();
           const rowRect = row.getBoundingClientRect();
           if (rowRect.bottom <= containerRect.top + 1) scrollAdjustment += delta;
         }
       }
       if (container && scrollAdjustment) container.scrollTop += scrollAdjustment;
-      if (changed && !virtualMetricsRafRef.current) {
-        virtualMetricsRafRef.current = requestAnimationFrame(() => {
-          virtualMetricsRafRef.current = 0;
+      if (changed && layout) {
+        // Update cumulative offsets in-place so scroll calculations stay exact without forcing a synchronous AppInner render mid-scroll.
+        let runningOffset = 0;
+        const { keys, heights, offsets, itemCount } = layout;
+        const measured = virtualHeightsRef.current;
+        for (let i = 0; i < itemCount; i += 1) {
+          const h = measured[keys[i]];
+          if (Number.isFinite(h) && h > 0) heights[i] = Math.max(72, Math.ceil(h));
+          offsets[i] = runningOffset;
+          runningOffset += heights[i];
+        }
+        offsets[itemCount] = runningOffset;
+        layout.totalHeight = runningOffset;
+        if (virtualMetricsTimerRef.current) clearTimeout(virtualMetricsTimerRef.current);
+        virtualMetricsTimerRef.current = setTimeout(() => {
+          virtualMetricsTimerRef.current = 0;
           setVirtualMetricsVersion(version => version + 1);
-        });
+        }, 180);
       }
     });
     virtualResizeObserverRef.current = observer;
@@ -1340,8 +1444,13 @@ function AppInner({ currentUser, onSignOut }) {
       observer.disconnect();
       virtualResizeObserverRef.current = null;
       virtualObservedRowsRef.current.clear();
+      virtualRowRefCallbacksRef.current.clear();
       if (virtualMetricsRafRef.current) cancelAnimationFrame(virtualMetricsRafRef.current);
       virtualMetricsRafRef.current = 0;
+      if (virtualMetricsTimerRef.current) clearTimeout(virtualMetricsTimerRef.current);
+      virtualMetricsTimerRef.current = 0;
+      if (scrollIndicatorTimerRef.current) clearTimeout(scrollIndicatorTimerRef.current);
+      scrollIndicatorTimerRef.current = 0;
     };
   }, [selectedSurah?.number]);
 
@@ -1991,18 +2100,63 @@ function AppInner({ currentUser, onSignOut }) {
       scrollSyncRafRef.current = requestAnimationFrame(() => {
         scrollSyncRafRef.current = 0;
         updateAyatVirtualWindow(container);
-        const rect = container.getBoundingClientRect();
-        const anchorY = rect.top + Math.min(110, Math.max(48, rect.height * 0.22));
-        const anchorX = rect.left + Math.max(1, Math.min(rect.width - 1, rect.width / 2));
-        const row = document.elementFromPoint(anchorX, anchorY)?.closest(".ayat-row[data-ayat-key]");
-        if (!row || !container.contains(row)) return;
 
-        const currentKey = row.dataset.ayatKey;
-        // This position is consumed only by the Hizb journey navigator. Avoid re-rendering
-        // the entire reader for every visible ayat during ordinary surah-list scrolling.
-        if (hizbMode && currentKey) setScrollCurrentHizbAyatKey(currentKey);
+        const isVirtualizedScroll = !pageMode && !hizbMode && !quarterHizbMode && !juzMode &&
+          !masteryFilterActive && !ayatFilterActive && studyRecencyFilter === "all";
+        let visiblePage = null;
+        let visibleHizb = null;
 
-        const visiblePage = row.dataset.page ? Number(row.dataset.page) : null;
+        if (isVirtualizedScroll && virtualLayoutRef.current?.itemCount) {
+          // Debounce non-critical page/hizb Redux indicator sync so fast scrolling doesn't trigger Redux updates on every page crossed.
+          if (scrollIndicatorTimerRef.current) clearTimeout(scrollIndicatorTimerRef.current);
+          scrollIndicatorTimerRef.current = setTimeout(() => {
+            scrollIndicatorTimerRef.current = 0;
+            const layout = virtualLayoutRef.current;
+            if (!layout?.itemCount || !container) return;
+            const anchorOffset = Math.max(
+              0,
+              container.scrollTop - virtualListStartOffsetRef.current + Math.min(110, Math.max(48, container.clientHeight * 0.22))
+            );
+            const anchorIdx = findAyatVirtualIndexAtOffset(layout, anchorOffset);
+            const anchorAyat = anchorIdx >= 0 ? ayats_ref.current?.[anchorIdx] : null;
+            if (!anchorAyat) return;
+            const nextPage = anchorAyat.page != null ? Number(anchorAyat.page) : null;
+            const nextHizb = anchorAyat.hizb != null
+              ? Number(anchorAyat.hizb)
+              : (anchorAyat.hizbQuarter != null ? Math.ceil(Number(anchorAyat.hizbQuarter) / 4) : null);
+            const liveUi = store.getState().ui;
+            if (Number.isFinite(nextPage) && nextPage > 0) {
+              if (programmaticPageTargetRef.current != null) {
+                if (nextPage === programmaticPageTargetRef.current) programmaticPageTargetRef.current = null;
+              } else if (nextPage !== Number(liveUi.activePageCoran)) {
+                scrollSyncedPageRef.current = nextPage;
+                markNavigationIntent("replace");
+                dispatch(uiActions.setActivePageCoran(nextPage));
+              }
+            }
+            if (Number.isFinite(nextHizb) && nextHizb > 0) {
+              if (programmaticHizbTargetRef.current != null) {
+                if (nextHizb === programmaticHizbTargetRef.current) programmaticHizbTargetRef.current = null;
+              } else if (nextHizb !== Number(liveUi.activeHizbCoran)) {
+                scrollSyncedHizbRef.current = nextHizb;
+                markNavigationIntent("replace");
+                dispatch(uiActions.setActiveHizbCoran(nextHizb));
+              }
+            }
+          }, 250);
+          return;
+        } else {
+          const rect = container.getBoundingClientRect();
+          const anchorY = rect.top + Math.min(110, Math.max(48, rect.height * 0.22));
+          const anchorX = rect.left + Math.max(1, Math.min(rect.width - 1, rect.width / 2));
+          const row = document.elementFromPoint(anchorX, anchorY)?.closest(".ayat-row[data-ayat-key]");
+          if (!row || !container.contains(row)) return;
+          const currentKey = row.dataset.ayatKey;
+          if (hizbMode && currentKey) setScrollCurrentHizbAyatKey(currentKey);
+          visiblePage = row.dataset.page ? Number(row.dataset.page) : null;
+          visibleHizb = row.dataset.hizb ? Number(row.dataset.hizb) : null;
+        }
+
         if (Number.isFinite(visiblePage) && visiblePage > 0) {
           if (programmaticPageTargetRef.current != null) {
             if (visiblePage === programmaticPageTargetRef.current) programmaticPageTargetRef.current = null;
@@ -2013,7 +2167,6 @@ function AppInner({ currentUser, onSignOut }) {
           }
         }
 
-        const visibleHizb = row.dataset.hizb ? Number(row.dataset.hizb) : null;
         if (Number.isFinite(visibleHizb) && visibleHizb > 0) {
           if (programmaticHizbTargetRef.current != null) {
             if (visibleHizb === programmaticHizbTargetRef.current) programmaticHizbTargetRef.current = null;
@@ -2026,7 +2179,7 @@ function AppInner({ currentUser, onSignOut }) {
       });
     }
 
-  }, [pageMode, hizbMode, quarterHizbMode, juzMode, ayats, activePageCoran, activeHizbCoran, setactivePageCoran, setActiveHizbCoran, updateAyatVirtualWindow]);
+  }, [pageMode, hizbMode, quarterHizbMode, juzMode, masteryFilterActive, ayatFilterActive, studyRecencyFilter, ayats, activePageCoran, activeHizbCoran, setactivePageCoran, setActiveHizbCoran, updateAyatVirtualWindow]);
 
   // ── AUDIO PERSISTANCE APK / VEILLE MOBILE ────────────────────────
   // Stratégie multi-couches pour WebView Android :
@@ -3683,6 +3836,98 @@ function AppInner({ currentUser, onSignOut }) {
   const loopStartNum = ayats[loopStart]?.numberInSurah || 1;
   const loopEndNum   = ayats[Math.min(loopEnd, ayats.length - 1)]?.numberInSurah || 1;
 
+  // Memoize the 114-surah sidebar so virtualized ayat scrolling never reconciles 456 sidebar slots.
+  const sidebarSurahList = useMemo(() => filteredSurahs.map((s, surahIdx) => (
+    <div key={s.number}
+      className={`surah-item${selectedSurah?.number === s.number ? " active surah-active" : ""}${(surahStats[s.number]?.learned >= s.numberOfAyahs && s.numberOfAyahs > 0) ? " fully-learned" : ""}`}
+      onClick={() => {
+        const selPlan = resolveMenuSurahSelection({
+          surah: s,
+          isBookRoute,
+          isFullscreenActive: fullScreenSelectedAyat || explicitFullScreen,
+          uxMode,
+          lastAyatBySurah,
+          currentRouteParams: parsedRoute,
+        });
+        dispatch(uiActions.setSidebarOpen(false));
+        if (selPlan.shouldEnterFullscreen) {
+          pendingExplicitAyatRef.current = { surahNum: selPlan.surahNum, ayatNum: selPlan.targetAyat };
+          pendingNavTargetRef.current = { path: selPlan.targetPath, expiresAt: Date.now() + 1000 };
+          dispatch(quranActions.setSelectedSurah(s));
+          dispatch(quranActions.setOpenAyatNum(selPlan.targetAyat));
+          dispatch(uiActions.setQuranReadingTier(QURAN_READING_TIERS.FULLSCREEN));
+          dispatch(uiActions.setFullScreenSelectedAyat(true));
+          setExplicitFullScreen(true);
+          navigate(selPlan.targetRoute);
+          return;
+        }
+        pendingExplicitAyatRef.current = null;
+        pendingNavTargetRef.current = { path: selPlan.targetPath, expiresAt: Date.now() + 1000 };
+        dispatch(quranActions.setSelectedSurah(s));
+        if (isBookRoute || activePage !== "quran") {
+          dispatch(uiActions.setQuranReadingTier(selPlan.nextTier));
+          navigate(selPlan.targetRoute);
+        }
+      }}>
+      <FastUiSlot
+        elementId="sidebarSurahNumbers"
+        visibilityMap={uiElementsVisibility}
+        uiEditMode={uiEditMode}
+        inline={true}
+        showPlaceholder={surahIdx === 0}
+        showRemove={surahIdx === 0}
+      >
+        <div className="surah-num">{sidebarConfig.showStars ? "⭐ " : ""}{s.number}</div>
+      </FastUiSlot>
+      <div className="surah-info">
+        <div className="surah-name-en">{s.englishName}</div>
+        <FastUiSlot
+          elementId="sidebarSurahMeta"
+          visibilityMap={uiElementsVisibility}
+          uiEditMode={uiEditMode}
+          inline={false}
+          showPlaceholder={surahIdx === 0}
+          showRemove={surahIdx === 0}
+        >
+          <div className="surah-meta">{sidebarConfig.revelationLabel(s.revelationType)} · {sidebarConfig.versesLabel(s.numberOfAyahs)}{!isSimplifiedUxMode(uxMode) && surahStats[s.number]?.learned > 0 ? ` · ${surahStats[s.number].learned}✓` : ""}</div>
+        </FastUiSlot>
+        <FastUiSlot
+          elementId="sidebarMasteryBars"
+          visibilityMap={uiElementsVisibility}
+          uiEditMode={uiEditMode}
+          condition={!compactMode && !isSimplifiedUxMode(uxMode)}
+          inline={false}
+          showPlaceholder={surahIdx === 0}
+          showRemove={surahIdx === 0}
+        >
+          {(() => { const st = surahStats[s.number]; const total = s.numberOfAyahs || 0; const pct = total > 0 ? Math.round((st?.mastery || 0) / total) : 0; return (
+            <div style={{marginTop:3,display:"flex",alignItems:"center",gap:6}}>
+              <div style={{flex:1,height:2,background:"var(--surface3)",borderRadius:2,overflow:"hidden"}}>
+                <div style={{height:"100%",width:pct+"%",background:masteryColor(pct),borderRadius:2}} />
+              </div>
+              <span style={{fontSize:7,fontFamily:"'Cinzel',serif",color:masteryColor(pct),flexShrink:0}}>{pct}%</span>
+            </div>
+          ); })()}
+        </FastUiSlot>
+      </div>
+      <FastUiSlot
+        elementId="sidebarArabicNames"
+        visibilityMap={uiElementsVisibility}
+        uiEditMode={uiEditMode}
+        inline={true}
+        showPlaceholder={surahIdx === 0}
+        showRemove={surahIdx === 0}
+      >
+        <div className="surah-name-ar">{s.name}</div>
+      </FastUiSlot>
+    </div>
+  )), [
+    filteredSurahs, selectedSurah?.number, surahStats, isBookRoute,
+    fullScreenSelectedAyat, explicitFullScreen, uxMode, lastAyatBySurah,
+    parsedRoute, activePage, sidebarConfig, compactMode,
+    uiElementsVisibility, uiEditMode, dispatch, navigate,
+  ]);
+
   const hasInitialSurahTarget =
     activePage === "quran" &&
     !isBookRoute &&
@@ -3724,8 +3969,78 @@ function AppInner({ currentUser, onSignOut }) {
     return () => clearTimeout(timer);
   }, [initialScreenReady]);
 
+  const arabicKeyboardContextValue = useMemo(
+    () => ({ show: showArabicKeyboard, setShow: setShowArabicKeyboard, activeInput: activeArabicInput }),
+    [showArabicKeyboard]
+  );
+
+  // Cache rendered virtualized ayat row elements across scroll window shifts.
+  // Any non-scroll reader/UI state change returns a fresh Map, guaranteeing zero stale UI.
+  const ayatRowCache = useMemo(() => new Map(), [
+    selectedSurah?.number, ayats, learnData, masteryMap, tsVersion,
+    openAyatNum, openCrossAyatKey, playingAyatNum, isMainPlaying, mainAyatIdx,
+    crossPlayingAyat, loopActive, loopStart, loopEnd,
+    partSelectAyat, partSelectStep, partSelectStart, partSelectGroupId,
+    partGroupSelectionId, partGroupSelectionAyat, playingPart, localPlaying,
+    showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab,
+    showGhunnah, showTajweedTone, showShadda, tajweedPalette,
+    tajweedCustomColors, tajweedColorsEnabled, enableTimestamps,
+    enableLetterByLetter, showParts, ayatFontSize, translationLang,
+    translations, wbwTranslations, globalWordColors, globalPartGroups,
+    aideMemoireClickModes, uiElementsVisibility, uiEditMode, showStudyRecency,
+    pageMode, hizbMode, quarterHizbMode, juzMode, submenuMode, collections,
+    disableAyatAutoScroll, selectedGlobalWordColor, recitatorId, bitrateVersion,
+    virtualViewportWidth, playStateVer, loopStateVer,
+    masteryFilterActive, masteryFilterRange, ayatFilterActive, ayatFilterRange,
+    studyRecencyFilter, compactMode, uxMode, spellCheck,
+    currentHizbCrossAyats, currentQuarterCrossAyats,
+    pageMode ? activePageCoran : null,
+    hizbMode ? activeHizbCoran : null,
+    quarterHizbMode ? activeQuarterHizbCoran : null,
+    juzMode ? activeJuzCoran : null,
+  ]);
+
+  // Memoize deduplicated full-surah list so virtual window shifts never allocate a Set across all 286 ayats.
+  const dedupedFullAyats = useMemo(() => {
+    if (!selectedSurah || !Array.isArray(ayats) || ayats.length === 0) return [];
+    const seen = new Set();
+    return ayats.filter((a) => {
+      if (!a) return false;
+      const sn = a.surahNumber ?? a.surah?.number ?? selectedSurah.number;
+      const k = `${sn}:${a.numberInSurah ?? a.number}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }, [selectedSurah, ayats]);
+
+  // Memoize study recency summary so scrolling does not recompute dates for all 286 ayats on every frame.
+  const studyRecencyScopePage = pageMode ? (activePageCoran ?? ayats?.[mainAyatIdx]?.page ?? null) : null;
+  const studyRecencyScopeQuarter = quarterHizbMode ? resolvedActiveQuarterHizb : null;
+  const studyRecencyScopeHizb = hizbMode ? resolvedActiveHizb : null;
+  const studyRecencyScopeJuz = juzMode
+    ? (activeJuzCoran ?? getAyatJuz(ayats?.[mainAyatIdx]) ?? getAyatJuz(ayats?.[0]) ?? null)
+    : null;
+  const studyRecencySummary = useMemo(() => {
+    if (!showStudyRecency || !selectedSurah || !ayats || ayats.length === 0 || loadingAyats) return null;
+    const scopeAyats = studyRecencyScopePage
+      ? ayats.filter(a => a.page === studyRecencyScopePage)
+      : studyRecencyScopeQuarter
+      ? (currentQuarterCrossAyats.length > 0 ? currentQuarterCrossAyats : ayats.filter(a => getAyatQuarterHizb(a) === studyRecencyScopeQuarter))
+      : studyRecencyScopeHizb
+      ? (currentHizbCrossAyats.length > 0 ? currentHizbCrossAyats : ayats.filter(a => getAyatHizb(a) === studyRecencyScopeHizb))
+      : studyRecencyScopeJuz
+      ? ayats.filter(a => getAyatJuz(a) === studyRecencyScopeJuz)
+      : ayats;
+    return computeStudyRecencySummary(scopeAyats, learnData, selectedSurah.number);
+  }, [
+    showStudyRecency, selectedSurah, ayats, loadingAyats, learnData,
+    studyRecencyScopePage, studyRecencyScopeQuarter, studyRecencyScopeHizb, studyRecencyScopeJuz,
+    currentQuarterCrossAyats, currentHizbCrossAyats, getAyatQuarterHizb, getAyatHizb, getAyatJuz,
+  ]);
+
   return (
-    <ArabicKeyboardContext.Provider value={{ show: showArabicKeyboard, setShow: setShowArabicKeyboard, activeInput: activeArabicInput }}>
+    <ArabicKeyboardContext.Provider value={arabicKeyboardContextValue}>
     <>
       <StyleTag />
       <div
@@ -4188,83 +4503,7 @@ function AppInner({ currentUser, onSignOut }) {
               )}
               {loadingSurahs
                 ? <div className="loading"><div className="loading-ring" /><span>CHARGEMENT</span></div>
-                : filteredSurahs.map((s, surahIdx) => (
-                  <div key={s.number}
-                    className={`surah-item${selectedSurah?.number === s.number ? " active surah-active" : ""}${(surahStats[s.number]?.learned >= s.numberOfAyahs && s.numberOfAyahs > 0) ? " fully-learned" : ""}`}
-                    onClick={() => {
-                      const selPlan = resolveMenuSurahSelection({
-                        surah: s,
-                        isBookRoute,
-                        isFullscreenActive: fullScreenSelectedAyat || explicitFullScreen,
-                        uxMode,
-                        lastAyatBySurah,
-                        currentRouteParams: parsedRoute,
-                      });
-                      setSidebarOpen(false);
-                      if (selPlan.shouldEnterFullscreen) {
-                        pendingExplicitAyatRef.current = { surahNum: selPlan.surahNum, ayatNum: selPlan.targetAyat };
-                        pendingNavTargetRef.current = { path: selPlan.targetPath, expiresAt: Date.now() + 1000 };
-                        setSelectedSurah(s);
-                        setOpenAyatNum(selPlan.targetAyat);
-                        dispatch(uiActions.setQuranReadingTier(QURAN_READING_TIERS.FULLSCREEN));
-                        dispatch(uiActions.setFullScreenSelectedAyat(true));
-                        setExplicitFullScreen(true);
-                        navigate(selPlan.targetRoute);
-                        return;
-                      }
-                      pendingExplicitAyatRef.current = null;
-                      pendingNavTargetRef.current = { path: selPlan.targetPath, expiresAt: Date.now() + 1000 };
-                      setSelectedSurah(s);
-                      if (isBookRoute || activePage !== 'quran') {
-                        dispatch(uiActions.setQuranReadingTier(selPlan.nextTier));
-                        navigate(selPlan.targetRoute);
-                      }
-                    }}>
-                    <EditableUiSlot
-                      elementId="sidebarSurahNumbers"
-                      inline={true}
-                      showPlaceholder={surahIdx === 0}
-                      showRemove={surahIdx === 0}
-                    >
-                      <div className="surah-num">{sidebarConfig.showStars ? "⭐ " : ""}{s.number}</div>
-                    </EditableUiSlot>
-                    <div className="surah-info">
-                      <div className="surah-name-en">{s.englishName}</div>
-                      <EditableUiSlot
-                        elementId="sidebarSurahMeta"
-                        inline={false}
-                        showPlaceholder={surahIdx === 0}
-                        showRemove={surahIdx === 0}
-                      >
-                        <div className="surah-meta">{sidebarConfig.revelationLabel(s.revelationType)} · {sidebarConfig.versesLabel(s.numberOfAyahs)}{!isSimplifiedUxMode(uxMode) && surahStats[s.number]?.learned > 0 ? ` · ${surahStats[s.number].learned}✓` : ''}</div>
-                      </EditableUiSlot>
-                      <EditableUiSlot
-                        elementId="sidebarMasteryBars"
-                        condition={!compactMode && !isSimplifiedUxMode(uxMode)}
-                        inline={false}
-                        showPlaceholder={surahIdx === 0}
-                        showRemove={surahIdx === 0}
-                      >
-                        {(() => { const st = surahStats[s.number]; const total = s.numberOfAyahs || 0; const pct = total > 0 ? Math.round((st?.mastery || 0) / total) : 0; return (
-                          <div style={{marginTop:3,display:'flex',alignItems:'center',gap:6}}>
-                            <div style={{flex:1,height:2,background:'var(--surface3)',borderRadius:2,overflow:'hidden'}}>
-                              <div style={{height:'100%',width:pct+'%',background:masteryColor(pct),borderRadius:2}} />
-                            </div>
-                            <span style={{fontSize:7,fontFamily:"'Cinzel',serif",color:masteryColor(pct),flexShrink:0}}>{pct}%</span>
-                          </div>
-                        ); })()}
-                      </EditableUiSlot>
-                    </div>
-                    <EditableUiSlot
-                      elementId="sidebarArabicNames"
-                      inline={true}
-                      showPlaceholder={surahIdx === 0}
-                      showRemove={surahIdx === 0}
-                    >
-                      <div className="surah-name-ar">{s.name}</div>
-                    </EditableUiSlot>
-                  </div>
-                ))}
+                : sidebarSurahList}
             </div>
 
             <EditableUiSlot
@@ -4464,6 +4703,7 @@ function AppInner({ currentUser, onSignOut }) {
                     showIkhfa={showIkhfa}
                     showIqlab={showIqlab}
                     showGhunnah={showGhunnah}
+                    showShadda={showShadda}
                     showTajweedTone={showTajweedTone}
                     toggleQalqala={toggleQalqala}
                     toggleMadd={toggleMadd}
@@ -4472,6 +4712,7 @@ function AppInner({ currentUser, onSignOut }) {
                     toggleIkhfa={toggleIkhfa}
                     toggleIqlab={toggleIqlab}
                     toggleGhunnah={toggleGhunnah}
+                    toggleShadda={toggleShadda}
                     toggleTajweedTone={toggleTajweedTone}
                   />
                   <StartupRouteReady onReady={markBook3dReady} />
@@ -4634,6 +4875,8 @@ function AppInner({ currentUser, onSignOut }) {
                   toggleIqlab={toggleIqlab}
                   showGhunnah={showGhunnah}
                   toggleGhunnah={toggleGhunnah}
+                  showShadda={showShadda}
+                  toggleShadda={toggleShadda}
                   showTajweedTone={showTajweedTone}
                   toggleTajweedTone={toggleTajweedTone}
                   fullScreenSelectedAyat={fullScreenSelectedAyat}
@@ -5732,21 +5975,8 @@ function AppInner({ currentUser, onSignOut }) {
                 )}
 
                 {/* ── Study Recency Color Legend & Filter Bar ── */}
-                {showStudyRecency && selectedSurah && ayats && ayats.length > 0 && !loadingAyats && (() => {
-                  const baseCurPage = pageMode ? (activePageCoran ?? ayats[mainAyatIdx]?.page) : null;
-                  const baseCurHizb = hizbMode ? resolvedActiveHizb : null;
-                  const baseCurQuarter = quarterHizbMode ? resolvedActiveQuarterHizb : null;
-                  const baseCurJuz = juzMode ? (activeJuzCoran ?? getAyatJuz(ayats[mainAyatIdx]) ?? getAyatJuz(ayats[0])) : null;
-                  const scopeAyats = baseCurPage
-                    ? ayats.filter(a => a.page === baseCurPage)
-                    : baseCurQuarter
-                    ? (currentQuarterCrossAyats.length > 0 ? currentQuarterCrossAyats : ayats.filter(a => getAyatQuarterHizb(a) === baseCurQuarter))
-                    : baseCurHizb
-                    ? (currentHizbCrossAyats.length > 0 ? currentHizbCrossAyats : ayats.filter(a => getAyatHizb(a) === baseCurHizb))
-                    : baseCurJuz
-                    ? ayats.filter(a => getAyatJuz(a) === baseCurJuz)
-                    : ayats;
-                  const summary = computeStudyRecencySummary(scopeAyats, learnData, selectedSurah.number);
+                {showStudyRecency && studyRecencySummary && selectedSurah && ayats && ayats.length > 0 && !loadingAyats && (() => {
+                  const summary = studyRecencySummary;
                   return (
                     <EditableUiSlot elementId="studyRecencyBar" inline={false}>
                       <div className="study-recency-legend-bar" role="region" aria-label="Ancienneté d'étude des versets">
@@ -5802,7 +6032,7 @@ function AppInner({ currentUser, onSignOut }) {
 
                 <div
                   ref={ayatScrollRef}
-                  className="ayat-scroll"
+                  className={`ayat-scroll${!pageMode && !hizbMode && !quarterHizbMode && !juzMode && !masteryFilterActive && !ayatFilterActive && studyRecencyFilter === "all" ? " is-virtualized" : ""}`}
                   style={{ overflowAnchor: "none" }}
                   onTouchStart={handleAyatTouchStart}
                   onTouchMove={handleAyatTouchMove}
@@ -5876,17 +6106,21 @@ function AppInner({ currentUser, onSignOut }) {
 
                       const activeRecencyFilterMeta = STUDY_RECENCY_FILTERS.find(f => f.id === studyRecencyFilter);
 
-                      const visibleRaw = rawAyats;
-                      const seenVisibleKeys = new Set();
-                      const visible = visibleRaw.filter((a) => {
-                        if (!a) return false;
-                        const sn = a.surahNumber ?? a.surah?.number ?? selectedSurah.number;
-                        const k = `${sn}:${a.numberInSurah ?? a.number}`;
-                        if (seenVisibleKeys.has(k)) return false;
-                        seenVisibleKeys.add(k);
-                        return true;
-                      });
                       const isVirtualized = !curPage && !curQuarter && !curHizb && !curJuz && !isFilterActive;
+                      let visible;
+                      if (isVirtualized) {
+                        visible = dedupedFullAyats;
+                      } else {
+                        const seenVisibleKeys = new Set();
+                        visible = rawAyats.filter((a) => {
+                          if (!a) return false;
+                          const sn = a.surahNumber ?? a.surah?.number ?? selectedSurah.number;
+                          const k = `${sn}:${a.numberInSurah ?? a.number}`;
+                          if (seenVisibleKeys.has(k)) return false;
+                          seenVisibleKeys.add(k);
+                          return true;
+                        });
+                      }
                       const virtualStart = isVirtualized
                         ? Math.max(0, Math.min(virtualWindow.startIndex, Math.max(0, visible.length - 1)))
                         : 0;
@@ -6005,6 +6239,10 @@ function AppInner({ currentUser, onSignOut }) {
                       const ayatSurahNum = ayat.surahNumber ?? ayat.surah?.number ?? selectedSurah.number;
                       const isOtherSurah = ayatSurahNum !== selectedSurah.number;
                       const ayatCompositeKey = `${ayatSurahNum}:${ayat.numberInSurah}`;
+                      const rowCacheKey = isVirtualized && !uiEditMode ? ayatCompositeKey : null;
+                      if (rowCacheKey && ayatRowCache.has(rowCacheKey)) {
+                        return ayatRowCache.get(rowCacheKey);
+                      }
                       const prevVisibleAyat = visIdx > 0 ? visible[visIdx - 1] : null;
                       const prevVisibleSurahNum = prevVisibleAyat ? (prevVisibleAyat.surahNumber ?? prevVisibleAyat.surah?.number ?? selectedSurah.number) : null;
                       const isCrossMode = hizbMode || quarterHizbMode;
@@ -6172,11 +6410,11 @@ function AppInner({ currentUser, onSignOut }) {
                       // Render the Arabic text — either TS-highlighted, inline-selectable, or plain
                       // _tsForAyat: basmala already stripped at parse time — pass ts directly
                       const renderAyatText = () => {
-                        if (isPlaying && ts && enableLetterByLetter) return <PlayingArabicHighlighted text={ayat.text} timestamps={ts} mode="main" showQalqala={showQalqala} showMadd={showMadd} showIzhar={showIzhar} showIdgham={showIdgham} showIkhfa={showIkhfa} showIqlab={showIqlab} showGhunnah={showGhunnah} showTajweedTone={showTajweedTone} />;
+                        if (isPlaying && ts && enableLetterByLetter) return <PlayingArabicHighlighted text={ayat.text} timestamps={ts} mode="main" showQalqala={showQalqala} showMadd={showMadd} showIzhar={showIzhar} showIdgham={showIdgham} showIkhfa={showIkhfa} showIqlab={showIqlab} showGhunnah={showGhunnah} showShadda={showShadda} showTajweedTone={showTajweedTone} />;
                         if (playingPart?.ayatNum === ayat.numberInSurah && ts && enableLetterByLetter)
-                          return <PlayingArabicHighlighted text={ayat.text} timestamps={ts} mode="part" playingPart={playingPart} ld={ld} showQalqala={showQalqala} showMadd={showMadd} showIzhar={showIzhar} showIdgham={showIdgham} showIkhfa={showIkhfa} showIqlab={showIqlab} showGhunnah={showGhunnah} showTajweedTone={showTajweedTone} />;
+                          return <PlayingArabicHighlighted text={ayat.text} timestamps={ts} mode="part" playingPart={playingPart} ld={ld} showQalqala={showQalqala} showMadd={showMadd} showIzhar={showIzhar} showIdgham={showIdgham} showIkhfa={showIkhfa} showIqlab={showIqlab} showGhunnah={showGhunnah} showShadda={showShadda} showTajweedTone={showTajweedTone} />;
                         if (localPlaying?.ayatNum === ayat.numberInSurah && ts && enableLetterByLetter)
-                          return <PlayingArabicHighlighted text={ayat.text} timestamps={ts} mode="local" showQalqala={showQalqala} showMadd={showMadd} showIzhar={showIzhar} showIdgham={showIdgham} showIkhfa={showIkhfa} showIqlab={showIqlab} showGhunnah={showGhunnah} showTajweedTone={showTajweedTone} />;
+                          return <PlayingArabicHighlighted text={ayat.text} timestamps={ts} mode="local" showQalqala={showQalqala} showMadd={showMadd} showIzhar={showIzhar} showIdgham={showIdgham} showIkhfa={showIkhfa} showIqlab={showIqlab} showGhunnah={showGhunnah} showShadda={showShadda} showTajweedTone={showTajweedTone} />;
 
                         // Revise highlighting — declared early to avoid TDZ with showPartColors
                         const _reviseData = ld?.toRevise;
@@ -6186,7 +6424,7 @@ function AppInner({ currentUser, onSignOut }) {
                         const aideMemoireClickMode = aideMemoireClickModes[ayat.numberInSurah]||null;
                         const showWordButtons = isSelecting || aideMemoireClickMode !== null;
                         const showPartColors  = !isSelecting && ((showParts && Object.keys(wordPartMap).length > 0) || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah)) || ayatWords.some(word => globalWordColors[normalizeAr(word)]));
-                        const hasAnyTajweed = showQalqala || showMadd || showIzhar || showIdgham || showIkhfa || showIqlab || showGhunnah || showTajweedTone;
+                        const hasAnyTajweed = showQalqala || showMadd || showIzhar || showIdgham || showIkhfa || showIqlab || showGhunnah || showShadda || showTajweedTone;
 
                         // Build highlight index set from ld.highlight
                         const hlIndices  = (() => {
@@ -6221,7 +6459,7 @@ function AppInner({ currentUser, onSignOut }) {
                               palette={tajweedPalette}
                               customColors={tajweedCustomColors}
                               tajweedColorsEnabled={tajweedColorsEnabled}
-                              deferTajweedUntilVisible
+                              deferTajweedUntilVisible={!isVirtualized}
                             />
                           );
                         }
@@ -6404,7 +6642,7 @@ function AppInner({ currentUser, onSignOut }) {
                                       const wBg     = isUnk ? "rgba(255,126,179,.15)" : isHl ? "rgba(255,209,102,.12)" : isRevW && !wRevChars?.length ? timeColor.rgbaBg : globalWordColor ? globalWordColor + "24" : "transparent";
                                       const renderCh = (ch,ci,arr2) => {
                                         if(isUnk||isHl) return <span key={ci}>{ch}</span>;
-                                        const tajStyle = hasAnyTajweed ? getTajweedStyleForChar(arr2, ci, { showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab, showGhunnah, showTajweedTone }) : null;
+                                        const tajStyle = hasAnyTajweed ? getTajweedStyleForChar(arr2, ci, { showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab, showGhunnah, showShadda, showTajweedTone }) : null;
                                         return <span key={ci} style={tajStyle || undefined}>{ch}</span>;
                                       };
                                       return (
@@ -6519,7 +6757,7 @@ return (
                                 const arr2 = [...w];
                                 const tajContent = (hasAnyTajweed && !hit && !unk && !isRevWord)
                                   ? arr2.map((ch, ci) => {
-                                      const style = getTajweedStyleForChar(arr2, ci, { showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab, showGhunnah, showTajweedTone });
+                                      const style = getTajweedStyleForChar(arr2, ci, { showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab, showGhunnah, showShadda, showTajweedTone });
                                       return <span key={ci} style={style || undefined}>{ch}</span>;
                                     })
                                   : w;
@@ -6553,12 +6791,12 @@ return (
                             palette={tajweedPalette}
                             customColors={tajweedCustomColors}
                             tajweedColorsEnabled={tajweedColorsEnabled}
-                            deferTajweedUntilVisible
+                            deferTajweedUntilVisible={!isVirtualized}
                           />
                         );
                       };
 
-                      return (
+                      const rowNode = (
                         <React.Fragment key={ayat.numberInSurah != null ? ayatCompositeKey : (ayat.number ?? `${ayatCompositeKey}:${visIdx}`)}>
                           {showCrossSurahBanner && (() => {
                             const sInfo = SURAH_INFO[ayatSurahNum - 1] || {};
@@ -6652,42 +6890,14 @@ return (
                                 : isSelecting
                                   ? { borderLeft: "2px solid var(--gold)", background: "rgba(201,168,76,0.04)" }
                                   : {}),
-                              containIntrinsicSize: `auto ${estimateAyatRowIntrinsicSize({
-                                text: ayat.text,
-                                viewportWidth: typeof window !== "undefined" ? window.innerWidth : 390,
-                                fontSize: ayatFontSize,
-                              })}px`,
+                              containIntrinsicSize: `auto ${(virtualLayoutRef.current?.heights?.[globalIdx] ?? 116)}px`,
                             }}
-                            ref={el => {
-                              const previousObserved = virtualObservedRowsRef.current.get(ayatCompositeKey);
-                              if (previousObserved && previousObserved !== el) {
-                                virtualResizeObserverRef.current?.unobserve(previousObserved);
-                                virtualObservedRowsRef.current.delete(ayatCompositeKey);
-                              }
-                              if (el) {
-                                ayatRefs.current[ayatCompositeKey] = el;
-                                if (!isOtherSurah) ayatRefs.current[ayat.numberInSurah] = el;
-                                if (!isOtherSurah && virtualResizeObserverRef.current) {
-                                  virtualObservedRowsRef.current.set(ayatCompositeKey, el);
-                                  virtualResizeObserverRef.current.observe(el);
-                                }
-                              } else {
-                                const observed = virtualObservedRowsRef.current.get(ayatCompositeKey);
-                                if (observed) virtualResizeObserverRef.current?.unobserve(observed);
-                                virtualObservedRowsRef.current.delete(ayatCompositeKey);
-                                const anchor = isVirtualized && !isOtherSurah
-                                  ? createVirtualAyatAnchor(globalIdx, Number(ayat.numberInSurah))
-                                  : null;
-                                ayatRefs.current[ayatCompositeKey] = anchor;
-                                if (!isOtherSurah) {
-                                  if (anchor) ayatRefs.current[ayat.numberInSurah] = anchor;
-                                  else delete ayatRefs.current[ayat.numberInSurah];
-                                }
-                              }
-                            }}>
+                            ref={getVirtualRowRef(ayatCompositeKey, ayat.numberInSurah, globalIdx, isOtherSurah, isVirtualized)}>
 
-                          <EditableUiSlot
+                          <FastUiSlot
                             elementId="ayatDividers"
+                            visibilityMap={uiElementsVisibility}
+                            uiEditMode={uiEditMode}
                             condition={isPageStart || isHizbStart || isQuarterStart || isJuzStart}
                             inline={false}
                             showPlaceholder={visIdx === 0}
@@ -6745,7 +6955,7 @@ return (
                                 </div>
                               );
                             })()}
-                          </EditableUiSlot>
+                          </FastUiSlot>
 
                           {/* Selection hint bar shown above the ayat when selecting */}
                           {(isSelecting || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah))) && (
@@ -6784,8 +6994,10 @@ return (
                                   S.{ayatSurahNum}
                                 </span>
                               )}
-                              <EditableUiSlot
+                              <FastUiSlot
                                 elementId="ayatNumber"
+                                visibilityMap={uiElementsVisibility}
+                                uiEditMode={uiEditMode}
                                 inline={true}
                                 showPlaceholder={visIdx === 0}
                                 showRemove={visIdx === 0}
@@ -6794,9 +7006,11 @@ return (
                                   title={isOtherSurah ? `Sourate ${ayatSurahNum} · Verset ${ayat.numberInSurah}${ayat.page != null ? ` · Page ${ayat.page}` : ''}` : `Verset ${ayat.numberInSurah}${ayat.page != null ? ` · Page ${ayat.page}` : ''}`}
                                   style={{cursor:'pointer'}}
                                 >{ayat.numberInSurah}</div>
-                              </EditableUiSlot>
-                              <EditableUiSlot
+                              </FastUiSlot>
+                              <FastUiSlot
                                 elementId="ayatPageBadge"
+                                visibilityMap={uiElementsVisibility}
+                                uiEditMode={uiEditMode}
                                 condition={ayat.page != null}
                                 inline={true}
                                 showPlaceholder={visIdx === 0}
@@ -6808,9 +7022,11 @@ return (
                                 >
                                   P.{ayat.page}
                                 </span>
-                              </EditableUiSlot>
-                              <EditableUiSlot
+                              </FastUiSlot>
+                              <FastUiSlot
                                 elementId="ayatPlayBtn"
+                                visibilityMap={uiElementsVisibility}
+                                uiEditMode={uiEditMode}
                                 inline={true}
                                 showPlaceholder={visIdx === 0}
                                 showRemove={visIdx === 0}
@@ -6844,7 +7060,7 @@ return (
                                     outline: isPlaying ? "2px solid var(--teal)" : "none",
                                     outlineOffset:2,
                                   }}>{isPlaying ? "⏸" : "▶"}</button>
-                              </EditableUiSlot>
+                              </FastUiSlot>
                               {isOpen && (
                                 <button
                                   title="Afficher en plein écran (Focus)"
@@ -6876,8 +7092,10 @@ return (
                               )}
                             </div>
                             {renderAyatText()}
-                            <EditableUiSlot
+                            <FastUiSlot
                               elementId="ayatMastery"
+                              visibilityMap={uiElementsVisibility}
+                              uiEditMode={uiEditMode}
                               inline={true}
                               showPlaceholder={visIdx === 0}
                               showRemove={visIdx === 0}
@@ -6974,16 +7192,18 @@ return (
                                   </div>
                                 );
                               })()}
-                            </EditableUiSlot>
+                            </FastUiSlot>
                           </div>
 
                           {/* Translation — full-width block below Arabic */}
-                          {(() => {
+                          {(translationLang || uiEditMode) && (() => {
                             const tList = translationLang ? translations[`${translationLang}:${ayatSurahNum}`] : null;
                             const tText = tList?.find(t => t.numberInSurah === ayat.numberInSurah)?.text;
                             return (
-                              <EditableUiSlot
+                              <FastUiSlot
                                 elementId="ayatTranslation"
+                                visibilityMap={uiElementsVisibility}
+                                uiEditMode={uiEditMode}
                                 condition={Boolean(translationLang && tText)}
                                 inline={false}
                                 showPlaceholder={visIdx === 0}
@@ -7005,11 +7225,12 @@ return (
                                     {tText}
                                   </div>
                                 </div>
-                              </EditableUiSlot>
+                              </FastUiSlot>
                             );
                           })()}
 
-                          <AnimatedSubmenu isOpen={isOpen}>
+                          {isOpen && (
+                          <AnimatedSubmenu isOpen={true}>
                             <Submenu
                               ayat={ayat} surahNum={ayatSurahNum}
                               ld={ld} setLData={setLData}
@@ -7050,6 +7271,7 @@ return (
                             
                             />
                           </AnimatedSubmenu>
+                          )}
                           {(isPageEnd || isHizbEnd || isQuarterEnd || isJuzEnd) && (() => {
                             const pageSlice    = isPageEnd    ? (isCrossMode ? visible : ayats).filter(a => a.page === ayat.page) : [];
                             const hizbSlice    = isHizbEnd    ? (hizbMode && currentHizbCrossAyats.length > 0 ? currentHizbCrossAyats : ayats.filter(a => getAyatHizb(a) === ayatHizb)) : [];
@@ -7123,6 +7345,8 @@ return (
                           )}
                         </React.Fragment>
                       );
+                      if (rowCacheKey) ayatRowCache.set(rowCacheKey, rowNode);
+                      return rowNode;
                     })}
                           {isVirtualized && (
                             <div
@@ -7446,6 +7670,7 @@ return (
               showIkhfa={showIkhfa}
               showIqlab={showIqlab}
               showGhunnah={showGhunnah}
+              showShadda={showShadda}
               showTajweedTone={showTajweedTone}
               toggleTajweedTone={toggleTajweedTone}
               toggleQalqala={toggleQalqala}
@@ -7455,6 +7680,7 @@ return (
               toggleIkhfa={toggleIkhfa}
               toggleIqlab={toggleIqlab}
               toggleGhunnah={toggleGhunnah}
+              toggleShadda={toggleShadda}
               isPlaying={isCurrentPlaying}
               onTogglePlay={handleTogglePlay}
               onSelectAyat={handleSelectAyat}

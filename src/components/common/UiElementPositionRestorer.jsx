@@ -16,6 +16,7 @@ export function UiElementPositionRestorer() {
 
   useLayoutEffect(() => {
     if (typeof window === "undefined" || typeof document === "undefined" || uiEditMode) return undefined;
+    if (!positions || Object.keys(positions).length === 0) return undefined;
 
     let disposed = false;
     let frameIds = [];

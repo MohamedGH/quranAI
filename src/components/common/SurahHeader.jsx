@@ -65,6 +65,8 @@ export function SurahHeader({
   toggleIqlab,
   showGhunnah,
   toggleGhunnah,
+  showShadda,
+  toggleShadda,
   showTajweedTone,
   toggleTajweedTone,
   // Options
@@ -127,6 +129,7 @@ export function SurahHeader({
   const storeShowIkhfa       = useSelector(sel.showIkhfa);
   const storeShowIqlab       = useSelector(sel.showIqlab);
   const storeShowGhunnah     = useSelector(sel.showGhunnah);
+  const storeShowShadda      = useSelector(sel.showShadda);
   const storeShowTajweedTone = useSelector(sel.showTajweedTone);
 
   const tjQalqala     = showQalqala !== undefined ? showQalqala : storeShowQalqala;
@@ -143,6 +146,8 @@ export function SurahHeader({
   const tjToggleIqlab = toggleIqlab || (() => dispatch(uiActions.toggleIqlab()));
   const tjGhunnah     = showGhunnah !== undefined ? showGhunnah : storeShowGhunnah;
   const tjToggleGhunnah = toggleGhunnah || (() => dispatch(uiActions.toggleGhunnah()));
+  const tjShadda      = showShadda !== undefined ? showShadda : storeShowShadda;
+  const tjToggleShadda = toggleShadda || (() => dispatch(uiActions.toggleShadda()));
   const tjTajweedTone = showTajweedTone !== undefined ? showTajweedTone : storeShowTajweedTone;
   const tjToggleTajweedTone = toggleTajweedTone || (() => dispatch(uiActions.toggleTajweedTone()));
 
@@ -276,8 +281,8 @@ export function SurahHeader({
   }, 0);
   const meta = pageMode && pageMeta ? pageMeta : surahMeta;
 
-  const anyTj = tjQalqala || tjMadd || tjIzhar || tjIdgham || tjIkhfa || tjIqlab || tjGhunnah || tjTajweedTone;
-  const activeTjCount = [tjQalqala, tjMadd, tjIzhar, tjIdgham, tjIkhfa, tjIqlab, tjGhunnah, tjTajweedTone].filter(Boolean).length;
+  const anyTj = tjQalqala || tjMadd || tjIzhar || tjIdgham || tjIkhfa || tjIqlab || tjGhunnah || tjShadda || tjTajweedTone;
+  const activeTjCount = [tjQalqala, tjMadd, tjIzhar, tjIdgham, tjIkhfa, tjIqlab, tjGhunnah, tjShadda, tjTajweedTone].filter(Boolean).length;
   const anyOpt = announceNum || spellCheck || showParts || pageMode || hizbMode || quarterHizbMode || juzMode || fullScreenSelectedAyat;
   const activeOptCount = [announceNum, spellCheck, showParts, pageMode, hizbMode, quarterHizbMode, juzMode, fullScreenSelectedAyat].filter(Boolean).length;
   const langLabel = translationLang ? (TRANS_LABELS[translationLang] || translationLang.toUpperCase()) : "OFF";
@@ -1268,7 +1273,7 @@ export function SurahHeader({
             <div className="m-drawer-title-group">
               <span className="m-drawer-icon">🎨</span>
               <span className="m-drawer-title">RÈGLES DE TAJWEED</span>
-              <span className="m-drawer-count">{activeTjCount}/8 ACTIVES</span>
+              <span className="m-drawer-count">{activeTjCount}/9 ACTIVES</span>
             </div>
             <button className="m-drawer-close" onClick={() => setShowTajweedDrawer(false)}>✕</button>
           </div>
@@ -1306,6 +1311,7 @@ export function SurahHeader({
               { toggle: tjToggleIkhfa,   on: tjIkhfa,   label: "إخفاء", sub: "Ikhfâ (Dissimulation)", color: activeTjColors.ikhfa || "#c084fc", bg: `${activeTjColors.ikhfa || "#c084fc"}2e` },
               { toggle: tjToggleIqlab,   on: tjIqlab,   label: "إقلاب", sub: "Iqlâb (Transformation)", color: activeTjColors.iqlab || "#2dd4bf", bg: `${activeTjColors.iqlab || "#2dd4bf"}2e` },
               { toggle: tjToggleGhunnah, on: tjGhunnah, label: "غنة",   sub: "Ghunnah (Nasalisation)", color: activeTjColors.ghunnah || "#10b981", bg: `${activeTjColors.ghunnah || "#10b981"}2e` },
+              { toggle: tjToggleShadda,  on: tjShadda,  label: "شَدَّة",  sub: "Chaddah (Doublement)", color: activeTjColors.shadda || "#ef4444", bg: `${activeTjColors.shadda || "#ef4444"}2e` },
             ].map(({ toggle, on, label, sub, color, bg }) => (
               <button
                 key={label}
@@ -1388,6 +1394,7 @@ export function SurahHeader({
                   if (tjIkhfa) tjToggleIkhfa?.();
                   if (tjIqlab) tjToggleIqlab?.();
                   if (tjGhunnah) tjToggleGhunnah?.();
+                  if (tjShadda) tjToggleShadda?.();
                 } else {
                   if (!tjTajweedTone) tjToggleTajweedTone?.();
                   if (!tjQalqala) tjToggleQalqala?.();
@@ -1397,6 +1404,7 @@ export function SurahHeader({
                   if (!tjIkhfa) tjToggleIkhfa?.();
                   if (!tjIqlab) tjToggleIqlab?.();
                   if (!tjGhunnah) tjToggleGhunnah?.();
+                  if (!tjShadda) tjToggleShadda?.();
                 }
               }}
             >
@@ -1812,6 +1820,8 @@ export function SurahHeader({
           tjIqlab={tjIqlab}
           tjToggleGhunnah={tjToggleGhunnah}
           tjGhunnah={tjGhunnah}
+          tjToggleShadda={tjToggleShadda}
+          tjShadda={tjShadda}
           onOpenColorPicker={() => setShowColorPickerModal(true)}
           pageMode={pageMode}
           setPageMode={setPageMode}

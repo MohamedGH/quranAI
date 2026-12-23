@@ -154,3 +154,55 @@ describe("SurahHeader Tajweed Drawer & Rule Activation", () => {
     expect(ikhfaStyle.color).toBe("#c084fc");
   });
 });
+
+describe("Chaddah (Shaddah) Tajweed Toggle", () => {
+  it("supports toggling and explicitly setting showShadda in Redux store", () => {
+    const initial = sel.showShadda(store.getState());
+    expect(initial).toBe(true);
+
+    store.dispatch(uiActions.toggleShadda());
+    expect(sel.showShadda(store.getState())).toBe(false);
+
+    store.dispatch(uiActions.toggleShadda());
+    expect(sel.showShadda(store.getState())).toBe(true);
+
+    store.dispatch(uiActions.setShowShadda(false));
+    expect(sel.showShadda(store.getState())).toBe(false);
+
+    // Restore default true state for subsequent tests
+    store.dispatch(uiActions.setShowShadda(true));
+    expect(sel.showShadda(store.getState())).toBe(true);
+  });
+
+  it("highlights Shaddah only when showShadda is enabled", () => {
+    const rabb = ["ر", "َ", "ب", "ّ", "ِ"];
+
+    const enabledStyle = getTajweedStyleForChar(rabb, 2, {
+      showShadda: true,
+      showQalqala: false,
+      showMadd: false,
+      showIzhar: false,
+      showIdgham: false,
+      showIkhfa: false,
+      showIqlab: false,
+      showGhunnah: false,
+      showTajweedTone: false,
+    });
+    expect(enabledStyle).not.toBeNull();
+    expect(enabledStyle.fontWeight).toBe(700);
+
+    const disabledStyle = getTajweedStyleForChar(rabb, 2, {
+      showShadda: false,
+      showQalqala: false,
+      showMadd: false,
+      showIzhar: false,
+      showIdgham: false,
+      showIkhfa: false,
+      showIqlab: false,
+      showGhunnah: false,
+      showTajweedTone: false,
+    });
+    expect(disabledStyle).toBeNull();
+  });
+});
+

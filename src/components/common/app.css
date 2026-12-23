@@ -53,9 +53,7 @@
 
   /* ── HEADER ──────────────────────────────────────────────────────── */
   .header{
-    background:linear-gradient(180deg,rgba(16,19,30,0.92) 0%,rgba(10,12,20,0.97) 100%);
-    backdrop-filter:blur(24px) saturate(180%);
-    -webkit-backdrop-filter:blur(24px) saturate(180%);
+    background:linear-gradient(180deg,rgba(16,19,30,0.97) 0%,rgba(10,12,20,0.99) 100%);
     border-bottom:1px solid rgba(201,168,76,.18);
     padding:max(env(safe-area-inset-top, 0px), 0px) 12px 0 12px;
     height:var(--header-h);
@@ -1253,7 +1251,7 @@
   .ayat-scroll{flex:1 1 0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y;min-height:0;height:auto;padding:18px 0 calc(var(--player-h) + var(--player-loop-h) + env(safe-area-inset-bottom, 0px) + 24px);}
   /* ── INTER-SURAH BUTTON NAVIGATION ── */
   .surah-floating-nav{position:fixed;bottom:calc(var(--player-h) + var(--player-loop-h) + 16px);right:12px;display:flex;align-items:center;gap:6px;z-index:88;pointer-events:auto;}
-  .surah-floating-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:34px;padding:0 11px;border-radius:18px;background:rgba(15,20,32,0.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--border2);color:var(--text);font-size:11px;font-family:'Cinzel',serif;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.45);transition:all .2s ease;}
+  .surah-floating-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:34px;padding:0 11px;border-radius:18px;background:rgba(15,20,32,0.96);border:1px solid var(--border2);color:var(--text);font-size:11px;font-family:'Cinzel',serif;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.45);transition:all .2s ease;}
   .surah-floating-btn:hover:not(:disabled){border-color:var(--gold);color:var(--gold);transform:translateY(-1px);}
   .surah-floating-btn:active:not(:disabled){transform:scale(0.96);}
   .surah-floating-btn:disabled{opacity:0.35;cursor:default;}
@@ -1268,6 +1266,8 @@
     .surah-footer-nav-btn{width:100%;justify-content:center;}
   }
   .ayat-row{border-bottom:1px solid rgba(42,47,64,.4);transition:background var(--transition);content-visibility:auto;contain-intrinsic-size:auto 112px;}
+  .ayat-scroll.is-virtualized{contain:strict;}
+  .ayat-scroll.is-virtualized .ayat-row{content-visibility:visible;contain:layout paint style;transition:none;}
   .ayat-row.page-start,.ayat-row.hizb-start,.ayat-row.quarter-start,.ayat-row.juz-start,.ayat-row.page-end,.ayat-row.hizb-end,.ayat-row.quarter-end,.ayat-row.juz-end{scroll-margin-top:36px;}
   .ayat-row.page-odd:not(.playing):not(.learned){background-color:rgba(201,168,76,.025);}
   .ayat-row.page-even:not(.playing):not(.learned){background-color:rgba(86,212,188,.025);}
@@ -1847,7 +1847,7 @@
   .rev-empty{text-align:center;padding:60px 20px;color:var(--text3);font-size:11px;letter-spacing:2px;}
   .rev-progress-bar{height:4px;background:var(--border);border-radius:2px;overflow:hidden;margin-top:4px;}
   .rev-progress-fill{height:100%;border-radius:2px;transition:width .4s ease;}
-  .main-player{position:fixed;bottom:0;left:0;right:0;background:linear-gradient(0deg,var(--surface),rgba(19,22,31,.98));border-top:1px solid var(--border);z-index:200;backdrop-filter:blur(10px);min-height:var(--player-h);user-select:none;-webkit-user-select:none;touch-action:pan-x pan-y;}
+  .main-player{position:fixed;bottom:0;left:0;right:0;background:linear-gradient(0deg,var(--surface),rgba(19,22,31,.98));border-top:1px solid var(--border);z-index:200;min-height:var(--player-h);user-select:none;-webkit-user-select:none;touch-action:pan-x pan-y;}
   .main-player::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);}
   .player-row{display:flex;align-items:center;gap:14px;padding:8px 20px;min-height:var(--player-h);box-sizing:border-box;}
   .player-info{min-width:110px;max-width:200px;flex-shrink:0;display:flex;flex-direction:column;justify-content:center;overflow:hidden;}

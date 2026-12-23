@@ -133,3 +133,41 @@ export function EditableUiSlot({
     </ContainerTag>
   );
 }
+
+/**
+ * FastUiSlot
+ * Zero-subscription variant for hot repeated lists (114 surahs, 286 ayats).
+ * When uiEditMode is false, performs a plain property lookup with zero Redux
+ * hooks and zero wrapper elements. Falls back to EditableUiSlot in edit mode.
+ */
+export function FastUiSlot({
+  elementId,
+  visibilityMap,
+  uiEditMode = false,
+  condition = true,
+  inline = true,
+  showPlaceholder = true,
+  showRemove = true,
+  className = "",
+  style = undefined,
+  children,
+}) {
+  if (!condition) return null;
+  if (uiEditMode) {
+    return (
+      <EditableUiSlot
+        elementId={elementId}
+        condition={condition}
+        inline={inline}
+        showPlaceholder={showPlaceholder}
+        showRemove={showRemove}
+        className={className}
+        style={style}
+      >
+        {children}
+      </EditableUiSlot>
+    );
+  }
+  const slot = getElementSlotState(visibilityMap, elementId, false, showPlaceholder);
+  return slot.shouldRenderContent ? children : null;
+}

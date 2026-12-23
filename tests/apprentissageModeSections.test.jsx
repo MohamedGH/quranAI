@@ -271,7 +271,7 @@ describe("sections repliables indépendamment dans le mode Apprentissage", () =>
     expect(screen.getByTestId("part-group-content-group-2")).toBeTruthy();
     expect(screen.getByTestId("toggle-part-group-group-1").getAttribute("aria-expanded")).toBe("false");
     expect(screen.getByTestId("toggle-part-group-group-2").getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByRole("button", { name: /Ajouter une partie/i })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /Ajouter une partie/i })).toHaveLength(2);
     expect(screen.getByRole("button", { name: "Renommer le bloc Bloc un" })).toBeTruthy();
   });
 

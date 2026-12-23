@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startFirebaseAuthBootstrap } from "../src/utils/authBootstrap.js";
+import { getStartupRouteToRestore, LAST_ROUTE_STORAGE_KEY, persistCurrentRoute } from "../src/utils/startupRoute.js";
 import { readFileSync } from "node:fs";
 
 const deferred = () => {
@@ -11,6 +12,35 @@ const deferred = () => {
   });
   return { promise, resolve, reject };
 };
+
+describe("startup route restoration", () => {
+  it("restores the saved destination before React and HashRouter are loaded", () => {
+    const main = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
+    expect(main.indexOf("getStartupRouteToRestore")).toBeLessThan(main.indexOf('rootElement.innerHTML ='));
+    expect(main.indexOf("getStartupRouteToRestore")).toBeLessThan(main.indexOf('import("./App.jsx")'));
+    expect(getStartupRouteToRestore("", "/quran/18/12?mode=page&page=293")).toBe("/quran/18/12?mode=page&page=293");
+    expect(LAST_ROUTE_STORAGE_KEY).toBe("quran_last_app_route_v1");
+  });
+
+  it("restores root startup but never overrides an explicit deep link", () => {
+    expect(getStartupRouteToRestore("#/", "/dashboard")).toBe("/dashboard");
+    expect(getStartupRouteToRestore("#/quran/2/255", "/dashboard")).toBeNull();
+    expect(getStartupRouteToRestore("#/revision", "/dashboard")).toBeNull();
+  });
+
+  it("persists the last route and query string, while rejecting unsafe routes", () => {
+    const storage = { setItem: vi.fn() };
+    expect(persistCurrentRoute("/quran/18/12", "?mode=page&page=293", storage)).toBe(true);
+    expect(storage.setItem).toHaveBeenCalledWith(LAST_ROUTE_STORAGE_KEY, "/quran/18/12?mode=page&page=293");
+    expect(getStartupRouteToRestore("", "//example.com")).toBeNull();
+    expect(getStartupRouteToRestore("", "https://example.com")).toBeNull();
+  });
+
+  it("does not break startup when local storage is unavailable", () => {
+    expect(persistCurrentRoute("/dashboard", "", null)).toBe(false);
+    expect(persistCurrentRoute("/dashboard", "", { setItem: () => { throw new Error("blocked"); } })).toBe(false);
+  });
+});
 
 describe("Firebase auth bootstrap", () => {
   it("affiche un shell HTML immédiat avant de charger React et le lecteur Coran", () => {

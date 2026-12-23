@@ -80,9 +80,19 @@ test("Firebase Auth Emulator registers a user and restores the session after rel
   await expect(page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toHaveCount(0, { timeout: 20_000 });
   await expect(page.locator("#root")).not.toContainText("CHARGEMENT…");
   await expect(page.getByText(/Une erreur est survenue/)).toHaveCount(0);
+  await page.goto("/#/collections");
+  await expect(page.getByText("COLLECTIONS & RECHERCHE")).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("quran_last_app_route_v1"))).toBe("/collections");
+
+  // Simulate reopening the installed app at its origin URL (no HashRouter fragment).
+  await page.evaluate(() => {
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  });
   await page.reload();
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe("#/collections");
+  await expect(page.getByText("COLLECTIONS & RECHERCHE")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("button", { name: "CONTINUER AVEC GOOGLE" })).toHaveCount(0, { timeout: 20_000 });
-  await expect(page.locator("#root")).not.toContainText("CHARGEMENT…");
+  await expect(page.getByTestId("auth-login-preview")).toHaveCount(0);
   await expect(page.getByText(/Une erreur est survenue/)).toHaveCount(0);
   expect(diagnostics.pageErrors).toEqual([]);
 });

@@ -4,12 +4,13 @@
   "scenarios": [
     {
       "id": "auth.bootstrap",
-      "feature": "Initialisation, restauration de session et arrêt coordonné des lecteurs audio",
+      "feature": "Initialisation sans écran d'accueil intermédiaire, restauration directe de session et de la dernière route",
       "sourceFiles": [
         "src/utils/authBootstrap.js",
         "src/main.jsx",
         "src/utils/fullScreenAudio.js",
-        "src/utils/startupRoute.js"
+        "src/utils/startupRoute.js",
+        "src/App.jsx"
       ],
       "testFiles": [
         "tests/authBootstrap.test.js",

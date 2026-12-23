@@ -91,11 +91,13 @@ describe("Firebase auth bootstrap", () => {
     expect(app).toContain("return getInitialGoogleRedirectResult().finally(() =>");
     expect(app).toContain("clearPendingGoogleRedirect()");
     expect(app).toContain("const [savedSession] = useState(() => getSavedSessionUser())");
-    expect(app).toContain("const [showEarlyLogin] = useState(() => (!savedSession || !shouldRestoreSavedSession(savedSession)) && !hasPendingGoogleRedirect())");
-    expect(app).toContain('data-testid="auth-login-preview"');
-    expect(app).toContain('data-testid="auth-login-preview-disabled"');
-    expect(app).toContain("disabled");
-    expect(app).toContain("pointerEvents: \"none\"");
+    expect(app).not.toContain("showEarlyLogin");
+    expect(app).not.toContain("auth-login-preview");
+    expect(app).toContain('data-testid="auth-bootstrap-loading"');
+    const loadingGate = app.lastIndexOf("if (!authReady && user === undefined)");
+    const loginGate = app.lastIndexOf("if (!user) {");
+    expect(loadingGate).toBeGreaterThanOrEqual(0);
+    expect(loginGate).toBeGreaterThan(loadingGate);
   });
   afterEach(() => {
     vi.useRealTimers();

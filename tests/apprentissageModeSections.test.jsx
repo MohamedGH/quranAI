@@ -290,7 +290,7 @@ describe("sections repliables indépendamment dans le mode Apprentissage", () =>
 
   it("affiche les compteurs de blocs et de parties dans les en-têtes", () => {
     render(<GroupRenameHarness />);
-    expect(screen.getByText("1 bloc · 0 partie")).toBeTruthy();
+    expect(screen.getByTestId("learning-section-toolbar-details").textContent).toBe("1 bloc · 0 partie");
     expect(screen.getByTestId("part-group-count-group-1").textContent).toContain("0 partie");
   });
 

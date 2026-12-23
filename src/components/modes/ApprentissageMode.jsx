@@ -203,14 +203,15 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
 
   return (
     <div className="learn-section">
-      <div className="learning-section-toolbar" data-testid="learning-section-toolbar" role="group" aria-label="Commandes d'affichage des sections">
-        <div className="learning-section-toolbar-summary">
-          <span className="learning-section-toolbar-title">AFFICHAGE</span>
-          <span className="learning-section-toolbar-details">
+      <div className="learning-section-toolbar" data-testid="learning-section-toolbar" role="group" aria-label="Commandes d'affichage des sections"
+        style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10, flexWrap:"wrap", padding:"8px 10px", border:"1px solid var(--border)", borderRadius:8, background:"var(--surface2)" }}>
+        <div className="learning-section-toolbar-summary" style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+          <span className="learning-section-toolbar-title" style={{ fontSize:9, letterSpacing:2, color:"var(--text2)", fontFamily:"'Cinzel',serif", fontWeight:700 }}>AFFICHAGE</span>
+          <span className="learning-section-toolbar-details" data-testid="learning-section-toolbar-details" style={{ fontSize:9, color:"var(--text3)" }}>
             {partGroups.length} bloc{partGroups.length > 1 ? "s" : ""} · {(ld.parts || []).length} partie{(ld.parts || []).length > 1 ? "s" : ""}
           </span>
         </div>
-        <div className="learning-section-toolbar-actions">
+        <div className="learning-section-toolbar-actions" style={{ display:"flex", alignItems:"center", gap:6, flexWrap:"wrap" }}>
           <button
             type="button"
             className="btn-small"
@@ -259,7 +260,7 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
           }}>
             <div style={{ display:"flex", alignItems:"center", gap:8 }}>
               <span style={{ fontSize:9, letterSpacing:2, color:"var(--text3)" }}>PARTIES & GROUPES</span>
-              <span className="learning-section-summary-chip">
+              <span className="learning-section-summary-chip" style={{ display:"inline-flex", alignItems:"center", gap:4, padding:"3px 7px", border:"1px solid var(--border)", borderRadius:999, background:"var(--surface3)", color:"var(--text3)", fontSize:8, letterSpacing:.4, whiteSpace:"nowrap" }}>
                 {partGroups.length} bloc{partGroups.length > 1 ? "s" : ""} · {(ld.parts || []).length} partie{(ld.parts || []).length > 1 ? "s" : ""}
               </span>
               {ld.parts?.length > 0 && (
@@ -703,7 +704,7 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
                             >▦ {group.name || "Bloc"}
                          <span className="learning-section-chevron" aria-hidden="true">{groupOpen ? "▾" : "▸"}</span>
                        </button>
-                       <span className="learning-section-summary-chip" data-testid={"part-group-count-" + group.id}>
+                       <span className="learning-section-summary-chip" style={{ display:"inline-flex", alignItems:"center", gap:4, padding:"3px 7px", border:"1px solid var(--border)", borderRadius:999, background:"var(--surface3)", color:"var(--text3)", fontSize:8, letterSpacing:.4, whiteSpace:"nowrap" }} data-testid={"part-group-count-" + group.id}>
                          {groupedParts.length} partie{groupedParts.length > 1 ? "s" : ""}
                          {groupedParts.length > 0 ? ` · ${groupedParts.filter(part => part.learned).length}/${groupedParts.length} apprises` : ""}
                        </span>

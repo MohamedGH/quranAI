@@ -3,18 +3,39 @@
   "policy": "functional-source-change-requires-registered-scenario-and-regression-test",
   "scenarios": [
     {
-      "id": "app.redux-store",
-      "feature": "Store Redux et état global",
+      "id": "auth.bootstrap",
+      "feature": "Initialisation, restauration de session et arrêt coordonné des lecteurs audio",
       "sourceFiles": [
-        "src/store.js"
+        "src/utils/authBootstrap.js",
+        "src/main.jsx",
+        "src/utils/fullScreenAudio.js",
+        "src/utils/startupRoute.js"
       ],
       "testFiles": [
-        "tests/reduxStore.test.js",
-        "tests/offlineReduxAndRoute.test.js"
+        "tests/authBootstrap.test.js",
+        "e2e/auth-session.spec.js",
+        "e2e/quran-performance.spec.js",
+        "tests/fullScreenPlayback.test.jsx",
+        "tests/globalAyatGroupsAndColors.test.jsx"
       ],
       "layers": [
         "unit",
-        "integration"
+        "e2e"
+      ]
+    },
+    {
+      "id": "auth.session",
+      "feature": "Gestion de session et authentification",
+      "sourceFiles": [
+        "src/utils/authManager.js"
+      ],
+      "testFiles": [
+        "tests/authManager.test.js",
+        "tests/googleAuthentication.test.jsx"
+      ],
+      "layers": [
+        "unit",
+        "component"
       ]
     },
     {
@@ -29,6 +50,283 @@
       ],
       "layers": [
         "unit"
+      ]
+    },
+    {
+      "id": "quran.domain",
+      "feature": "Modèle et règles du domaine Coran",
+      "sourceFiles": [
+        "src/utils/quranDomain.js"
+      ],
+      "testFiles": [
+        "tests/quranDomain.test.js"
+      ],
+      "layers": [
+        "unit"
+      ]
+    },
+    {
+      "id": "quran.navigation-history",
+      "feature": "Historique de navigation",
+      "sourceFiles": [
+        "src/utils/navigationHistory.js"
+      ],
+      "testFiles": [
+        "tests/navigationHistory.test.js",
+        "e2e/navigation-history.spec.js"
+      ],
+      "layers": [
+        "unit",
+        "e2e"
+      ]
+    },
+    {
+      "id": "quran.swipe-navigation",
+      "feature": "Navigation par balayement",
+      "sourceFiles": [
+        "src/utils/swipeNavigation.js"
+      ],
+      "testFiles": [
+        "tests/swipeNavigation.test.js",
+        "tests/swipePageNavigation.test.js",
+        "e2e/quran-navigation.spec.js"
+      ],
+      "layers": [
+        "unit",
+        "e2e"
+      ]
+    },
+    {
+      "id": "quran.fullscreen-navigation",
+      "feature": "Navigation plein écran",
+      "sourceFiles": [
+        "src/utils/fullScreenNavigation.js"
+      ],
+      "testFiles": [
+        "tests/fullScreenNavigation.test.js"
+      ],
+      "layers": [
+        "unit"
+      ]
+    },
+    {
+      "id": "quran.reading-markers",
+      "feature": "Repères Hizb et quart de Hizb",
+      "sourceFiles": [
+        "src/utils/hizbUtils.js"
+      ],
+      "testFiles": [
+        "tests/hizbUtils.test.js",
+        "tests/quarterHizbUtils.test.js"
+      ],
+      "layers": [
+        "unit"
+      ]
+    },
+    {
+      "id": "quiz.question-types",
+      "feature": "Catalogue et règles des types de questions",
+      "sourceFiles": [
+        "src/utils/questionTypes.js"
+      ],
+      "testFiles": [
+        "tests/questionTypes.test.js",
+        "tests/quizEnhancements.test.js"
+      ],
+      "layers": [
+        "unit"
+      ]
+    },
+    {
+      "id": "quiz.missing-word-retry",
+      "feature": "Réessayer après une erreur dans Mot manquant",
+      "sourceFiles": [
+        "src/components/questions/UnknownWordQuestion.jsx"
+      ],
+      "testFiles": [
+        "tests/quizChoiceRetry.test.js",
+        "e2e/quiz-missing-word-retry.spec.js",
+        "e2e/specialized-exercises.spec.js"
+      ],
+      "layers": [
+        "unit",
+        "e2e"
+      ]
+    },
+    {
+      "id": "quiz.questions-mode",
+      "feature": "Orchestration du mode Questions",
+      "sourceFiles": [
+        "src/components/questions/QuestionsMode.jsx"
+      ],
+      "testFiles": [
+        "tests/quizEnhancements.test.js",
+        "tests/questionTypes.test.js",
+        "tests/quizExercisePresentation.test.js"
+      ],
+      "layers": [
+        "component",
+        "unit"
+      ]
+    },
+    {
+      "id": "learning.discovery-tajweed",
+      "feature": "Mode Découverte et Tajwid",
+      "sourceFiles": [
+        "src/components/modes/DecouverteMode.jsx"
+      ],
+      "testFiles": [
+        "tests/decouverteTajweed.test.js"
+      ],
+      "layers": [
+        "unit",
+        "component"
+      ]
+    },
+    {
+      "id": "learning.training-engine",
+      "feature": "Moteur d'apprentissage et progression",
+      "sourceFiles": [
+        "src/utils/trainingEngine.js"
+      ],
+      "testFiles": [
+        "tests/trainingEngine.test.js",
+        "tests/trainingMemorization.test.js"
+      ],
+      "layers": [
+        "unit"
+      ]
+    },
+    {
+      "id": "learning.training-page",
+      "feature": "Interface de la page d'apprentissage",
+      "sourceFiles": [
+        "src/components/pages/TrainingPage.jsx"
+      ],
+      "testFiles": [
+        "tests/trainingPageScroll.test.jsx",
+        "tests/trainingMemorization.test.js"
+      ],
+      "layers": [
+        "component"
+      ]
+    },
+    {
+      "id": "learning.memorization-state",
+      "feature": "État de mémorisation des Ayat",
+      "sourceFiles": [
+        "src/utils/ayatMemorisationState.js"
+      ],
+      "testFiles": [
+        "tests/ayatMemorisationState.test.js",
+        "tests/trainingMemorization.test.js"
+      ],
+      "layers": [
+        "unit"
+      ]
+    },
+    {
+      "id": "revision.due-dates",
+      "feature": "Dates et échéances de révision",
+      "sourceFiles": [
+        "src/utils/toRevise.js"
+      ],
+      "testFiles": [
+        "tests/toReviseDates.test.js",
+        "tests/studyRecency.test.js"
+      ],
+      "layers": [
+        "unit"
+      ]
+    },
+    {
+      "id": "tajweed.rules-engine",
+      "feature": "Règles et moteur de Tajwid",
+      "sourceFiles": [
+        "src/utils/tajweedRules.js"
+      ],
+      "testFiles": [
+        "src/utils/tajweedRules.test.js",
+        "tests/tajweedEngine.test.js",
+        "tests/surahHeaderTajweed.test.js"
+      ],
+      "layers": [
+        "unit",
+        "component"
+      ]
+    },
+    {
+      "id": "persistence.repository",
+      "feature": "Persistance locale et restauration",
+      "sourceFiles": [
+        "src/utils/persistenceRepository.js"
+      ],
+      "testFiles": [
+        "tests/persistenceRepository.test.js",
+        "tests/cloudDataComparison.test.js"
+      ],
+      "layers": [
+        "unit",
+        "integration"
+      ]
+    },
+    {
+      "id": "persistence.safe-storage",
+      "feature": "Isolation et sécurité du stockage local",
+      "sourceFiles": [
+        "src/utils/safeStorage.js"
+      ],
+      "testFiles": [
+        "tests/safeStorageIsolation.test.js"
+      ],
+      "layers": [
+        "unit"
+      ]
+    },
+    {
+      "id": "sync.recordings-cloud",
+      "feature": "Synchronisation et restauration des enregistrements",
+      "sourceFiles": [
+        "src/utils/recordingsCloudSync.js"
+      ],
+      "testFiles": [
+        "tests/recordingsCloudRestore.test.js",
+        "tests/recordingsCloudSync.integration.test.js"
+      ],
+      "layers": [
+        "unit",
+        "integration"
+      ]
+    },
+    {
+      "id": "storage.recordings-db",
+      "feature": "Stockage local des enregistrements",
+      "sourceFiles": [
+        "src/utils/recordingsDb.js"
+      ],
+      "testFiles": [
+        "tests/recordingsDb.test.js",
+        "tests/recordingsCloudSync.integration.test.js"
+      ],
+      "layers": [
+        "unit",
+        "integration"
+      ]
+    },
+    {
+      "id": "offline.manager",
+      "feature": "Gestion du mode hors ligne",
+      "sourceFiles": [
+        "src/utils/offlineManager.js"
+      ],
+      "testFiles": [
+        "tests/offlineManager.test.js",
+        "tests/offlineManagerDownload.test.js",
+        "tests/offlineReduxAndRoute.test.js"
+      ],
+      "layers": [
+        "unit",
+        "integration"
       ]
     },
     {
@@ -67,39 +365,90 @@
       ]
     },
     {
-      "id": "auth.bootstrap",
-      "feature": "Initialisation, restauration de session et arrêt coordonné des lecteurs audio",
+      "id": "notifications.scheduler",
+      "feature": "Planification des rappels et notifications",
       "sourceFiles": [
-        "src/utils/authBootstrap.js",
-        "src/main.jsx",
-        "src/utils/fullScreenAudio.js",
-        "src/utils/startupRoute.js"
+        "src/utils/scheduledNotifications.js"
       ],
       "testFiles": [
-        "tests/authBootstrap.test.js",
-        "e2e/auth-session.spec.js",
-        "e2e/quran-performance.spec.js",
-        "tests/fullScreenPlayback.test.jsx",
-        "tests/globalAyatGroupsAndColors.test.jsx"
+        "tests/scheduledNotifications.test.js"
       ],
       "layers": [
-        "unit",
-        "e2e"
+        "unit"
       ]
     },
     {
-      "id": "auth.session",
-      "feature": "Gestion de session et authentification",
+      "id": "search.concordance",
+      "feature": "Recherche et concordance",
       "sourceFiles": [
-        "src/utils/authManager.js"
+        "src/utils/concordanceSearch.js"
       ],
       "testFiles": [
-        "tests/authManager.test.js",
-        "tests/googleAuthentication.test.jsx"
+        "tests/concordanceSearch.test.js"
+      ],
+      "layers": [
+        "unit"
+      ]
+    },
+    {
+      "id": "ux.profiles",
+      "feature": "Profils et niveaux UX",
+      "sourceFiles": [
+        "src/utils/uxProfileManager.js"
+      ],
+      "testFiles": [
+        "tests/uxProfileManager.test.js",
+        "tests/uxSimplifiedMode.test.js"
       ],
       "layers": [
         "unit",
         "component"
+      ]
+    },
+    {
+      "id": "ui.visibility",
+      "feature": "Visibilité et personnalisation des éléments UI",
+      "sourceFiles": [
+        "src/utils/uiVisibilityManager.js"
+      ],
+      "testFiles": [
+        "tests/uiVisibilityManager.test.js",
+        "tests/uiInlineEditMode.test.js"
+      ],
+      "layers": [
+        "unit",
+        "component"
+      ]
+    },
+    {
+      "id": "quran.book-3d",
+      "feature": "Moteur du livre Coran 3D",
+      "sourceFiles": [
+        "src/utils/quranBookEngine.js"
+      ],
+      "testFiles": [
+        "tests/quranBook3D.test.js",
+        "tests/quranBook3DPanAndGlow.test.js",
+        "tests/quranBookCssAnd3D.test.js"
+      ],
+      "layers": [
+        "unit",
+        "component"
+      ]
+    },
+    {
+      "id": "app.redux-store",
+      "feature": "Store Redux et état global",
+      "sourceFiles": [
+        "src/store.js"
+      ],
+      "testFiles": [
+        "tests/reduxStore.test.js",
+        "tests/offlineReduxAndRoute.test.js"
+      ],
+      "layers": [
+        "unit",
+        "integration"
       ]
     },
     {
@@ -129,8 +478,44 @@
       ]
     },
     {
+      "id": "quality.test-contract",
+      "feature": "Validateur du contrat de tests",
+      "sourceFiles": [
+        "scripts/check-test-contract.mjs",
+        "scripts/run-registered-tests.mjs",
+        "package.json",
+        ".github/workflows/quiz-regression.yml"
+      ],
+      "testFiles": [
+        "tests/testContractValidator.test.js"
+      ],
+      "layers": [
+        "unit"
+      ]
+    },
+    {
+      "id": "quiz.specialized-exercise-ux",
+      "feature": "Interfaces et interactions des exercices spécialisés",
+      "sourceFiles": [
+        "src/components/questions/ReconstructQuestion.jsx",
+        "src/components/questions/CompareVerseQuestion.jsx",
+        "src/components/questions/MatchAyatNumberQuestion.jsx",
+        "src/components/questions/SequenceReconstructionQuestion.jsx",
+        "src/components/common/app.css"
+      ],
+      "testFiles": [
+        "e2e/specialized-exercises.spec.js",
+        "tests/quizExercisePresentation.test.js",
+        "e2e/quran-performance.spec.js"
+      ],
+      "layers": [
+        "unit",
+        "e2e"
+      ]
+    },
+    {
       "id": "learning.ayat-part-group-selection",
-      "feature": "Création, organisation et affichage interactif repliable des parties et groupes d'apprentissage",
+      "feature": "Création, renommage, organisation et affichage repliable des parties et groupes d'apprentissage",
       "sourceFiles": [
         "src/components/modes/Submenu.jsx",
         "src/components/modes/ApprentissageMode.jsx",
@@ -156,31 +541,46 @@
       ]
     },
     {
-      "id": "learning.discovery-tajweed",
-      "feature": "Mode Découverte et Tajwid",
+      "id": "quran.runtime-performance",
+      "feature": "Mesures de fluidité du lecteur Coran et stabilité du layout",
       "sourceFiles": [
-        "src/components/modes/DecouverteMode.jsx"
+        "src/utils/readingPerformance.js",
+        "src/App.jsx"
       ],
       "testFiles": [
-        "tests/decouverteTajweed.test.js"
+        "tests/readingPerformance.test.js",
+        "e2e/quran-performance.spec.js"
       ],
       "layers": [
         "unit",
-        "component"
+        "e2e"
       ]
     },
     {
-      "id": "learning.memorization-state",
-      "feature": "État de mémorisation des Ayat",
+      "id": "quran.desktop-performance-trace",
+      "feature": "Capture Chrome DevTools du rendu desktop sur le poste réel",
       "sourceFiles": [
-        "src/utils/ayatMemorisationState.js"
+        "scripts/profile-quran-desktop.mjs",
+        "scripts/quran-desktop-trace-utils.mjs"
       ],
       "testFiles": [
-        "tests/ayatMemorisationState.test.js",
-        "tests/trainingMemorization.test.js"
+        "tests/quranDesktopTrace.test.js"
       ],
       "layers": [
         "unit"
+      ]
+    },
+    {
+      "id": "quran.arabic-character-rendering",
+      "feature": "Rendu arabe statique allégé avec préservation des couleurs Tajwid et de la synchronisation lettre par lettre",
+      "sourceFiles": [
+        "src/components/common/ArabicHighlighted.jsx"
+      ],
+      "testFiles": [
+        "tests/arabicHighlightedRender.test.jsx"
+      ],
+      "layers": [
+        "component"
       ]
     },
     {
@@ -207,406 +607,6 @@
         "tests/recitationCheckerDebugToggle.test.jsx"
       ],
       "layers": [
-        "component"
-      ]
-    },
-    {
-      "id": "learning.training-engine",
-      "feature": "Moteur d'apprentissage et progression",
-      "sourceFiles": [
-        "src/utils/trainingEngine.js"
-      ],
-      "testFiles": [
-        "tests/trainingEngine.test.js",
-        "tests/trainingMemorization.test.js"
-      ],
-      "layers": [
-        "unit"
-      ]
-    },
-    {
-      "id": "learning.training-page",
-      "feature": "Interface de la page d'apprentissage",
-      "sourceFiles": [
-        "src/components/pages/TrainingPage.jsx"
-      ],
-      "testFiles": [
-        "tests/trainingPageScroll.test.jsx",
-        "tests/trainingMemorization.test.js"
-      ],
-      "layers": [
-        "component"
-      ]
-    },
-    {
-      "id": "notifications.scheduler",
-      "feature": "Planification des rappels et notifications",
-      "sourceFiles": [
-        "src/utils/scheduledNotifications.js"
-      ],
-      "testFiles": [
-        "tests/scheduledNotifications.test.js"
-      ],
-      "layers": [
-        "unit"
-      ]
-    },
-    {
-      "id": "offline.manager",
-      "feature": "Gestion du mode hors ligne",
-      "sourceFiles": [
-        "src/utils/offlineManager.js"
-      ],
-      "testFiles": [
-        "tests/offlineManager.test.js",
-        "tests/offlineManagerDownload.test.js",
-        "tests/offlineReduxAndRoute.test.js"
-      ],
-      "layers": [
-        "unit",
-        "integration"
-      ]
-    },
-    {
-      "id": "persistence.repository",
-      "feature": "Persistance locale et restauration",
-      "sourceFiles": [
-        "src/utils/persistenceRepository.js"
-      ],
-      "testFiles": [
-        "tests/persistenceRepository.test.js",
-        "tests/cloudDataComparison.test.js"
-      ],
-      "layers": [
-        "unit",
-        "integration"
-      ]
-    },
-    {
-      "id": "persistence.safe-storage",
-      "feature": "Isolation et sécurité du stockage local",
-      "sourceFiles": [
-        "src/utils/safeStorage.js"
-      ],
-      "testFiles": [
-        "tests/safeStorageIsolation.test.js"
-      ],
-      "layers": [
-        "unit"
-      ]
-    },
-    {
-      "id": "quality.test-contract",
-      "feature": "Validateur du contrat de tests",
-      "sourceFiles": [
-        "scripts/check-test-contract.mjs",
-        "scripts/run-registered-tests.mjs",
-        "package.json",
-        ".github/workflows/quiz-regression.yml"
-      ],
-      "testFiles": [
-        "tests/testContractValidator.test.js"
-      ],
-      "layers": [
-        "unit"
-      ]
-    },
-    {
-      "id": "quiz.missing-word-retry",
-      "feature": "Réessayer après une erreur dans Mot manquant",
-      "sourceFiles": [
-        "src/components/questions/UnknownWordQuestion.jsx"
-      ],
-      "testFiles": [
-        "tests/quizChoiceRetry.test.js",
-        "e2e/quiz-missing-word-retry.spec.js",
-        "e2e/specialized-exercises.spec.js"
-      ],
-      "layers": [
-        "unit",
-        "e2e"
-      ]
-    },
-    {
-      "id": "quiz.question-types",
-      "feature": "Catalogue et règles des types de questions",
-      "sourceFiles": [
-        "src/utils/questionTypes.js"
-      ],
-      "testFiles": [
-        "tests/questionTypes.test.js",
-        "tests/quizEnhancements.test.js"
-      ],
-      "layers": [
-        "unit"
-      ]
-    },
-    {
-      "id": "quiz.questions-mode",
-      "feature": "Orchestration du mode Questions",
-      "sourceFiles": [
-        "src/components/questions/QuestionsMode.jsx"
-      ],
-      "testFiles": [
-        "tests/quizEnhancements.test.js",
-        "tests/questionTypes.test.js",
-        "tests/quizExercisePresentation.test.js"
-      ],
-      "layers": [
-        "component",
-        "unit"
-      ]
-    },
-    {
-      "id": "quiz.specialized-exercise-ux",
-      "feature": "Interfaces et interactions des exercices spécialisés",
-      "sourceFiles": [
-        "src/components/questions/ReconstructQuestion.jsx",
-        "src/components/questions/CompareVerseQuestion.jsx",
-        "src/components/questions/MatchAyatNumberQuestion.jsx",
-        "src/components/questions/SequenceReconstructionQuestion.jsx",
-        "src/components/common/app.css"
-      ],
-      "testFiles": [
-        "e2e/specialized-exercises.spec.js",
-        "tests/quizExercisePresentation.test.js",
-        "e2e/quran-performance.spec.js"
-      ],
-      "layers": [
-        "unit",
-        "e2e"
-      ]
-    },
-    {
-      "id": "quran.arabic-character-rendering",
-      "feature": "Rendu arabe statique allégé avec préservation des couleurs Tajwid et de la synchronisation lettre par lettre",
-      "sourceFiles": [
-        "src/components/common/ArabicHighlighted.jsx"
-      ],
-      "testFiles": [
-        "tests/arabicHighlightedRender.test.jsx"
-      ],
-      "layers": [
-        "component"
-      ]
-    },
-    {
-      "id": "quran.book-3d",
-      "feature": "Moteur du livre Coran 3D",
-      "sourceFiles": [
-        "src/utils/quranBookEngine.js"
-      ],
-      "testFiles": [
-        "tests/quranBook3D.test.js",
-        "tests/quranBook3DPanAndGlow.test.js",
-        "tests/quranBookCssAnd3D.test.js"
-      ],
-      "layers": [
-        "unit",
-        "component"
-      ]
-    },
-    {
-      "id": "quran.desktop-performance-trace",
-      "feature": "Capture Chrome DevTools du rendu desktop sur le poste réel",
-      "sourceFiles": [
-        "scripts/profile-quran-desktop.mjs",
-        "scripts/quran-desktop-trace-utils.mjs"
-      ],
-      "testFiles": [
-        "tests/quranDesktopTrace.test.js"
-      ],
-      "layers": [
-        "unit"
-      ]
-    },
-    {
-      "id": "quran.domain",
-      "feature": "Modèle et règles du domaine Coran",
-      "sourceFiles": [
-        "src/utils/quranDomain.js"
-      ],
-      "testFiles": [
-        "tests/quranDomain.test.js"
-      ],
-      "layers": [
-        "unit"
-      ]
-    },
-    {
-      "id": "quran.fullscreen-navigation",
-      "feature": "Navigation plein écran",
-      "sourceFiles": [
-        "src/utils/fullScreenNavigation.js"
-      ],
-      "testFiles": [
-        "tests/fullScreenNavigation.test.js"
-      ],
-      "layers": [
-        "unit"
-      ]
-    },
-    {
-      "id": "quran.navigation-history",
-      "feature": "Historique de navigation",
-      "sourceFiles": [
-        "src/utils/navigationHistory.js"
-      ],
-      "testFiles": [
-        "tests/navigationHistory.test.js",
-        "e2e/navigation-history.spec.js"
-      ],
-      "layers": [
-        "unit",
-        "e2e"
-      ]
-    },
-    {
-      "id": "quran.reading-markers",
-      "feature": "Repères Hizb et quart de Hizb",
-      "sourceFiles": [
-        "src/utils/hizbUtils.js"
-      ],
-      "testFiles": [
-        "tests/hizbUtils.test.js",
-        "tests/quarterHizbUtils.test.js"
-      ],
-      "layers": [
-        "unit"
-      ]
-    },
-    {
-      "id": "quran.runtime-performance",
-      "feature": "Mesures de fluidité du lecteur Coran et stabilité du layout",
-      "sourceFiles": [
-        "src/utils/readingPerformance.js",
-        "src/App.jsx"
-      ],
-      "testFiles": [
-        "tests/readingPerformance.test.js",
-        "e2e/quran-performance.spec.js"
-      ],
-      "layers": [
-        "unit",
-        "e2e"
-      ]
-    },
-    {
-      "id": "quran.swipe-navigation",
-      "feature": "Navigation par balayement",
-      "sourceFiles": [
-        "src/utils/swipeNavigation.js"
-      ],
-      "testFiles": [
-        "tests/swipeNavigation.test.js",
-        "tests/swipePageNavigation.test.js",
-        "e2e/quran-navigation.spec.js"
-      ],
-      "layers": [
-        "unit",
-        "e2e"
-      ]
-    },
-    {
-      "id": "revision.due-dates",
-      "feature": "Dates et échéances de révision",
-      "sourceFiles": [
-        "src/utils/toRevise.js"
-      ],
-      "testFiles": [
-        "tests/toReviseDates.test.js",
-        "tests/studyRecency.test.js"
-      ],
-      "layers": [
-        "unit"
-      ]
-    },
-    {
-      "id": "search.concordance",
-      "feature": "Recherche et concordance",
-      "sourceFiles": [
-        "src/utils/concordanceSearch.js"
-      ],
-      "testFiles": [
-        "tests/concordanceSearch.test.js"
-      ],
-      "layers": [
-        "unit"
-      ]
-    },
-    {
-      "id": "storage.recordings-db",
-      "feature": "Stockage local des enregistrements",
-      "sourceFiles": [
-        "src/utils/recordingsDb.js"
-      ],
-      "testFiles": [
-        "tests/recordingsDb.test.js",
-        "tests/recordingsCloudSync.integration.test.js"
-      ],
-      "layers": [
-        "unit",
-        "integration"
-      ]
-    },
-    {
-      "id": "sync.recordings-cloud",
-      "feature": "Synchronisation et restauration des enregistrements",
-      "sourceFiles": [
-        "src/utils/recordingsCloudSync.js"
-      ],
-      "testFiles": [
-        "tests/recordingsCloudRestore.test.js",
-        "tests/recordingsCloudSync.integration.test.js"
-      ],
-      "layers": [
-        "unit",
-        "integration"
-      ]
-    },
-    {
-      "id": "tajweed.rules-engine",
-      "feature": "Règles et moteur de Tajwid",
-      "sourceFiles": [
-        "src/utils/tajweedRules.js"
-      ],
-      "testFiles": [
-        "src/utils/tajweedRules.test.js",
-        "tests/tajweedEngine.test.js",
-        "tests/surahHeaderTajweed.test.js"
-      ],
-      "layers": [
-        "unit",
-        "component"
-      ]
-    },
-    {
-      "id": "ui.visibility",
-      "feature": "Visibilité et personnalisation des éléments UI",
-      "sourceFiles": [
-        "src/utils/uiVisibilityManager.js"
-      ],
-      "testFiles": [
-        "tests/uiVisibilityManager.test.js",
-        "tests/uiInlineEditMode.test.js"
-      ],
-      "layers": [
-        "unit",
-        "component"
-      ]
-    },
-    {
-      "id": "ux.profiles",
-      "feature": "Profils et niveaux UX",
-      "sourceFiles": [
-        "src/utils/uxProfileManager.js"
-      ],
-      "testFiles": [
-        "tests/uxProfileManager.test.js",
-        "tests/uxSimplifiedMode.test.js"
-      ],
-      "layers": [
-        "unit",
         "component"
       ]
     }

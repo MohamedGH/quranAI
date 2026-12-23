@@ -4,13 +4,12 @@
   "scenarios": [
     {
       "id": "auth.bootstrap",
-      "feature": "Initialisation sans écran d'accueil intermédiaire, restauration directe de session et de la dernière route",
+      "feature": "Initialisation et restauration de session, résultat Firebase et parcours d'authentification",
       "sourceFiles": [
         "src/utils/authBootstrap.js",
         "src/main.jsx",
         "src/utils/fullScreenAudio.js",
-        "src/utils/startupRoute.js",
-        "src/App.jsx"
+        "src/utils/startupRoute.js"
       ],
       "testFiles": [
         "tests/authBootstrap.test.js",
@@ -543,14 +542,16 @@
     },
     {
       "id": "quran.runtime-performance",
-      "feature": "Mesures de fluidité du lecteur Coran et stabilité du layout",
+      "feature": "Cycle de vie de l'application : démarrage, restauration directe de la dernière route et performances du lecteur Coran",
       "sourceFiles": [
         "src/utils/readingPerformance.js",
         "src/App.jsx"
       ],
       "testFiles": [
-        "tests/readingPerformance.test.js",
-        "e2e/quran-performance.spec.js"
+        "e2e/auth-session.spec.js",
+        "e2e/quran-performance.spec.js",
+        "tests/authBootstrap.test.js",
+        "tests/readingPerformance.test.js"
       ],
       "layers": [
         "unit",

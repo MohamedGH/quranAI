@@ -543,7 +543,7 @@
     },
     {
       "id": "quran.runtime-performance",
-      "feature": "Cycle de vie de l'application : démarrage, restauration directe de la dernière route et performances du lecteur Coran. La liste virtualisée des sourates monte au plus 60 lignes dans le DOM et utilise content-visibility: visible avec contain layout/paint/style sur les lignes montées.",
+      "feature": "Cycle de vie de l'application : démarrage, restauration directe de la dernière route et performances du lecteur Coran. La liste virtualisée monte au plus 60 lignes et vérifie que les 286 Ayat visités reçoivent leur rendu Tajwid complet.",
       "sourceFiles": [
         "src/utils/readingPerformance.js",
         "src/App.jsx"
@@ -575,15 +575,17 @@
     },
     {
       "id": "quran.arabic-character-rendering",
-      "feature": "Rendu arabe statique allégé avec préservation des couleurs Tajwid et de la synchronisation lettre par lettre",
+      "feature": "Rendu arabe statique allégé avec préservation des couleurs Tajwid et de la synchronisation lettre par lettre. Le rendu Tajwid est différé hors fenêtre puis matérialisé à l'entrée dans la fenêtre visible.",
       "sourceFiles": [
         "src/components/common/ArabicHighlighted.jsx"
       ],
       "testFiles": [
-        "tests/arabicHighlightedRender.test.jsx"
+        "tests/arabicHighlightedRender.test.jsx",
+        "e2e/quran-performance.spec.js"
       ],
       "layers": [
-        "component"
+        "component",
+        "e2e"
       ]
     },
     {

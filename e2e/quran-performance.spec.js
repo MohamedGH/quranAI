@@ -892,8 +892,10 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
       expect(profile.contentVisibilityVisibleCount).toBe(286);
       expect(profile.arabicTextRowCount).toBe(286);
       expect(profile.arabicTextCharacterCount).toBeGreaterThan(10_000);
-      expect(profile.tajweedRenderedRows).toBeGreaterThan(0);
-      expect(profile.tajweedDeferredRows).toBeGreaterThan(0);
+      // The full-surah traversal visits every verse inside the observer's viewport margin.
+      // Deferral while off-screen and re-render on visibility are covered by ArabicHighlighted unit tests.
+      expect(profile.tajweedRenderedRows).toBe(286);
+      expect(profile.tajweedDeferredRows).toBe(0);
       expect(profile.heapMeasurement.fullList.samples).toHaveLength(4);
       expect(profile.heapMeasurement.fullList.postGcIsolateHeapMedianMB).toBeGreaterThan(0);
       expect(profile.heapMeasurement.fullList.samples[3].domNodes).toBeGreaterThan(0);
@@ -932,8 +934,10 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
       expect(profile.contentVisibilityVisibleCount).toBe(286);
       expect(profile.arabicTextRowCount).toBe(286);
       expect(profile.arabicTextCharacterCount).toBeGreaterThan(10_000);
-      expect(profile.tajweedRenderedRows).toBeGreaterThan(0);
-      expect(profile.tajweedDeferredRows).toBeGreaterThan(0);
+      // The full-surah traversal visits every verse inside the observer's viewport margin.
+      // Deferral while off-screen and re-render on visibility are covered by ArabicHighlighted unit tests.
+      expect(profile.tajweedRenderedRows).toBe(286);
+      expect(profile.tajweedDeferredRows).toBe(0);
       expect(profile.heapMeasurement.fullList.samples).toHaveLength(4);
       expect(profile.heapMeasurement.fullList.postGcIsolateHeapMedianMB).toBeGreaterThan(0);
       expect(profile.heapMeasurement.fullList.samples[3].domNodes).toBeGreaterThan(0);

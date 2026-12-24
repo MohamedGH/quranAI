@@ -47,6 +47,7 @@ import {
   computeCameraPose,
   computeResponsive3DFov,
   clampGlowIntensity,
+  computeGlowVisualParams,
   generateParticleFieldData,
   resolveSpreadPlaybackStep,
   resolveSpreadPrevStep,
@@ -1193,9 +1194,11 @@ export function QuranBook3DPage({
         uBaseSize: { value: BOOK3D_PARTICLES.baseSize },
         uMaxSize: { value: BOOK3D_PARTICLES.maxSize },
         uGlowStrength: {
-          value: showGlowRef.current
-            ? Math.max(0.7, BOOK3D_PARTICLES.defaultGlowStrength * (0.4 + 0.6 * glowIntensityRef.current))
-            : 0.75,
+          value: computeGlowVisualParams(
+            glowIntensityRef.current,
+            initialOpenState.auraFactor,
+            showGlowRef.current
+          ).uGlowStrength,
         },
       },
       vertexShader: `
@@ -1771,14 +1774,17 @@ export function QuranBook3DPage({
       }
       dustMat.uniforms.uParticleTime.value = openAnim.particleTime;
       dustMat.uniforms.uEmitFactor.value = openState.particleEmissionFactor;
-      dustMat.uniforms.uGlowStrength.value = glowActive
-        ? Math.max(0.7, BOOK3D_PARTICLES.defaultGlowStrength * (0.4 + 0.6 * glowLevel))
-        : 0.75;
+      const glowParams = computeGlowVisualParams(glowLevel, openState.auraFactor, showGlowRef.current);
+      dustMat.uniforms.uGlowStrength.value = glowParams.uGlowStrength;
+      dustMat.uniforms.uMaxSize.value = glowParams.dustMaxSize;
+      candleGlow.intensity = glowParams.candleIntensity;
+      rimLight.intensity = glowParams.rimIntensity;
 
       if (glowActive) {
-        auraMat.opacity = Math.min(0.95, BOOK3D_PARTICLES.auraOpacity * openState.auraFactor * glowLevel);
+        auraMat.opacity = glowParams.auraOpacity;
         const pulse = 1 + Math.sin(dustMat.uniforms.uTime.value * 1.1) * 0.04;
-        auraSprite.scale.set(6.4 * pulse, 4.4 * pulse, 1);
+        const haloScale = glowParams.haloScaleMultiplier;
+        auraSprite.scale.set(6.4 * haloScale * pulse, 4.4 * haloScale * pulse, 1);
       }
 
       // Delta-timed 3D Page Flip Physics

@@ -756,7 +756,8 @@ describe("3D Quran Mode: Camera Translation, Particle Glow Texture & Volumetric 
     const dustShader = mockRendererState.shaderMaterials[0];
     const auraSprite = mockRendererState.sprites[0];
     expect(dustShader.uniforms.uGlowStrength.value).toBeCloseTo(p20.uGlowStrength, 2);
-    expect(auraSprite.scale.x).toBeGreaterThan(6.4 * 2);
+    expect(dustShader.uniforms.uMaxSize.value).toBeCloseTo(p20.dustMaxSize, 2);
+    expect(auraSprite.scale.x).toBeGreaterThan(6.4 * p20.haloScaleMultiplier * 0.95);
 
     unmount();
   });

@@ -424,7 +424,8 @@
       "id": "quran.book-3d",
       "feature": "Moteur du livre Coran 3D",
       "sourceFiles": [
-        "src/utils/quranBookEngine.js"
+        "src/utils/quranBookEngine.js",
+        "src/components/pages/QuranBook3DPage.jsx"
       ],
       "testFiles": [
         "tests/quranBook3D.test.js",

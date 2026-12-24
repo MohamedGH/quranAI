@@ -8008,7 +8008,7 @@ return (
                         currentMs={mainCurrentMsRef.current}
                         isPlaying={isMainPlaying}
                         onLoadTimestamps={() => {
-                          loadTimestampsForSurah(selectedSurah.number, recitatorId).then(parsed => {
+                          loadTimestampsForSurah(selectedSurah.number, recitatorId, { force: true }).then(parsed => {
                             if (parsed && Object.keys(parsed).length > 0) updateTimestamps(parsed);
                           });
                         }}
@@ -8021,7 +8021,7 @@ return (
                         surahNum={selectedSurah.number}
                         ayatNum={currentMainAyat?.numberInSurah}
                         onLoadTimestamps={() => {
-                          loadTimestampsForSurah(selectedSurah.number, recitatorId).then(parsed => {
+                          loadTimestampsForSurah(selectedSurah.number, recitatorId, { force: true }).then(parsed => {
                             if (parsed && Object.keys(parsed).length > 0) updateTimestamps(parsed);
                           });
                         }}

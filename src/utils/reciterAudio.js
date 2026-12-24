@@ -526,6 +526,7 @@ export async function importAyatTimestampsFile(data, surahNum, ayatNum, recitato
   const cached = tsMemCache[memKey] || await idbGet(cacheKey) || {};
   const merged = { ...cached, ...parsed };
   tsMemCache[memKey] = merged;
+  delete tsMissingCache[memKey];
   await idbSet(cacheKey, merged);
 
   return {
@@ -544,8 +545,9 @@ export async function importAyatTimestampsFile(data, surahNum, ayatNum, recitato
 export const IDB_NAME        = 'quran-ts-cache';
 export const IDB_STORE       = 'timestamps';
 export const IDB_QURAN_STORE = 'quran';
-export const tsMemCache    = {};
-export const quranMemCache = {};
+export const tsMemCache     = {};
+export const tsMissingCache = {};
+export const quranMemCache  = {};
 export let _tsDbPromise = null;
 
 export function openTsDb() {
@@ -677,13 +679,14 @@ export async function idbSet(key, val) {
 export const TS_SERVER_BASE = (import.meta.env?.VITE_TIMESTAMPS_BASE_URL || "").replace(/\/$/, "");
 export const TS_ANDROID_BASE = "/assets/timestamps";
 
-const emitTimestampStatus = (callback, status, details = {}) => {
+const emitTimestampStatus = (callback, status, details = {}, { silent = false } = {}) => {
   const payload = { status, ...details };
   try { callback?.(payload); } catch (error) {
     console.warn("[QuranAI][Timestamps] Status callback failed:", error);
   }
-  if (status === "error") console.error("[QuranAI][Timestamps] Load failed:", payload);
-  else if (status === "attempt-failed") console.warn("[QuranAI][Timestamps] Source rejected:", payload);
+  if (silent) return;
+  if (status === "error") console.warn("[QuranAI][Timestamps] Optional timestamps unavailable:", payload);
+  else if (status === "attempt-failed") console.info("[QuranAI][Timestamps] Source skipped:", payload);
   else console.info("[QuranAI][Timestamps]", payload);
 };
 
@@ -725,16 +728,19 @@ async function fetchTimestampJson(url, timeoutMs = 8000) {
 
 export async function loadTimestampsForSurah(surahNum, recitatorId = "ar.alafasy", options = {}) {
   const onStatus = options?.onStatus;
+  const silent = options?.silent ?? !onStatus;
+  const force = Boolean(options?.force);
   const surah = Number(surahNum);
   const reciter = String(recitatorId || "ar.alafasy");
   const memKey = `${reciter}:${surah}`;
   const cacheKey = `ts:${reciter}:${surah}`;
   const file = `surah_${String(surah).padStart(3, "0")}.json`;
-  const report = (status, details = {}) => emitTimestampStatus(onStatus, status, {
-    surahNum: surah,
-    recitatorId: reciter,
-    ...details,
-  });
+  const report = (status, details = {}) => emitTimestampStatus(
+    onStatus,
+    status,
+    { surahNum: surah, recitatorId: reciter, ...details },
+    { silent }
+  );
 
   if (!Number.isInteger(surah) || surah < 1 || surah > 114) {
     const message = `Numéro de sourate invalide : ${surahNum}.`;
@@ -753,8 +759,13 @@ export async function loadTimestampsForSurah(surahNum, recitatorId = "ar.alafasy
   const cached = await idbGet(cacheKey);
   if (cached && typeof cached === "object" && Object.keys(cached).length > 0) {
     tsMemCache[memKey] = cached;
+    delete tsMissingCache[memKey];
     report("loaded", { source: "IndexedDB", count: Object.keys(cached).length, message: "Timestamps récupérés depuis le cache local." });
     return cached;
+  }
+
+  if (!force && !onStatus && tsMissingCache[memKey]) {
+    return null;
   }
 
   const reciterPath = encodeURIComponent(reciter);
@@ -785,6 +796,7 @@ export async function loadTimestampsForSurah(surahNum, recitatorId = "ar.alafasy
     }
 
     tsMemCache[memKey] = parsed;
+    delete tsMissingCache[memKey];
     idbSet(cacheKey, parsed).catch((error) => {
       console.warn("[QuranAI][Timestamps] IndexedDB cache write failed:", { cacheKey, error });
     });
@@ -796,6 +808,7 @@ export async function loadTimestampsForSurah(surahNum, recitatorId = "ar.alafasy
     return parsed;
   }
 
+  tsMissingCache[memKey] = true;
   const htmlFallback = attempts.some((attempt) => /Réponse HTML/.test(attempt.reason));
   const message = htmlFallback
     ? `Aucun fichier de timestamps disponible pour ${reciter}, sourate ${surah}. Firebase renvoie la page HTML de l’application à la place du JSON : le fichier doit être ajouté dans public/assets/timestamps/${reciter}/${file} ou une source VITE_TIMESTAMPS_BASE_URL doit être configurée.`

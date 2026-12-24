@@ -908,8 +908,17 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
     const targetRow = page.locator('.ayat-row[data-ayat-key="2:255"]');
     await expect(targetRow).toBeVisible({ timeout: 20_000 });
 
+    // 0. Verify "Nouvelle partie" sits right beside "Nouveau groupe" on the same horizontal row
+    const newPartBtn = targetRow.getByTestId("inline-create-part-btn-255");
+    const newGroupBtn = targetRow.getByTestId("inline-create-group-btn-255");
+    await expect(newPartBtn).toBeVisible();
+    await expect(newGroupBtn).toBeVisible();
+    const [partBox, groupBox] = await Promise.all([newPartBtn.boundingBox(), newGroupBtn.boundingBox()]);
+    expect(Math.abs(partBox.y - groupBox.y)).toBeLessThan(8);
+    expect(partBox.x + partBox.width).toBeLessThanOrEqual(groupBox.x + 2);
+
     // 1. Create a group directly inside the Ayat text
-    await targetRow.getByTestId("inline-create-group-btn-255").click();
+    await newGroupBtn.click();
     const createForm = targetRow.getByTestId("inline-create-group-form-255");
     await expect(createForm).toBeVisible();
     await targetRow.getByTestId("inline-create-group-name-input-255").fill("Thème 1");
@@ -960,6 +969,17 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
     await targetRow.getByTestId("inline-group-undo-255").click();
     await expect(feedback).toContainText("restauré");
     await expect(targetRow.getByTestId(`ayat-group-${groupId}`)).toContainText("Thème modifié");
+
+    // 5. Create a new part directly from "＋ Nouvelle partie" button beside "＋ Nouveau groupe"
+    await targetRow.getByTestId("inline-create-part-btn-255").click();
+    await expect(feedback).toContainText("Découpage actif");
+    await expect(targetRow.getByTestId("part-group-selection-hint")).toBeVisible();
+    const selectableWords = targetRow.locator(".ayat-arabic > span");
+    await selectableWords.nth(6).click();
+    await selectableWords.nth(7).click();
+    await expect(feedback).toContainText("Nouvelle partie créée");
+    await targetRow.getByTestId("part-group-selection-hint").getByRole("button", { name: "ANNULER" }).click();
+    await expect(targetRow.locator('[data-testid^="inline-ayat-part-"]')).toHaveCount(3);
     expect(pageErrors).toEqual([]);
   });
 

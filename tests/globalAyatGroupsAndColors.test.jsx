@@ -55,6 +55,7 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(app).toContain('data-testid={`inline-group-feedback-${ayat.numberInSurah}`}');
     expect(app).toContain('data-testid={`inline-group-undo-${ayat.numberInSurah}`}');
     expect(app).toContain('data-testid={`ayat-inline-group-toolbar-${ayat.numberInSurah}`}');
+    expect(app).toContain('data-testid={`inline-create-part-btn-${ayat.numberInSurah}`}');
     expect(app).toContain('data-testid={`inline-create-group-btn-${ayat.numberInSurah}`}');
     expect(app).toContain('data-testid={`inline-create-group-form-${ayat.numberInSurah}`}');
     expect(app).toContain('data-testid={`inline-edit-group-btn-${group.id}`}');

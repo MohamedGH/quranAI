@@ -6529,6 +6529,15 @@ function AppInner({ currentUser, onSignOut }) {
                               message: `Partie ajoutée au groupe « ${createdGroup?.name || "Bloc"} ».`,
                               color: createdGroup?.color || "#5bc8f5",
                             }, 5000);
+                          } else {
+                            const allWordsSplit = to + 1 >= ayatWords.length;
+                            showInlineGroupFeedback(ayatCompositeKey, {
+                              icon: "✓",
+                              message: allWordsSplit
+                                ? "Nouvelle partie créée — tout l’ayat est découpé."
+                                : "Nouvelle partie créée — découpez la suite ou cliquez Annuler.",
+                              color: "#c9a84c",
+                            }, 5000);
                           }
                           const newNext = to + 1;
                           if (newNext < ayatWords.length) {
@@ -6583,7 +6592,7 @@ function AppInner({ currentUser, onSignOut }) {
                         const isCreatingGroupHere = inlineGroupCreate?.ayatKey === ayatCompositeKey;
                         const renderInlineGroupFeedbackBanner = () => {
                           if (!hasFeedbackHere) return null;
-                          const fbColor = inlineGroupFeedback.color || "var(--teal)";
+                          const fbColor = inlineGroupFeedback.color || "#3eb8a0";
                           return (
                             <div
                               dir="ltr"
@@ -6709,6 +6718,46 @@ function AppInner({ currentUser, onSignOut }) {
                                         <option key={g.id} value={g.id}>{g.name || "Bloc"}</option>
                                       ))}
                                     </select>
+                                  )}
+                                  {!isCreatingGroupHere && !isOtherSurah && (
+                                    <button
+                                      type="button"
+                                      className="btn-small"
+                                      data-testid={`inline-create-part-btn-${ayat.numberInSurah}`}
+                                      title={nextAvail < ayatWords.length
+                                        ? "Découper une nouvelle partie en cliquant sur le 1er puis le dernier mot"
+                                        : "Tous les mots de cet ayat sont déjà découpés en parties"}
+                                      onClick={e => {
+                                        e.stopPropagation();
+                                        if (nextAvail >= ayatWords.length) {
+                                          showInlineGroupFeedback(ayatCompositeKey, {
+                                            icon: "ℹ",
+                                            message: "Tous les mots de cet ayat sont déjà découpés en parties.",
+                                            color: "#c9a84c",
+                                          }, 4500);
+                                          return;
+                                        }
+                                        setInlineGroupCreate(null);
+                                        setInlineGroupEdit(null);
+                                        setPartGroupSelectionId(null);
+                                        setPartGroupSelectionAyat(null);
+                                        setPartSelectGroupId(null);
+                                        setPartSelectAyat(ayat.numberInSurah);
+                                        setPartSelectStep("start");
+                                        setPartSelectStart(null);
+                                        showInlineGroupFeedback(ayatCompositeKey, {
+                                          icon: "✂",
+                                          message: "Découpage actif — cliquez le 1er puis le dernier mot dans l’ayat.",
+                                          color: "#c9a84c",
+                                        }, 6000);
+                                      }}
+                                      style={{
+                                        fontSize: 9, padding: "2px 8px",
+                                        borderColor: nextAvail < ayatWords.length ? "rgba(201,168,76,0.5)" : "rgba(255,255,255,0.16)",
+                                        color: nextAvail < ayatWords.length ? "var(--gold2)" : "var(--text3)",
+                                        opacity: nextAvail < ayatWords.length ? 1 : 0.65,
+                                      }}
+                                    >＋ Nouvelle partie</button>
                                   )}
                                   {!isCreatingGroupHere && (
                                     <button

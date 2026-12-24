@@ -422,7 +422,7 @@
     },
     {
       "id": "quran.book-3d",
-      "feature": "Moteur du livre Coran 3D",
+      "feature": "Moteur du Mushaf 3D : affichage 2D/3D, halo et particules, commandes audio (précédent, suivant, retour 5 s, progression, récitant, silence, Tajwid), répétition de versets et reprise automatique lors d'un changement de page ou d'un écran masqué.",
       "sourceFiles": [
         "src/utils/quranBookEngine.js",
         "src/components/pages/QuranBook3DPage.jsx"

@@ -738,8 +738,11 @@ describe("3D Quran Mode: Camera Translation, Particle Glow Texture & Volumetric 
     const preset20 = document.querySelector('[data-testid="q3d-glow-preset-20"]');
     expect(preset20).toBeTruthy();
     expect(preset20.textContent).toBe("2000%");
+    const glowSlider = document.querySelector('[data-testid="q3d-glow-intensity-slider"]');
+    expect(glowSlider.max).toBe("20");
     fireEvent.click(preset20);
     expect(sel.glowIntensity(store.getState())).toBe(20);
+    expect(glowSlider.value).toBe("20");
 
     let simNow = performance.now() + 16;
     act(() => {
@@ -819,6 +822,10 @@ describe("3D Quran Mode: Camera Translation, Particle Glow Texture & Volumetric 
       // End Ayah 2 (Left page) while screen is off -> MUST NOT hang waiting on rAF! Snaps to spread 2 and plays Ayah 3!
       fireEvent.ended(audioEl);
       await waitFor(() => expect(audioEl.getAttribute("src")).toContain("002003.mp3"));
+      await waitFor(() => {
+        expect(document.querySelector('[data-testid="q3d-page-info"]')?.textContent).toContain("PAGES 3–4");
+        expect(document.querySelector('[data-testid="q3d-selected-sheet"]')?.textContent).toContain("Verset 3");
+      });
       expect(playBtn.textContent).toBe("⏸");
     } finally {
       Object.defineProperty(document, "hidden", { value: false, configurable: true });

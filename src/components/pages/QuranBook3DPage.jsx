@@ -49,6 +49,8 @@ import {
   clampGlowIntensity,
   generateParticleFieldData,
   resolveSpreadPlaybackStep,
+  resolveSpreadPrevStep,
+  resolveSpreadLoopStep,
   findAyahMetadataOnSpread,
 } from "../../utils/quranBookEngine.js";
 import { withErrorRecovery, ERROR_CODES } from "../../utils/errorManager.js";
@@ -742,6 +744,19 @@ export function QuranBook3DPage({
   });
 
   const [reciterKey, setReciterKey] = useState(() => safeGetItem("quran_book3d_reciter", "alafasy") || "alafasy");
+  const [showLoopBar, setShowLoopBar] = useState(false);
+  const [loopStartInput, setLoopStartInput] = useState("1");
+  const [loopEndInput, setLoopEndInput] = useState("1");
+  const [loopActive, setLoopActive] = useState(false);
+  const [loopCount, setLoopCount] = useState(0);
+  const [loopRange, setLoopRange] = useState({ start: 0, end: 0 });
+  const [showReciterSheet, setShowReciterSheet] = useState(false);
+  const [reciterSearch, setReciterSearch] = useState("");
+  const [showAudioOptions, setShowAudioOptions] = useState(false);
+  const [silenceEnabled, setSilenceEnabled] = useState(false);
+  const [audioCurrentTime, setAudioCurrentTime] = useState(0);
+  const [audioDuration, setAudioDuration] = useState(0);
+  const loopMax = 2;
 
   useEffect(() => {
     safeSetItem("quran_book3d_spread", spread);
@@ -1955,7 +1970,7 @@ export function QuranBook3DPage({
     const maxSp = isSingleMode ? _MUSHAF_PAGES : MUSHAF_DOUBLE_SPREADS;
     if (spread >= maxSp) return;
 
-    if (viewMode === "2d" || webglFailed) {
+    if (viewMode === "2d" || webglFailed || (typeof document !== "undefined" && document.hidden)) {
       setSpread((s) => Math.min(maxSp, s + 1));
       return;
     }
@@ -2032,7 +2047,7 @@ export function QuranBook3DPage({
     if (spread <= 1) return;
     pendingAutoPlayRef.current = null;
 
-    if (viewMode === "2d" || webglFailed) {
+    if (viewMode === "2d" || webglFailed || (typeof document !== "undefined" && document.hidden)) {
       setSpread((s) => Math.max(1, s - 1));
       return;
     }
@@ -2484,17 +2499,19 @@ export function QuranBook3DPage({
     if (!pending) return;
     if (spread !== pending.expectedSpread || flipAnimRef.current.active) return;
 
-    const firstPageList = pageCache[rPage];
-    if (Array.isArray(firstPageList) && firstPageList.length > 0) {
+    const targetPageList = pageCache[pending.expectedPage ?? rPage];
+    if (Array.isArray(targetPageList) && targetPageList.length > 0) {
       pendingAutoPlayRef.current = null;
-      const firstAyah = firstPageList[0];
-      handlePlayAyah(firstAyah.surah.number, firstAyah.numberInSurah, {
-        key: `${firstAyah.surah.number}:${firstAyah.numberInSurah}`,
-        surahNum: firstAyah.surah.number,
-        ayahNum: firstAyah.numberInSurah,
-        surahName: firstAyah.surah?.name || "",
-        surahEng: firstAyah.surah?.englishName || "",
-        text: firstAyah.text || "",
+      const targetAyah = pending.direction === "prev"
+        ? targetPageList[targetPageList.length - 1]
+        : targetPageList[0];
+      handlePlayAyah(targetAyah.surah.number, targetAyah.numberInSurah, {
+        key: `${targetAyah.surah.number}:${targetAyah.numberInSurah}`,
+        surahNum: targetAyah.surah.number,
+        ayahNum: targetAyah.numberInSurah,
+        surahName: targetAyah.surah?.name || "",
+        surahEng: targetAyah.surah?.englishName || "",
+        text: targetAyah.text || "",
       });
     }
   }, [spread, pageCache, rPage, handlePlayAyah]);
@@ -2531,8 +2548,42 @@ export function QuranBook3DPage({
   };
   togglePlayRef.current = togglePlayCurrentPage;
 
+  const getVisibleAudioAyahs = () => {
+    const pageNumbers = [rPage, lPage].filter((pageNum, index, list) => pageNum && list.indexOf(pageNum) === index);
+    return pageNumbers.flatMap((pageNum) => (pageCacheRef.current[pageNum] || []).map((ayah) => ({
+      key: `${ayah.surah?.number}:${ayah.numberInSurah}`,
+      surahNum: ayah.surah?.number,
+      ayahNum: ayah.numberInSurah,
+      surahName: ayah.surah?.name || "",
+      surahEng: ayah.surah?.englishName || "",
+      text: ayah.text || "",
+      pageNum,
+    }))).filter((ayah) => Number.isFinite(Number(ayah.surahNum)) && Number.isFinite(Number(ayah.ayahNum)));
+  };
+
   const handleAudioEnded = () => {
     if (!currentAudioAyah) return;
+
+    if (loopActive) {
+      const loopStep = resolveSpreadLoopStep({
+        currentAudioAyah,
+        visibleAyahs: getVisibleAudioAyahs(),
+        loopStartIdx: loopRange.start,
+        loopEndIdx: loopRange.end,
+        loopCount,
+        loopMax,
+      });
+      if ((loopStep.action === "restart_loop" || loopStep.action === "play_ayah") && loopStep.nextAyah) {
+        setLoopCount(loopStep.nextLoopCount || 0);
+        handlePlayAyah(loopStep.nextAyah.surahNum, loopStep.nextAyah.ayahNum, loopStep.nextAyah);
+        return;
+      }
+      if (loopStep.action === "stop_loop") {
+        setLoopActive(false);
+        setLoopCount(0);
+      }
+    }
+
     const step = resolveSpreadPlaybackStep({
       currentAudioAyah,
       rPage,
@@ -2551,6 +2602,7 @@ export function QuranBook3DPage({
       pendingAutoPlayRef.current = {
         expectedSpread: spread + 1,
         expectedPage: step.targetNextPage,
+        direction: "next",
       };
       turnNext();
       return;
@@ -2558,6 +2610,74 @@ export function QuranBook3DPage({
 
     pendingAutoPlayRef.current = null;
     setIsPlaying(false);
+  };
+
+  const handleNextAyah = () => {
+    setLoopActive(false);
+    const step = resolveSpreadPlaybackStep({
+      currentAudioAyah,
+      rPage,
+      lPage,
+      isSingleMode,
+      pageCache: pageCacheRef.current,
+      totalPages: _MUSHAF_PAGES,
+    });
+    if (step.action === "play_ayah" && step.nextAyah) {
+      handlePlayAyah(step.nextAyah.surahNum, step.nextAyah.ayahNum, step.nextAyah);
+      return;
+    }
+    if (step.action === "turn_next_and_play" && step.needsTurnNext) {
+      pendingAutoPlayRef.current = {
+        expectedSpread: spread + 1,
+        expectedPage: step.targetNextPage,
+        direction: "next",
+      };
+      turnNext();
+      return;
+    }
+    if (!currentAudioAyah) {
+      const firstAyah = getVisibleAudioAyahs()[0];
+      if (firstAyah) handlePlayAyah(firstAyah.surahNum, firstAyah.ayahNum, firstAyah);
+    }
+  };
+
+  const handlePrevAyah = () => {
+    setLoopActive(false);
+    const step = resolveSpreadPrevStep({
+      currentAudioAyah,
+      rPage,
+      lPage,
+      isSingleMode,
+      pageCache: pageCacheRef.current,
+    });
+    if (step.action === "play_ayah" && step.prevAyah) {
+      handlePlayAyah(step.prevAyah.surahNum, step.prevAyah.ayahNum, step.prevAyah);
+      return;
+    }
+    if (step.action === "turn_prev_and_play" && step.needsTurnPrev) {
+      pendingAutoPlayRef.current = {
+        expectedSpread: spread - 1,
+        expectedPage: step.targetPrevPage,
+        direction: "prev",
+      };
+      turnPrev();
+    }
+  };
+
+  const activateAudioLoop = () => {
+    const visibleAyahs = getVisibleAudioAyahs();
+    if (!visibleAyahs.length) return;
+    const surahNum = currentAudioAyah?.surahNum || visibleAyahs[0].surahNum;
+    const startNum = Math.max(1, Number.parseInt(loopStartInput, 10) || 1);
+    const endNum = Math.max(startNum, Number.parseInt(loopEndInput, 10) || startNum);
+    const start = visibleAyahs.findIndex((ayah) => ayah.surahNum === surahNum && ayah.ayahNum === startNum);
+    const end = visibleAyahs.findIndex((ayah) => ayah.surahNum === surahNum && ayah.ayahNum === endNum);
+    if (start < 0 || end < start) return;
+    setLoopRange({ start, end });
+    setLoopCount(0);
+    setLoopActive(true);
+    const firstAyah = visibleAyahs[start];
+    handlePlayAyah(firstAyah.surahNum, firstAyah.ayahNum, firstAyah);
   };
 
   // ── Bookmark ──
@@ -2652,10 +2772,17 @@ export function QuranBook3DPage({
           audioRef.current = el;
           if (el) applyAudioPlaybackRate(el, audioSpeed);
         }}
-        onLoadedMetadata={(e) => applyAudioPlaybackRate(e.currentTarget, audioSpeed)}
+        muted={silenceEnabled}
+        onLoadedMetadata={(e) => {
+          applyAudioPlaybackRate(e.currentTarget, audioSpeed);
+          const duration = Number(e.currentTarget.duration);
+          setAudioDuration(Number.isFinite(duration) ? duration : 0);
+        }}
+        onTimeUpdate={(e) => setAudioCurrentTime(Number(e.currentTarget.currentTime) || 0)}
         onPlay={(e) => applyAudioPlaybackRate(e.currentTarget, audioSpeed)}
         onEnded={handleAudioEnded}
       />
+      <audio data-testid="q3d-silent-audio-el" aria-hidden="true" muted preload="none" />
 
       {/* ── Top Header Navigation Bar ───────────────────────────────── */}
       <header
@@ -3411,6 +3538,31 @@ export function QuranBook3DPage({
         >
           <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: isMobileViewport ? 5 : 10, maxWidth: "100%" }}>
             <button
+              type="button"
+              data-testid="q3d-prev-ayah-btn"
+              onClick={handlePrevAyah}
+              title="Verset précédent"
+              aria-label="Verset précédent"
+              style={{ background: "rgba(212,175,55,0.12)", border: "1px solid rgba(212,175,55,0.35)", color: "#ebd8b0", borderRadius: 8, padding: "7px 9px", cursor: "pointer" }}
+            >
+              ⏮
+            </button>
+            <button
+              type="button"
+              data-testid="q3d-rewind-btn"
+              onClick={() => {
+                if (audioRef.current) {
+                  audioRef.current.currentTime = Math.max(0, (Number(audioRef.current.currentTime) || 0) - 5);
+                  setAudioCurrentTime(Number(audioRef.current.currentTime) || 0);
+                }
+              }}
+              title="Reculer de 5 secondes"
+              aria-label="Reculer de 5 secondes"
+              style={{ background: "rgba(212,175,55,0.12)", border: "1px solid rgba(212,175,55,0.35)", color: "#ebd8b0", borderRadius: 8, padding: "7px 9px", cursor: "pointer" }}
+            >
+              −5s
+            </button>
+            <button
               data-testid="q3d-play-btn"
               onClick={togglePlayCurrentPage}
               style={{
@@ -3433,8 +3585,19 @@ export function QuranBook3DPage({
             >
               {isPlaying ? "⏸" : "▶"}
             </button>
+            <button
+              type="button"
+              data-testid="q3d-next-ayah-btn"
+              onClick={handleNextAyah}
+              title="Verset suivant"
+              aria-label="Verset suivant"
+              style={{ background: "rgba(212,175,55,0.12)", border: "1px solid rgba(212,175,55,0.35)", color: "#ebd8b0", borderRadius: 8, padding: "7px 9px", cursor: "pointer" }}
+            >
+              ⏭
+            </button>
 
             <select
+              data-testid="q3d-reciter-select"
               value={reciterKey}
               onChange={(e) => setReciterKey(e.target.value)}
               style={{
@@ -3456,6 +3619,25 @@ export function QuranBook3DPage({
               ))}
             </select>
 
+            <button
+              type="button"
+              data-testid="q3d-reciter-sheet-btn"
+              onClick={() => setShowReciterSheet(true)}
+              title="Afficher tous les récitateurs"
+              style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(212,175,55,0.35)", color: "#ebd8b0", borderRadius: 8, padding: "6px 8px", cursor: "pointer", fontSize: 12 }}
+            >
+              Tous les récitateurs
+            </button>
+            <button
+              type="button"
+              data-testid="q3d-loop-btn"
+              aria-expanded={showLoopBar}
+              onClick={() => setShowLoopBar((shown) => !shown)}
+              title="Répéter une plage de versets"
+              style={{ background: showLoopBar ? "rgba(212,175,55,0.24)" : "rgba(255,255,255,0.08)", border: "1px solid rgba(212,175,55,0.35)", color: "#ebd8b0", borderRadius: 8, padding: "6px 8px", cursor: "pointer", fontSize: 12 }}
+            >
+              🔁
+            </button>
             <PlaybackSpeedControl
               variant="select"
               compact={isMobileViewport}
@@ -3467,6 +3649,64 @@ export function QuranBook3DPage({
                 fontSize: isMobileViewport ? 11 : 12,
               }}
             />
+            {!isSimplifiedPriority && (
+              <>
+                <div className="silence-control-container">
+                  <button
+                    type="button"
+                    data-testid="q3d-silence-toggle"
+                    aria-pressed={silenceEnabled}
+                    onClick={() => setSilenceEnabled((enabled) => !enabled)}
+                    title="Activer ou désactiver le silence"
+                    style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(212,175,55,0.35)", color: "#ebd8b0", borderRadius: 8, padding: "6px 8px", cursor: "pointer", fontSize: 12 }}
+                  >
+                    {silenceEnabled ? "🔇 Silence" : "🔊 Silence"}
+                  </button>
+                </div>
+                <div className="tajweed-coach-control">
+                  <button
+                    type="button"
+                    data-testid="q3d-tajweed-coach-btn"
+                    onClick={() => setShowTajweedDrawer(true)}
+                    title="Ouvrir le coach Tajwid"
+                    style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(6,182,212,0.35)", color: "#67e8f9", borderRadius: 8, padding: "6px 8px", cursor: "pointer", fontSize: 12 }}
+                  >
+                    Coach Tajwid
+                  </button>
+                </div>
+              </>
+            )}
+            {isSimplifiedPriority && (
+              <button
+                type="button"
+                data-testid="q3d-audio-options-btn"
+                aria-expanded={showAudioOptions}
+                onClick={() => setShowAudioOptions((shown) => !shown)}
+                style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(212,175,55,0.35)", color: "#ebd8b0", borderRadius: 8, padding: "6px 8px", cursor: "pointer", fontSize: 12 }}
+              >
+                Options audio
+              </button>
+            )}
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flex: "1 1 140px", minWidth: 100, maxWidth: 420 }}>
+            <span style={{ fontSize: 10, color: "#a89060", whiteSpace: "nowrap" }}>{Math.floor(audioCurrentTime)}s</span>
+            <input
+              data-testid="q3d-audio-progress-track"
+              type="range"
+              min={0}
+              max={Math.max(1, audioDuration || 1)}
+              step={0.1}
+              value={Math.min(audioCurrentTime, audioDuration || 0)}
+              aria-label="Position de lecture audio"
+              onChange={(e) => {
+                const nextTime = Math.max(0, Number(e.target.value) || 0);
+                if (audioRef.current) audioRef.current.currentTime = nextTime;
+                setAudioCurrentTime(nextTime);
+              }}
+              style={{ flex: 1, minWidth: 60, accentColor: "#d4af37", cursor: "pointer" }}
+            />
+            <span style={{ fontSize: 10, color: "#a89060", whiteSpace: "nowrap" }}>{Math.floor(audioDuration)}s</span>
           </div>
 
           {/* Page Scrubber */}
@@ -3513,6 +3753,53 @@ export function QuranBook3DPage({
           </div>
         </footer>
       </EditableUiSlot>
+
+      {showLoopBar && (
+        <div
+          data-testid="q3d-loop-bar"
+          style={{ width: "100%", maxWidth: 1080, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, padding: "8px 12px", marginTop: 6, background: "rgba(18,10,4,0.96)", border: "1px solid rgba(212,175,55,0.35)", borderRadius: 10, boxSizing: "border-box" }}
+        >
+          <label style={{ color: "#ebd8b0", fontSize: 12, display: "flex", alignItems: "center", gap: 6 }}>
+            Début
+            <input data-testid="q3d-loop-start-input" type="number" min={1} value={loopStartInput} onChange={(e) => setLoopStartInput(e.target.value)} style={{ width: 64, padding: 5, borderRadius: 6 }} />
+          </label>
+          <label style={{ color: "#ebd8b0", fontSize: 12, display: "flex", alignItems: "center", gap: 6 }}>
+            Fin
+            <input data-testid="q3d-loop-end-input" type="number" min={1} value={loopEndInput} onChange={(e) => setLoopEndInput(e.target.value)} style={{ width: 64, padding: 5, borderRadius: 6 }} />
+          </label>
+          <button data-testid="q3d-loop-go-btn" type="button" onClick={activateAudioLoop} style={{ background: "linear-gradient(135deg,#d4af37,#997520)", color: "#0a0603", border: 0, borderRadius: 7, padding: "6px 12px", fontWeight: 700, cursor: "pointer" }}>
+            Lancer
+          </button>
+          {loopActive && <span data-testid="q3d-loop-cycle-badge" style={{ color: "#ffd700", fontSize: 12, fontWeight: 700 }}>Cycle {loopCount + 1} / {loopMax}</span>}
+        </div>
+      )}
+
+      {showAudioOptions && (
+        <div data-testid="q3d-audio-options-panel" style={{ width: "100%", maxWidth: 1080, padding: 10, marginTop: 6, background: "rgba(18,10,4,0.96)", border: "1px solid rgba(212,175,55,0.35)", borderRadius: 10, display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <button type="button" onClick={() => setSilenceEnabled((enabled) => !enabled)} aria-pressed={silenceEnabled}>🔊 Silence</button>
+          <button type="button" onClick={() => setShowLoopBar(true)}>🔁 Répétition</button>
+          <button type="button" onClick={() => setShowReciterSheet(true)}>🎙️ Récitants</button>
+        </div>
+      )}
+
+      {showReciterSheet && (
+        <div className="reciter-sheet" data-testid="q3d-reciter-sheet" role="dialog" aria-modal="true" aria-label="Choisir un récitateur" style={{ position: "fixed", inset: 0, zIndex: 160, background: "rgba(0,0,0,0.78)", display: "flex", justifyContent: "center", alignItems: "flex-end", padding: 12, boxSizing: "border-box" }}>
+          <div style={{ width: "100%", maxWidth: 560, maxHeight: "78vh", overflowY: "auto", padding: 16, background: "#180e05", border: "1px solid rgba(212,175,55,0.55)", borderRadius: 14, boxSizing: "border-box" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+              <strong style={{ color: "#ffd700" }}>Tous les récitateurs</strong>
+              <button type="button" onClick={() => setShowReciterSheet(false)} aria-label="Fermer">✕</button>
+            </div>
+            <input type="search" value={reciterSearch} onChange={(e) => setReciterSearch(e.target.value)} placeholder="Rechercher un récitateur..." aria-label="Rechercher un récitateur" style={{ width: "100%", boxSizing: "border-box", margin: "12px 0", padding: 9, borderRadius: 8 }} />
+            <div style={{ display: "grid", gap: 6 }}>
+              {GLOBAL_RECITERS.filter((reciter) => !reciterSearch || reciter.name.toLowerCase().includes(reciterSearch.toLowerCase())).map((reciter) => (
+                <button key={reciter.key} type="button" onClick={() => { setReciterKey(reciter.key); setShowReciterSheet(false); }} style={{ textAlign: "left", padding: 9, borderRadius: 8, background: "rgba(255,255,255,0.06)", color: "#ebd8b0", border: "1px solid rgba(212,175,55,0.2)", cursor: "pointer" }}>
+                  {reciter.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── Selected Ayah Interactive Sheet ─────────────────────────── */}
       {selectedAyah && (
@@ -4081,6 +4368,23 @@ export function QuranBook3DPage({
                   }}
                   style={{ width: "100%", accentColor: "#d4af37", cursor: "pointer" }}
                 />
+                <div data-testid="q3d-glow-presets" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {[1, 2, 5, 10, 20].map((level) => (
+                    <button
+                      key={level}
+                      type="button"
+                      data-testid={`q3d-glow-preset-${level}`}
+                      aria-pressed={glowIntensity === level}
+                      onClick={() => {
+                        dispatch(uiActions.setGlowIntensity(level));
+                        if (!showGlow) setShowGlow(true);
+                      }}
+                      style={{ background: glowIntensity === level ? "rgba(212,175,55,0.32)" : "rgba(255,255,255,0.06)", border: "1px solid rgba(212,175,55,0.35)", color: "#ffd700", borderRadius: 7, padding: "4px 8px", cursor: "pointer", fontSize: 11 }}
+                    >
+                      {Math.round(level * 100)}%
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <label

@@ -1289,6 +1289,15 @@ describe("CSS Quran & 3D Quran Engine + Component Fixes", () => {
       });
 
       const audioEl = document.querySelector('[data-testid="q3d-audio-el"]');
+      const progressTrack = document.querySelector('[data-testid="q3d-audio-progress-track"]');
+      expect(progressTrack).toBeTruthy();
+      expect(progressTrack.type).toBe("range");
+      expect(document.querySelector('[data-testid="q3d-silent-audio-el"]').muted).toBe(true);
+
+      // Verify the five-second rewind control changes the actual playback position.
+      Object.defineProperty(audioEl, "currentTime", { configurable: true, writable: true, value: 12 });
+      fireEvent.click(document.querySelector('[data-testid="q3d-rewind-btn"]'));
+      expect(audioEl.currentTime).toBe(7);
 
       // Start playback & test next/prev controls
       fireEvent.click(document.querySelector('[data-testid="q3d-play-btn"]'));

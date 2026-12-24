@@ -59,6 +59,21 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(learning).toContain('data-testid="global-word-color"');
   });
 
+  it("permet de rechercher, modifier et supprimer les couleurs globales depuis le gestionnaire", () => {
+    const app = source("../src/App.jsx");
+    const submenu = source("../src/components/modes/Submenu.jsx");
+    const learning = source("../src/components/modes/ApprentissageMode.jsx");
+    expect(app).toContain("onUpdateGlobalWordColor={setGlobalWordColor}");
+    expect(submenu).toContain("onUpdateGlobalWordColor={onUpdateGlobalWordColor}");
+    expect(learning).toContain('data-testid="toggle-global-word-colors-manager"');
+    expect(learning).toContain('data-testid="global-word-colors-manager"');
+    expect(learning).toContain('data-testid="global-word-color-search"');
+    expect(learning).toContain('onUpdateGlobalWordColor?.(word, event.target.value)');
+    expect(learning).toContain('onUpdateGlobalWordColor?.(word, null)');
+    expect(learning).toContain('data-testid="clear-global-word-colors"');
+    expect(learning).toContain('Object.entries(globalWordColors || {})');
+  });
+
   it("donne un retour visuel immédiat et conserve le mode coloration après chaque clic", () => {
     const app = source("../src/App.jsx");
     expect(app).toContain('if (aideMemoireClickMode === "wordColor")');

@@ -6620,6 +6620,8 @@ function AppInner({ currentUser, onSignOut }) {
                                     title={isGroupTarget ? (part ? (isInTargetGroup ? "Déjà dans ce bloc" : "Ajouter cette partie au bloc") : "Aucune partie à sélectionner") : (canPlay ? (isPlaying?"Stopper":"Lire cette partie") : undefined)}
                                     style={{
                                       display:"inline-block",
+                                      maxWidth:"100%",
+                                      boxSizing:"border-box",
                                       background:effectivePartColor ? effectivePartColor + "24" : (isGroupTarget && part ? "rgba(201,168,76,.12)" : segBg),
                                       border:effectivePartColor ? `2px solid ${effectivePartColor}` : (isGroupTarget && part ? "2px dashed var(--gold2)" : segBorder),
                                       borderRadius:6, padding:"1px 7px", margin:"2px 2px",
@@ -6674,11 +6676,11 @@ return (
                                 if (!group) return run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index));
                                 const isGroupSelectionActive = isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah));
                                 const isActiveTargetGroup = isGroupSelectionActive && partGroupSelectionId === group.id;
-                                return <span
+                                return <div
                                   key={`ayat-group-${ri}`}
                                   data-testid={`ayat-group-${group.id}`}
                                   style={{
-                                    display:"inline-block", verticalAlign:"middle", margin:"3px 4px", padding:"3px 6px",
+                                    display:"block", width:"100%", boxSizing:"border-box", margin:"5px 0", padding:"4px 8px",
                                     borderRadius:9,
                                     border:isActiveTargetGroup ? "3px solid var(--gold2)" : `2px solid ${group.color || "#5bc8f5"}`,
                                     background:(group.color || "#5bc8f5") + "12",
@@ -6704,7 +6706,7 @@ return (
                                     ▦ {group.name || "Bloc"} {isActiveTargetGroup ? "· AJOUTER UNE PARTIE" : "＋"}
                                   </button>
                                   {run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index))}
-                                </span>;
+                                </div>;
                               })}</div>
                           );
                         }

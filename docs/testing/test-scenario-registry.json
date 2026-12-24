@@ -243,7 +243,11 @@
       "id": "tajweed.rules-engine",
       "feature": "Règles et moteur de Tajwid",
       "sourceFiles": [
-        "src/utils/tajweedRules.js"
+        "src/utils/tajweedRules.js",
+        "src/components/common/SurahHeader.jsx",
+        "src/components/common/SurahAllOptionsModal.jsx",
+        "src/components/common/TajweedColorPickerModal.jsx",
+        "src/components/sync/OptionsModal.jsx"
       ],
       "testFiles": [
         "src/utils/tajweedRules.test.js",
@@ -552,7 +556,8 @@
         "e2e/auth-session.spec.js",
         "e2e/quran-performance.spec.js",
         "tests/authBootstrap.test.js",
-        "tests/readingPerformance.test.js"
+        "tests/readingPerformance.test.js",
+        "tests/globalAyatGroupsAndColors.test.jsx"
       ],
       "layers": [
         "unit",

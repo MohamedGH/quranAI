@@ -819,6 +819,74 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test("renders each part group on its own horizontal line(s) and wraps long groups across multiple lines", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("quran_showParts", "true");
+      localStorage.setItem("quran_learnData", JSON.stringify({
+        "2:255": {
+          learned: false,
+          partGroups: [
+            { id: "group-short", name: "Début", color: "#5bc8f5" },
+            { id: "group-long", name: "Suite longue", color: "#ffd166" },
+          ],
+          parts: [
+            { id: "p-short", groupId: "group-short", wordIndices: [0, 1], learned: false },
+            {
+              id: "p-long",
+              groupId: "group-long",
+              wordIndices: Array.from({ length: 28 }, (_, index) => index + 2),
+              learned: false,
+            },
+          ],
+        },
+      }));
+    });
+
+    const pageErrors = await enterQuranAndWaitForReader(page, { width: 900, height: 900 });
+    await page.evaluate(() => { window.location.hash = "#/quran/2/255"; });
+
+    const targetRow = page.locator('.ayat-row[data-ayat-key="2:255"]');
+    await expect(targetRow).toBeVisible({ timeout: 20_000 });
+
+    const shortGroup = targetRow.getByTestId("ayat-group-group-short");
+    const longGroup = targetRow.getByTestId("ayat-group-group-long");
+    await expect(shortGroup).toBeVisible();
+    await expect(longGroup).toBeVisible();
+
+    const geometry = await targetRow.evaluate((row) => {
+      const arabic = row.querySelector(".ayat-arabic");
+      const first = row.querySelector('[data-testid="ayat-group-group-short"]');
+      const second = row.querySelector('[data-testid="ayat-group-group-long"]');
+      const firstButton = first?.querySelector("button");
+      const secondButton = second?.querySelector("button");
+      const rArabic = arabic.getBoundingClientRect();
+      const r1 = first.getBoundingClientRect();
+      const r2 = second.getBoundingClientRect();
+      const r1Btn = firstButton.getBoundingClientRect();
+      const r2Btn = secondButton.getBoundingClientRect();
+      return {
+        arabicWidth: rArabic.width,
+        arabicLeft: rArabic.left,
+        arabicRight: rArabic.right,
+        first: { top: r1.top, bottom: r1.bottom, left: r1.left, right: r1.right, width: r1.width, height: r1.height, headerHeight: r1Btn.height },
+        second: { top: r2.top, bottom: r2.bottom, left: r2.left, right: r2.right, width: r2.width, height: r2.height, headerHeight: r2Btn.height },
+      };
+    });
+
+    // Only one group on the same line: second group starts strictly below first group.
+    expect(geometry.second.top).toBeGreaterThanOrEqual(geometry.first.bottom - 1);
+    expect(geometry.first.width).toBeGreaterThan(geometry.arabicWidth * 0.9);
+    expect(geometry.second.width).toBeGreaterThan(geometry.arabicWidth * 0.9);
+
+    // Long group wraps cleanly onto multiple lines inside the Ayat container without horizontal overflow.
+    const secondContentHeight = geometry.second.height - geometry.second.headerHeight;
+    const firstContentHeight = geometry.first.height - geometry.first.headerHeight;
+    expect(secondContentHeight).toBeGreaterThan(firstContentHeight * 1.4);
+    expect(geometry.second.left).toBeGreaterThanOrEqual(geometry.arabicLeft - 2);
+    expect(geometry.second.right).toBeLessThanOrEqual(geometry.arabicRight + 2);
+    expect(pageErrors).toEqual([]);
+  });
+
   test.describe("Full Surah list virtualization (all Ayats reachable, bounded mounted DOM)", () => {
     test.setTimeout(120_000);
 

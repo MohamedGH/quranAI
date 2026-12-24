@@ -31,6 +31,8 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(app).toContain("partGroupCatalog.get(run.groupId)");
     expect(app).toContain('data-testid={`ayat-group-${group.id}`}');
     expect(app).toContain('data-testid={`inline-part-group-name-${group.id}`}');
+    expect(app).toContain('display:"block", width:"100%", boxSizing:"border-box"');
+    expect(app).toContain('maxWidth:"100%",');
     expect(app).toContain('borderRadius:9');
     expect(app).toContain('run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index))');
     expect(app).not.toContain('data-testid={"inline-part-group-name-" + group.id}');

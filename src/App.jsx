@@ -7247,6 +7247,8 @@ return (
                               globalWordColors={globalWordColors}
                               selectedGlobalWordColor={selectedGlobalWordColor}
                               onSelectedGlobalWordColorChange={setSelectedGlobalWordColor}
+                              onUpdateGlobalWordColor={setGlobalWordColor}
+                              onClearGlobalWordColors={() => setGlobalWordColors({})}
                               onCreateGlobalPartGroup={createGlobalPartGroup}
                               onUpdateGlobalPartGroup={updateGlobalPartGroup}
                               onDeleteGlobalPartGroup={deleteGlobalPartGroup}

@@ -1,0 +1,50 @@
+// @vitest-environment jsdom
+import React from "react";
+import { Provider } from "react-redux";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { store } from "../src/store.js";
+
+vi.mock("../src/utils/reciterAudio.js", () => ({
+  fetchSurahSimple: vi.fn(async (surahNum) => {
+    if (surahNum === 1) {
+      return [
+        { num: 1, text: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ" },
+        { num: 2, text: "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ" },
+      ];
+    }
+    return [];
+  }),
+  fetchSurahs: vi.fn(async () => []),
+}));
+
+import { ConcordancePage } from "../src/components/pages/ConcordancePage.jsx";
+
+afterEach(() => {
+  cleanup();
+});
+
+describe("ConcordancePage regression — highlightText with fetchSurahSimple array cache", () => {
+  it("renders matching ayats and highlights query without throwing TypeError: txt.split is not a function", async () => {
+    render(
+      <Provider store={store}>
+        <ConcordancePage
+          surahs={[{ number: 1, englishName: "Al-Faatiha", name: "الفاتحة" }]}
+          onNavigate={vi.fn()}
+          collections={[]}
+          onOpenCollModal={vi.fn()}
+          ayatInCollectionsFn={() => []}
+          initialQuery="الحمد"
+        />
+      </Provider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/الْحَمْدُ/)).toBeTruthy();
+    });
+    expect(document.body.textContent).toContain("الْحَمْدُ");
+    expect(document.body.textContent).toContain("الْعَالَمِينَ");
+    // Must not render the wrong verse (index shift bug)
+    expect(document.body.textContent).not.toContain("بِسْمِ");
+  });
+});

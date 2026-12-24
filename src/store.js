@@ -10,10 +10,18 @@ import {
 } from "./utils/uiVisibilityManager.js";
 import {
   QURAN_READING_TIERS,
+  getUxProfile,
+  isValidUxMode,
   isPriority3DProfile,
   resolveInitialQuranReadingTier,
   resolveStepDownQuranTier,
 } from "./utils/uxProfileManager.js";
+import {
+  DEFAULT_AYAT_FONT_SIZE,
+  MIN_AYAT_FONT_SIZE,
+  MAX_AYAT_FONT_SIZE,
+  clampAyatFontSize,
+} from "./utils/readingPerformance.js";
 import { resolveAyatStudyInfo } from "./utils/studyRecency.js";
 import {
   DEFAULT_PLAYBACK_RATE,
@@ -75,7 +83,7 @@ const uiSlice = createSlice({
     fullScreenSelectedAyat: load("quran_fullScreenSelectedAyat", null) !== null
       ? load("quran_fullScreenSelectedAyat", false)
       : (load("quran_uxMode", "standard") === "beginner" || load("quran_uxMode", "standard") === "child"),
-    ayatFontSize:        load("quran_ayatFontSize", 26),
+    ayatFontSize:        clampAyatFontSize(load("quran_ayatFontSize", DEFAULT_AYAT_FONT_SIZE), DEFAULT_AYAT_FONT_SIZE),
     pageMode:            load("quran_page_mode", false) ?? false,
     hizbMode:            load("quran_hizb_mode", false) ?? false,
     quarterHizbMode:     load("quran_quarter_hizb_mode", false) ?? false,
@@ -165,23 +173,24 @@ const uiSlice = createSlice({
     toggleFullScreenSelectedAyat: (s) => { s.fullScreenSelectedAyat = !s.fullScreenSelectedAyat; save("quran_fullScreenSelectedAyat", s.fullScreenSelectedAyat); },
     setFullScreenSelectedAyat:    (s, a) => { s.fullScreenSelectedAyat = !!a.payload; save("quran_fullScreenSelectedAyat", s.fullScreenSelectedAyat); },
     setAyatFontSize: (s, a) => {
-      const v = Math.max(16, Math.min(48, Number(a.payload) || 26));
+      const v = clampAyatFontSize(a.payload, DEFAULT_AYAT_FONT_SIZE);
       s.ayatFontSize = v;
       save("quran_ayatFontSize", v);
     },
     increaseAyatFontSize: (s) => {
-      const v = Math.min(48, (s.ayatFontSize || 26) + 2);
+      const v = Math.min(MAX_AYAT_FONT_SIZE, (s.ayatFontSize || DEFAULT_AYAT_FONT_SIZE) + 2);
       s.ayatFontSize = v;
       save("quran_ayatFontSize", v);
     },
     decreaseAyatFontSize: (s) => {
-      const v = Math.max(16, (s.ayatFontSize || 26) - 2);
+      const v = Math.max(MIN_AYAT_FONT_SIZE, (s.ayatFontSize || DEFAULT_AYAT_FONT_SIZE) - 2);
       s.ayatFontSize = v;
       save("quran_ayatFontSize", v);
     },
     resetAyatFontSize: (s) => {
-      s.ayatFontSize = 26;
-      save("quran_ayatFontSize", 26);
+      const profileDefault = getUxProfile(s.uxMode)?.defaultSettings?.ayatFontSize || DEFAULT_AYAT_FONT_SIZE;
+      s.ayatFontSize = profileDefault;
+      save("quran_ayatFontSize", profileDefault);
     },
     setPageMode: (s, a) => {
       const next = !!a.payload;
@@ -317,7 +326,7 @@ const uiSlice = createSlice({
         if (typeof s[field] === "number" && !Number.isFinite(Number(value))) continue;
         if (Array.isArray(s[field]) && !Array.isArray(value)) continue;
         if (s[field] && typeof s[field] === "object" && !Array.isArray(s[field]) && (!value || typeof value !== "object" || Array.isArray(value))) continue;
-        if (field === "uxMode" && !["beginner", "standard", "expert", "child"].includes(value)) continue;
+        if (field === "uxMode" && !isValidUxMode(value)) continue;
         if (field === "quranReadingTier" && ![QURAN_READING_TIERS.BOOK3D, QURAN_READING_TIERS.FULLSCREEN, QURAN_READING_TIERS.LIST, QURAN_READING_TIERS.LOCKED].includes(value)) continue;
         if (field === "childQuestBannerState" && !["expanded", "compact", "closed"].includes(value)) continue;
         if (field === "activePageCoran" && value != null && (!Number.isInteger(Number(value)) || Number(value) < 1 || Number(value) > 604)) continue;
@@ -446,45 +455,54 @@ const uiSlice = createSlice({
       save("quran_dashboardRevisionCollapsedGroups", s.dashboardRevisionCollapsedGroups);
     },
     setUxMode: (s, a) => {
-      const mode = ["beginner", "standard", "expert", "child"].includes(a.payload)
-        ? a.payload
-        : "standard";
+      const mode = isValidUxMode(a.payload) ? a.payload : "standard";
       s.uxMode = mode;
       save("quran_uxMode", mode);
       if (mode === "beginner") {
-        s.ayatFontSize = 32;
+        s.ayatFontSize = 36;
         s.enableAnimations = false;
         s.showBeginnerGuides = true;
         s.fullScreenSelectedAyat = true;
-        save("quran_ayatFontSize", 32);
+        save("quran_ayatFontSize", 36);
         save("quran_enableAnimations", false);
         save("quran_showBeginnerGuides", true);
         save("quran_fullScreenSelectedAyat", true);
       } else if (mode === "child") {
-        s.ayatFontSize = 36;
+        s.ayatFontSize = 40;
         s.enableAnimations = true;
         s.showBeginnerGuides = true;
         s.fullScreenSelectedAyat = true;
-        save("quran_ayatFontSize", 36);
+        save("quran_ayatFontSize", 40);
         save("quran_enableAnimations", true);
         save("quran_showBeginnerGuides", true);
         save("quran_fullScreenSelectedAyat", true);
       } else if (mode === "expert") {
-        s.ayatFontSize = 24;
+        s.ayatFontSize = 28;
         s.enableAnimations = true;
         s.enableTimestamps = true;
         s.enableLetterByLetter = true;
         s.enableHeavyCompute = true;
         s.showBeginnerGuides = false;
         s.fullScreenSelectedAyat = false;
-        save("quran_ayatFontSize", 24);
+        save("quran_ayatFontSize", 28);
+        save("quran_showBeginnerGuides", false);
+        save("quran_fullScreenSelectedAyat", false);
+      } else if (mode === "low_vision") {
+        s.ayatFontSize = 48;
+        s.enableAnimations = false;
+        s.announceNum = true;
+        s.showBeginnerGuides = false;
+        s.fullScreenSelectedAyat = false;
+        save("quran_ayatFontSize", 48);
+        save("quran_enableAnimations", false);
+        save("quran_announceNum", true);
         save("quran_showBeginnerGuides", false);
         save("quran_fullScreenSelectedAyat", false);
       } else if (mode === "standard") {
-        s.ayatFontSize = 26;
+        s.ayatFontSize = DEFAULT_AYAT_FONT_SIZE;
         s.showBeginnerGuides = false;
         s.fullScreenSelectedAyat = false;
-        save("quran_ayatFontSize", 26);
+        save("quran_ayatFontSize", DEFAULT_AYAT_FONT_SIZE);
         save("quran_showBeginnerGuides", false);
         save("quran_fullScreenSelectedAyat", false);
       }
@@ -1625,7 +1643,7 @@ const rawSel = {
   spellCheck:      (s) => s.ui.spellCheck,
   showParts:       (s) => s.ui.showParts,
   fullScreenSelectedAyat: (s) => s.ui.fullScreenSelectedAyat,
-  ayatFontSize:    (s) => s.ui.ayatFontSize || 26,
+  ayatFontSize:    (s) => s.ui.ayatFontSize || DEFAULT_AYAT_FONT_SIZE,
   pageMode:              (s) => !!s.ui.pageMode,
   hizbMode:              (s) => !!s.ui.hizbMode,
   quarterHizbMode:       (s) => !!s.ui.quarterHizbMode,
@@ -1649,6 +1667,7 @@ const rawSel = {
   isBeginnerUx:        (s) => (s.ui.uxMode || "standard") === "beginner",
   isExpertUx:          (s) => (s.ui.uxMode || "standard") === "expert",
   isChildUx:           (s) => (s.ui.uxMode || "standard") === "child",
+  isLowVisionUx:       (s) => (s.ui.uxMode || "standard") === "low_vision",
   showUxModeModal:     (s) => Boolean(s.ui.showUxModeModal),
   showBeginnerGuides:  (s) => s.ui.showBeginnerGuides !== false,
   showUxWizard:        (s) => Boolean(s.ui.showUxWizard),

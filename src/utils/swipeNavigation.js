@@ -337,9 +337,9 @@ export const calculateTouchDistance = (touchA, touchB) => {
 export const detectPinchGesture = ({
   initialDistance = 0,
   currentDistance = 0,
-  initialFontSize = 26,
+  initialFontSize = 32,
   minFontSize = 16,
-  maxFontSize = 48,
+  maxFontSize = 72,
 } = {}) =>
   trySync(
     () => {

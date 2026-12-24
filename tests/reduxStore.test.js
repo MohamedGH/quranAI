@@ -61,22 +61,22 @@ describe("Redux Store & Production Slice Integration", () => {
 
     it("adjusts and clamps Quranic verse font size (ayatFontSize)", () => {
       store.dispatch(uiActions.resetAyatFontSize());
-      expect(sel.ayatFontSize(store.getState())).toBe(26);
+      expect(sel.ayatFontSize(store.getState())).toBe(32);
 
       store.dispatch(uiActions.increaseAyatFontSize());
-      expect(sel.ayatFontSize(store.getState())).toBe(28);
+      expect(sel.ayatFontSize(store.getState())).toBe(34);
 
       store.dispatch(uiActions.decreaseAyatFontSize());
-      expect(sel.ayatFontSize(store.getState())).toBe(26);
+      expect(sel.ayatFontSize(store.getState())).toBe(32);
 
       store.dispatch(uiActions.setAyatFontSize(100));
-      expect(sel.ayatFontSize(store.getState())).toBe(48);
+      expect(sel.ayatFontSize(store.getState())).toBe(72);
 
       store.dispatch(uiActions.setAyatFontSize(8));
       expect(sel.ayatFontSize(store.getState())).toBe(16);
 
       store.dispatch(uiActions.resetAyatFontSize());
-      expect(sel.ayatFontSize(store.getState())).toBe(26);
+      expect(sel.ayatFontSize(store.getState())).toBe(32);
     });
   });
 
@@ -293,12 +293,22 @@ describe("Redux Store & Production Slice Integration", () => {
       expect(sel.dashboardRevisionCollapsedGroups(store.getState())).toEqual({});
     });
 
-    it("ensures sel Proxy never returns undefined for unknown selectors, preventing useSelector crash", () => {
+    it("ensures sel Proxy never returns undefined for unknown selectors and supports low_vision UX mode", () => {
       // UX selectors are functions
       expect(typeof sel.uxMode).toBe("function");
       expect(typeof sel.isBeginnerUx).toBe("function");
       expect(typeof sel.isChildUx).toBe("function");
+      expect(typeof sel.isLowVisionUx).toBe("function");
       expect(typeof sel.showUxModeModal).toBe("function");
+
+      store.dispatch(uiActions.setUxMode("low_vision"));
+      expect(sel.uxMode(store.getState())).toBe("low_vision");
+      expect(sel.isLowVisionUx(store.getState())).toBe(true);
+      expect(sel.ayatFontSize(store.getState())).toBe(48);
+      expect(sel.enableAnimations(store.getState())).toBe(false);
+      expect(sel.announceNum(store.getState())).toBe(true);
+      store.dispatch(uiActions.setUxMode("standard"));
+      expect(sel.isLowVisionUx(store.getState())).toBe(false);
 
       // Arbitrary/unknown selector returns a safe selector function and not undefined
       expect(typeof sel.nonExistentKeyXYZ).toBe("function");

@@ -61,7 +61,7 @@ export const parseQuranRoute = (pathname = "/quran", search = "") =>
       const silenceMode = silenceModeParam === "skip" ? "skip" : silenceModeParam === "mute" ? "mute" : null;
 
       const uxParam = params.get("ux") || params.get("uxMode");
-      const uxMode = ["beginner", "standard", "expert", "child"].includes(uxParam) ? uxParam : null;
+      const uxMode = ["beginner", "standard", "expert", "child", "low_vision"].includes(uxParam) ? uxParam : null;
 
       const compactParam = params.get("compact") ?? params.get("compactMode");
       const compactMode =
@@ -154,7 +154,7 @@ export const buildGlossaryRoute = (termId = null, { category = null, query = nul
   const params = new URLSearchParams();
   if (category && category !== "all") params.set("cat", String(category));
   if (query && String(query).trim()) params.set("q", String(query).trim());
-  if (uxMode && ["beginner", "standard", "expert", "child"].includes(uxMode)) params.set("ux", uxMode);
+  if (uxMode && ["beginner", "standard", "expert", "child", "low_vision"].includes(uxMode)) params.set("ux", uxMode);
   if (compactMode === true) params.set("compact", "1");
   const qs = params.toString();
   return qs ? `${basePath}?${qs}` : basePath;
@@ -190,7 +190,7 @@ export const buildQuranRoute = ({
   const query = new URLSearchParams();
   const effectiveUx = uxMode || ux;
   const effectiveCompact = compactMode ?? compact;
-  if (effectiveUx && ["beginner", "standard", "expert", "child"].includes(effectiveUx)) {
+  if (effectiveUx && ["beginner", "standard", "expert", "child", "low_vision"].includes(effectiveUx)) {
     query.set("ux", effectiveUx);
   }
   if (effectiveCompact === true) {

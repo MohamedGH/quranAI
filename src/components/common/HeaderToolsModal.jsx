@@ -5,7 +5,8 @@ import { sel, uiActions, errorActions } from "../../store.js";
 import { OfflineLoader } from "./OfflineLoader.jsx";
 import { PWAInstallButton } from "./PWAInstallButton.jsx";
 import { useOnlineStatus } from "../../hooks/useOnlineStatus.js";
-import { getAvailableUxProfiles, getUxProfile } from "../../utils/uxProfileManager.js";
+import { UX_MODES, getAvailableUxProfiles, getUxProfile } from "../../utils/uxProfileManager.js";
+import { DEFAULT_AYAT_FONT_SIZE, MIN_AYAT_FONT_SIZE, MAX_AYAT_FONT_SIZE } from "../../utils/readingPerformance.js";
 import { buildGlossaryRoute, buildQuranRoute } from "../../utils/routeManager.js";
 import { ERROR_CODES, createAppError, trySync } from "../../utils/errorManager.js";
 import { UI_ELEMENTS } from "../../utils/uiVisibilityManager.js";
@@ -57,6 +58,9 @@ export function HeaderToolsModal({
   setShowRappel,
   onOpenScheduledReminders,
   onOpenOptionsModal,
+  onOpenGlobalWordColorsModal,
+  globalWordColorsCount = 0,
+  globalPartGroupsCount = 0,
   toggleVoice,
   listening,
   selectedSurah,
@@ -69,7 +73,7 @@ export function HeaderToolsModal({
   const inRouter = useInRouterContext();
   const navContext = useContext(UNSAFE_NavigationContext);
   const fullScreenSelectedAyat = useSelector(sel.fullScreenSelectedAyat);
-  const ayatFontSize = useSelector(sel.ayatFontSize) || 26;
+  const ayatFontSize = useSelector(sel.ayatFontSize) || DEFAULT_AYAT_FONT_SIZE;
   const uxMode = useSelector(sel.uxMode);
   const activePage = useSelector(sel.activePage);
   const showBeginnerGuides = useSelector(sel.showBeginnerGuides);
@@ -420,6 +424,172 @@ export function HeaderToolsModal({
                 </button>
               </div>
 
+              {/* Mode Malvoyant (Contraste maximal & grands caractères) */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '12px 14px',
+                  borderRadius: 10,
+                  background: 'var(--surface2)',
+                  border: `1px solid ${uxMode === UX_MODES.LOW_VISION ? '#facc15' : 'rgba(255, 255, 255, 0.07)'}`,
+                  transition: 'all .2s',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 8,
+                      background: uxMode === UX_MODES.LOW_VISION ? 'rgba(250, 204, 21, 0.22)' : 'rgba(255, 255, 255, 0.04)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 18,
+                      color: uxMode === UX_MODES.LOW_VISION ? '#fef08a' : 'var(--text2)',
+                    }}
+                  >
+                    👁️
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text)' }}>
+                      Mode Malvoyant (Haute Visibilité) {uxMode === UX_MODES.LOW_VISION && <span style={{ color: '#facc15', fontSize: 9, fontWeight: 700, marginLeft: 4 }}>· ACTIF</span>}
+                    </div>
+                    <div style={{ fontSize: 9, color: 'var(--text3)', marginTop: 2 }}>
+                      Contraste maximal, texte géant (48px par défaut, jusqu'à 72px) et sans animation
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  id="toggle-low-vision-mode-switch"
+                  data-testid="tools-toggle-low-vision"
+                  role="switch"
+                  aria-checked={uxMode === UX_MODES.LOW_VISION}
+                  aria-label="Activer ou désactiver le mode malvoyant"
+                  onClick={() => dispatch(uiActions.setUxMode(uxMode === UX_MODES.LOW_VISION ? UX_MODES.STANDARD : UX_MODES.LOW_VISION))}
+                  style={{
+                    width: 44,
+                    height: 24,
+                    borderRadius: 12,
+                    border: 'none',
+                    padding: 0,
+                    background: uxMode === UX_MODES.LOW_VISION ? '#facc15' : 'rgba(255, 255, 255, 0.15)',
+                    position: 'relative',
+                    cursor: 'pointer',
+                    transition: 'background .2s',
+                    flexShrink: 0,
+                  }}
+                >
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 3,
+                      left: uxMode === UX_MODES.LOW_VISION ? 23 : 3,
+                      width: 18,
+                      height: 18,
+                      borderRadius: '50%',
+                      background: uxMode === UX_MODES.LOW_VISION ? '#020306' : '#fff',
+                      transition: 'left .2s',
+                      boxShadow: '0 1px 3px rgba(0,0,0,0.3)',
+                    }}
+                  />
+                </button>
+              </div>
+
+              {/* Couleurs globales des mots & Groupes communs à tous les ayats */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  padding: '12px 14px',
+                  borderRadius: 10,
+                  background: 'var(--surface2)',
+                  border: '1px solid rgba(91, 200, 245, 0.35)',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: '1 1 200px' }}>
+                  <div
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 8,
+                      background: 'rgba(91, 200, 245, 0.14)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 18,
+                      color: '#5bc8f5',
+                      flexShrink: 0,
+                    }}
+                  >
+                    🎨
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text)' }}>
+                      Couleurs & Groupes Communs
+                    </div>
+                    <div style={{ fontSize: 9, color: 'var(--text3)', marginTop: 2 }}>
+                      {globalWordColorsCount} mot{globalWordColorsCount > 1 ? 's' : ''} coloré{globalWordColorsCount > 1 ? 's' : ''} · {globalPartGroupsCount} groupe{globalPartGroupsCount > 1 ? 's' : ''} commun{globalPartGroupsCount > 1 ? 's' : ''} à tous les ayats
+                    </div>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, flexWrap: 'wrap' }}>
+                  <button
+                    id="btn-tools-open-global-colors-groups"
+                    data-testid="tools-open-global-colors-groups"
+                    type="button"
+                    onClick={() => {
+                      onClose?.();
+                      onOpenGlobalWordColorsModal?.('colors');
+                    }}
+                    style={{
+                      padding: '6px 10px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(255, 209, 102, 0.5)',
+                      background: 'rgba(255, 209, 102, 0.12)',
+                      color: '#ffd166',
+                      fontSize: 9.5,
+                      fontFamily: "'Cinzel', serif",
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    🎨 COULEURS
+                  </button>
+                  <button
+                    id="btn-tools-open-global-groups"
+                    data-testid="tools-open-global-groups"
+                    type="button"
+                    onClick={() => {
+                      onClose?.();
+                      onOpenGlobalWordColorsModal?.('groups');
+                    }}
+                    style={{
+                      padding: '6px 10px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(91, 200, 245, 0.5)',
+                      background: 'rgba(91, 200, 245, 0.12)',
+                      color: '#5bc8f5',
+                      fontSize: 9.5,
+                      fontFamily: "'Cinzel', serif",
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    ▦ GROUPES
+                  </button>
+                </div>
+              </div>
+
               {/* Personnalisation des éléments d'interface */}
               <div
                 style={{
@@ -653,11 +823,11 @@ export function HeaderToolsModal({
                         Taille du Texte Coranique
                       </div>
                       <div style={{ fontSize: 9, color: 'var(--text3)', marginTop: 2 }}>
-                        Ajuster la taille des versets pour une meilleure lisibilité ({ayatFontSize} px)
+                        Ajuster la taille des versets pour une meilleure lisibilité ({ayatFontSize} px · max {MAX_AYAT_FONT_SIZE} px)
                       </div>
                     </div>
                   </div>
-                  {ayatFontSize !== 26 && (
+                  {ayatFontSize !== DEFAULT_AYAT_FONT_SIZE && (
                     <button
                       type="button"
                       onClick={() => dispatch(uiActions.resetAyatFontSize())}
@@ -673,7 +843,7 @@ export function HeaderToolsModal({
                         cursor: 'pointer'
                       }}
                     >
-                      26PX ↺
+                      {DEFAULT_AYAT_FONT_SIZE}PX ↺
                     </button>
                   )}
                 </div>
@@ -683,7 +853,7 @@ export function HeaderToolsModal({
                     type="button"
                     id="tools-modal-fontsize-dec"
                     onClick={() => dispatch(uiActions.decreaseAyatFontSize())}
-                    disabled={ayatFontSize <= 16}
+                    disabled={ayatFontSize <= MIN_AYAT_FONT_SIZE}
                     aria-label="Réduire la taille du texte"
                     style={{
                       width: 38,
@@ -691,19 +861,19 @@ export function HeaderToolsModal({
                       borderRadius: 8,
                       border: '1px solid rgba(201, 168, 76, 0.35)',
                       background: 'rgba(255, 255, 255, 0.04)',
-                      color: ayatFontSize <= 16 ? 'var(--text3)' : 'var(--gold2)',
+                      color: ayatFontSize <= MIN_AYAT_FONT_SIZE ? 'var(--text3)' : 'var(--gold2)',
                       fontFamily: "'Cinzel', serif",
                       fontSize: 11,
                       fontWeight: 700,
-                      cursor: ayatFontSize <= 16 ? 'not-allowed' : 'pointer'
+                      cursor: ayatFontSize <= MIN_AYAT_FONT_SIZE ? 'not-allowed' : 'pointer'
                     }}
                   >
                     A−
                   </button>
                   <input
                     type="range"
-                    min={16}
-                    max={48}
+                    min={MIN_AYAT_FONT_SIZE}
+                    max={MAX_AYAT_FONT_SIZE}
                     step={2}
                     value={ayatFontSize}
                     onChange={(e) => dispatch(uiActions.setAyatFontSize(Number(e.target.value)))}
@@ -714,7 +884,7 @@ export function HeaderToolsModal({
                     type="button"
                     id="tools-modal-fontsize-inc"
                     onClick={() => dispatch(uiActions.increaseAyatFontSize())}
-                    disabled={ayatFontSize >= 48}
+                    disabled={ayatFontSize >= MAX_AYAT_FONT_SIZE}
                     aria-label="Augmenter la taille du texte"
                     style={{
                       width: 38,
@@ -722,11 +892,11 @@ export function HeaderToolsModal({
                       borderRadius: 8,
                       border: '1px solid rgba(201, 168, 76, 0.35)',
                       background: 'rgba(255, 255, 255, 0.04)',
-                      color: ayatFontSize >= 48 ? 'var(--text3)' : 'var(--gold2)',
+                      color: ayatFontSize >= MAX_AYAT_FONT_SIZE ? 'var(--text3)' : 'var(--gold2)',
                       fontFamily: "'Cinzel', serif",
                       fontSize: 11,
                       fontWeight: 700,
-                      cursor: ayatFontSize >= 48 ? 'not-allowed' : 'pointer'
+                      cursor: ayatFontSize >= MAX_AYAT_FONT_SIZE ? 'not-allowed' : 'pointer'
                     }}
                   >
                     A+
@@ -1229,7 +1399,7 @@ export function HeaderToolsModal({
           {activeTab === 'ux' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ fontSize: 10, color: 'var(--text3)', lineHeight: 1.5 }}>
-                Choisissez le niveau d'interface adapté à vos besoins (novice, débutant, standard, expert, enfant).
+                Choisissez le niveau d'interface adapté à vos besoins (novice, débutant, standard, expert, enfant, malvoyant).
               </div>
 
               {getAvailableUxProfiles().map((p) => {

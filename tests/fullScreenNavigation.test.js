@@ -68,7 +68,8 @@ describe("FullScreen Ayat Navigation & Responsive Layout Helpers", () => {
       expect(mobile.isSmallMobile).toBe(false);
       expect(mobile.isDesktop).toBe(false);
       expect(mobile.headerRowCount).toBe(2);
-      expect(mobile.fontSizeClamped(48)).toBe(36);
+      expect(mobile.fontSizeClamped(48)).toBe(48);
+      expect(mobile.fontSizeClamped(72)).toBe(56);
       expect(mobile.audioButtonSize).toBe(38);
     });
 
@@ -86,7 +87,8 @@ describe("FullScreen Ayat Navigation & Responsive Layout Helpers", () => {
       expect(desktop.isMobile).toBe(false);
       expect(desktop.isDesktop).toBe(true);
       expect(desktop.headerRowCount).toBe(1);
-      expect(desktop.fontSizeClamped(48)).toBe(48);
+      expect(desktop.fontSizeClamped(72)).toBe(72);
+      expect(desktop.fontSizeClamped(90)).toBe(72);
       expect(desktop.audioButtonSize).toBe(36);
       expect(desktop.playButtonSize).toBe(52);
     });

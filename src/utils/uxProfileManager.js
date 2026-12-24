@@ -7,6 +7,7 @@ export const UX_MODES = Object.freeze({
   STANDARD: "standard",
   EXPERT: "expert",
   CHILD: "child",
+  LOW_VISION: "low_vision",
 });
 
 export const QURAN_READING_TIERS = Object.freeze({
@@ -59,13 +60,13 @@ export const UX_PROFILES = Object.freeze({
     }),
     features: Object.freeze([
       "Palette ambrée et chaleureuse, très douce pour les yeux",
-      "Texte arabe agrandi (32px) et traduction française mise en valeur",
+      "Texte arabe agrandi (36px) et traduction française mise en valeur",
       "Interface épurée avec seulement 4 onglets et commandes essentielles",
       "Boutons grand format explicites sans boutons superflus",
       "Bannière d'aide et conseils contextuels pas-à-pas"
     ]),
     defaultSettings: Object.freeze({
-      ayatFontSize: 32,
+      ayatFontSize: 36,
       showParts: true,
       enableAnimations: false, // moins de distractions
       enableTimestamps: true,
@@ -114,7 +115,7 @@ export const UX_PROFILES = Object.freeze({
       "Suivi de progression et mémorisation par sourate"
     ]),
     defaultSettings: Object.freeze({
-      ayatFontSize: 26,
+      ayatFontSize: 32,
       showParts: true,
       enableAnimations: true,
       enableTimestamps: true,
@@ -162,7 +163,7 @@ export const UX_PROFILES = Object.freeze({
       "Exportation des statistiques d'apprentissage"
     ]),
     defaultSettings: Object.freeze({
-      ayatFontSize: 24,
+      ayatFontSize: 28,
       showParts: true,
       enableAnimations: true,
       enableTimestamps: true,
@@ -196,7 +197,7 @@ export const UX_PROFILES = Object.freeze({
       navActiveBorder: "rgba(255, 183, 3, 0.70)",
     }),
     targetAudience: "Enfants et jeunes apprenants découvrant le Coran",
-    description: "Affichage clair, lumineux et chaleureux avec caractères très grands (36px), espace aéré, boutons simplifiés et jeux stimulants.",
+    description: "Affichage clair, lumineux et chaleureux avec caractères très grands (40px), espace aéré, boutons simplifiés et jeux stimulants.",
     featureFlags: Object.freeze({
       simplifiedAudioPlayer: true,
       simplifiedSurahHeader: true,
@@ -204,13 +205,13 @@ export const UX_PROFILES = Object.freeze({
       hideAdvancedMetrics: true,
     }),
     features: Object.freeze([
-      "Caractères arabes géants (36px) lumineux et aérés",
+      "Caractères arabes géants (40px) lumineux et aérés",
       "Couleurs claires et chaudes pour une lecture facile sans fatigue",
       "Interface épurée avec un nombre minimal de boutons",
       "Jeux et quiz motivants avec encouragements visuels et sonores"
     ]),
     defaultSettings: Object.freeze({
-      ayatFontSize: 36,
+      ayatFontSize: 40,
       showParts: true,
       enableAnimations: true,
       enableTimestamps: true,
@@ -221,6 +222,55 @@ export const UX_PROFILES = Object.freeze({
       fullScreenSelectedAyat: true,
       defaultQuranTier: QURAN_READING_TIERS.BOOK3D,
       readingPriorityOrder: QURAN_PRIORITY_ORDER_SIMPLIFIED,
+    }),
+  }),
+
+  [UX_MODES.LOW_VISION]: Object.freeze({
+    id: UX_MODES.LOW_VISION,
+    name: "Malvoyant / Basse vision",
+    shortLabel: "Malvoyant",
+    badge: "Haute accessibilité",
+    icon: "👁️",
+    colorTheme: Object.freeze({
+      name: "Contraste Maximal & Or Vif",
+      accent: "#facc15",
+      accentHover: "#fef08a",
+      accentRgb: "250, 204, 21",
+      accentGradient: "linear-gradient(135deg, #facc15 0%, #eab308 100%)",
+      badgeBg: "rgba(250, 204, 21, 0.22)",
+      badgeBorder: "rgba(250, 204, 21, 0.85)",
+      cardBg: "#05070a",
+      cardBorder: "rgba(250, 204, 21, 0.70)",
+      headerGlow: "rgba(250, 204, 21, 0.55)",
+      navActiveBg: "rgba(250, 204, 21, 0.25)",
+      navActiveBorder: "rgba(254, 240, 138, 0.90)",
+    }),
+    targetAudience: "Personnes malvoyantes ou souhaitant une très grande lisibilité et un contraste maximal",
+    description: "Contraste maximal (noir profond et texte très lumineux), caractères géants (48px par défaut, jusqu'à 72px), zones cliquables élargies et zéro animation.",
+    featureFlags: Object.freeze({
+      simplifiedAudioPlayer: false,
+      simplifiedSurahHeader: false,
+      showBeginnerTooltips: false,
+      hideAdvancedMetrics: false,
+      highContrast: true,
+      largeTargets: true,
+    }),
+    features: Object.freeze([
+      "Caractères arabes géants par défaut (48px, réglables jusqu'à 72px)",
+      "Contraste maximal (WCAG AAA) entre texte blanc pur, traduction jaune clair et fond sombre",
+      "Boutons et repères de versets agrandis avec contours nets et focus visible renforcé",
+      "Annonce vocale des numéros de versets activée et animations désactivées"
+    ]),
+    defaultSettings: Object.freeze({
+      ayatFontSize: 48,
+      showParts: true,
+      enableAnimations: false,
+      enableTimestamps: true,
+      enableLetterByLetter: true,
+      showBeginnerGuides: false,
+      announceNum: true,
+      spellCheck: true,
+      fullScreenSelectedAyat: false,
     }),
   }),
 });
@@ -274,6 +324,9 @@ export const applyUxProfileToSettings = (currentSettings = {}, targetMode = UX_M
  */
 export const isSimplifiedUxMode = (mode) =>
   mode === UX_MODES.BEGINNER || mode === UX_MODES.CHILD;
+
+export const isLowVisionUxMode = (mode) =>
+  mode === UX_MODES.LOW_VISION;
 
 /**
  * Pure predicate: Child and Beginner (Novice) open Quran in 3D first,
@@ -579,18 +632,21 @@ export const getPlayerConfig = (uxMode = UX_MODES.STANDARD) => {
     playBtnAriaLabel: (isPlaying) => {
       if (mode === UX_MODES.CHILD) return isPlaying ? "Pause (mettre en pause)" : "Écouter la récitation";
       if (mode === UX_MODES.BEGINNER) return isPlaying ? "Pause" : "Écouter";
+      if (mode === UX_MODES.LOW_VISION) return isPlaying ? "Mettre la récitation en pause" : "Lire le verset";
       return isPlaying ? "Pause" : "Lecture";
     },
     prevBtnText: () => "⏮",
     prevBtnAriaLabel: () => {
       if (mode === UX_MODES.CHILD) return "Verset précédent (revenir en arrière)";
       if (mode === UX_MODES.BEGINNER) return "Verset précédent";
+      if (mode === UX_MODES.LOW_VISION) return "Verset précédent";
       return "Précédent";
     },
     nextBtnText: () => "⏭",
     nextBtnAriaLabel: () => {
       if (mode === UX_MODES.CHILD) return "Verset suivant (avancer au verset d'après)";
       if (mode === UX_MODES.BEGINNER) return "Verset suivant";
+      if (mode === UX_MODES.LOW_VISION) return "Verset suivant";
       return "Suivant";
     },
     loopBtnText: () => "↺",
@@ -615,7 +671,7 @@ export const getPlayerConfig = (uxMode = UX_MODES.STANDARD) => {
       if (mode === UX_MODES.CHILD) {
         return `Verset ${currentAyatNum}/${totalAyats}${loopDetails ? ` · 🔁 ${loopDetails}` : ""}`;
       }
-      if (mode === UX_MODES.BEGINNER) {
+      if (mode === UX_MODES.BEGINNER || mode === UX_MODES.LOW_VISION) {
         return `Verset ${currentAyatNum}/${totalAyats}${loopDetails ? ` (${loopDetails})` : ""}`;
       }
       return `AYAT ${currentAyatNum} / ${totalAyats}`;
@@ -633,19 +689,19 @@ export const getSidebarConfig = (uxMode = UX_MODES.STANDARD) => {
     searchPlaceholder:
       mode === UX_MODES.CHILD
         ? "🌟 Chercher une sourate..."
-        : mode === UX_MODES.BEGINNER
+        : mode === UX_MODES.BEGINNER || mode === UX_MODES.LOW_VISION
         ? "Rechercher une sourate (nom ou n°)..."
         : mode === UX_MODES.EXPERT
         ? "Rechercher (nom, n°, thème, Juz)..."
         : "RECHERCHER (NOM, N°)...",
     revelationLabel: (type) => {
-      if (mode === UX_MODES.CHILD || mode === UX_MODES.BEGINNER) {
+      if (mode === UX_MODES.CHILD || mode === UX_MODES.BEGINNER || mode === UX_MODES.LOW_VISION) {
         return type === "Meccan" ? "Mecquoise" : "Médinoise";
       }
       return type;
     },
     versesLabel: (count) => {
-      if (mode === UX_MODES.CHILD || mode === UX_MODES.BEGINNER) return `${count} versets`;
+      if (mode === UX_MODES.CHILD || mode === UX_MODES.BEGINNER || mode === UX_MODES.LOW_VISION) return `${count} versets`;
       return `${count} AYATS`;
     },
     showArchitectureDoc: mode === UX_MODES.EXPERT || mode === UX_MODES.STANDARD,
@@ -672,7 +728,7 @@ export const getUxWizardConfig = (uxMode = UX_MODES.STANDARD) => {
           step: 1,
           icon: "📖",
           title: "Lecture Claire & Grands Caractères",
-          shortDesc: "Verset agrandi (32px) et traduction en français immédiate",
+          shortDesc: "Verset agrandi (36px) et traduction en français immédiate",
           body: "Le texte sacré arabe s'affiche en très grands caractères avec les voyelles bien visibles. Juste en dessous, la traduction française vous permet de comprendre chaque phrase sans effort.",
           highlightTip: "Faites défiler vers le bas pour lire naturellement les versets suivants.",
           keyAction: "Touchez n'importe quel verset pour le sélectionner en grand écran."
@@ -799,6 +855,36 @@ export const getUxWizardConfig = (uxMode = UX_MODES.STANDARD) => {
           body: "L'application fonctionne à 100% hors-ligne avec téléchargement ciblé des sourates et récitation audio. Les métriques de mémorisation calculent votre courbe d'oubli.",
           highlightTip: "Consultez le Dossier d'Architecture PDF depuis la barre latérale pour la documentation technique.",
           keyAction: "Vous disposez de l'environnement complet de travail pour Hafiz."
+        }
+      ])
+    });
+  }
+
+  if (mode === UX_MODES.LOW_VISION) {
+    return Object.freeze({
+      mode,
+      badge: "Mode Malvoyant & Haute Accessibilité 👁️",
+      title: "Lecture à Contraste Maximal & Très Grands Caractères",
+      subtitle: "Conçu pour le confort visuel optimal sans fatigue oculaire",
+      theme,
+      steps: Object.freeze([
+        {
+          step: 1,
+          icon: "👁️",
+          title: "Texte Coranique Géant (48px à 72px)",
+          shortDesc: "Caractères arabes très grands et traduits en contraste élevé",
+          body: "Les versets s'affichent par défaut en 48px sur fond sombre pur avec écriture blanche très contrastée. Vous pouvez agrandir encore la taille jusqu'à 72px dans les options.",
+          highlightTip: "Utilisez le curseur de taille ou les boutons A− / A+ dans l'en-tête ou les outils.",
+          keyAction: "Réglez la taille entre 16px et 72px selon votre confort."
+        },
+        {
+          step: 2,
+          icon: "🔊",
+          title: "Annonce Vocale & Repères Nets",
+          shortDesc: "Boutons agrandis, bordures nettes et annonce vocale des versets",
+          body: "Les zones cliquables sont élargies et entourées de bordures jaunes très contrastées. Les animations visuelles sont désactivées pour éviter toute distraction.",
+          highlightTip: "Les raccourcis clavier restent actifs pour piloter la lecture facilement.",
+          keyAction: "Repérez instantanément le verset actif grâce à son encadré lumineux."
         }
       ])
     });

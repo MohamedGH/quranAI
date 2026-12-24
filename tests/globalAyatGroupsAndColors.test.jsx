@@ -112,6 +112,17 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     const clickHandler = app.slice(app.indexOf("const handleInlineWordClick"), app.indexOf("// Revise highlighting"));
     expect(clickHandler).not.toContain("setAideMemoireClickMode");
     expect(clickHandler).not.toContain("delete next[ayat.numberInSurah]");
+    expect(app).not.toContain('data-testid={`inline-global-word-colors-btn-${ayat.numberInSurah}`}');
+    expect(app).toContain('id="header-nav-global-colors-groups"');
+    expect(app).toContain('data-testid="header-nav-global-colors-groups"');
+    expect(app).toContain('data-testid={`inline-stop-word-color-mode-${ayat.numberInSurah}`}');
+    expect(app).toContain('{aideMemoireClickMode === "wordColor" && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}');
+    expect(app).toContain("<GlobalWordColorsModal");
+    expect(app).toContain("onOpenGlobalWordColorsModal={(tab = \"colors\") => setGlobalWordColorsModalTarget({");
+    expect(app).toContain("globalPartGroups={globalPartGroups}");
+    expect(app).toContain("onCreateGroup={createGlobalPartGroup}");
+    expect(app).toContain("onUpdateGroup={updateGlobalPartGroup}");
+    expect(app).toContain("onDeleteGroup={deleteGlobalPartGroup}");
   });
 
   it("défile vers le corps de l'Ayat lors de l'activation du mode d'ajout au groupe", () => {

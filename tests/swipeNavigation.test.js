@@ -464,9 +464,18 @@ describe("detectPinchGesture", () => {
     const subtle = detectPinchGesture({
       initialDistance: 100,
       currentDistance: 105,
-      initialFontSize: 26,
+      initialFontSize: 32,
     });
     expect(subtle.isPinching).toBe(false);
+  });
+
+  it("defaults pinch zoom limits to 32px baseline and 72px maximum", () => {
+    const defaultPinchMax = detectPinchGesture({
+      initialDistance: 50,
+      currentDistance: 200,
+    });
+    expect(defaultPinchMax.isPinching).toBe(true);
+    expect(defaultPinchMax.newFontSize).toBe(72);
   });
 });
 

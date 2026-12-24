@@ -1,16 +1,26 @@
 const QURANIC_MARKS = /[\u064B-\u065F\u0670\u06D6-\u06ED]/g;
 
+export const MIN_AYAT_FONT_SIZE = 16;
+export const DEFAULT_AYAT_FONT_SIZE = 32;
+export const MAX_AYAT_FONT_SIZE = 72;
+
+export function clampAyatFontSize(size, fallback = DEFAULT_AYAT_FONT_SIZE) {
+  const numeric = Number(size);
+  if (!Number.isFinite(numeric)) return fallback;
+  return Math.max(MIN_AYAT_FONT_SIZE, Math.min(MAX_AYAT_FONT_SIZE, numeric));
+}
+
 export function estimateAyatRowIntrinsicSize({
   text = "",
   viewportWidth = 390,
-  fontSize = 26,
+  fontSize = DEFAULT_AYAT_FONT_SIZE,
   horizontalPadding = 92,
   lineHeight = 1.95,
   verticalChrome = 38,
   minHeight = 88,
 } = {}) {
   const width = Number.isFinite(Number(viewportWidth)) ? Number(viewportWidth) : 390;
-  const font = Number.isFinite(Number(fontSize)) ? Math.max(16, Math.min(48, Number(fontSize))) : 26;
+  const font = clampAyatFontSize(fontSize, DEFAULT_AYAT_FONT_SIZE);
   const availableWidth = Math.max(150, width - Math.max(0, Number(horizontalPadding) || 0));
   const charactersPerLine = Math.max(10, Math.floor(availableWidth / (font * 0.56)));
   const normalizedText = String(text || "")
@@ -48,7 +58,7 @@ export function getAyatVirtualKey(ayat, fallbackSurahNum = null) {
 export function estimateAyatVirtualItemHeight(ayat, {
   heightByKey = null,
   viewportWidth = 390,
-  fontSize = 26,
+  fontSize = DEFAULT_AYAT_FONT_SIZE,
   fallbackSurahNum = null,
   index = 0,
 } = {}) {

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_AYAT_FONT_SIZE,
+  MAX_AYAT_FONT_SIZE,
+  MIN_AYAT_FONT_SIZE,
+  clampAyatFontSize,
   estimateAyatRowIntrinsicSize,
   buildAyatIndexByNumber,
   buildAyatVirtualLayout,
@@ -115,5 +119,19 @@ describe("Quran reading runtime layout estimates", () => {
     expect(findAyatVirtualIndexAtOffset(layout, layout.offsets[140] + 10)).toBe(140);
     expect(findAyatVirtualIndexAtOffset(layout, layout.totalHeight + 500)).toBe(285);
     expect(findAyatVirtualIndexAtOffset({ itemCount: 0, offsets: [0] }, 0)).toBe(-1);
+  });
+
+  it("exposes larger 32px default and 72px maximum Ayat font size bounds", () => {
+    expect(MIN_AYAT_FONT_SIZE).toBe(16);
+    expect(DEFAULT_AYAT_FONT_SIZE).toBe(32);
+    expect(MAX_AYAT_FONT_SIZE).toBe(72);
+    expect(clampAyatFontSize(10)).toBe(16);
+    expect(clampAyatFontSize(72)).toBe(72);
+    expect(clampAyatFontSize(96)).toBe(72);
+    expect(clampAyatFontSize("bad")).toBe(32);
+
+    const standardHeight = estimateAyatRowIntrinsicSize({ text: "بِسْمِ اللَّهِ ".repeat(8), viewportWidth: 600, fontSize: 32 });
+    const giantHeight = estimateAyatRowIntrinsicSize({ text: "بِسْمِ اللَّهِ ".repeat(8), viewportWidth: 600, fontSize: 72 });
+    expect(giantHeight).toBeGreaterThan(standardHeight);
   });
 });

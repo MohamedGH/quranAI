@@ -385,24 +385,31 @@
       "id": "search.concordance",
       "feature": "Recherche et concordance",
       "sourceFiles": [
-        "src/utils/concordanceSearch.js"
+        "src/utils/concordanceSearch.js",
+        "src/components/pages/ConcordancePage.jsx"
       ],
       "testFiles": [
-        "tests/concordanceSearch.test.js"
+        "tests/concordanceSearch.test.js",
+        "tests/concordancePage.test.jsx"
       ],
       "layers": [
-        "unit"
+        "unit",
+        "component"
       ]
     },
     {
       "id": "ux.profiles",
-      "feature": "Profils et niveaux UX",
+      "feature": "Profils, tailles de police, contraste malvoyant et niveaux UX",
       "sourceFiles": [
-        "src/utils/uxProfileManager.js"
+        "src/utils/uxProfileManager.js",
+        "src/utils/routeManager.js",
+        "src/components/common/StyleTag.jsx",
+        "src/components/common/HeaderToolsModal.jsx"
       ],
       "testFiles": [
         "tests/uxProfileManager.test.js",
-        "tests/uxSimplifiedMode.test.js"
+        "tests/uxSimplifiedMode.test.js",
+        "tests/headerToolsModal.test.js"
       ],
       "layers": [
         "unit",
@@ -520,12 +527,13 @@
     },
     {
       "id": "learning.ayat-part-group-selection",
-      "feature": "Création, renommage, organisation et affichage repliable des parties et groupes d'apprentissage",
+      "feature": "Création, renommage, organisation, couleurs globales des mots en modal et affichage repliable des parties et groupes d'apprentissage",
       "sourceFiles": [
         "src/components/modes/Submenu.jsx",
         "src/components/modes/ApprentissageMode.jsx",
         "src/components/audio/PartItem.jsx",
         "src/components/common/AyatFullScreenModal.jsx",
+        "src/components/common/GlobalWordColorsModal.jsx",
         "src/components/audio/PartAudioPlayer.jsx",
         "src/utils/fullscreenLearning.js",
         "src/utils/partGroupSelection.js"
@@ -537,7 +545,8 @@
         "tests/fullscreenLearningPerformance.test.js",
         "tests/persistenceRepository.test.js",
         "tests/fullScreenPlayback.test.jsx",
-        "tests/globalAyatGroupsAndColors.test.jsx"
+        "tests/globalAyatGroupsAndColors.test.jsx",
+        "tests/globalWordColorsModal.test.jsx"
       ],
       "layers": [
         "unit",

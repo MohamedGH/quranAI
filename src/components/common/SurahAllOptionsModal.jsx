@@ -3,6 +3,8 @@ import { useSelector, useDispatch } from "react-redux";
 import { sel, uiActions, playerActions } from "../../store.js";
 import { getActiveTajweedColors } from "../../utils/tajweedRules.js";
 import { detectSheetDismissGesture, detectTabSwipeGesture } from "../../utils/swipeNavigation.js";
+import { UX_MODES } from "../../utils/uxProfileManager.js";
+import { DEFAULT_AYAT_FONT_SIZE, MIN_AYAT_FONT_SIZE, MAX_AYAT_FONT_SIZE } from "../../utils/readingPerformance.js";
 
 export function SurahAllOptionsModal({
   isOpen,
@@ -111,7 +113,7 @@ export function SurahAllOptionsModal({
     }
   };
 
-  const ayatFontSize = useSelector(sel.ayatFontSize) || 26;
+  const ayatFontSize = useSelector(sel.ayatFontSize) || DEFAULT_AYAT_FONT_SIZE;
   const tajweedPalette = useSelector(sel.tajweedPalette) || "classic";
   const tajweedCustomColors = useSelector(sel.tajweedCustomColors) || {};
   const activeTjColors = getActiveTajweedColors(tajweedPalette, tajweedCustomColors);
@@ -433,15 +435,15 @@ export function SurahAllOptionsModal({
               <div style={{ padding: "12px 14px", background: "var(--surface2)", borderRadius: 10, border: "1px solid rgba(255,255,255,0.08)", display: "flex", flexDirection: "column", gap: 8 }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                   <div style={{ fontSize: 10, fontWeight: 700, color: "var(--gold2)", fontFamily: "'Cinzel', serif" }}>
-                    TAILLE DU TEXTE ARABE ({ayatFontSize} px)
+                    TAILLE DU TEXTE ARABE ({ayatFontSize} px · max {MAX_AYAT_FONT_SIZE}px)
                   </div>
-                  {ayatFontSize !== 26 && (
+                  {ayatFontSize !== DEFAULT_AYAT_FONT_SIZE && (
                     <button
                       type="button"
                       onClick={() => dispatch(uiActions.resetAyatFontSize())}
                       style={{ fontSize: 8.5, padding: "2px 8px", borderRadius: 4, background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)", color: "var(--text2)", cursor: "pointer" }}
                     >
-                      DÉFAUT (26px)
+                      DÉFAUT ({DEFAULT_AYAT_FONT_SIZE}px)
                     </button>
                   )}
                 </div>
@@ -449,15 +451,15 @@ export function SurahAllOptionsModal({
                   <button
                     type="button"
                     onClick={() => dispatch(uiActions.decreaseAyatFontSize())}
-                    disabled={ayatFontSize <= 16}
+                    disabled={ayatFontSize <= MIN_AYAT_FONT_SIZE}
                     style={{ width: 34, height: 30, borderRadius: 6, background: "var(--surface3)", border: "1px solid var(--border2)", color: "var(--text)", cursor: "pointer", fontWeight: 700 }}
                   >
                     A-
                   </button>
                   <input
                     type="range"
-                    min={16}
-                    max={48}
+                    min={MIN_AYAT_FONT_SIZE}
+                    max={MAX_AYAT_FONT_SIZE}
                     step={2}
                     value={ayatFontSize}
                     onChange={(e) => dispatch(uiActions.setAyatFontSize(Number(e.target.value)))}
@@ -466,12 +468,54 @@ export function SurahAllOptionsModal({
                   <button
                     type="button"
                     onClick={() => dispatch(uiActions.increaseAyatFontSize())}
-                    disabled={ayatFontSize >= 48}
+                    disabled={ayatFontSize >= MAX_AYAT_FONT_SIZE}
                     style={{ width: 34, height: 30, borderRadius: 6, background: "var(--surface3)", border: "1px solid var(--border2)", color: "var(--text)", cursor: "pointer", fontWeight: 700 }}
                   >
                     A+
                   </button>
                 </div>
+              </div>
+
+              {/* Quick Low-Vision Accessibility Switch */}
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  padding: "10px 12px",
+                  borderRadius: 10,
+                  background: uxMode === UX_MODES.LOW_VISION ? "rgba(250, 204, 21, 0.16)" : "var(--surface2)",
+                  border: `1.5px solid ${uxMode === UX_MODES.LOW_VISION ? "#facc15" : "rgba(255,255,255,0.08)"}`,
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ fontSize: 16 }}>👁️</span>
+                  <div>
+                    <div style={{ fontSize: 10.5, fontWeight: 700, color: uxMode === UX_MODES.LOW_VISION ? "#fef08a" : "var(--text)" }}>
+                      Mode Malvoyant (Contraste maximal)
+                    </div>
+                    <div style={{ fontSize: 9, color: "var(--text3)" }}>
+                      Police géante 48px par défaut et affichage haute visibilité
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  data-testid="surah-options-toggle-low-vision"
+                  onClick={() => dispatch(uiActions.setUxMode(uxMode === UX_MODES.LOW_VISION ? UX_MODES.STANDARD : UX_MODES.LOW_VISION))}
+                  style={{
+                    padding: "5px 12px",
+                    borderRadius: 6,
+                    fontSize: 9.5,
+                    fontWeight: 700,
+                    border: uxMode === UX_MODES.LOW_VISION ? "1.5px solid #facc15" : "1px solid var(--border2)",
+                    background: uxMode === UX_MODES.LOW_VISION ? "#facc15" : "rgba(255,255,255,0.05)",
+                    color: uxMode === UX_MODES.LOW_VISION ? "#020306" : "var(--text2)",
+                    cursor: "pointer",
+                  }}
+                >
+                  {uxMode === UX_MODES.LOW_VISION ? "ACTIF ✓" : "ACTIVER"}
+                </button>
               </div>
 
               {/* Reading Modes (Page / Hizb / Quart Hizb / Juz) */}

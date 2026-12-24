@@ -6,12 +6,11 @@ import { normalizeArabic } from "../../utils/recitationDiff.js";
 import { splitArabicWords, stripDiacritics, wordTranslit, ARABIC_ROOTS, SURAH_INFO, SUGGESTED_SEARCHES } from "../../utils/arabicUtils.js";
 import { fetchSurahSimple, fetchSurahs } from "../../utils/reciterAudio.js";
 import { safeGetItem, safeSetItem } from "../../utils/safeStorage.js";
-import { isCurrentConcordanceSearch } from "../../utils/concordanceSearch.js";
+import { extractAyatText, isCurrentConcordanceSearch, resolveConcordanceAyatText } from "../../utils/concordanceSearch.js";
 import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 
 function ConcordGroup({ group, debouncedQ, onNavigate, isLinked, toggleLink, textCache, onOpenCollModal, ayatInCollectionsFn }) {
-  if (!group || !Array.isArray(group.ayats)) return null;
   const [open, setOpen] = useState(true);
   const [ayatsWithText, setAyatsWithText] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -19,40 +18,50 @@ function ConcordGroup({ group, debouncedQ, onNavigate, isLinked, toggleLink, tex
   useEffect(() => {
     let cancelled = false;
     async function loadText() {
-      if (!group?.surahNum || !group?.ayats) return;
-      if (textCache.current[group.surahNum]) {
+      if (!group?.surahNum || !Array.isArray(group?.ayats)) return;
+      const cache = textCache?.current;
+      if (cache && cache[group.surahNum]) {
         setAyatsWithText((group.ayats || []).map(a => ({
           ...a,
-          text: textCache.current[group.surahNum][a.numberInSurah] || a.text || ''
+          text: resolveConcordanceAyatText(cache[group.surahNum], a)
         })));
         return;
       }
       setLoading(true);
       try {
-        const textMap = await fetchSurahSimple(group.surahNum);
-        textCache.current[group.surahNum] = textMap;
+        const rawSurah = await fetchSurahSimple(group.surahNum);
+        if (cache) cache[group.surahNum] = rawSurah;
         if (!cancelled) {
           setAyatsWithText((group.ayats || []).map(a => ({
             ...a,
-            text: textMap[a.numberInSurah] || a.text || ''
+            text: resolveConcordanceAyatText(rawSurah, a)
           })));
         }
-      } catch (e) {
-        if (!cancelled) setAyatsWithText(group.ayats || []);
+      } catch {
+        if (!cancelled) {
+          setAyatsWithText((group.ayats || []).map(a => ({
+            ...a,
+            text: extractAyatText(a?.text)
+          })));
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
     }
     loadText();
     return () => { cancelled = true; };
-  }, [group, debouncedQ]);
+  }, [group, debouncedQ, textCache]);
+
+  if (!group || !Array.isArray(group.ayats)) return null;
 
   const highlightText = (txt) => {
-    if (!debouncedQ || !txt) return txt;
+    const safeTxt = extractAyatText(txt);
+    if (!debouncedQ || !safeTxt) return safeTxt;
     const qNorm = normalizeArabic(debouncedQ);
-    const words = txt.split(' ');
+    const words = safeTxt.split(/\s+/);
     return words.map((w, i) => {
-      const match = normalizeArabic(w).includes(qNorm) || qNorm.includes(normalizeArabic(w));
+      const wNorm = normalizeArabic(w);
+      const match = Boolean(wNorm) && (wNorm.includes(qNorm) || qNorm.includes(wNorm));
       return (
         <span key={i} style={{ color: match ? 'var(--gold2)' : undefined, background: match ? 'rgba(201,168,76,.15)' : undefined, padding: match ? '1px 3px' : undefined, borderRadius: 3 }}>
           {w}{' '}

@@ -49,4 +49,11 @@ describe("Specialized quiz exercise presentation", () => {
     expect(appCss).toContain("@media (max-width: 600px)");
     expect(appCss).toContain("@media (prefers-reduced-motion: reduce)");
   });
+
+  it("sets enlarged 32px default Arabic font token and high-contrast low_vision rules", () => {
+    expect(appCss).toContain("--ayat-font-size:32px");
+    expect(appCss).toContain("font-size:var(--ayat-font-size, 32px)");
+    expect(appCss).toContain(".ux-profile-low_vision");
+    expect(appCss).toContain(".header-ux-badge.ux-low_vision");
+  });
 });

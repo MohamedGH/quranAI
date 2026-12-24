@@ -46,6 +46,9 @@ import { isElementVisible } from "./utils/uiVisibilityManager.js";
 import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
 import { safeGetItem, safeSetItem, safeRemoveItem } from "./utils/safeStorage.js";
 import {
+  DEFAULT_AYAT_FONT_SIZE,
+  MIN_AYAT_FONT_SIZE,
+  MAX_AYAT_FONT_SIZE,
   buildAyatIndexByNumber,
   estimateAyatVirtualItemHeight,
   buildAyatVirtualLayout,
@@ -91,6 +94,7 @@ const NotificationToast = lazy(() => import("./components/common/NotificationToa
 const OptionsModal = lazy(() => import("./components/sync/OptionsModal.jsx").then((m) => ({ default: m.OptionsModal })));
 const CloudSyncManager = lazy(() => import("./components/sync/CloudSyncManager.jsx").then((m) => ({ default: m.CloudSyncManager })));
 const CollectionModal = lazy(() => import("./components/collections/CollectionModal.jsx").then((m) => ({ default: m.CollectionModal })));
+const GlobalWordColorsModal = lazy(() => import("./components/common/GlobalWordColorsModal.jsx").then((m) => ({ default: m.GlobalWordColorsModal })));
 
 
 function QuranPerformanceSwitch({ id, label, description, checked, onToggle }) {
@@ -445,6 +449,7 @@ function AppInner({ currentUser, onSignOut }) {
   const [globalPartGroups, setGlobalPartGroups] = useState(() => { const value = safeGetItem("quran_global_part_groups", []); return Array.isArray(value) ? value : []; });
   const [globalWordColors, setGlobalWordColors] = useState(() => { const value = safeGetItem("quran_global_word_colors", {}); return value && typeof value === "object" && !Array.isArray(value) ? value : {}; });
   const [selectedGlobalWordColor, setSelectedGlobalWordColor] = useState("#ffd166");
+  const [globalWordColorsModalTarget, setGlobalWordColorsModalTarget] = useState(null);
   const [inlineGroupCreate, setInlineGroupCreate] = useState(null);
   const [inlineGroupEdit, setInlineGroupEdit] = useState(null);
   const [inlineGroupFeedback, setInlineGroupFeedback] = useState(null);
@@ -811,7 +816,7 @@ function AppInner({ currentUser, onSignOut }) {
   const announceNum     = useSelector(sel.announceNum);
   const spellCheck      = useSelector(sel.spellCheck);
   const showParts       = useSelector(sel.showParts);
-  const ayatFontSize    = useSelector(sel.ayatFontSize) || 26;
+  const ayatFontSize    = useSelector(sel.ayatFontSize) || DEFAULT_AYAT_FONT_SIZE;
   const [explicitFullScreen, setExplicitFullScreen] = useState(false);
   const showVoiceInput  = useSelector(sel.showVoiceInput);
   const voiceInputText  = useSelector(sel.voiceInputText);
@@ -1728,6 +1733,14 @@ function AppInner({ currentUser, onSignOut }) {
   }, []);
   const deleteGlobalPartGroup = useCallback((groupId) => {
     setGlobalPartGroups(current => current.filter(group => group.id !== groupId));
+    setPartGroupSelectionId(current => {
+      if (current === groupId) {
+        setPartGroupSelectionAyat(null);
+        return null;
+      }
+      return current;
+    });
+    setPartSelectGroupId(current => (current === groupId ? null : current));
   }, []);
   const handleCreateInlineGroup = useCallback((surahNum, ayatNum, ayatKey, { name, color, hasParts, existingCount = 0 }) => {
     const finalColor = color || "#5bc8f5";
@@ -3135,7 +3148,7 @@ function AppInner({ currentUser, onSignOut }) {
       const dist = calculateTouchDistance(e.touches[0], e.touches[1]);
       pinchStartRef.current = {
         initialDist: dist,
-        initialFontSize: ayatFontSize || 26,
+        initialFontSize: ayatFontSize || DEFAULT_AYAT_FONT_SIZE,
       };
       return;
     }
@@ -3160,10 +3173,10 @@ function AppInner({ currentUser, onSignOut }) {
         initialDistance: pinchStartRef.current.initialDist,
         currentDistance: currentDist,
         initialFontSize: pinchStartRef.current.initialFontSize,
-        minFontSize: 16,
-        maxFontSize: 48,
+        minFontSize: MIN_AYAT_FONT_SIZE,
+        maxFontSize: MAX_AYAT_FONT_SIZE,
       });
-      if (pinch.isPinching && pinch.newFontSize !== (ayatFontSize || 26)) {
+      if (pinch.isPinching && pinch.newFontSize !== (ayatFontSize || DEFAULT_AYAT_FONT_SIZE)) {
         dispatch(uiActions.setAyatFontSize(pinch.newFontSize));
         if (swipeHudTimerRef.current) clearTimeout(swipeHudTimerRef.current);
         setSwipeHud({
@@ -4269,6 +4282,36 @@ function AppInner({ currentUser, onSignOut }) {
               >
                 <span className="nav-icon">🎯</span>
                 <span className="nav-label">MAÎTRISE</span>
+              </button>
+              <button
+                id="header-nav-global-colors-groups"
+                data-testid="header-nav-global-colors-groups"
+                type="button"
+                className="header-nav-btn"
+                aria-haspopup="dialog"
+                aria-expanded={Boolean(globalWordColorsModalTarget)}
+                onClick={() => {
+                  setGlobalWordColorsModalTarget({
+                    standalone: true,
+                    tab: "colors",
+                    surahNum: null,
+                    ayatNum: null,
+                    ayatKey: null,
+                    words: [],
+                  });
+                  setSidebarOpen(false);
+                }}
+                title="Gérer les couleurs globales des mots et les groupes communs à tous les ayats"
+                aria-label="Couleurs globales et groupes communs"
+                style={globalWordColorsModalTarget ? {
+                  background: "linear-gradient(135deg,rgba(91,200,245,.22),rgba(255,209,102,.14))",
+                  color: "#ffd166",
+                  borderColor: "rgba(255,209,102,.38)",
+                  boxShadow: "0 2px 10px rgba(91,200,245,.18),inset 0 1px 0 rgba(255,209,102,.2)",
+                } : undefined}
+              >
+                <span className="nav-icon">🎨</span>
+                <span className="nav-label">GLOBAL</span>
               </button>
               {isChild && !isQuranUnlocked && (
                 <button
@@ -6759,6 +6802,23 @@ function AppInner({ currentUser, onSignOut }) {
                                       }}
                                     >＋ Nouvelle partie</button>
                                   )}
+                                  {aideMemoireClickModes[ayat.numberInSurah] === "wordColor" && (
+                                    <button
+                                      type="button"
+                                      className="btn-small"
+                                      data-testid={`inline-stop-word-color-mode-${ayat.numberInSurah}`}
+                                      onClick={e => {
+                                        e.stopPropagation();
+                                        handleSetAideMemoireClickMode(ayat.numberInSurah, null);
+                                        showInlineGroupFeedback(ayatCompositeKey, {
+                                          icon: "✓",
+                                          message: "Mode coloration globale des mots terminé.",
+                                          color: selectedGlobalWordColor,
+                                        }, 4000);
+                                      }}
+                                      style={{ fontSize: 9, padding: "2px 8px", borderColor: selectedGlobalWordColor, color: selectedGlobalWordColor }}
+                                    >✓ Fin coloration</button>
+                                  )}
                                   {!isCreatingGroupHere && (
                                     <button
                                       type="button"
@@ -6934,6 +6994,7 @@ function AppInner({ currentUser, onSignOut }) {
                           return (
                             <div className="ayat-arabic" style={{ cursor: aideMemoireClickMode ? "pointer" : "default" }}>
                               {renderInlineGroupFeedbackBanner()}
+                              {aideMemoireClickMode === "wordColor" && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}
                               {ayatWords.map((w, wi) => {
                                 // Aide mémoire display
                                 const aideMemoireClickMode = aideMemoireClickModes[ayat.numberInSurah]||null;
@@ -8164,6 +8225,16 @@ return (
             setShowRappel={setShowRappel}
             onOpenScheduledReminders={() => setShowScheduledReminders(true)}
             onOpenOptionsModal={() => setShowOptionsModal(true)}
+            onOpenGlobalWordColorsModal={(tab = "colors") => setGlobalWordColorsModalTarget({
+              standalone: true,
+              tab: tab === "groups" ? "groups" : "colors",
+              surahNum: null,
+              ayatNum: null,
+              ayatKey: null,
+              words: [],
+            })}
+            globalWordColorsCount={Object.keys(globalWordColors).length}
+            globalPartGroupsCount={globalPartGroups.length}
             toggleVoice={toggleVoice}
             listening={listening}
             selectedSurah={selectedSurah}
@@ -8473,6 +8544,68 @@ return (
           isOpen={showQuranPerformanceModal}
           onClose={() => setShowQuranPerformanceModal(false)}
         />
+
+        {globalWordColorsModalTarget && (
+          <Suspense fallback={null}>
+            <GlobalWordColorsModal
+              isOpen={Boolean(globalWordColorsModalTarget)}
+              onClose={() => setGlobalWordColorsModalTarget(null)}
+              ayatTarget={globalWordColorsModalTarget.standalone ? null : globalWordColorsModalTarget}
+              initialTab={globalWordColorsModalTarget.tab || "colors"}
+              globalWordColors={globalWordColors}
+              selectedColor={selectedGlobalWordColor}
+              onSelectedColorChange={setSelectedGlobalWordColor}
+              onUpdateWordColor={setGlobalWordColor}
+              onClearAllWordColors={() => {
+                setGlobalWordColors({});
+                if (globalWordColorsModalTarget?.ayatKey) {
+                  showInlineGroupFeedback(globalWordColorsModalTarget.ayatKey, {
+                    icon: "🗑",
+                    message: "Toutes les couleurs globales ont été supprimées.",
+                    color: "#e05a5a",
+                  }, 4500);
+                }
+              }}
+              globalPartGroups={globalPartGroups}
+              onCreateGroup={createGlobalPartGroup}
+              onUpdateGroup={updateGlobalPartGroup}
+              onDeleteGroup={deleteGlobalPartGroup}
+              onStartGroupSelection={(groupId) => {
+                const target = globalWordColorsModalTarget;
+                if (!target || target.standalone || !target.surahNum || !target.ayatNum) return;
+                setGlobalWordColorsModalTarget(null);
+                handleStartPartGroupSelection(target.surahNum, target.ayatNum, groupId);
+                const groupColor = globalPartGroups.find((g) => g.id === groupId)?.color || "#5bc8f5";
+                showInlineGroupFeedback(target.ayatKey, {
+                  icon: "▦",
+                  message: "Mode ajout au groupe actif — cliquez sur des parties de l’ayat.",
+                  color: groupColor,
+                }, 6000);
+              }}
+              isWordColorModeActive={Boolean(!globalWordColorsModalTarget.standalone && aideMemoireClickModes[globalWordColorsModalTarget.ayatNum] === "wordColor")}
+              normalizeWord={normalizeAr}
+              onToggleWordColorMode={(enable) => {
+                const target = globalWordColorsModalTarget;
+                if (!target || target.standalone) return;
+                handleSetAideMemoireClickMode(target.ayatNum, enable ? "wordColor" : null);
+                if (enable) {
+                  setGlobalWordColorsModalTarget(null);
+                  showInlineGroupFeedback(target.ayatKey, {
+                    icon: "🎨",
+                    message: `Mode coloration actif (${selectedGlobalWordColor}) — cliquez sur les mots de l’ayat.`,
+                    color: selectedGlobalWordColor,
+                  }, 6000);
+                } else {
+                  showInlineGroupFeedback(target.ayatKey, {
+                    icon: "✓",
+                    message: "Mode coloration globale des mots terminé.",
+                    color: selectedGlobalWordColor,
+                  }, 4000);
+                }
+              }}
+            />
+          </Suspense>
+        )}
 
         {/* OPTIONS & SETTINGS MODAL */}
         {showOptionsModal && (

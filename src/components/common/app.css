@@ -10,7 +10,7 @@
     --header-h:calc(48px + env(safe-area-inset-top, 0px));
     --radius:8px; --radius-sm:5px;
     --transition:.18s ease;
-    --ayat-font-size:26px;
+    --ayat-font-size:32px;
   }
   *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
   html{font-size:16px;}
@@ -173,6 +173,12 @@
     border-color: rgba(200, 120, 255, 0.6) !important;
     background: rgba(200, 120, 255, 0.18) !important;
     color: #c878ff !important;
+  }
+  .header-ux-badge.ux-low_vision {
+    border-color: #facc15 !important;
+    background: #070a10 !important;
+    color: #fef08a !important;
+    box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.45) !important;
   }
   .header-ux-badge .ux-badge-icon {
     font-size: 13px !important;
@@ -1353,7 +1359,7 @@
   .ayat-playing .ayat-number-badge{border-color:var(--gold);color:var(--gold);box-shadow:0 0 12px rgba(201,168,76,.3);}
   .ayat-page-badge{font-family:'Cinzel',serif;font-size:7px;font-weight:700;letter-spacing:.6px;padding:1px 5px;border-radius:6px;background:rgba(200,120,255,.12);border:1px solid rgba(200,120,255,.35);color:#c878ff;white-space:nowrap;line-height:1.2;cursor:default;transition:all var(--transition);}
   .ayat-page-badge:hover{background:rgba(200,120,255,.24);border-color:#c878ff;color:#fff;}
-  .ayat-arabic{font-family:'Amiri Quran',serif;font-size:var(--ayat-font-size, 26px);line-height:2;direction:rtl;text-align:right;flex:1;min-width:0;overflow-wrap:break-word;word-break:break-word;color:var(--text);}
+  .ayat-arabic{font-family:'Amiri Quran',serif;font-size:var(--ayat-font-size, 32px);line-height:2;direction:rtl;text-align:right;flex:1;min-width:0;overflow-wrap:break-word;word-break:break-word;color:var(--text);}
   .char-span{display:inline;transition:color .04s;color:var(--text);}
   .char-span.char-done{color:var(--teal);}
   .char-span.char-tajweed-focus{
@@ -2408,7 +2414,7 @@
     :root{ --sidebar-w:240px; }
     .header-bismillah{ display:none; }
     .header-nav{ min-width:140px; }
-    .ayat-arabic{ font-size:var(--ayat-font-size, 22px); }
+    .ayat-arabic{ font-size:var(--ayat-font-size, 30px); }
     .recit-compare{ font-size:22px; line-height:2.2; }
     .surah-header{ padding:4px 10px; }
     .surah-header-ornament{ font-size:18px; }
@@ -2498,7 +2504,7 @@
     .ayat-row.page-start,.ayat-row.hizb-start,.ayat-row.quarter-start,.ayat-row.juz-start{ margin-top:32px; }
     .ayat-row.page-end,.ayat-row.hizb-end,.ayat-row.quarter-end,.ayat-row.juz-end{ margin-bottom:28px; }
     .ayat-main{ padding:10px 12px; gap:8px; }
-    .ayat-arabic{ font-size:var(--ayat-font-size, 20.5px); line-height:1.95; }
+    .ayat-arabic{ font-size:var(--ayat-font-size, 28px); line-height:1.95; }
     .ayat-number-badge{ width:28px; height:28px; font-size:9px; }
     .submenu{ padding:10px 12px 14px; }
     .submenu-tabs{ overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; gap:4px; }
@@ -2684,7 +2690,7 @@
     .header-ui-edit-btn,.header-compact-btn{ width:26px; height:26px; min-width:26px; font-size:11.5px; border-radius:7px; }
     .header-user-btn{ width:26px; height:26px; }
     .header-avatar,.header-avatar-placeholder{ width:21px; height:21px; font-size:9.5px; }
-    .ayat-arabic{ font-size:var(--ayat-font-size, 18px); line-height:1.9; }
+    .ayat-arabic{ font-size:var(--ayat-font-size, 26px); line-height:1.9; }
     .recit-compare{ font-size:16px; }
     .surah-header{ padding:2px 6px; }
     .surah-header-ornament{ font-size:15px; }
@@ -2956,7 +2962,7 @@
   }
   .ux-profile-beginner .ayat-arabic {
     line-height: 2.25;
-    font-size: min(var(--ayat-font-size, 32px), 32px);
+    font-size: var(--ayat-font-size, 36px);
     color: #fef3c7;
   }
   .ux-profile-beginner .ayat-trans {
@@ -3049,7 +3055,7 @@
     align-items: center;
   }
   .ux-profile-child .ayat-arabic {
-    font-size: min(var(--ayat-font-size, 36px), 40px) !important;
+    font-size: var(--ayat-font-size, 40px) !important;
     line-height: 2.5 !important;
     color: #fffbee !important;
     text-shadow: 0 2px 14px rgba(255, 183, 3, 0.40);
@@ -3121,8 +3127,8 @@
     gap: 10px;
   }
   .ux-profile-expert .ayat-arabic {
-    font-size: min(var(--ayat-font-size, 22px), 21.5px) !important;
-    line-height: 1.8 !important;
+    font-size: var(--ayat-font-size, 28px) !important;
+    line-height: 1.85 !important;
     letter-spacing: 0;
     color: #f3e8ff;
   }
@@ -3164,15 +3170,15 @@
   /* Responsive breakpoints for Ayat typography & padding */
   @media (max-width: 900px) {
     .ux-profile-beginner .ayat-arabic {
-      font-size: min(var(--ayat-font-size, 28px), 28px);
+      font-size: var(--ayat-font-size, 32px);
       line-height: 2.15;
     }
     .ux-profile-child .ayat-arabic {
-      font-size: 34px !important;
+      font-size: var(--ayat-font-size, 36px) !important;
       line-height: 2.45 !important;
     }
     .ux-profile-expert .ayat-arabic {
-      font-size: 19.5px !important;
+      font-size: var(--ayat-font-size, 26px) !important;
       line-height: 1.8 !important;
     }
   }
@@ -3183,7 +3189,7 @@
       gap: 10px;
     }
     .ayat-arabic {
-      font-size: 20px;
+      font-size: var(--ayat-font-size, 28px);
       line-height: 1.95;
     }
     .ux-profile-beginner .ayat-row {
@@ -3201,15 +3207,15 @@
       gap: 10px;
     }
     .ux-profile-beginner .ayat-arabic {
-      font-size: 23px !important;
+      font-size: var(--ayat-font-size, 30px) !important;
       line-height: 2.05 !important;
     }
     .ux-profile-child .ayat-arabic {
-      font-size: 30px !important;
+      font-size: var(--ayat-font-size, 34px) !important;
       line-height: 2.35 !important;
     }
     .ux-profile-expert .ayat-arabic {
-      font-size: 18.5px !important;
+      font-size: var(--ayat-font-size, 24px) !important;
       line-height: 1.78 !important;
     }
     .ux-profile-expert .ayat-main {
@@ -3224,7 +3230,7 @@
       gap: 7px;
     }
     .ayat-arabic {
-      font-size: 18.5px;
+      font-size: var(--ayat-font-size, 26px);
       line-height: 1.9;
     }
     .ux-profile-beginner .ayat-row {
@@ -3242,15 +3248,15 @@
       gap: 8px;
     }
     .ux-profile-beginner .ayat-arabic {
-      font-size: 21px !important;
+      font-size: var(--ayat-font-size, 28px) !important;
       line-height: 2.0 !important;
     }
     .ux-profile-child .ayat-arabic {
-      font-size: 28px !important;
+      font-size: var(--ayat-font-size, 32px) !important;
       line-height: 2.3 !important;
     }
     .ux-profile-expert .ayat-arabic {
-      font-size: 17px !important;
+      font-size: var(--ayat-font-size, 22px) !important;
       line-height: 1.72 !important;
     }
     .ux-profile-expert .ayat-main {
@@ -3359,8 +3365,8 @@
     border-radius: 8px;
   }
   .app.compact-mode.ux-profile-standard .ayat-arabic {
-    font-size: min(var(--ayat-font-size, 22px), 22px);
-    line-height: 1.7;
+    font-size: var(--ayat-font-size, 26px);
+    line-height: 1.75;
   }
   .app.compact-mode.ux-profile-standard .ayat-trans {
     font-size: 12.5px;
@@ -3376,8 +3382,8 @@
     gap: 8px;
   }
   .app.compact-mode.ux-profile-beginner .ayat-arabic {
-    font-size: min(var(--ayat-font-size, 24px), 24px) !important;
-    line-height: 1.8 !important;
+    font-size: var(--ayat-font-size, 28px) !important;
+    line-height: 1.85 !important;
   }
   .app.compact-mode.ux-profile-beginner .ayat-trans {
     font-size: 13px;
@@ -3398,8 +3404,8 @@
     gap: 8px;
   }
   .app.compact-mode.ux-profile-child .ayat-arabic {
-    font-size: min(var(--ayat-font-size, 26px), 27px) !important;
-    line-height: 1.92 !important;
+    font-size: var(--ayat-font-size, 30px) !important;
+    line-height: 1.95 !important;
     padding: 2px 0;
   }
   .app.compact-mode.ux-profile-child .ayat-trans {
@@ -3419,12 +3425,20 @@
     gap: 6px;
   }
   .app.compact-mode.ux-profile-expert .ayat-arabic {
-    font-size: min(var(--ayat-font-size, 18.5px), 19px) !important;
-    line-height: 1.58 !important;
+    font-size: var(--ayat-font-size, 22px) !important;
+    line-height: 1.65 !important;
   }
   .app.compact-mode.ux-profile-expert .ayat-trans {
     font-size: 11.5px;
     line-height: 1.32;
+  }
+  .app.compact-mode.ux-profile-low_vision .ayat-main {
+    padding: 10px 14px;
+    gap: 12px;
+  }
+  .app.compact-mode.ux-profile-low_vision .ayat-arabic {
+    font-size: var(--ayat-font-size, 42px) !important;
+    line-height: 2.2 !important;
   }
 
   /* Compact Audio Player Bar */
@@ -3510,16 +3524,20 @@
       min-width: 30px;
     }
     .app.compact-mode.ux-profile-child .ayat-arabic {
-      font-size: 24px !important;
+      font-size: var(--ayat-font-size, 28px) !important;
       line-height: 1.85 !important;
     }
     .app.compact-mode.ux-profile-beginner .ayat-arabic {
-      font-size: 20px !important;
+      font-size: var(--ayat-font-size, 24px) !important;
       line-height: 1.75 !important;
     }
     .app.compact-mode.ux-profile-expert .ayat-arabic {
-      font-size: 16.5px !important;
+      font-size: var(--ayat-font-size, 20px) !important;
       line-height: 1.55 !important;
+    }
+    .app.compact-mode.ux-profile-low_vision .ayat-arabic {
+      font-size: var(--ayat-font-size, 36px) !important;
+      line-height: 2.05 !important;
     }
   }
 
@@ -5236,3 +5254,119 @@
   scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;
  }
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   LOW-VISION / HIGH-CONTRAST ACCESSIBILITY PROFILE (WCAG AAA)
+══════════════════════════════════════════════════════════════════ */
+.ux-profile-low_vision {
+  background: #020306 !important;
+  color: #ffffff !important;
+}
+.ux-profile-low_vision *,
+.ux-profile-low_vision *::before,
+.ux-profile-low_vision *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+.ux-profile-low_vision .header,
+.ux-profile-low_vision .sidebar,
+.ux-profile-low_vision .player-bar {
+  background: #05070c !important;
+  border-color: #facc15 !important;
+}
+.ux-profile-low_vision button:focus-visible,
+.ux-profile-low_vision input:focus-visible,
+.ux-profile-low_vision select:focus-visible,
+.ux-profile-low_vision [role="button"]:focus-visible {
+  outline: 3px solid #fde047 !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 5px rgba(250, 204, 21, 0.35) !important;
+}
+.ux-profile-low_vision button:not(.ctrl-btn):not(.player-tajweed-modal-trigger):not(.reciter-option) {
+  min-height: 44px;
+}
+.ux-profile-low_vision .ayat-row {
+  margin: 10px 14px 14px;
+  border-radius: 14px;
+  border: 2px solid #facc15;
+  background: #070a10 !important;
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.25);
+}
+.ux-profile-low_vision .ayat-row:hover,
+.ux-profile-low_vision .ayat-row.active,
+.ux-profile-low_vision .ayat-row.playing {
+  border-color: #ffffff;
+  background: #0d131f !important;
+  box-shadow: 0 0 0 3px #facc15;
+}
+.ux-profile-low_vision .ayat-main {
+  padding: 18px 20px;
+  gap: 16px;
+}
+.ux-profile-low_vision .ayat-arabic {
+  font-size: var(--ayat-font-size, 48px) !important;
+  line-height: 2.35 !important;
+  color: #ffffff !important;
+  font-weight: 500;
+  text-shadow: none !important;
+}
+.ux-profile-low_vision .char-span {
+  color: #ffffff;
+}
+.ux-profile-low_vision .ayat-trans {
+  font-size: 20px !important;
+  line-height: 1.75 !important;
+  font-weight: 600;
+  color: #fef9c3 !important;
+  background: #0f172a !important;
+  padding: 14px 18px;
+  border-radius: 10px;
+  border-left: 5px solid #facc15;
+}
+.ux-profile-low_vision .ayat-number-badge {
+  width: 42px;
+  height: 42px;
+  font-size: 14px;
+  font-weight: 800;
+  border: 2px solid #facc15;
+  background: #0f172a;
+  color: #fef08a;
+}
+.ux-profile-low_vision .ayat-mastery-badge,
+.ux-profile-low_vision .ayat-learned-badge {
+  font-size: 11px !important;
+  padding: 4px 10px !important;
+  border-width: 1.5px !important;
+  font-weight: 800 !important;
+}
+.ux-profile-low_vision .m-action-btn,
+.ux-profile-low_vision .mode-btn,
+.ux-profile-low_vision .ctrl-btn {
+  border-width: 1.5px !important;
+  font-weight: 700 !important;
+}
+.ux-profile-low_vision .m-action-btn {
+  min-height: 36px;
+  font-size: 11px;
+  color: #ffffff;
+  border-color: rgba(250, 204, 21, 0.7);
+}
+@media (max-width: 640px) {
+  .ux-profile-low_vision .ayat-row {
+    margin: 8px 6px 12px;
+  }
+  .ux-profile-low_vision .ayat-main {
+    padding: 12px 10px;
+    gap: 10px;
+  }
+  .ux-profile-low_vision .ayat-arabic {
+    font-size: var(--ayat-font-size, 40px) !important;
+    line-height: 2.2 !important;
+  }
+  .ux-profile-low_vision .ayat-trans {
+    font-size: 18px !important;
+    padding: 10px 12px;
+  }
+}
+

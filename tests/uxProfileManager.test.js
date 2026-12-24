@@ -19,16 +19,17 @@ import { ERROR_CODES, createAppError } from "../src/utils/errorManager.js";
 import { store, sel, uiActions } from "../src/store.js";
 
 describe("uxProfileManager - Pure functional profiles & metadata", () => {
-  it("defines the 4 distinct user UX modes", () => {
+  it("defines the 5 distinct user UX modes", () => {
     expect(UX_MODES.BEGINNER).toBe("beginner");
     expect(UX_MODES.STANDARD).toBe("standard");
     expect(UX_MODES.EXPERT).toBe("expert");
     expect(UX_MODES.CHILD).toBe("child");
+    expect(UX_MODES.LOW_VISION).toBe("low_vision");
   });
 
   it("provides comprehensive metadata for each profile", () => {
     const profiles = getAvailableUxProfiles();
-    expect(profiles).toHaveLength(4);
+    expect(profiles).toHaveLength(5);
 
     profiles.forEach((p) => {
       expect(p.id).toBeDefined();
@@ -49,6 +50,7 @@ describe("uxProfileManager - Pure functional profiles & metadata", () => {
     expect(isValidUxMode("standard")).toBe(true);
     expect(isValidUxMode("expert")).toBe(true);
     expect(isValidUxMode("child")).toBe(true);
+    expect(isValidUxMode("low_vision")).toBe(true);
     expect(isValidUxMode("unknown")).toBe(false);
     expect(isValidUxMode(null)).toBe(false);
     expect(isValidUxMode(123)).toBe(false);
@@ -59,16 +61,20 @@ describe("uxProfileManager - Pure functional profiles & metadata", () => {
     expect(beginner.id).toBe("beginner");
     expect(beginner.name).toContain("Débutant");
 
+    const lowVision = getUxProfile("low_vision");
+    expect(lowVision.id).toBe("low_vision");
+    expect(lowVision.name).toContain("Malvoyant");
+
     const fallback = getUxProfile("invalid_mode");
     expect(fallback.id).toBe("standard");
   });
 
   it("applies target UX profile settings immutably", () => {
-    const current = { currentTheme: "dark", ayatFontSize: 26 };
+    const current = { currentTheme: "dark", ayatFontSize: 32 };
     const beginnerSettings = applyUxProfileToSettings(current, "beginner");
 
     expect(beginnerSettings.uxMode).toBe("beginner");
-    expect(beginnerSettings.ayatFontSize).toBe(32);
+    expect(beginnerSettings.ayatFontSize).toBe(36);
     expect(beginnerSettings.enableAnimations).toBe(false);
     expect(beginnerSettings.showBeginnerGuides).toBe(true);
     expect(beginnerSettings.fullScreenSelectedAyat).toBe(true);
@@ -77,9 +83,16 @@ describe("uxProfileManager - Pure functional profiles & metadata", () => {
 
     const expertSettings = applyUxProfileToSettings(current, "expert");
     expect(expertSettings.uxMode).toBe("expert");
-    expect(expertSettings.ayatFontSize).toBe(24);
+    expect(expertSettings.ayatFontSize).toBe(28);
     expect(expertSettings.enableHeavyCompute).toBe(true);
     expect(expertSettings.fullScreenSelectedAyat).toBe(false);
+
+    const lowVisionSettings = applyUxProfileToSettings(current, "low_vision");
+    expect(lowVisionSettings.uxMode).toBe("low_vision");
+    expect(lowVisionSettings.ayatFontSize).toBe(48);
+    expect(lowVisionSettings.enableAnimations).toBe(false);
+    expect(lowVisionSettings.announceNum).toBe(true);
+    expect(lowVisionSettings.fullScreenSelectedAyat).toBe(false);
   });
 
   it("provides contextual tips for beginner and child guidance", () => {
@@ -93,6 +106,7 @@ describe("uxProfileManager - Pure functional profiles & metadata", () => {
     expect(getUxModeClassName("beginner")).toBe("ux-profile-beginner");
     expect(getUxModeClassName("expert")).toBe("ux-profile-expert");
     expect(getUxModeClassName("child")).toBe("ux-profile-child");
+    expect(getUxModeClassName("low_vision")).toBe("ux-profile-low_vision");
     expect(getUxModeClassName("unknown")).toBe("ux-profile-standard");
   });
 
@@ -227,13 +241,16 @@ describe("uxProfileManager - Pure functional profiles & metadata", () => {
 });
 
 describe("routeManager - UX mode integration", () => {
-  it("parses ux query parameter from URL", () => {
+  it("parses ux query parameter from URL including low_vision", () => {
     const parsed1 = parseQuranRoute("/quran/1/1", "?ux=beginner");
     expect(parsed1.uxMode).toBe("beginner");
 
     const parsed2 = parseQuranRoute("/quran/2", "?ux=expert&hizb=1");
     expect(parsed2.uxMode).toBe("expert");
     expect(parsed2.hizbNum).toBe(1);
+
+    const parsed3 = parseQuranRoute("/quran/2/255", "?ux=low_vision");
+    expect(parsed3.uxMode).toBe("low_vision");
 
     const parsedInvalid = parseQuranRoute("/quran", "?ux=alien");
     expect(parsedInvalid.uxMode).toBeNull();
@@ -253,6 +270,13 @@ describe("routeManager - UX mode integration", () => {
       uxMode: "child",
     });
     expect(revUrl).toBe("/revision?ux=child");
+
+    const lvUrl = buildQuranRoute({
+      activePage: "quran",
+      surahNum: 2,
+      uxMode: "low_vision",
+    });
+    expect(lvUrl).toBe("/quran/2?ux=low_vision");
   });
 
   it("setRouteUxMode updates UX mode in route", () => {
@@ -291,7 +315,7 @@ describe("store - UX mode Redux state management", () => {
     expect(sel.uxMode(state)).toBe("beginner");
     expect(sel.isBeginnerUx(state)).toBe(true);
     expect(sel.isExpertUx(state)).toBe(false);
-    expect(sel.ayatFontSize(state)).toBe(32); // font increased for comfortable reading
+    expect(sel.ayatFontSize(state)).toBe(36); // font increased for comfortable reading
     expect(sel.enableAnimations(state)).toBe(false);
     expect(sel.showBeginnerGuides(state)).toBe(true);
     expect(sel.fullScreenSelectedAyat(state)).toBe(true);
@@ -303,9 +327,21 @@ describe("store - UX mode Redux state management", () => {
 
     expect(sel.uxMode(state)).toBe("child");
     expect(sel.isChildUx(state)).toBe(true);
-    expect(sel.ayatFontSize(state)).toBe(36);
+    expect(sel.ayatFontSize(state)).toBe(40);
     expect(sel.showBeginnerGuides(state)).toBe(true);
     expect(sel.fullScreenSelectedAyat(state)).toBe(true);
+  });
+
+  it("switches to low_vision UX mode and updates accessibility and contrast defaults", () => {
+    store.dispatch(uiActions.setUxMode("low_vision"));
+    const state = store.getState();
+
+    expect(sel.uxMode(state)).toBe("low_vision");
+    expect(sel.isLowVisionUx(state)).toBe(true);
+    expect(sel.ayatFontSize(state)).toBe(48);
+    expect(sel.enableAnimations(state)).toBe(false);
+    expect(sel.announceNum(state)).toBe(true);
+    expect(sel.fullScreenSelectedAyat(state)).toBe(false);
   });
 
   it("switches to expert UX mode and enables advanced compute", () => {
@@ -367,6 +403,13 @@ describe("store - UX mode Redux state management", () => {
       expect(tokens.accent).toBe("#c9a84c");
       expect(tokens.accentHover).toBe("#e8c96e");
       expect(tokens.name).toContain("Or");
+    });
+
+    it("returns high contrast vivid gold tokens for low_vision mode", () => {
+      const tokens = getUxThemeTokens("low_vision");
+      expect(tokens.accent).toBe("#facc15");
+      expect(tokens.accentHover).toBe("#fef08a");
+      expect(tokens.name).toContain("Contraste");
     });
 
     it("falls back to standard tokens when an invalid mode is provided", () => {

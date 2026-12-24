@@ -1,16 +1,48 @@
 import React from "react";
 import { useSelector } from "react-redux";
 import { sel } from "../../store.js";
+import { DEFAULT_AYAT_FONT_SIZE } from "../../utils/readingPerformance.js";
 
 import "./app.css";
 
 export const StyleTag = () => {
-  const ayatFontSize = useSelector(sel.ayatFontSize) || 26;
+  const ayatFontSize = useSelector(sel.ayatFontSize) || DEFAULT_AYAT_FONT_SIZE;
   const uxMode = useSelector(sel.uxMode) || "standard";
 
   // Dynamic theme tokens calculated according to the active mode
   const themeCss = React.useMemo(() => {
     // Mode-specific CSS variables
+    if (uxMode === "low_vision") {
+      return `
+        :root {
+          --bg: #020306;
+          --surface: #070a10;
+          --surface2: #0d121c;
+          --surface3: #151c2b;
+          --border: #facc15;
+          --border2: #fde047;
+          --gold: #facc15;
+          --gold2: #fef08a;
+          --gold3: #fef9c3;
+          --teal: #22d3ee;
+          --teal2: #67e8f9;
+          --red: #f87171;
+          --green: #4ade80;
+          --green2: #86efac;
+          --text: #ffffff;
+          --text2: #fef9c3;
+          --text3: #e2e8f0;
+          --header-border: #facc15;
+          --header-glow: rgba(250, 204, 21, 0.55);
+          --active-nav-bg: rgba(250, 204, 21, 0.28);
+          --active-nav-border: #fef08a;
+          --active-nav-color: #ffffff;
+          --play-btn-bg: #facc15;
+          --play-btn-border: #ffffff;
+          --play-btn-color: #020306;
+        }
+      `;
+    }
     if (uxMode === "beginner") {
       return `
         :root {

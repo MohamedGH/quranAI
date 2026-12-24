@@ -4,7 +4,8 @@ import { sel, uiActions, playerActions } from "../../store.js";
 import { masteryColor, computeMastery, computeDisplayedPartMastery } from "./Mastery.jsx";
 import { getActiveTajweedColors } from "../../utils/tajweedRules.js";
 import { TajweedColorPickerModal } from "./TajweedColorPickerModal.jsx";
-import { getUxProfile, isSimplifiedUxMode, getSimplifiedLayoutConfig, getCompactLayoutConfig } from "../../utils/uxProfileManager.js";
+import { UX_MODES, getUxProfile, isSimplifiedUxMode, getSimplifiedLayoutConfig, getCompactLayoutConfig } from "../../utils/uxProfileManager.js";
+import { DEFAULT_AYAT_FONT_SIZE, MIN_AYAT_FONT_SIZE, MAX_AYAT_FONT_SIZE } from "../../utils/readingPerformance.js";
 import { SurahAllOptionsModal } from "./SurahAllOptionsModal.jsx";
 import { EditableUiSlot } from "./EditableUiSlot.jsx";
 import { getQuarterHizbForSurahAyah, getQuarterFractionMeta } from "../../utils/quarterHizbUtils.js";
@@ -107,7 +108,7 @@ export function SurahHeader({
   const [showAllOptionsModal, setShowAllOptionsModal] = useState(false);
 
   const dispatch = useDispatch();
-  const ayatFontSize = useSelector(sel.ayatFontSize) || 26;
+  const ayatFontSize = useSelector(sel.ayatFontSize) || DEFAULT_AYAT_FONT_SIZE;
   const tajweedPalette = useSelector(sel.tajweedPalette) || "classic";
   const tajweedCustomColors = useSelector(sel.tajweedCustomColors) || {};
   const activeTjColors = getActiveTajweedColors(tajweedPalette, tajweedCustomColors);
@@ -705,9 +706,9 @@ export function SurahHeader({
                   className={`m-action-btn ux-mode-btn ${uxMode}`}
                   title={`Mode d'interface : ${currentUx.name} (Cliquez pour changer)`}
                   style={{
-                    borderColor: uxMode === 'beginner' ? 'var(--teal2)' : uxMode === 'child' ? '#ffb703' : uxMode === 'expert' ? '#c878ff' : 'rgba(201,168,76,.4)',
-                    background: uxMode === 'beginner' ? 'rgba(46,196,182,0.18)' : uxMode === 'child' ? 'rgba(255,183,3,0.18)' : uxMode === 'expert' ? 'rgba(200,120,255,0.18)' : 'rgba(201,168,76,0.12)',
-                    color: uxMode === 'beginner' ? 'var(--teal2)' : uxMode === 'child' ? '#ffb703' : uxMode === 'expert' ? '#c878ff' : 'var(--gold2)',
+                    borderColor: uxMode === 'low_vision' ? '#facc15' : uxMode === 'beginner' ? 'var(--teal2)' : uxMode === 'child' ? '#ffb703' : uxMode === 'expert' ? '#c878ff' : 'rgba(201,168,76,.4)',
+                    background: uxMode === 'low_vision' ? 'rgba(250,204,21,0.22)' : uxMode === 'beginner' ? 'rgba(46,196,182,0.18)' : uxMode === 'child' ? 'rgba(255,183,3,0.18)' : uxMode === 'expert' ? 'rgba(200,120,255,0.18)' : 'rgba(201,168,76,0.12)',
+                    color: uxMode === 'low_vision' ? '#fef08a' : uxMode === 'beginner' ? 'var(--teal2)' : uxMode === 'child' ? '#ffb703' : uxMode === 'expert' ? '#c878ff' : 'var(--gold2)',
                     fontWeight: 700,
                   }}
                 >
@@ -1432,8 +1433,8 @@ export function SurahHeader({
             style={{
               padding: "10px 12px",
               borderRadius: 10,
-              background: uxMode === 'beginner' ? 'rgba(46,196,182,0.1)' : uxMode === 'child' ? 'rgba(255,183,3,0.1)' : uxMode === 'expert' ? 'rgba(200,120,255,0.1)' : 'rgba(201,168,76,0.08)',
-              border: `1px solid ${uxMode === 'beginner' ? 'rgba(46,196,182,0.3)' : uxMode === 'child' ? 'rgba(255,183,3,0.3)' : uxMode === 'expert' ? 'rgba(200,120,255,0.3)' : 'rgba(201,168,76,0.3)'}`,
+              background: uxMode === 'low_vision' ? 'rgba(250,204,21,0.16)' : uxMode === 'beginner' ? 'rgba(46,196,182,0.1)' : uxMode === 'child' ? 'rgba(255,183,3,0.1)' : uxMode === 'expert' ? 'rgba(200,120,255,0.1)' : 'rgba(201,168,76,0.08)',
+              border: `1px solid ${uxMode === 'low_vision' ? '#facc15' : uxMode === 'beginner' ? 'rgba(46,196,182,0.3)' : uxMode === 'child' ? 'rgba(255,183,3,0.3)' : uxMode === 'expert' ? 'rgba(200,120,255,0.3)' : 'rgba(201,168,76,0.3)'}`,
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
@@ -1496,7 +1497,7 @@ export function SurahHeader({
                 <span style={{ fontSize: 10, fontWeight: 700, color: "var(--text)", fontFamily: "'Cinzel', serif" }}>
                   {ayatFontSize} px
                 </span>
-                {ayatFontSize !== 26 && (
+                {ayatFontSize !== DEFAULT_AYAT_FONT_SIZE && (
                   <button
                     type="button"
                     onClick={() => dispatch(uiActions.resetAyatFontSize())}
@@ -1511,7 +1512,7 @@ export function SurahHeader({
                       cursor: "pointer",
                     }}
                   >
-                    RÉINITIALISER
+                    RÉINITIALISER ({DEFAULT_AYAT_FONT_SIZE}px)
                   </button>
                 )}
               </div>
@@ -1520,7 +1521,7 @@ export function SurahHeader({
               <button
                 type="button"
                 onClick={() => dispatch(uiActions.decreaseAyatFontSize())}
-                disabled={ayatFontSize <= 16}
+                disabled={ayatFontSize <= MIN_AYAT_FONT_SIZE}
                 aria-label="Réduire la taille du texte"
                 style={{
                   width: 34,
@@ -1528,19 +1529,19 @@ export function SurahHeader({
                   borderRadius: 6,
                   border: "1px solid rgba(201, 168, 76, 0.35)",
                   background: "rgba(255, 255, 255, 0.04)",
-                  color: ayatFontSize <= 16 ? "var(--text3)" : "var(--gold2)",
+                  color: ayatFontSize <= MIN_AYAT_FONT_SIZE ? "var(--text3)" : "var(--gold2)",
                   fontFamily: "'Cinzel', serif",
                   fontSize: 11,
                   fontWeight: 700,
-                  cursor: ayatFontSize <= 16 ? "not-allowed" : "pointer",
+                  cursor: ayatFontSize <= MIN_AYAT_FONT_SIZE ? "not-allowed" : "pointer",
                 }}
               >
                 A−
               </button>
               <input
                 type="range"
-                min={16}
-                max={48}
+                min={MIN_AYAT_FONT_SIZE}
+                max={MAX_AYAT_FONT_SIZE}
                 step={2}
                 value={ayatFontSize}
                 onChange={e => dispatch(uiActions.setAyatFontSize(Number(e.target.value)))}
@@ -1550,7 +1551,7 @@ export function SurahHeader({
               <button
                 type="button"
                 onClick={() => dispatch(uiActions.increaseAyatFontSize())}
-                disabled={ayatFontSize >= 48}
+                disabled={ayatFontSize >= MAX_AYAT_FONT_SIZE}
                 aria-label="Augmenter la taille du texte"
                 style={{
                   width: 34,
@@ -1558,11 +1559,11 @@ export function SurahHeader({
                   borderRadius: 6,
                   border: "1px solid rgba(201, 168, 76, 0.35)",
                   background: "rgba(255, 255, 255, 0.04)",
-                  color: ayatFontSize >= 48 ? "var(--text3)" : "var(--gold2)",
+                  color: ayatFontSize >= MAX_AYAT_FONT_SIZE ? "var(--text3)" : "var(--gold2)",
                   fontFamily: "'Cinzel', serif",
                   fontSize: 11,
                   fontWeight: 700,
-                  cursor: ayatFontSize >= 48 ? "not-allowed" : "pointer",
+                  cursor: ayatFontSize >= MAX_AYAT_FONT_SIZE ? "not-allowed" : "pointer",
                 }}
               >
                 A+
@@ -1571,6 +1572,19 @@ export function SurahHeader({
           </div>
 
           <div className="m-options-grid">
+            <button
+              type="button"
+              data-testid="surah-drawer-toggle-low-vision"
+              onClick={() => dispatch(uiActions.setUxMode(uxMode === UX_MODES.LOW_VISION ? UX_MODES.STANDARD : UX_MODES.LOW_VISION))}
+              className={`m-option-card ${uxMode === UX_MODES.LOW_VISION ? 'active' : ''}`}
+            >
+              <span className="m-opt-card-icon">👁️</span>
+              <div className="m-opt-card-text">
+                <span className="m-opt-card-title">MODE MALVOYANT</span>
+                <span className="m-opt-card-desc">Contraste maximal & 48px+</span>
+              </div>
+              <span className="m-opt-indicator">{uxMode === UX_MODES.LOW_VISION ? 'ON' : 'OFF'}</span>
+            </button>
             <button
               onClick={() => toggleFullScreen()}
               className={`m-option-card ${fullScreenSelectedAyat ? 'active' : ''}`}

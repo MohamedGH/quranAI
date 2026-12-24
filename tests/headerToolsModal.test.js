@@ -195,4 +195,64 @@ describe("HeaderToolsModal - Tabs and UX Profile integration", () => {
     expect(window.location.hash).toBe("#/glossaire");
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it("toggles low_vision mode in one click via the OUTILS switch", () => {
+    render(
+      React.createElement(
+        Provider,
+        { store },
+        React.createElement(HeaderToolsModal, createModalProps({ initialTab: "tools" }))
+      )
+    );
+
+    const switchBtn = document.querySelector('[data-testid="tools-toggle-low-vision"]');
+    expect(switchBtn).toBeTruthy();
+    expect(switchBtn.getAttribute("aria-checked")).toBe("false");
+
+    fireEvent.click(switchBtn);
+    expect(sel.uxMode(store.getState())).toBe("low_vision");
+    expect(sel.ayatFontSize(store.getState())).toBe(48);
+    expect(switchBtn.getAttribute("aria-checked")).toBe("true");
+
+    fireEvent.click(switchBtn);
+    expect(sel.uxMode(store.getState())).toBe("standard");
+    expect(sel.ayatFontSize(store.getState())).toBe(32);
+  });
+
+  it("opens the global word colors and common groups modal from the dedicated OUTILS menu entry", () => {
+    const onClose = vi.fn();
+    const onOpenGlobalWordColorsModal = vi.fn();
+    render(
+      React.createElement(
+        Provider,
+        { store },
+        React.createElement(
+          HeaderToolsModal,
+          createModalProps({
+            onClose,
+            onOpenGlobalWordColorsModal,
+            globalWordColorsCount: 3,
+            globalPartGroupsCount: 2,
+            initialTab: "tools",
+          })
+        )
+      )
+    );
+
+    expect(document.body.textContent).toContain("3 mots colorés · 2 groupes communs");
+
+    const colorsBtn = document.querySelector('[data-testid="tools-open-global-colors-groups"]');
+    const groupsBtn = document.querySelector('[data-testid="tools-open-global-groups"]');
+    expect(colorsBtn).toBeTruthy();
+    expect(groupsBtn).toBeTruthy();
+
+    fireEvent.click(colorsBtn);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onOpenGlobalWordColorsModal).toHaveBeenCalledWith("colors");
+
+    fireEvent.click(groupsBtn);
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(onOpenGlobalWordColorsModal).toHaveBeenCalledWith("groups");
+  });
 });
+

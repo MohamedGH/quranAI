@@ -109,25 +109,25 @@ describe("Simplified UX Mode (Child & Beginner) & Tooltip Accuracy", () => {
   });
 
   describe("Expert font sizing and manual scroll container robustness", () => {
-    it("resets ayatFontSize down to 24 when switching from child or beginner to expert", async () => {
+    it("resets ayatFontSize down to 28 when switching from child or beginner to expert", async () => {
       const { store, uiActions, sel } = await import("../src/store.js");
-      // Set to child mode first (large font: 36)
+      // Set to child mode first (large font: 40)
       store.dispatch(uiActions.setUxMode("child"));
-      expect(sel.ayatFontSize(store.getState())).toBe(36);
+      expect(sel.ayatFontSize(store.getState())).toBe(40);
 
-      // Now switch to expert: font size MUST be reset to 24 (not remaining at 36)
+      // Now switch to expert: font size MUST be reset to 28 (not remaining at 40)
       store.dispatch(uiActions.setUxMode("expert"));
-      expect(sel.ayatFontSize(store.getState())).toBe(24);
+      expect(sel.ayatFontSize(store.getState())).toBe(28);
       expect(sel.isExpertUx(store.getState())).toBe(true);
     });
 
-    it("resets ayatFontSize to 26 when switching to standard mode", async () => {
+    it("resets ayatFontSize to 32 when switching to standard mode", async () => {
       const { store, uiActions, sel } = await import("../src/store.js");
       store.dispatch(uiActions.setUxMode("beginner"));
-      expect(sel.ayatFontSize(store.getState())).toBe(32);
+      expect(sel.ayatFontSize(store.getState())).toBe(36);
 
       store.dispatch(uiActions.setUxMode("standard"));
-      expect(sel.ayatFontSize(store.getState())).toBe(26);
+      expect(sel.ayatFontSize(store.getState())).toBe(32);
     });
   });
 
@@ -303,14 +303,14 @@ describe("Simplified UX Mode (Child & Beginner) & Tooltip Accuracy", () => {
       expect(tokens.cardBg).toContain("rgba(255, 245, 205");
 
       const profile = getUxProfile("child");
-      expect(profile.description).toContain("36px");
+      expect(profile.description).toContain("40px");
       expect(profile.description).toContain("lumineux");
     });
 
-    it("gives prominent space to the Quranic verse text with 36px font scale and fullScreenSelectedAyat", async () => {
+    it("gives prominent space to the Quranic verse text with 40px font scale and fullScreenSelectedAyat", async () => {
       const { getUxProfile } = await import("../src/utils/uxProfileManager.js");
       const profile = getUxProfile("child");
-      expect(profile.defaultSettings.ayatFontSize).toBe(36);
+      expect(profile.defaultSettings.ayatFontSize).toBe(40);
       expect(profile.defaultSettings.fullScreenSelectedAyat).toBe(true);
       expect(profile.featureFlags.hideAdvancedMetrics).toBe(true);
     });

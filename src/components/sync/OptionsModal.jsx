@@ -3,6 +3,7 @@ import { useSelector, useDispatch } from "react-redux";
 import { sel, act, uiActions } from "../../store.js";
 import { RECITATORS, TRANS_EDITIONS, TRANS_LABELS, setGlobalRecitator, getGlobalRecitator } from "../../utils/reciterAudio.js";
 import { UX_MODES, getAvailableUxProfiles, getUxProfile } from "../../utils/uxProfileManager.js";
+import { DEFAULT_AYAT_FONT_SIZE, MIN_AYAT_FONT_SIZE, MAX_AYAT_FONT_SIZE } from "../../utils/readingPerformance.js";
 import { PlaybackSpeedControl } from "../audio/PlaybackSpeedControl.jsx";
 import { ExportImport } from "./ExportImport.jsx";
 
@@ -24,17 +25,17 @@ export function OptionsModal({ onClose, onOpenReminders }) {
   const spellCheck            = useSelector(sel.spellCheck);
   const announceNum           = useSelector(sel.announceNum);
   const fullScreenSelectedAyat= useSelector(sel.fullScreenSelectedAyat);
-  const ayatFontSize          = useSelector(sel.ayatFontSize) || 26;
+  const ayatFontSize          = useSelector(sel.ayatFontSize) || DEFAULT_AYAT_FONT_SIZE;
   const glowIntensity         = useSelector(sel.glowIntensity);
 
-  const Row = ({ label, desc, on, onToggle, color = "var(--teal2)" }) => (
+  const Row = ({ label, desc, on, onToggle, color = "var(--teal2)", testId }) => (
     <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between",
       padding:"10px 0", borderBottom:"1px solid var(--border)" }}>
       <div style={{ flex:1, paddingRight:12 }}>
         <div style={{ fontSize:10, letterSpacing:1.5, color:"var(--text)", fontFamily:"'Cinzel',serif" }}>{label}</div>
         {desc && <div style={{ fontSize:8, color:"var(--text3)", marginTop:2, letterSpacing:.5, lineHeight:1.5 }}>{desc}</div>}
       </div>
-      <div onClick={onToggle} style={{
+      <div role="switch" aria-checked={on} data-testid={testId} onClick={onToggle} style={{
         width:42, height:24, borderRadius:12, cursor:"pointer", flexShrink:0,
         background: on ? color : "var(--surface3)",
         border:"1px solid " + (on ? color : "var(--border2)"),
@@ -196,6 +197,14 @@ export function OptionsModal({ onClose, onOpenReminders }) {
               </div>
 
               <Row
+                label="MODE MALVOYANT (HAUT CONTRASTE)"
+                desc="Caractères géants (48px par défaut, jusqu'à 72px), contraste maximal et zéro animation"
+                on={uxMode === UX_MODES.LOW_VISION}
+                onToggle={() => dispatch(uiActions.setUxMode(uxMode === UX_MODES.LOW_VISION ? UX_MODES.STANDARD : UX_MODES.LOW_VISION))}
+                color="#facc15"
+                testId="options-toggle-low-vision"
+              />
+              <Row
                 label="AIDES ET CONSEILS PAS-À-PAS"
                 desc="Affiche des conseils guidés pour les débutants"
                 on={showBeginnerGuides}
@@ -229,6 +238,14 @@ export function OptionsModal({ onClose, onOpenReminders }) {
           <Row label="IDGHAM إدغام" on={showIdgham} onToggle={() => dispatch(uiActions.toggleIdgham())} color="#ffd166" />
           <Row label="CHADDAH شَدَّة" on={showShadda} onToggle={() => dispatch(uiActions.toggleShadda())} color="#ef4444" />
           <Section title="AFFICHAGE" />
+          <Row
+            label="MODE MALVOYANT (HAUT CONTRASTE)"
+            desc="Contraste maximal WCAG AAA, texte géant (48px à 72px) et boutons élargis"
+            on={uxMode === UX_MODES.LOW_VISION}
+            onToggle={() => dispatch(uiActions.setUxMode(uxMode === UX_MODES.LOW_VISION ? UX_MODES.STANDARD : UX_MODES.LOW_VISION))}
+            color="#facc15"
+            testId="options-settings-toggle-low-vision"
+          />
           <div style={{
             display: "flex", flexDirection: "column", gap: 8,
             padding: "10px 0", borderBottom: "1px solid var(--border)"
@@ -239,32 +256,32 @@ export function OptionsModal({ onClose, onOpenReminders }) {
                   TAILLE DU TEXTE DES VERSETS
                 </div>
                 <div style={{ fontSize: 8, color: "var(--text3)", marginTop: 2, letterSpacing: 0.5 }}>
-                  Ajuster la taille de police arabe ({ayatFontSize}px)
+                  Ajuster la taille de police arabe ({ayatFontSize}px · max {MAX_AYAT_FONT_SIZE}px)
                 </div>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <button
                   type="button"
                   onClick={() => dispatch(uiActions.decreaseAyatFontSize())}
-                  disabled={ayatFontSize <= 16}
+                  disabled={ayatFontSize <= MIN_AYAT_FONT_SIZE}
                   aria-label="Réduire la taille du texte"
                   style={{
                     padding: "4px 10px",
                     borderRadius: 6,
                     border: "1px solid var(--border2)",
                     background: "var(--surface2)",
-                    color: ayatFontSize <= 16 ? "var(--text3)" : "var(--gold2)",
+                    color: ayatFontSize <= MIN_AYAT_FONT_SIZE ? "var(--text3)" : "var(--gold2)",
                     fontFamily: "'Cinzel',serif",
                     fontSize: 10,
                     fontWeight: 700,
-                    cursor: ayatFontSize <= 16 ? "not-allowed" : "pointer"
+                    cursor: ayatFontSize <= MIN_AYAT_FONT_SIZE ? "not-allowed" : "pointer"
                   }}
                 >
                   A−
                 </button>
                 <span
                   onClick={() => dispatch(uiActions.resetAyatFontSize())}
-                  title="Cliquer pour réinitialiser à 26px"
+                  title={`Cliquer pour réinitialiser à ${DEFAULT_AYAT_FONT_SIZE}px`}
                   style={{
                     minWidth: 36,
                     textAlign: "center",
@@ -280,18 +297,18 @@ export function OptionsModal({ onClose, onOpenReminders }) {
                 <button
                   type="button"
                   onClick={() => dispatch(uiActions.increaseAyatFontSize())}
-                  disabled={ayatFontSize >= 48}
+                  disabled={ayatFontSize >= MAX_AYAT_FONT_SIZE}
                   aria-label="Augmenter la taille du texte"
                   style={{
                     padding: "4px 10px",
                     borderRadius: 6,
                     border: "1px solid var(--border2)",
                     background: "var(--surface2)",
-                    color: ayatFontSize >= 48 ? "var(--text3)" : "var(--gold2)",
+                    color: ayatFontSize >= MAX_AYAT_FONT_SIZE ? "var(--text3)" : "var(--gold2)",
                     fontFamily: "'Cinzel',serif",
                     fontSize: 10,
                     fontWeight: 700,
-                    cursor: ayatFontSize >= 48 ? "not-allowed" : "pointer"
+                    cursor: ayatFontSize >= MAX_AYAT_FONT_SIZE ? "not-allowed" : "pointer"
                   }}
                 >
                   A+
@@ -300,8 +317,8 @@ export function OptionsModal({ onClose, onOpenReminders }) {
             </div>
             <input
               type="range"
-              min={16}
-              max={48}
+              min={MIN_AYAT_FONT_SIZE}
+              max={MAX_AYAT_FONT_SIZE}
               step={2}
               value={ayatFontSize}
               onChange={e => dispatch(uiActions.setAyatFontSize(Number(e.target.value)))}

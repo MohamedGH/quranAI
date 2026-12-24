@@ -11,6 +11,7 @@ import { masteryColor } from "./Mastery.jsx";
 import { SilenceReviseControl } from "../audio/SilenceReviseControl.jsx";
 import { TajweedAudioCoachControl } from "../audio/TajweedAudioCoachControl.jsx";
 import { isSimplifiedUxMode, getUxProfile } from "../../utils/uxProfileManager.js";
+import { DEFAULT_AYAT_FONT_SIZE, MAX_AYAT_FONT_SIZE } from "../../utils/readingPerformance.js";
 import { calculateTouchDistance, detectPinchGesture, detectSheetDismissGesture } from "../../utils/swipeNavigation.js";
 import { getQuarterHizbForSurahAyah, getQuarterFractionMeta } from "../../utils/quarterHizbUtils.js";
 import { getStudyRecencyInfo } from "../../utils/studyRecency.js";
@@ -162,6 +163,7 @@ export function AyatFullScreenModal({
   const uxMode = useSelector(sel.uxMode || ((s) => s?.ui?.uxMode || "standard"));
   const isChild = uxMode === "child";
   const isBeginner = uxMode === "beginner";
+  const isLowVision = uxMode === "low_vision";
   const isPriorityListLabels = isChild || isBeginner;
 
   useEffect(() => {
@@ -176,10 +178,11 @@ export function AyatFullScreenModal({
   const [fontSize, setFontSize] = useState(() => {
     try {
       const saved = localStorage.getItem("quran_fs_fontsize");
-      if (saved) return Math.max(18, Math.min(54, parseInt(saved, 10)));
-      return typeof window !== "undefined" && window.innerWidth <= 640 ? 27 : 34;
+      if (saved) return Math.max(18, Math.min(MAX_AYAT_FONT_SIZE, parseInt(saved, 10)));
+      if (uxMode === "low_vision") return typeof window !== "undefined" && window.innerWidth <= 640 ? 42 : 52;
+      return typeof window !== "undefined" && window.innerWidth <= 640 ? DEFAULT_AYAT_FONT_SIZE : 40;
     } catch {
-      return 32;
+      return DEFAULT_AYAT_FONT_SIZE;
     }
   });
 
@@ -298,7 +301,7 @@ export function AyatFullScreenModal({
         currentDistance: currentDist,
         initialFontSize: pinchStartRef.current.initialFontSize,
         minFontSize: 18,
-        maxFontSize: 54,
+        maxFontSize: MAX_AYAT_FONT_SIZE,
       });
       if (pinch.isPinching && pinch.newFontSize !== fontSize) {
         setFontSize(pinch.newFontSize);
@@ -375,7 +378,7 @@ export function AyatFullScreenModal({
   // Update font size helper
   const updateFontSize = (delta) => {
     setFontSize((prev) => {
-      const next = Math.max(18, Math.min(54, prev + delta));
+      const next = Math.max(18, Math.min(MAX_AYAT_FONT_SIZE, prev + delta));
       try { localStorage.setItem("quran_fs_fontsize", String(next)); } catch {}
       return next;
     });
@@ -911,10 +914,12 @@ export function AyatFullScreenModal({
     return <span>{ayat.text}</span>;
   };
 
-  // Adjust display font size: child mode gets a generous prominent font size, others clamp slightly on mobile
-  const effectiveFontSize = isChild
-    ? Math.max(fontSize, isMobile ? 32 : 38)
-    : (isMobile ? Math.min(fontSize, 36) : fontSize);
+  // Adjust display font size: low-vision & child modes get prominent readable typography up to 72px
+  const effectiveFontSize = isLowVision
+    ? Math.min(MAX_AYAT_FONT_SIZE, Math.max(fontSize, isMobile ? 42 : 52))
+    : isChild
+      ? Math.max(fontSize, isMobile ? 36 : 42)
+      : (isMobile ? Math.min(fontSize, 56) : fontSize);
 
   return (
     <div
@@ -923,14 +928,16 @@ export function AyatFullScreenModal({
         position: "fixed",
         inset: 0,
         zIndex: 2500,
-        background: isChild
-          ? "radial-gradient(ellipse at 50% 20%, #222a3d 0%, #161b28 60%, #0f131d 100%)"
-          : "radial-gradient(ellipse at center, #131724 0%, #0a0d14 70%, #06080e 100%)",
-        color: "var(--text)",
+        background: isLowVision
+          ? "#020306"
+          : isChild
+            ? "radial-gradient(ellipse at 50% 20%, #222a3d 0%, #161b28 60%, #0f131d 100%)"
+            : "radial-gradient(ellipse at center, #131724 0%, #0a0d14 70%, #06080e 100%)",
+        color: isLowVision ? "#ffffff" : "var(--text)",
         display: "flex",
         flexDirection: "column",
         overflow: "hidden",
-        animation: "fadeIn .2s ease-out",
+        animation: isLowVision ? "none" : "fadeIn .2s ease-out",
         userSelect: "text",
       }}
     >
@@ -2679,13 +2686,13 @@ export function AyatFullScreenModal({
             style={{
               fontFamily: "'Amiri Quran', serif",
               fontSize: `${effectiveFontSize}px`,
-              lineHeight: isChild ? 2.5 : (isMobile ? 2.1 : 2.3),
+              lineHeight: isLowVision ? 2.45 : isChild ? 2.5 : (isMobile ? 2.1 : 2.3),
               direction: "rtl",
-              color: isChild ? "#fffbee" : "#f8f5ed",
+              color: isLowVision ? "#ffffff" : isChild ? "#fffbee" : "#f8f5ed",
               padding: isChild ? (isMobile ? "10px 4px" : "18px 20px") : (isMobile ? "0 4px" : "0 20px"),
               textAlign: "center",
-              textShadow: isChild ? "0 2px 20px rgba(255,183,3,0.45)" : "0 2px 18px rgba(0,0,0,0.65)",
-              transition: "font-size .2s ease",
+              textShadow: isLowVision ? "none" : isChild ? "0 2px 20px rgba(255,183,3,0.45)" : "0 2px 18px rgba(0,0,0,0.65)",
+              transition: isLowVision ? "none" : "font-size .2s ease",
               width: "100%",
               wordBreak: "break-word",
               overflowWrap: "break-word",
@@ -2740,14 +2747,15 @@ export function AyatFullScreenModal({
                 maxWidth: 840,
                 width: isMobile ? "96%" : "92%",
                 padding: isMobile ? "12px 14px" : "16px 24px",
-                background: isChild ? "rgba(255, 183, 3, 0.12)" : "rgba(91,200,245,0.04)",
-                border: isChild ? "1.5px solid rgba(255, 183, 3, 0.45)" : "1px solid rgba(91,200,245,0.18)",
+                background: isLowVision ? "#070a10" : isChild ? "rgba(255, 183, 3, 0.12)" : "rgba(91,200,245,0.04)",
+                border: isLowVision ? "2px solid #facc15" : isChild ? "1.5px solid rgba(255, 183, 3, 0.45)" : "1px solid rgba(91,200,245,0.18)",
                 borderRadius: 14,
-                fontSize: isChild ? (isMobile ? 16 : 18) : (isMobile ? 14 : 16),
-                lineHeight: isChild ? 1.75 : (isMobile ? 1.65 : 1.8),
-                color: isChild ? "#ffe082" : "var(--text)",
+                fontSize: isLowVision ? (isMobile ? 19 : 22) : isChild ? (isMobile ? 16 : 18) : (isMobile ? 14 : 16),
+                lineHeight: isLowVision ? 1.85 : isChild ? 1.75 : (isMobile ? 1.65 : 1.8),
+                color: isLowVision ? "#fef9c3" : isChild ? "#ffe082" : "var(--text)",
                 textAlign: "center",
-                fontStyle: "italic",
+                fontStyle: isLowVision ? "normal" : "italic",
+                fontWeight: isLowVision ? 600 : undefined,
                 position: "relative",
               }}
             >

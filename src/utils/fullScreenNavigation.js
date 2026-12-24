@@ -132,7 +132,7 @@ export function computeFullScreenLayout(screenWidth = 1024) {
     titleMaxWidth: isSmallMobile ? 120 : isMobile ? 160 : 260,
     audioButtonSize: isSmallMobile ? 34 : isMobile ? 38 : 36,
     playButtonSize: isSmallMobile ? 44 : isMobile ? 48 : 52,
-    fontSizeClamped: (size) => Math.max(16, Math.min(isMobile ? 36 : 54, Number(size) || 30)),
+    fontSizeClamped: (size) => Math.max(16, Math.min(isMobile ? 56 : 72, Number(size) || 32)),
   };
 }
 

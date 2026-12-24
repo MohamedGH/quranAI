@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
+import { readFileSync } from "node:fs";
 import { store, uiActions, sel } from "../src/store.js";
 import { getTajweedStyleForChar, isIkhfa, isIqlab, isGhunnah } from "../src/utils/tajweedRules.js";
 
@@ -203,6 +204,26 @@ describe("Chaddah (Shaddah) Tajweed Toggle", () => {
       showTajweedTone: false,
     });
     expect(disabledStyle).toBeNull();
+  });
+});
+
+describe("Font scale 16-72px and Mode Malvoyant controls across header/options UI", () => {
+  it("exposes max 72px slider limits and 1-click low_vision toggles in SurahHeader, SurahAllOptionsModal, and OptionsModal", () => {
+    const surahHeader = readFileSync(new URL("../src/components/common/SurahHeader.jsx", import.meta.url), "utf8");
+    const surahAllOptions = readFileSync(new URL("../src/components/common/SurahAllOptionsModal.jsx", import.meta.url), "utf8");
+    const optionsModal = readFileSync(new URL("../src/components/sync/OptionsModal.jsx", import.meta.url), "utf8");
+
+    expect(surahHeader).toContain('data-testid="surah-drawer-toggle-low-vision"');
+    expect(surahHeader).toContain("max={MAX_AYAT_FONT_SIZE}");
+    expect(surahHeader).toContain("RÉINITIALISER ({DEFAULT_AYAT_FONT_SIZE}px)");
+
+    expect(surahAllOptions).toContain('data-testid="surah-options-toggle-low-vision"');
+    expect(surahAllOptions).toContain("max={MAX_AYAT_FONT_SIZE}");
+    expect(surahAllOptions).toContain("DÉFAUT ({DEFAULT_AYAT_FONT_SIZE}px)");
+
+    expect(optionsModal).toContain('testId="options-toggle-low-vision"');
+    expect(optionsModal).toContain("max={MAX_AYAT_FONT_SIZE}");
+    expect(optionsModal).toContain("MAX_AYAT_FONT_SIZE");
   });
 });
 

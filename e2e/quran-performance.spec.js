@@ -1132,4 +1132,134 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
     });
   });
 
+  test("defaults Ayat font size to 32px, scales up to 72px, and toggles low_vision high-contrast mode", async ({ page }) => {
+    const pageErrors = await enterQuranAndWaitForReader(page, { width: 1280, height: 900 });
+    const firstArabic = page.locator(".ayat-row .ayat-arabic").first();
+    await expect(firstArabic).toBeVisible();
+
+    // 1. Fresh load defaults to 32px on desktop
+    await expect.poll(() => firstArabic.evaluate(el => getComputedStyle(el).fontSize)).toBe("32px");
+
+    // 2. Open SurahHeader display drawer and scale up to the new 72px maximum
+    await page.locator("button.m-action-btn.options").click();
+    const fontSlider = page.getByLabel("Curseur de taille du texte des versets");
+    await expect(fontSlider).toBeVisible();
+    await expect(fontSlider).toHaveAttribute("max", "72");
+    await fontSlider.fill("72");
+    await expect.poll(() => firstArabic.evaluate(el => getComputedStyle(el).fontSize)).toBe("72px");
+
+    // 3. Toggle Mode Malvoyant in one click inside the drawer
+    const lowVisionBtn = page.getByTestId("surah-drawer-toggle-low-vision");
+    await expect(lowVisionBtn).toBeVisible();
+    await lowVisionBtn.click();
+
+    await expect(page.locator(".app.ux-profile-low_vision")).toBeVisible();
+    await expect(page.locator(".header-ux-badge.ux-low_vision")).toBeVisible();
+    await expect.poll(() => firstArabic.evaluate(el => getComputedStyle(el).fontSize)).toBe("48px");
+    await expect.poll(() => firstArabic.evaluate(el => getComputedStyle(el).color)).toBe("rgb(255, 255, 255)");
+
+    // Still allows scaling up to 72px inside low_vision mode
+    await fontSlider.fill("72");
+    await expect.poll(() => firstArabic.evaluate(el => getComputedStyle(el).fontSize)).toBe("72px");
+
+    // Disabling Mode Malvoyant restores standard 32px default
+    await lowVisionBtn.click();
+    await expect(page.locator(".app.ux-profile-standard")).toBeVisible();
+    await expect.poll(() => firstArabic.evaluate(el => getComputedStyle(el).fontSize)).toBe("32px");
+
+    // Verify 32px default also holds on mobile viewport without hard cap
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(() => firstArabic.evaluate(el => getComputedStyle(el).fontSize)).toBe("32px");
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("opens global word colors and groups modal from the main menu and hides it from the selected Ayat inline bar", async ({ page }) => {
+    const pageErrors = await enterQuranAndWaitForReader(page, { width: 1100, height: 900 });
+    await page.evaluate(() => { window.location.hash = "#/quran/2/255"; });
+
+    const targetRow = page.locator('.ayat-row[data-ayat-key="2:255"]');
+    const unselectedRow = page.locator('.ayat-row[data-ayat-key="2:254"]');
+    await expect(targetRow).toBeVisible({ timeout: 20_000 });
+    await expect(unselectedRow).toBeVisible();
+
+    // Neither selected nor unselected Ayat should expose the global modal button in its inline toolbar
+    await expect(targetRow.getByTestId("inline-global-word-colors-btn-255")).toHaveCount(0);
+    await expect(unselectedRow.getByTestId("inline-global-word-colors-btn-254")).toHaveCount(0);
+    // Selected Ayat toolbar itself should still render other controls (e.g. create group)
+    await expect(targetRow.getByTestId("inline-create-group-btn-255")).toBeVisible();
+
+    // Open the global modal directly from the main navigation menu
+    const mainMenuBtn = page.getByTestId("header-nav-global-colors-groups");
+    await mainMenuBtn.scrollIntoViewIfNeeded();
+    await expect(mainMenuBtn).toBeVisible();
+    await mainMenuBtn.click();
+
+    const modal = page.getByTestId("global-word-colors-modal");
+    await expect(modal).toBeVisible();
+    await expect(modal.getByTestId("modal-tab-global-colors")).toHaveAttribute("aria-selected", "true");
+    await expect(modal.getByTestId("modal-ayat-words-picker")).toHaveCount(0);
+    await expect(modal.getByTestId("modal-toggle-word-color-mode")).toHaveCount(0);
+
+    // Switch to common groups tab and back, then close
+    await modal.getByTestId("modal-tab-global-groups").click();
+    await expect(modal.getByTestId("modal-tab-global-groups")).toHaveAttribute("aria-selected", "true");
+    await modal.getByTestId("close-global-word-colors-modal").click();
+    await expect(modal).toHaveCount(0);
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("opens global colors and common groups modal from the dedicated OUTILS menu without selecting an Ayat", async ({ page }) => {
+    const pageErrors = await enterQuranAndWaitForReader(page, { width: 1100, height: 900 });
+
+    // Open dedicated header tools menu without selecting any Ayat
+    await page.locator("#header-tools-btn").click();
+    await expect(page.getByTestId("tools-open-global-colors-groups")).toBeVisible();
+    await expect(page.getByTestId("tools-open-global-groups")).toBeVisible();
+
+    // Launch directly on the common groups tab
+    await page.getByTestId("tools-open-global-groups").click();
+    const modal = page.getByTestId("global-word-colors-modal");
+    await expect(modal).toBeVisible();
+    await expect(modal.getByTestId("modal-tab-global-groups")).toHaveAttribute("aria-selected", "true");
+    await expect(modal.getByTestId("modal-ayat-words-picker")).toHaveCount(0);
+
+    // Create a shared group
+    await modal.getByTestId("modal-create-group-name-input").fill("Thème Test");
+    await modal.getByTestId("modal-create-group-swatch-ff7eb3").click();
+    await modal.getByTestId("modal-create-group-submit").click();
+    const createdItem = modal.locator('[data-testid^="modal-global-group-global-group-"]').first();
+    await expect(createdItem).toBeVisible();
+
+    // Verify switching back to global colors tab works seamlessly in standalone mode
+    await modal.getByTestId("modal-tab-global-colors").click();
+    await expect(modal.getByTestId("modal-tab-global-colors")).toHaveAttribute("aria-selected", "true");
+    await expect(modal.getByTestId("modal-toggle-word-color-mode")).toHaveCount(0);
+
+    // Switch back to groups, rename, reload to verify persistence, then delete with 2-step confirmation
+    await modal.getByTestId("modal-tab-global-groups").click();
+    const nameInput = createdItem.locator('[data-testid^="modal-edit-group-name-"]');
+    await nameInput.fill("Thème Renommé");
+    await expect(modal.getByTestId("modal-tab-global-groups")).toContainText("(1)");
+
+    await page.reload();
+    await expect(page.locator("#header-tools-btn")).toBeVisible({ timeout: 20_000 });
+    await page.locator("#header-tools-btn").click();
+    await page.getByTestId("tools-open-global-groups").click();
+    await expect(modal).toBeVisible();
+
+    const persistedItem = modal.locator('[data-testid^="modal-global-group-global-group-"]').first();
+    await expect(persistedItem.locator('[data-testid^="modal-edit-group-name-"]')).toHaveValue("Thème Renommé");
+
+    await persistedItem.locator('[data-testid^="modal-delete-group-"]').click();
+    await persistedItem.locator('[data-testid^="modal-confirm-delete-group-"]').click();
+    await expect(modal.locator('[data-testid^="modal-global-group-global-group-"]')).toHaveCount(0);
+    await modal.getByTestId("close-global-word-colors-modal").click();
+    await expect(modal).toHaveCount(0);
+
+    expect(pageErrors).toEqual([]);
+  });
+
 });
+

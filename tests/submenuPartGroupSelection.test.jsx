@@ -43,4 +43,18 @@ describe("sélection d'un groupe de parties depuis l'Ayat", () => {
     expect(submenu).toContain("aria-pressed={Boolean(disableAutoScroll)}");
   });
 
+  it("place le sous-menu apprentissage entre lecture et mémorisation", () => {
+    const submenu = readSource("../src/components/modes/Submenu.jsx");
+    const primaryModesBlock = submenu.slice(
+      submenu.indexOf("const PRIMARY_MODES = ["),
+      submenu.indexOf("const SECONDARY_MODES = [")
+    );
+    const lectureIdx = primaryModesBlock.indexOf('id: "lecture"');
+    const apprentissageIdx = primaryModesBlock.indexOf('id: "apprentissage"');
+    const memorisationIdx = primaryModesBlock.indexOf('id: "progression"');
+    expect(lectureIdx).toBeGreaterThanOrEqual(0);
+    expect(apprentissageIdx).toBeGreaterThan(lectureIdx);
+    expect(memorisationIdx).toBeGreaterThan(apprentissageIdx);
+  });
+
 });

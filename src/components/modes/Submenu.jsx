@@ -39,8 +39,8 @@ export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLDat
       badge: ayatTajweedCount > 0 ? `☪ ${ayatTajweedCount}` : null,
       badgeTitle: `${ayatTajweedCount} règle${ayatTajweedCount > 1 ? 's' : ''} de Tajwid sur ce verset`
     },
-    { id: "progression",   label: "🎯 MÉMORISATION", highlight: !!ld?.memorisationState?.stepProgress },
     { id: "apprentissage", label: "✂ APPRENTISSAGE" },
+    { id: "progression",   label: "🎯 MÉMORISATION", highlight: !!ld?.memorisationState?.stepProgress },
     { id: "tajweed",       label: "☪ TAJWEED" },
   ];
 

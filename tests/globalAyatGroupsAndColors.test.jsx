@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { assignPartToGroup, getAyatSelectionKey, isPartGroupSelectionForAyat } from "../src/utils/partGroupSelection.js";
+import {
+  assignPartToGroup,
+  getAyatSelectionKey,
+  isPartGroupSelectionForAyat,
+  unassignGroupParts,
+  unassignPartFromGroup,
+} from "../src/utils/partGroupSelection.js";
 
 const source = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -42,6 +48,23 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     const app = source("../src/App.jsx");
     expect(app).toContain('handleStartPartGroupSelection(ayatSurahNum, ayat.numberInSurah, group.id)');
     expect(app).toContain('setPartGroupSelectionAyat(getAyatSelectionKey(surahNum, ayatNum))');
+  });
+
+  it("permet de créer, modifier, supprimer et restaurer un groupe directement dans le texte de l'Ayat avec feedbacks visuels", () => {
+    const app = source("../src/App.jsx");
+    expect(app).toContain('data-testid={`inline-group-feedback-${ayat.numberInSurah}`}');
+    expect(app).toContain('data-testid={`inline-group-undo-${ayat.numberInSurah}`}');
+    expect(app).toContain('data-testid={`ayat-inline-group-toolbar-${ayat.numberInSurah}`}');
+    expect(app).toContain('data-testid={`inline-create-group-btn-${ayat.numberInSurah}`}');
+    expect(app).toContain('data-testid={`inline-create-group-form-${ayat.numberInSurah}`}');
+    expect(app).toContain('data-testid={`inline-edit-group-btn-${group.id}`}');
+    expect(app).toContain('data-testid={`inline-edit-group-form-${group.id}`}');
+    expect(app).toContain('data-testid={`inline-delete-group-btn-${group.id}`}');
+    expect(app).toContain('data-testid={`inline-remove-part-from-group-${part.id}`}');
+    expect(app).toContain('handleCreateInlineGroup');
+    expect(app).toContain('handleSaveInlineGroupEdit');
+    expect(app).toContain('handleDeleteInlineGroup');
+    expect(app).toContain('handleUndoInlineGroupDelete');
   });
 
   it("donne priorité à la couleur individuelle de la partie sur celle du groupe", () => {
@@ -127,5 +150,23 @@ describe("sélection d'une partie existante dans un Ayat", () => {
     expect(afterSecondClick[2]).toBe(afterFirstClick[2]);
 
     expect(assignPartToGroup(afterSecondClick, "missing-part", "target-group")).toBe(afterSecondClick);
+  });
+
+  it("retire une partie ou dissout un groupe sans modifier ni supprimer les autres parties", () => {
+    const initial = [
+      { id: "part-1", groupId: "group-a", start: 0, end: 2 },
+      { id: "part-2", groupId: "group-a", start: 3, end: 5 },
+      { id: "part-3", groupId: "group-b", start: 6, end: 8 },
+    ];
+
+    const detachedOne = unassignPartFromGroup(initial, "part-1");
+    expect(detachedOne).not.toBe(initial);
+    expect(detachedOne.map(p => p.groupId)).toEqual([null, "group-a", "group-b"]);
+    expect(unassignPartFromGroup(detachedOne, "part-1")).toBe(detachedOne);
+
+    const dissolvedGroupA = unassignGroupParts(initial, "group-a");
+    expect(dissolvedGroupA.map(p => p.groupId)).toEqual([null, null, "group-b"]);
+    expect(dissolvedGroupA[2]).toBe(initial[2]);
+    expect(unassignGroupParts(dissolvedGroupA, "group-a")).toBe(dissolvedGroupA);
   });
 });

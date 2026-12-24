@@ -887,6 +887,82 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test("creates, edits, deletes and undoes groups directly inside Ayat text with visual feedback", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("quran_showParts", "true");
+      localStorage.setItem("quran_learnData", JSON.stringify({
+        "2:255": {
+          learned: false,
+          partGroups: [],
+          parts: [
+            { id: "p-inline-1", groupId: null, wordIndices: [0, 1, 2], learned: false },
+            { id: "p-inline-2", groupId: null, wordIndices: [3, 4, 5], learned: false },
+          ],
+        },
+      }));
+    });
+
+    const pageErrors = await enterQuranAndWaitForReader(page, { width: 1000, height: 900 });
+    await page.evaluate(() => { window.location.hash = "#/quran/2/255"; });
+
+    const targetRow = page.locator('.ayat-row[data-ayat-key="2:255"]');
+    await expect(targetRow).toBeVisible({ timeout: 20_000 });
+
+    // 1. Create a group directly inside the Ayat text
+    await targetRow.getByTestId("inline-create-group-btn-255").click();
+    const createForm = targetRow.getByTestId("inline-create-group-form-255");
+    await expect(createForm).toBeVisible();
+    await targetRow.getByTestId("inline-create-group-name-input-255").fill("Thème 1");
+    await targetRow.getByTestId("inline-create-group-submit-255").click();
+
+    const feedback = targetRow.getByTestId("inline-group-feedback-255");
+    await expect(feedback).toContainText("Thème 1");
+    await expect(feedback).toContainText("créé");
+
+    // 2. Assign an existing part directly inside the Ayat text and verify feedback + group card
+    await targetRow.getByTestId("inline-ayat-part-p-inline-1").click();
+    await expect(feedback).toContainText("ajoutée");
+
+    const groupEnvelope = targetRow.locator('[data-testid^="ayat-group-"]').first();
+    await expect(groupEnvelope).toBeVisible();
+    await expect(groupEnvelope).toContainText("Thème 1");
+
+    const groupIdAttr = await groupEnvelope.getAttribute("data-testid");
+    const groupId = groupIdAttr.replace("ayat-group-", "");
+
+    await targetRow.getByTestId("inline-stop-group-selection-255").click();
+    await expect(feedback).toContainText("Sélection terminée");
+
+    // 3. Edit group name & color directly inside the Ayat text
+    await targetRow.getByTestId(`inline-edit-group-btn-${groupId}`).click();
+    await expect(targetRow.getByTestId(`inline-edit-group-form-${groupId}`)).toBeVisible();
+
+    // Validation feedback if cleared
+    await targetRow.getByTestId(`inline-edit-group-name-input-${groupId}`).fill("   ");
+    await targetRow.getByTestId(`inline-save-group-${groupId}`).click();
+    await expect(targetRow.getByTestId(`inline-edit-group-error-${groupId}`)).toBeVisible();
+
+    // Save valid edit
+    await targetRow.getByTestId(`inline-edit-group-name-input-${groupId}`).fill("Thème modifié");
+    await targetRow.getByTestId(`inline-edit-group-color-${groupId}`).fill("#ff7eb3");
+    await targetRow.getByTestId(`inline-save-group-${groupId}`).click();
+
+    await expect(feedback).toContainText("Thème modifié");
+    await expect(feedback).toContainText("modifié");
+    await expect(groupEnvelope).toContainText("Thème modifié");
+
+    // 4. Delete group directly inside Ayat text while keeping parts, then Undo via feedback banner
+    await targetRow.getByTestId(`inline-delete-group-btn-${groupId}`).click();
+    await expect(targetRow.locator('[data-testid^="ayat-group-"]')).toHaveCount(0);
+    await expect(targetRow.getByTestId("inline-ayat-part-p-inline-1")).toBeVisible();
+    await expect(feedback).toContainText("supprimé");
+
+    await targetRow.getByTestId("inline-group-undo-255").click();
+    await expect(feedback).toContainText("restauré");
+    await expect(targetRow.getByTestId(`ayat-group-${groupId}`)).toContainText("Thème modifié");
+    expect(pageErrors).toEqual([]);
+  });
+
   test.describe("Full Surah list virtualization (all Ayats reachable, bounded mounted DOM)", () => {
     test.setTimeout(120_000);
 

@@ -38,3 +38,36 @@ export function assignPartToGroup(parts, partId, groupId) {
 
   return changed ? nextParts : parts;
 }
+
+/**
+ * Remove a single part from its assigned group without deleting the part itself.
+ */
+export function unassignPartFromGroup(parts, partId) {
+  if (!Array.isArray(parts) || partId === null || partId === undefined) return parts;
+
+  let changed = false;
+  const nextParts = parts.map(part => {
+    if (part?.id !== partId || !part.groupId) return part;
+    changed = true;
+    return { ...part, groupId: null };
+  });
+
+  return changed ? nextParts : parts;
+}
+
+/**
+ * Detach all parts belonging to a group (used when dissolving/deleting a group).
+ */
+export function unassignGroupParts(parts, groupId) {
+  if (!Array.isArray(parts) || groupId === null || groupId === undefined || groupId === "") return parts;
+
+  let changed = false;
+  const nextParts = parts.map(part => {
+    if (part?.groupId !== groupId) return part;
+    changed = true;
+    return { ...part, groupId: null };
+  });
+
+  return changed ? nextParts : parts;
+}
+

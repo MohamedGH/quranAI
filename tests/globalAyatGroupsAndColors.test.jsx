@@ -62,6 +62,8 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(app).toContain('data-testid={`inline-edit-group-form-${group.id}`}');
     expect(app).toContain('data-testid={`inline-delete-group-btn-${group.id}`}');
     expect(app).toContain('data-testid={`inline-remove-part-from-group-${part.id}`}');
+    expect(app).toContain('{(isOpen || isCreatingGroupHere) && showParts && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}');
+    expect(app).toContain('{(isOpen || isCreatingGroupHere) && renderInlineGroupToolbar(false)}');
     expect(app).toContain('handleCreateInlineGroup');
     expect(app).toContain('handleSaveInlineGroupEdit');
     expect(app).toContain('handleDeleteInlineGroup');

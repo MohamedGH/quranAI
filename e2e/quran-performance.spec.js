@@ -908,11 +908,23 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
     const targetRow = page.locator('.ayat-row[data-ayat-key="2:255"]');
     await expect(targetRow).toBeVisible({ timeout: 20_000 });
 
-    // 0. Verify "Nouvelle partie" sits right beside "Nouveau groupe" on the same horizontal row
+    // Unselected adjacent Ayat must NOT display the inline group/part action bar
+    const unselectedRow = page.locator('.ayat-row[data-ayat-key="2:254"]');
+    await expect(unselectedRow).toBeVisible();
+    await expect(unselectedRow.getByTestId("ayat-inline-group-toolbar-254")).toHaveCount(0);
+
+    // 0. Verify "Nouvelle partie" sits right beside "Nouveau groupe" on the same horizontal row when selected
     const newPartBtn = targetRow.getByTestId("inline-create-part-btn-255");
     const newGroupBtn = targetRow.getByTestId("inline-create-group-btn-255");
     await expect(newPartBtn).toBeVisible();
     await expect(newGroupBtn).toBeVisible();
+
+    // Closing/deselecting the Ayat hides the inline action bar even when parts exist; clicking re-opens it
+    await targetRow.locator(".ayat-number-badge").click();
+    await expect(targetRow.getByTestId("ayat-inline-group-toolbar-255")).toHaveCount(0);
+    await targetRow.locator(".ayat-number-badge").click();
+    await expect(targetRow.getByTestId("ayat-inline-group-toolbar-255")).toBeVisible();
+
     const [partBox, groupBox] = await Promise.all([newPartBtn.boundingBox(), newGroupBtn.boundingBox()]);
     expect(Math.abs(partBox.y - groupBox.y)).toBeLessThan(8);
     expect(partBox.x + partBox.width).toBeLessThanOrEqual(groupBox.x + 2);

@@ -6886,7 +6886,7 @@ function AppInner({ currentUser, onSignOut }) {
                             return (
                               <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
                                 {renderInlineGroupFeedbackBanner()}
-                                {renderInlineGroupToolbar(false)}
+                                {(isOpen || isCreatingGroupHere) && renderInlineGroupToolbar(false)}
                                 <ArabicHighlightedStatic
                                   text={ayat.text}
                                   timestamps={ts && enableTimestamps ? ts : null}
@@ -7183,7 +7183,7 @@ function AppInner({ currentUser, onSignOut }) {
 return (
                             <div className="ayat-arabic">
                               {renderInlineGroupFeedbackBanner()}
-                              {showParts && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}
+                              {(isOpen || isCreatingGroupHere) && showParts && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}
                               {groupedAyatRuns.map((run, ri) => {
                                 if (!run.groupId) return run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index));
                                 const group = partGroupCatalog.get(run.groupId);
@@ -7675,7 +7675,11 @@ return (
                               } else {
                                 setOpenAyatNum(isOpen ? null : ayat.numberInSurah);
                               }
-                              if (isOpen) setAideMemoireClickModes(prev => { const n={...prev}; delete n[ayat.numberInSurah]; return n; });
+                              if (isOpen) {
+                                setAideMemoireClickModes(prev => { const n={...prev}; delete n[ayat.numberInSurah]; return n; });
+                                setInlineGroupCreate(curr => curr?.ayatKey === ayatCompositeKey ? null : curr);
+                                setInlineGroupEdit(curr => curr?.ayatKey === ayatCompositeKey ? null : curr);
+                              }
                               if (!isOpen) setSubmenuMode("lecture");
                             }}>
                             <div className="ayat-left-col" style={{ display:"flex", flexDirection:"column", alignItems:"center", gap: uiEditMode ? 14 : 5, flexShrink:0 }}>

@@ -85,7 +85,7 @@ function stripBismillahIfPresent(text, surahNum, ayahNum) {
 }
 
 // ─── 2D Canvas Mushaf Page Texture Generator (LRU-cached & Tier-adaptive) ─────
-function renderPageToCanvas(
+export function renderPageToCanvas(
   ayahs,
   pageNum,
   tajweedOpts,

@@ -1153,6 +1153,7 @@ describe("CSS Quran & 3D Quran Engine + Component Fixes", () => {
     });
 
     it("fills the full vertical Mushaf page area in renderPageToCanvas without empty bottom voids", () => {
+      expect(typeof renderPageToCanvas).toBe("function");
       const drawnYCoords = [];
       const richCtx = {
         fillStyle: "",

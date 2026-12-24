@@ -543,7 +543,7 @@
     },
     {
       "id": "quran.runtime-performance",
-      "feature": "Cycle de vie de l'application : démarrage, restauration directe de la dernière route et performances du lecteur Coran",
+      "feature": "Cycle de vie de l'application : démarrage, restauration directe de la dernière route et performances du lecteur Coran. La liste virtualisée des sourates monte au plus 60 lignes dans le DOM et utilise content-visibility: visible avec contain layout/paint/style sur les lignes montées.",
       "sourceFiles": [
         "src/utils/readingPerformance.js",
         "src/App.jsx"

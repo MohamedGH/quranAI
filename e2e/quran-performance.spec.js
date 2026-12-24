@@ -886,8 +886,10 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
       expect(profile.finalRowCount).toBeLessThanOrEqual(60);
       expect(profile.maxMountedRowCount).toBeLessThanOrEqual(60);
       expect(profile.uniqueAyatKeys).toBe(286);
-      expect(profile.contentVisibilityAutoCount).toBe(286);
-      expect(profile.contentVisibilityVisibleCount).toBe(0);
+      // React windowing mounts at most 60 rows; virtualized rows intentionally override
+      // native content-visibility:auto and use explicit layout/paint/style containment.
+      expect(profile.contentVisibilityAutoCount).toBe(0);
+      expect(profile.contentVisibilityVisibleCount).toBe(286);
       expect(profile.arabicTextRowCount).toBe(286);
       expect(profile.arabicTextCharacterCount).toBeGreaterThan(10_000);
       expect(profile.tajweedRenderedRows).toBeGreaterThan(0);
@@ -924,8 +926,10 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
       expect(profile.finalRowCount).toBeLessThanOrEqual(60);
       expect(profile.maxMountedRowCount).toBeLessThanOrEqual(60);
       expect(profile.uniqueAyatKeys).toBe(286);
-      expect(profile.contentVisibilityAutoCount).toBe(286);
-      expect(profile.contentVisibilityVisibleCount).toBe(0);
+      // React windowing mounts at most 60 rows; virtualized rows intentionally override
+      // native content-visibility:auto and use explicit layout/paint/style containment.
+      expect(profile.contentVisibilityAutoCount).toBe(0);
+      expect(profile.contentVisibilityVisibleCount).toBe(286);
       expect(profile.arabicTextRowCount).toBe(286);
       expect(profile.arabicTextCharacterCount).toBeGreaterThan(10_000);
       expect(profile.tajweedRenderedRows).toBeGreaterThan(0);

@@ -18,7 +18,7 @@ const TajweedExercice = lazy(() => import("./TajweedExercice.jsx").then((m) => (
 const AyatMemorisationWorkflow = lazy(() => import("../memorisation/AyatMemorisationWorkflow.jsx").then((m) => ({ default: m.AyatMemorisationWorkflow })));
 const SubmenuSelectorModal = lazy(() => import("../common/SubmenuSelectorModal.jsx").then((m) => ({ default: m.SubmenuSelectorModal })));
 
-export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuMode, audioUrl, isMainPlaying, timestamps, onLoadTimestamps, onUpdateTimestamps, onLocalPlay, partSelectAyat, partSelectStep, onStartPartCreate, onStartPartGroupSelection, disableAutoScroll = false, onToggleAutoScroll, collections, ayatInCollections, onOpenCollModal, aideMemoireClickMode, setAideMemoireClickMode, spellCheck, onSetLoop, ayatLoopActive, translationLang, ayatTranslation, wbwWords, onFullScreen, globalPartGroups, globalWordColors, selectedGlobalWordColor, onSelectedGlobalWordColorChange, onCreateGlobalPartGroup, onUpdateGlobalPartGroup, onDeleteGlobalPartGroup }) {
+export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuMode, audioUrl, isMainPlaying, timestamps, onLoadTimestamps, onUpdateTimestamps, onLocalPlay, partSelectAyat, partSelectStep, onStartPartCreate, onStartPartGroupSelection, disableAutoScroll = false, onToggleAutoScroll, collections, ayatInCollections, onOpenCollModal, aideMemoireClickMode, setAideMemoireClickMode, spellCheck, onSetLoop, ayatLoopActive, translationLang, ayatTranslation, wbwWords, onFullScreen, globalPartGroups, globalWordColors, selectedGlobalWordColor, onSelectedGlobalWordColorChange, onUpdateGlobalWordColor, onClearGlobalWordColors, onCreateGlobalPartGroup, onUpdateGlobalPartGroup, onDeleteGlobalPartGroup }) {
   const [copied, setCopied] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showSelectorModal, setShowSelectorModal] = useState(false);
@@ -340,6 +340,8 @@ export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLDat
                 globalWordColors={globalWordColors}
                 selectedGlobalWordColor={selectedGlobalWordColor}
                 onSelectedGlobalWordColorChange={onSelectedGlobalWordColorChange}
+                onUpdateGlobalWordColor={onUpdateGlobalWordColor}
+                onClearGlobalWordColors={onClearGlobalWordColors}
                 onCreateGlobalPartGroup={onCreateGlobalPartGroup}
                 onUpdateGlobalPartGroup={onUpdateGlobalPartGroup}
                 onDeleteGlobalPartGroup={onDeleteGlobalPartGroup} />

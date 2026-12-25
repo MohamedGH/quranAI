@@ -20,12 +20,25 @@ vi.mock("../src/utils/reciterAudio.js", () => ({
 
 import { ConcordancePage } from "../src/components/pages/ConcordancePage.jsx";
 
+const originalScrollToDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollTo");
+
 afterEach(() => {
   cleanup();
+  if (originalScrollToDescriptor) {
+    Object.defineProperty(HTMLElement.prototype, "scrollTo", originalScrollToDescriptor);
+  } else {
+    delete HTMLElement.prototype.scrollTo;
+  }
 });
 
 describe("ConcordancePage regression — highlightText with fetchSurahSimple array cache", () => {
-  it("renders matching ayats and highlights query without throwing TypeError: txt.split is not a function", async () => {
+  it("renders matching ayats when the result container has no scrollTo API", async () => {
+    Object.defineProperty(HTMLElement.prototype, "scrollTo", {
+      configurable: true,
+      writable: true,
+      value: undefined,
+    });
+
     render(
       <Provider store={store}>
         <ConcordancePage

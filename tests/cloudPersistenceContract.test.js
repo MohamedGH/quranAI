@@ -58,6 +58,22 @@ describe("local persistence must have cloud coverage", () => {
     expect(result.errors).toEqual([]);
   });
 
+  it("wires global local-first settings to cloud push and post-restore React hydration", () => {
+    const app = readFileSync("src/App.jsx", "utf8");
+    const manager = readFileSync("src/components/sync/CloudSyncManager.jsx", "utf8");
+    for (const key of [
+      "quran_global_part_groups", "quran_global_word_colors", "quran_global_word_styles",
+      "quran_global_word_rules", "quran_root_highlight_scope", "quran_global_phrase_patterns",
+      "quran_global_part_templates"
+    ]) {
+      expect(app).toContain('safeSetItem("' + key + '"');
+      expect(app).toContain('safeGetItem("' + key + '"');
+    }
+    expect(app).toContain('window.dispatchEvent(new Event("quran:preferences-updated"))');
+    expect(app).toContain('window.addEventListener("quran:cloud-restored"');
+    expect(manager).toContain('window.dispatchEvent(new Event("quran:cloud-restored"))');
+  });
+
   it("does not mistake removed lines for new local persistence", () => {
     expect(validateAddedPersistedKeys(
       '- safeSetItem("quran_legacy_local", value);',

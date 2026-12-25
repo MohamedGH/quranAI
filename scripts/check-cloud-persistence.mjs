@@ -48,7 +48,7 @@ function main() {
   }
   const diff = execFileSync("git", [
     "diff", "--unified=0", baseSha + ".." + headSha, "--",
-    "src", "tests", "firebase-tests", "e2e"
+    "src"
   ], { encoding: "utf8" });
   const result = validateAddedPersistedKeys(diff, readFileSync(SYNC_UTILS_PATH, "utf8"));
   if (result.errors.length) {

@@ -629,6 +629,24 @@
       "layers": [
         "component"
       ]
+    },
+    {
+      "id": "persistence.local-to-cloud-contract",
+      "feature": "Chaque nouvelle clé de persistance locale doit être déclarée dans le payload cloud ou dans un mécanisme de préférences synchronisées.",
+      "sourceFiles": [
+        "scripts/check-cloud-persistence.mjs",
+        "src/utils/syncUtils.js",
+        "src/utils/persistenceRepository.js",
+        "src/components/sync/CloudSyncManager.jsx"
+      ],
+      "testFiles": [
+        "tests/cloudPersistenceContract.test.js",
+        "tests/persistenceRepository.test.js"
+      ],
+      "layers": [
+        "unit",
+        "integration"
+      ]
     }
   ]
 }

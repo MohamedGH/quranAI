@@ -37,7 +37,7 @@ jobs:
       - name: Reject locally persisted data missing cloud synchronization
         run: npm run check:cloud-persistence
         env:
-          TEST_CONTRACT_BASE_SHA: ${{ github.event.before || github.event.pull_request.base.sha }}
+          CLOUD_PERSISTENCE_BASE_SHA: 78f7a3227b700a2d4bc30fbb5fa08289e0e22eed
           TEST_CONTRACT_HEAD_SHA: ${{ github.sha }}
       - name: Run all registered unit, component and integration regressions
         run: npm run test:registered:unit

@@ -1198,7 +1198,8 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
     const modal = page.getByTestId("global-word-colors-modal");
     await expect(modal).toBeVisible();
     await expect(modal.getByTestId("modal-tab-global-colors")).toHaveAttribute("aria-selected", "true");
-    await expect(modal.getByTestId("modal-ayat-words-picker")).toHaveCount(0);
+    // The global colors tab must expose the Ayat picker even when opened from the main menu, so words can be selected without first selecting an inline Ayat.
+    await expect(modal.getByTestId("modal-ayat-words-picker")).toBeVisible();
     await expect(modal.getByTestId("modal-toggle-word-color-mode")).toHaveCount(0);
 
     // Switch to common groups tab and back, then close

@@ -19,6 +19,12 @@
 - **Portée :** projet QuranAI ; règle applicable à toute nouvelle fonctionnalité UI.
 - **État :** active.
 
+### 2026-12-25 — Synchronisation cloud de l’état applicatif
+- **Information enregistrée :** lors de chaque mise à jour cloud de QuranAI, transmettre l’intégralité de l’état de l’application et de ses sous-états concernés, sans omettre de champs pendant la préparation, la sérialisation, l’envoi ou la restauration des données.
+- **Portée :** projet QuranAI ; synchronisation et restauration cloud.
+- **Exigence de qualité :** couvrir par des tests de non-régression la conservation et le aller-retour de l’ensemble des champs d’état synchronisés.
+- **État :** active.
+
 ## Format d'une nouvelle entrée
 
 ```markdown

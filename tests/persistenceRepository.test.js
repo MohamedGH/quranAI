@@ -377,6 +377,38 @@ describe("Unified Persistence Repository", () => {
     expect(storedLearn["1:1"].learned).toBe(true);
   });
 
+  it("sends and restores every global learning configuration key through the cloud contract", () => {
+    const values = {
+      quran_global_part_groups: [{ id: "g1", name: "Groupe" }],
+      quran_global_word_colors: { "1:1:0": "#123456" },
+      quran_global_word_styles: { "1:1:0": { bold: true } },
+      quran_global_word_rules: [{ id: "r1", enabled: true }],
+      quran_root_highlight_scope: "page",
+      quran_global_phrase_patterns: [{ id: "p1", text: "phrase" }],
+      quran_global_part_templates: [{ id: "t1", parts: [0, 1] }],
+    };
+    for (const [key, value] of Object.entries(values)) {
+      expect(CLOUD_SYNC_KEYS).toContain(key);
+      PersistenceRepository.setLocal(key, value);
+    }
+
+    // The cloud writer serializes every CLOUD_SYNC_KEYS entry from local storage.
+    const cloudPayload = Object.fromEntries(
+      CLOUD_SYNC_KEYS.map(key => [key, PersistenceRepository.getLocal(key, null)])
+    );
+    for (const [key, value] of Object.entries(values)) {
+      expect(cloudPayload[key]).toEqual(value);
+    }
+
+    // A second device restores the cloud snapshot into its own local storage.
+    globalThis.localStorage.clear();
+    const restored = PersistenceRepository.mergeCloudData(cloudPayload);
+    expect(restored).toBeTruthy();
+    for (const [key, value] of Object.entries(values)) {
+      expect(PersistenceRepository.getLocal(key)).toEqual(value);
+    }
+  });
+
   it("persists learning group and part names in local storage through the real Redux update path", () => {
     const ayatKey = "98:77";
     store.dispatch(setLDataThunk(98, 77, previous => ({

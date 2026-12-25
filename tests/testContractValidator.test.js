@@ -176,6 +176,7 @@ describe("test scenario traceability contract", () => {
 
     expect(packageJson.scripts["check:cloud-persistence"]).toBe("node scripts/check-cloud-persistence.mjs");
     expect(workflow).toContain("npm run check:cloud-persistence");
+    expect(workflow).toContain("CLOUD_PERSISTENCE_BASE_SHA: 78f7a3227b700a2d4bc30fbb5fa08289e0e22eed");
     expect(workflow).toContain("TEST_CONTRACT_BASE_SHA");
     expect(guard).toContain("CLOUD_SYNC_KEYS");
     expect(guard).toContain("safeSetItem");

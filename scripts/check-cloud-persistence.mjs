@@ -1,0 +1,63 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+
+const SYNC_UTILS_PATH = "src/utils/syncUtils.js";
+const PERSISTENCE_CALL = /(?:safeSetItem|setItem|setLocal)\s*\(\s*([\x22\x27])([^\x22\x27]+)\1/g;
+
+export function getCloudManagedKeys(syncUtilsSource) {
+  const keys = new Set();
+  const cloudBlock = syncUtilsSource.match(/CLOUD_SYNC_KEYS\s*=\s*Object\.freeze\(\[([\s\S]*?)\]\)/);
+  if (!cloudBlock) throw new Error("CLOUD_SYNC_KEYS introuvable dans syncUtils.js.");
+  for (const match of cloudBlock[1].matchAll(/["']([^"']+)["']/g)) keys.add(match[1]);
+
+  for (const mappingName of ["UI_PREFERENCE_STORAGE_KEYS", "PLAYER_PREFERENCE_STORAGE_KEYS", "QURAN_PREFERENCE_STORAGE_KEYS"]) {
+    const mapping = syncUtilsSource.match(new RegExp(mappingName + "\\s*=\\s*Object\\.freeze\\(\\{([\\s\\S]*?)\\}\\)"));
+    if (!mapping) throw new Error(mappingName + " introuvable dans syncUtils.js.");
+    for (const match of mapping[1].matchAll(/:\s*["']([^"']+)["']/g)) keys.add(match[1]);
+  }
+  return keys;
+}
+
+export function extractAddedPersistedKeys(diffText) {
+  const keys = new Set();
+  for (const line of diffText.split(/\\r?\\n/)) {
+    if (!line.startsWith("+") || line.startsWith("+++")) continue;
+    const source = line.slice(1);
+    for (const match of source.matchAll(PERSISTENCE_CALL)) keys.add(match[2]);
+  }
+  return [...keys].sort();
+}
+
+export function validateAddedPersistedKeys(diffText, syncUtilsSource) {
+  const cloudKeys = getCloudManagedKeys(syncUtilsSource);
+  const addedKeys = extractAddedPersistedKeys(diffText);
+  return {
+    addedKeys,
+    errors: addedKeys.filter(key => !cloudKeys.has(key)).map(key =>
+      "La clé locale \"" + key + "\" vient d'être persistée mais n'est pas déclarée dans CLOUD_SYNC_KEYS ou les mappings de préférences cloud."
+    )
+  };
+}
+
+function main() {
+  const baseSha = process.env.TEST_CONTRACT_BASE_SHA || "";
+  const headSha = process.env.TEST_CONTRACT_HEAD_SHA || "HEAD";
+  if (!baseSha || /^0+$/.test(baseSha)) {
+    console.log("Contrôle cloud-persistence ignoré : commit de base indisponible.");
+    return;
+  }
+  const diff = execFileSync("git", [
+    "diff", "--unified=0", baseSha + ".." + headSha, "--",
+    "src", "tests", "firebase-tests", "e2e"
+  ], { encoding: "utf8" });
+  const result = validateAddedPersistedKeys(diff, readFileSync(SYNC_UTILS_PATH, "utf8"));
+  if (result.errors.length) {
+    console.error("ÉCHEC — persistance locale sans contrat de synchronisation cloud :");
+    for (const error of result.errors) console.error("- " + error);
+    console.error("Ajoutez la clé à CLOUD_SYNC_KEYS / aux mappings cloud, ou documentez explicitement une exception locale dans le contrat dédié.");
+    process.exit(1);
+  }
+  console.log("Contrat local → cloud respecté : " + result.addedKeys.length + " clé(s) de persistance ajoutée(s) vérifiée(s).");
+}
+
+if (process.argv[1] && import.meta.url === new URL("file://" + process.argv[1]).href) main();

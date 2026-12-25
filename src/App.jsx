@@ -497,13 +497,28 @@ function AppInner({ currentUser, onSignOut }) {
       }, durationMs);
     }
   }, []);
-  useEffect(() => { safeSetItem("quran_global_part_groups", globalPartGroups); }, [globalPartGroups]);
-  useEffect(() => { safeSetItem("quran_global_word_colors", globalWordColors); }, [globalWordColors]);
-  useEffect(() => { safeSetItem("quran_global_word_styles", globalWordStyles); }, [globalWordStyles]);
-  useEffect(() => { safeSetItem("quran_global_word_rules", globalWordRules); }, [globalWordRules]);
-  useEffect(() => { safeSetItem("quran_root_highlight_scope", rootHighlightScope); }, [rootHighlightScope]);
-  useEffect(() => { safeSetItem("quran_global_phrase_patterns", globalPhrasePatterns); }, [globalPhrasePatterns]);
-  useEffect(() => { safeSetItem("quran_global_part_templates", globalPartTemplates); }, [globalPartTemplates]);
+  useEffect(() => { safeSetItem("quran_global_part_groups", globalPartGroups); window.dispatchEvent(new Event("quran:preferences-updated")); }, [globalPartGroups]);
+  useEffect(() => { safeSetItem("quran_global_word_colors", globalWordColors); window.dispatchEvent(new Event("quran:preferences-updated")); }, [globalWordColors]);
+  useEffect(() => { safeSetItem("quran_global_word_styles", globalWordStyles); window.dispatchEvent(new Event("quran:preferences-updated")); }, [globalWordStyles]);
+  useEffect(() => { safeSetItem("quran_global_word_rules", globalWordRules); window.dispatchEvent(new Event("quran:preferences-updated")); }, [globalWordRules]);
+  useEffect(() => { safeSetItem("quran_root_highlight_scope", rootHighlightScope); window.dispatchEvent(new Event("quran:preferences-updated")); }, [rootHighlightScope]);
+  useEffect(() => { safeSetItem("quran_global_phrase_patterns", globalPhrasePatterns); window.dispatchEvent(new Event("quran:preferences-updated")); }, [globalPhrasePatterns]);
+  useEffect(() => { safeSetItem("quran_global_part_templates", globalPartTemplates); window.dispatchEvent(new Event("quran:preferences-updated")); }, [globalPartTemplates]);
+
+  // Cloud restore happens after AppInner has mounted; refresh the local-first React states.
+  useEffect(() => {
+    const restoreGlobalLearningPreferences = () => {
+      setGlobalPartGroups(safeGetItem("quran_global_part_groups", []));
+      setGlobalWordColors(safeGetItem("quran_global_word_colors", {}));
+      setGlobalWordStyles(safeGetItem("quran_global_word_styles", {}));
+      setGlobalWordRules(safeGetItem("quran_global_word_rules", []));
+      setRootHighlightScope(safeGetItem("quran_root_highlight_scope", "none"));
+      setGlobalPhrasePatterns(safeGetItem("quran_global_phrase_patterns", []));
+      setGlobalPartTemplates(safeGetItem("quran_global_part_templates", []));
+    };
+    window.addEventListener("quran:cloud-restored", restoreGlobalLearningPreferences);
+    return () => window.removeEventListener("quran:cloud-restored", restoreGlobalLearningPreferences);
+  }, []);
  // sélection de parties existantes dans l'ayat
 
   // ── Selectors ──────────────────────────────────────────────────────

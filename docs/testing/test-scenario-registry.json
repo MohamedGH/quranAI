@@ -567,7 +567,8 @@
         "e2e/quran-performance.spec.js",
         "tests/authBootstrap.test.js",
         "tests/readingPerformance.test.js",
-        "tests/globalAyatGroupsAndColors.test.jsx"
+        "tests/globalAyatGroupsAndColors.test.jsx",
+        "tests/cloudPersistenceContract.test.js"
       ],
       "layers": [
         "unit",

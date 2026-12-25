@@ -416,10 +416,12 @@ export function ConcordancePage({ surahs: surahList, onNavigate, collections, on
     })();
   }, [searchMode, sharedN, surahFilterKey, isSharedMode, fetchSurahText]);
 
-  // Scroll vers le haut quand une nouvelle recherche commence
+  // Scroll vers le haut quand une nouvelle recherche commence.
+  // scrollTo n'est pas disponible dans tous les environnements DOM (ex. jsdom).
   useEffect(() => {
-    if (debouncedQ && listRef.current) {
-      listRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    const scrollContainer = listRef.current;
+    if (debouncedQ && typeof scrollContainer?.scrollTo === "function") {
+      scrollContainer.scrollTo({ top: 0, behavior: "smooth" });
     }
   }, [debouncedQ]);
 

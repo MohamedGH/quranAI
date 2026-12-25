@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import React from "react";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { render, fireEvent, cleanup, act } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
@@ -31,6 +31,7 @@ import { CollectionsPage } from "../src/components/pages/CollectionsPage.jsx";
 import { LearningMapPage } from "../src/components/pages/LearningMapPage.jsx";
 import { TrainingPage } from "../src/components/pages/TrainingPage.jsx";
 import { RevisionMetadataPage } from "../src/components/pages/RevisionMetadataPage.jsx";
+import { AyatMasteryGuidePage } from "../src/components/pages/AyatMasteryGuidePage.jsx";
 
 describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
   beforeEach(() => {
@@ -746,6 +747,89 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
       expect(document.querySelector('[data-testid="ui-edit-toggle-revisionMetadataExplorerTabs"]')).toBeTruthy();
       expect(document.querySelector('[data-testid="ui-edit-remove-revisionMetadataExplorerSummary"]')).toBeTruthy();
       expect(document.querySelector('[data-testid="ui-edit-slot-revisionMetadataExplorer"]')).toBeTruthy();
+    });
+
+    it("exposes the Ayat mastery guide header and submenu auto-scroll toggle as editable UI slots", () => {
+      const { unmount: unmountSubmenu } = render(
+        React.createElement(
+          Provider,
+          { store },
+          React.createElement(Submenu, {
+            ayat: { number: 1, numberInSurah: 1, text: "بِسْمِ ٱللَّهِ", page: 1 },
+            surahNum: 1,
+            ld: { learned: false },
+            setLData: () => {},
+            submenuMode: "lecture",
+            setSubmenuMode: () => {},
+            audioUrl: "",
+            isMainPlaying: false,
+            timestamps: null,
+            onLoadTimestamps: () => {},
+            onUpdateTimestamps: () => {},
+            onLocalPlay: () => {},
+            collections: [],
+            ayatInCollections: [],
+            onOpenCollModal: () => {},
+          })
+        )
+      );
+
+      expect(document.querySelector('[data-testid="ayat-auto-scroll-debug-toggle"]')).toBeTruthy();
+      fireEvent.click(document.querySelector('[data-testid="ui-edit-remove-studyAutoScrollToggle"]'));
+      expect(sel.isUiElementVisible(store.getState(), "studyAutoScrollToggle")).toBe(false);
+      expect(document.querySelector('[data-testid="ayat-auto-scroll-debug-toggle"]')).toBeNull();
+      fireEvent.click(document.querySelector('[data-testid="ui-edit-add-studyAutoScrollToggle"]'));
+      expect(document.querySelector('[data-testid="ayat-auto-scroll-debug-toggle"]')).toBeTruthy();
+      unmountSubmenu();
+
+      render(
+        React.createElement(
+          Provider,
+          { store },
+          React.createElement(AyatMasteryGuidePage, { onOpenRevision: () => {} })
+        )
+      );
+      expect(document.querySelector('[data-testid="ui-edit-toggle-masteryGuideHeader"]')).toBeTruthy();
+    });
+
+    it("registers every static EditableUiSlot and FastUiSlot elementId used in src/ inside UI_ELEMENTS", () => {
+      const walk = (dir, out = []) => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          const full = join(dir, entry.name);
+          if (entry.isDirectory()) walk(full, out);
+          else if (/\.(jsx?|tsx?)$/.test(entry.name)) out.push(full);
+        }
+        return out;
+      };
+      const files = walk(resolve("src"));
+      const unregistered = [];
+      for (const file of files) {
+        const content = readFileSync(file, "utf8");
+        for (const match of content.matchAll(/<(?:EditableUiSlot|FastUiSlot)[^>]*elementId=["']([^"']+)["']/g)) {
+          const id = match[1];
+          if (!UI_ELEMENTS_BY_ID[id]) {
+            unregistered.push(`${id} (${file})`);
+          }
+        }
+      }
+      expect(unregistered).toEqual([]);
+      [
+        "headerQuranPerformance",
+        "headerNavRevisionMetadata",
+        "headerNavAyatMastery",
+        "headerNavGlobalColorsGroups",
+        "headerNavHistory",
+        "studyAutoScrollToggle",
+        "ayatInlineGroupToolbar",
+        "ayatInlineGroupToggle",
+        "ayatInlineGroupFeedback",
+        "playerSpeedSelect",
+        "playerProgressBar",
+        "masteryGuideHeader",
+      ].forEach((id) => {
+        expect(UI_ELEMENTS_BY_ID[id]).toBeDefined();
+        expect(getShortElementLabel(id)).not.toBe(id);
+      });
     });
   });
 

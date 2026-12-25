@@ -1,5 +1,6 @@
 import React from "react";
 import { MasteryBar, masteryColor } from "../common/Mastery.jsx";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 const panelStyle = {
   background: "var(--surface2)",
@@ -75,45 +76,47 @@ export function AyatMasteryGuidePage({ onOpenRevision }) {
         overflow: "visible",
       }}
     >
-      <header style={{
-        padding: "5px 2px 18px",
-        borderBottom: "1px solid var(--border)",
-        display: "flex",
-        alignItems: "flex-end",
-        justifyContent: "space-between",
-        gap: 16,
-        flexWrap: "wrap",
-      }}>
-        <div style={{ minWidth: 0, flex: "1 1 420px" }}>
-          <div style={eyebrowStyle}>GUIDE DE PROGRESSION</div>
-          <h1 style={{
-            margin: "8px 0 7px",
-            color: "var(--text)",
-            fontFamily: "'Cinzel',serif",
-            fontSize: "clamp(20px, 3vw, 30px)",
-            letterSpacing: ".6px",
-            lineHeight: 1.2,
-          }}>COMPRENDRE LA MAÎTRISE D'UN AYAT</h1>
-          <p style={{ margin: 0, color: "var(--text3)", fontSize: 12, lineHeight: 1.7, maxWidth: 760 }}>
-            Découvrez comment QuranAI transforme votre apprentissage des lettres et des mots en un indicateur de progression pour chaque verset.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onOpenRevision}
-          style={{
-            border: "1px solid rgba(201,168,76,.45)",
-            borderRadius: 10,
-            background: "rgba(201,168,76,.12)",
-            color: "var(--gold2)",
-            padding: "10px 14px",
-            fontWeight: 700,
-            fontSize: 11,
-            cursor: "pointer",
-            whiteSpace: "nowrap",
-          }}
-        >Voir ma carte de maîtrise →</button>
-      </header>
+      <EditableUiSlot elementId="masteryGuideHeader" inline={false} className="ui-edit-header-container">
+        <header style={{
+          padding: "5px 2px 18px",
+          borderBottom: "1px solid var(--border)",
+          display: "flex",
+          alignItems: "flex-end",
+          justifyContent: "space-between",
+          gap: 16,
+          flexWrap: "wrap",
+        }}>
+          <div style={{ minWidth: 0, flex: "1 1 420px" }}>
+            <div style={eyebrowStyle}>GUIDE DE PROGRESSION</div>
+            <h1 style={{
+              margin: "8px 0 7px",
+              color: "var(--text)",
+              fontFamily: "'Cinzel',serif",
+              fontSize: "clamp(20px, 3vw, 30px)",
+              letterSpacing: ".6px",
+              lineHeight: 1.2,
+            }}>COMPRENDRE LA MAÎTRISE D'UN AYAT</h1>
+            <p style={{ margin: 0, color: "var(--text3)", fontSize: 12, lineHeight: 1.7, maxWidth: 760 }}>
+              Découvrez comment QuranAI transforme votre apprentissage des lettres et des mots en un indicateur de progression pour chaque verset.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenRevision}
+            style={{
+              border: "1px solid rgba(201,168,76,.45)",
+              borderRadius: 10,
+              background: "rgba(201,168,76,.12)",
+              color: "var(--gold2)",
+              padding: "10px 14px",
+              fontWeight: 700,
+              fontSize: 11,
+              cursor: "pointer",
+              whiteSpace: "nowrap",
+            }}
+          >Voir ma carte de maîtrise →</button>
+        </header>
+      </EditableUiSlot>
 
       <section style={{
         ...panelStyle,

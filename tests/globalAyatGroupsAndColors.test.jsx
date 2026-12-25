@@ -55,6 +55,12 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(app).toContain('data-testid={`inline-group-feedback-${ayat.numberInSurah}`}');
     expect(app).toContain('data-testid={`inline-group-undo-${ayat.numberInSurah}`}');
     expect(app).toContain('data-testid={`ayat-inline-group-toolbar-${ayat.numberInSurah}`}');
+    expect(app).toContain('safeGetItem("quran_show_inline_group_controls", true)');
+    expect(app).toContain('safeSetItem("quran_show_inline_group_controls", showInlineGroupControls)');
+    expect(app).toContain('inlineGroupCreate, inlineGroupEdit, inlineGroupFeedback, showInlineGroupControls,');
+    expect(app).toContain('data-testid={`toggle-inline-group-controls-${ayat.numberInSurah}`}');
+    expect(app).toContain('<span aria-hidden="true">✂</span>');
+    expect(app).not.toContain('GROUPES & PARTIES');
     expect(app).toContain('data-testid={`inline-create-part-btn-${ayat.numberInSurah}`}');
     expect(app).toContain('data-testid={`inline-create-group-btn-${ayat.numberInSurah}`}');
     expect(app).toContain('data-testid={`inline-create-group-form-${ayat.numberInSurah}`}');
@@ -136,6 +142,30 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     const submenu = source("../src/components/modes/Submenu.jsx");
     expect(submenu).not.toContain("activeBtn.scrollIntoView");
     expect(submenu).toContain('el.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" })');
+  });
+
+  it("expose dans l'éditeur UI les contrôles ajoutés dans l'en-tête, les groupes inline et le lecteur sans masquer le bouton d'édition", () => {
+    const app = source("../src/App.jsx");
+    [
+      'elementId="headerNavRevisionMetadata"',
+      'elementId="headerNavAyatMastery"',
+      'elementId="headerNavGlobalColorsGroups"',
+      'elementId="headerNavHistory"',
+      'elementId="headerQuranPerformance"',
+      'elementId="ayatInlineGroupToolbar"',
+      'elementId="ayatInlineGroupToggle"',
+      'elementId="ayatInlineGroupFeedback"',
+      'elementId="playerSpeedSelect"',
+      'elementId="playerProgressBar"',
+    ].forEach((slot) => {
+      expect(app).toContain(slot);
+    });
+    const editBtnBlock = app.slice(
+      app.indexOf("Direct Inline UI Edit Mode Toggle"),
+      app.indexOf("Toggleable Coran 3D Quick Launcher")
+    );
+    expect(editBtnBlock).toContain('id="header-ui-edit-btn"');
+    expect(editBtnBlock).not.toContain("EditableUiSlot");
   });
 });
 

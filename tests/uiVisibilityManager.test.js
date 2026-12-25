@@ -66,8 +66,8 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
       UI_CATEGORIES.forEach((c) => expect(Object.isFrozen(c)).toBe(true));
     });
 
-    it("defines 119 modular UI elements across all defined categories", () => {
-      expect(UI_ELEMENTS).toHaveLength(119);
+    it("defines 131 modular UI elements across all defined categories", () => {
+      expect(UI_ELEMENTS).toHaveLength(131);
       expect(Object.isFrozen(UI_ELEMENTS)).toBe(true);
 
       const validCatIds = new Set(UI_CATEGORIES.map((c) => c.id));
@@ -186,16 +186,29 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
 
     it("getElementsByCategory returns only elements belonging to that category", () => {
       const headerEls = getElementsByCategory("header");
-      expect(headerEls.length).toBe(10);
+      expect(headerEls.length).toBe(15);
       expect(headerEls.every((e) => e.category === "header")).toBe(true);
+      expect(headerEls.some((e) => e.id === "headerQuranPerformance")).toBe(true);
+      expect(headerEls.some((e) => e.id === "headerNavGlobalColorsGroups")).toBe(true);
+      expect(headerEls.some((e) => e.id === "headerNavHistory")).toBe(true);
 
       const studyEls = getElementsByCategory("studyHeader");
-      expect(studyEls.length).toBe(14);
+      expect(studyEls.length).toBe(15);
       expect(studyEls.every((e) => e.category === "studyHeader")).toBe(true);
+      expect(studyEls.some((e) => e.id === "studyAutoScrollToggle")).toBe(true);
+
+      const ayatEls = getElementsByCategory("ayat");
+      expect(ayatEls.length).toBe(9);
+      expect(ayatEls.every((e) => e.category === "ayat")).toBe(true);
+
+      const playerEls = getElementsByCategory("player");
+      expect(playerEls.length).toBe(7);
+      expect(playerEls.every((e) => e.category === "player")).toBe(true);
 
       const pageHeaderEls = getElementsByCategory("pageHeaders");
-      expect(pageHeaderEls.length).toBe(22);
+      expect(pageHeaderEls.length).toBe(23);
       expect(pageHeaderEls.every((e) => e.category === "pageHeaders")).toBe(true);
+      expect(pageHeaderEls.some((e) => e.id === "masteryGuideHeader")).toBe(true);
     });
 
     it("searchUiElements filters elements by label, description, or ID case-insensitively", () => {

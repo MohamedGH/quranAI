@@ -1261,5 +1261,42 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test("toggles groups and parts controls on the selected Ayat and persists preference", async ({ page }) => {
+    const pageErrors = await enterQuranAndWaitForReader(page, { width: 1100, height: 900 });
+    await page.evaluate(() => { window.location.hash = "#/quran/2/255"; });
+
+    const targetRow = page.locator('.ayat-row[data-ayat-key="2:255"]');
+    await expect(targetRow).toBeVisible({ timeout: 20_000 });
+
+    const toggleBtn = targetRow.getByTestId("toggle-inline-group-controls-255");
+    await expect(toggleBtn).toBeVisible();
+    await expect(toggleBtn).toHaveText("✂");
+    await expect(toggleBtn).toHaveAttribute("aria-pressed", "true");
+    await expect(targetRow.getByTestId("inline-create-part-btn-255")).toBeVisible();
+    await expect(targetRow.getByTestId("inline-create-group-btn-255")).toBeVisible();
+
+    // Collapse groups & parts controls immediately without changing submenu mode
+    await toggleBtn.click();
+    await expect(toggleBtn).toHaveAttribute("aria-pressed", "false");
+    await expect(toggleBtn).toHaveText("✂");
+    await expect(targetRow.getByTestId("inline-create-part-btn-255")).toHaveCount(0);
+    await expect(targetRow.getByTestId("inline-create-group-btn-255")).toHaveCount(0);
+
+    // Persists across reload
+    await page.reload();
+    await page.evaluate(() => { window.location.hash = "#/quran/2/255"; });
+    await expect(targetRow).toBeVisible({ timeout: 20_000 });
+    await expect(targetRow.getByTestId("toggle-inline-group-controls-255")).toHaveAttribute("aria-pressed", "false");
+    await expect(targetRow.getByTestId("inline-create-group-btn-255")).toHaveCount(0);
+
+    // Restore controls in one click
+    await targetRow.getByTestId("toggle-inline-group-controls-255").click();
+    await expect(targetRow.getByTestId("toggle-inline-group-controls-255")).toHaveAttribute("aria-pressed", "true");
+    await expect(targetRow.getByTestId("inline-create-part-btn-255")).toBeVisible();
+    await expect(targetRow.getByTestId("inline-create-group-btn-255")).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+  });
+
 });
 

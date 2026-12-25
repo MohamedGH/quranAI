@@ -452,6 +452,8 @@ function AppInner({ currentUser, onSignOut }) {
   const [globalWordColorsModalTarget, setGlobalWordColorsModalTarget] = useState(null);
   const [inlineGroupCreate, setInlineGroupCreate] = useState(null);
   const [inlineGroupEdit, setInlineGroupEdit] = useState(null);
+  const [showInlineGroupControls, setShowInlineGroupControls] = useState(() => safeGetItem("quran_show_inline_group_controls", true) !== false);
+  useEffect(() => { safeSetItem("quran_show_inline_group_controls", showInlineGroupControls); }, [showInlineGroupControls]);
   const [inlineGroupFeedback, setInlineGroupFeedback] = useState(null);
   const inlineGroupFeedbackTimerRef = useRef(null);
   useEffect(() => () => {
@@ -4118,7 +4120,7 @@ function AppInner({ currentUser, onSignOut }) {
     crossPlayingAyat, loopActive, loopStart, loopEnd,
     partSelectAyat, partSelectStep, partSelectStart, partSelectGroupId,
     partGroupSelectionId, partGroupSelectionAyat, playingPart, localPlaying,
-    inlineGroupCreate, inlineGroupEdit, inlineGroupFeedback,
+    inlineGroupCreate, inlineGroupEdit, inlineGroupFeedback, showInlineGroupControls,
     showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab,
     showGhunnah, showTajweedTone, showShadda, tajweedPalette,
     tajweedCustomColors, tajweedColorsEnabled, enableTimestamps,
@@ -4259,60 +4261,66 @@ function AppInner({ currentUser, onSignOut }) {
                   <span className="nav-label">{label}</span>
                 </button>
               ))}
-              <button
-                id="header-nav-revision-metadata"
-                type="button"
-                className={`header-nav-btn${activePage === "revision-metadata" ? " active-revision-metadata" : ""}`}
-                onClick={() => { navigate("/revision-metadata"); setSidebarOpen(false); }}
-                title="Ouvrir les métadonnées historiques et les révisions"
-                aria-label="Métadonnées historiques et révisions"
-                aria-current={activePage === "revision-metadata" ? "page" : undefined}
-              >
-                <span className="nav-icon">📚</span>
-                <span className="nav-label">RÉVISIONS</span>
-              </button>
-              <button
-                id="header-nav-ayat-mastery"
-                type="button"
-                className={`header-nav-btn${activePage === "maitrise-ayat" ? " active-ayat-mastery" : ""}`}
-                onClick={() => { navigate("/maitrise-ayat"); setSidebarOpen(false); }}
-                title="Comprendre le calcul de maîtrise d'un ayat"
-                aria-label="Comprendre la maîtrise d'un ayat"
-                aria-current={activePage === "maitrise-ayat" ? "page" : undefined}
-              >
-                <span className="nav-icon">🎯</span>
-                <span className="nav-label">MAÎTRISE</span>
-              </button>
-              <button
-                id="header-nav-global-colors-groups"
-                data-testid="header-nav-global-colors-groups"
-                type="button"
-                className="header-nav-btn"
-                aria-haspopup="dialog"
-                aria-expanded={Boolean(globalWordColorsModalTarget)}
-                onClick={() => {
-                  setGlobalWordColorsModalTarget({
-                    standalone: true,
-                    tab: "colors",
-                    surahNum: null,
-                    ayatNum: null,
-                    ayatKey: null,
-                    words: [],
-                  });
-                  setSidebarOpen(false);
-                }}
-                title="Gérer les couleurs globales des mots et les groupes communs à tous les ayats"
-                aria-label="Couleurs globales et groupes communs"
-                style={globalWordColorsModalTarget ? {
-                  background: "linear-gradient(135deg,rgba(91,200,245,.22),rgba(255,209,102,.14))",
-                  color: "#ffd166",
-                  borderColor: "rgba(255,209,102,.38)",
-                  boxShadow: "0 2px 10px rgba(91,200,245,.18),inset 0 1px 0 rgba(255,209,102,.2)",
-                } : undefined}
-              >
-                <span className="nav-icon">🎨</span>
-                <span className="nav-label">GLOBAL</span>
-              </button>
+              <EditableUiSlot elementId="headerNavRevisionMetadata" inline={true}>
+                <button
+                  id="header-nav-revision-metadata"
+                  type="button"
+                  className={`header-nav-btn${activePage === "revision-metadata" ? " active-revision-metadata" : ""}`}
+                  onClick={() => { navigate("/revision-metadata"); setSidebarOpen(false); }}
+                  title="Ouvrir les métadonnées historiques et les révisions"
+                  aria-label="Métadonnées historiques et révisions"
+                  aria-current={activePage === "revision-metadata" ? "page" : undefined}
+                >
+                  <span className="nav-icon">📚</span>
+                  <span className="nav-label">RÉVISIONS</span>
+                </button>
+              </EditableUiSlot>
+              <EditableUiSlot elementId="headerNavAyatMastery" inline={true}>
+                <button
+                  id="header-nav-ayat-mastery"
+                  type="button"
+                  className={`header-nav-btn${activePage === "maitrise-ayat" ? " active-ayat-mastery" : ""}`}
+                  onClick={() => { navigate("/maitrise-ayat"); setSidebarOpen(false); }}
+                  title="Comprendre le calcul de maîtrise d'un ayat"
+                  aria-label="Comprendre la maîtrise d'un ayat"
+                  aria-current={activePage === "maitrise-ayat" ? "page" : undefined}
+                >
+                  <span className="nav-icon">🎯</span>
+                  <span className="nav-label">MAÎTRISE</span>
+                </button>
+              </EditableUiSlot>
+              <EditableUiSlot elementId="headerNavGlobalColorsGroups" inline={true}>
+                <button
+                  id="header-nav-global-colors-groups"
+                  data-testid="header-nav-global-colors-groups"
+                  type="button"
+                  className="header-nav-btn"
+                  aria-haspopup="dialog"
+                  aria-expanded={Boolean(globalWordColorsModalTarget)}
+                  onClick={() => {
+                    setGlobalWordColorsModalTarget({
+                      standalone: true,
+                      tab: "colors",
+                      surahNum: null,
+                      ayatNum: null,
+                      ayatKey: null,
+                      words: [],
+                    });
+                    setSidebarOpen(false);
+                  }}
+                  title="Gérer les couleurs globales des mots et les groupes communs à tous les ayats"
+                  aria-label="Couleurs globales et groupes communs"
+                  style={globalWordColorsModalTarget ? {
+                    background: "linear-gradient(135deg,rgba(91,200,245,.22),rgba(255,209,102,.14))",
+                    color: "#ffd166",
+                    borderColor: "rgba(255,209,102,.38)",
+                    boxShadow: "0 2px 10px rgba(91,200,245,.18),inset 0 1px 0 rgba(255,209,102,.2)",
+                  } : undefined}
+                >
+                  <span className="nav-icon">🎨</span>
+                  <span className="nav-label">GLOBAL</span>
+                </button>
+              </EditableUiSlot>
               {isChild && !isQuranUnlocked && (
                 <button
                   id="btn-child-nav-locked-quran"
@@ -4338,7 +4346,9 @@ function AppInner({ currentUser, onSignOut }) {
 
           {/* Right Action buttons & Compact Modal Hub */}
           <div className="header-actions">
-            <NavigationHistory key={currentUser?.uid || "guest"} storageScope={currentUser?.uid || "guest"} />
+            <EditableUiSlot elementId="headerNavHistory" inline={true}>
+              <NavigationHistory key={currentUser?.uid || "guest"} storageScope={currentUser?.uid || "guest"} />
+            </EditableUiSlot>
             {/* In-app PWA install button */}
             <PWAInstallButton />
 
@@ -6637,44 +6647,46 @@ function AppInner({ currentUser, onSignOut }) {
                           if (!hasFeedbackHere) return null;
                           const fbColor = inlineGroupFeedback.color || "#3eb8a0";
                           return (
-                            <div
-                              dir="ltr"
-                              role="status"
-                              aria-live="polite"
-                              data-testid={`inline-group-feedback-${ayat.numberInSurah}`}
-                              onClick={e => e.stopPropagation()}
-                              style={{
-                                display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap",
-                                padding: "6px 10px", marginBottom: 6, borderRadius: 8,
-                                border: `1px solid ${fbColor}88`,
-                                background: `linear-gradient(90deg, ${fbColor}1f 0%, rgba(19, 22, 31, 0.92) 100%)`,
-                                color: "var(--text)", fontSize: 10.5, fontFamily: "'Cinzel',serif", lineHeight: 1.4,
-                                boxShadow: `0 2px 10px ${fbColor}22`,
-                              }}
-                            >
-                              <span style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
-                                <span aria-hidden="true" style={{ color: fbColor, fontWeight: 700, fontSize: 12 }}>{inlineGroupFeedback.icon || "✓"}</span>
-                                <span style={{ letterSpacing: 0.3 }}>{inlineGroupFeedback.message}</span>
-                              </span>
-                              <span style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-                                {inlineGroupFeedback.undoSnapshot && (
+                            <EditableUiSlot elementId="ayatInlineGroupFeedback" inline={false}>
+                              <div
+                                dir="ltr"
+                                role="status"
+                                aria-live="polite"
+                                data-testid={`inline-group-feedback-${ayat.numberInSurah}`}
+                                onClick={e => e.stopPropagation()}
+                                style={{
+                                  display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap",
+                                  padding: "6px 10px", marginBottom: 6, borderRadius: 8,
+                                  border: `1px solid ${fbColor}88`,
+                                  background: `linear-gradient(90deg, ${fbColor}1f 0%, rgba(19, 22, 31, 0.92) 100%)`,
+                                  color: "var(--text)", fontSize: 10.5, fontFamily: "'Cinzel',serif", lineHeight: 1.4,
+                                  boxShadow: `0 2px 10px ${fbColor}22`,
+                                }}
+                              >
+                                <span style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
+                                  <span aria-hidden="true" style={{ color: fbColor, fontWeight: 700, fontSize: 12 }}>{inlineGroupFeedback.icon || "✓"}</span>
+                                  <span style={{ letterSpacing: 0.3 }}>{inlineGroupFeedback.message}</span>
+                                </span>
+                                <span style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                                  {inlineGroupFeedback.undoSnapshot && (
+                                    <button
+                                      type="button"
+                                      className="btn-small"
+                                      data-testid={`inline-group-undo-${ayat.numberInSurah}`}
+                                      onClick={e => { e.stopPropagation(); handleUndoInlineGroupDelete(inlineGroupFeedback); }}
+                                      style={{ fontSize: 9, padding: "2px 8px", borderColor: fbColor, color: fbColor }}
+                                    >↺ Annuler</button>
+                                  )}
                                   <button
                                     type="button"
                                     className="btn-small"
-                                    data-testid={`inline-group-undo-${ayat.numberInSurah}`}
-                                    onClick={e => { e.stopPropagation(); handleUndoInlineGroupDelete(inlineGroupFeedback); }}
-                                    style={{ fontSize: 9, padding: "2px 8px", borderColor: fbColor, color: fbColor }}
-                                  >↺ Annuler</button>
-                                )}
-                                <button
-                                  type="button"
-                                  className="btn-small"
-                                  aria-label="Fermer le message"
-                                  onClick={e => { e.stopPropagation(); showInlineGroupFeedback(ayatCompositeKey, null); }}
-                                  style={{ fontSize: 9, padding: "2px 6px", color: "var(--text3)" }}
-                                >✕</button>
-                              </span>
-                            </div>
+                                    aria-label="Fermer le message"
+                                    onClick={e => { e.stopPropagation(); showInlineGroupFeedback(ayatCompositeKey, null); }}
+                                    style={{ fontSize: 9, padding: "2px 6px", color: "var(--text3)" }}
+                                  >✕</button>
+                                </span>
+                              </div>
+                            </EditableUiSlot>
                           );
                         };
                         const renderInlineGroupToolbar = (hasPartsForAyat) => {
@@ -6682,23 +6694,59 @@ function AppInner({ currentUser, onSignOut }) {
                           const activeSelGroup = hasActiveSelectionHere ? partGroupCatalog.get(partGroupSelectionId) : null;
                           const ayatsGroupIds = new Set((ld.parts || []).map(p => p?.groupId).filter(Boolean));
                           const catalogEntries = [...partGroupCatalog.values()];
+                          const controlsExpanded = showInlineGroupControls || isCreatingGroupHere || hasActiveSelectionHere || aideMemoireClickModes[ayat.numberInSurah] === "wordColor";
                           return (
-                            <div
-                              dir="ltr"
-                              data-testid={`ayat-inline-group-toolbar-${ayat.numberInSurah}`}
-                              onClick={e => e.stopPropagation()}
-                              style={{
-                                display: "flex", flexDirection: "column", gap: 6, marginBottom: 6,
-                                padding: "5px 8px", borderRadius: 8,
-                                border: hasActiveSelectionHere ? `1px solid ${activeSelGroup?.color || "var(--gold2)"}` : "1px solid rgba(255,255,255,0.08)",
-                                background: hasActiveSelectionHere ? "rgba(201,168,76,0.08)" : "rgba(19, 22, 31, 0.55)",
-                              }}
-                            >
-                              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                                <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 9.5, fontFamily: "'Cinzel',serif", color: "var(--text3)", minWidth: 0 }}>
-                                  <span style={{ color: "var(--gold2)", fontWeight: 700, letterSpacing: 0.8 }}>▦ GROUPES</span>
-                                  <span aria-hidden="true">·</span>
-                                  <span>{ayatsGroupIds.size} sur l’ayat</span>
+                            <EditableUiSlot elementId="ayatInlineGroupToolbar" inline={false}>
+                              <div
+                                dir="ltr"
+                                data-testid={`ayat-inline-group-toolbar-${ayat.numberInSurah}`}
+                                onClick={e => e.stopPropagation()}
+                                style={{
+                                  display: "flex", flexDirection: "column", gap: 6, marginBottom: 6,
+                                  padding: "5px 8px", borderRadius: 8,
+                                  border: hasActiveSelectionHere ? `1px solid ${activeSelGroup?.color || "var(--gold2)"}` : "1px solid rgba(255,255,255,0.08)",
+                                  background: hasActiveSelectionHere ? "rgba(201,168,76,0.08)" : "rgba(19, 22, 31, 0.55)",
+                                }}
+                              >
+                                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                                  <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 9.5, fontFamily: "'Cinzel',serif", color: "var(--text3)", minWidth: 0 }}>
+                                    <EditableUiSlot elementId="ayatInlineGroupToggle" inline={true}>
+                                      <button
+                                        type="button"
+                                        className="btn-small"
+                                        data-testid={`toggle-inline-group-controls-${ayat.numberInSurah}`}
+                                        aria-label={showInlineGroupControls
+                                          ? "Masquer les contrôles de groupes et parties"
+                                          : "Afficher les contrôles de groupes et parties"}
+                                        aria-pressed={showInlineGroupControls}
+                                        aria-expanded={controlsExpanded}
+                                        title={showInlineGroupControls
+                                          ? "Masquer les contrôles de groupes et parties"
+                                          : "Afficher les contrôles de groupes et parties"}
+                                        onClick={e => {
+                                          e.stopPropagation();
+                                          setShowInlineGroupControls(v => {
+                                            const next = !v;
+                                            if (!next) {
+                                              setInlineGroupCreate(null);
+                                              setInlineGroupEdit(null);
+                                            }
+                                            return next;
+                                          });
+                                        }}
+                                        style={{
+                                          fontSize: 12, padding: "2px 8px", minWidth: 28,
+                                          borderColor: showInlineGroupControls ? "rgba(201,168,76,0.55)" : "rgba(255,255,255,0.18)",
+                                          color: showInlineGroupControls ? "var(--gold2)" : "var(--text2)",
+                                          background: showInlineGroupControls ? "rgba(201,168,76,0.14)" : "transparent",
+                                          fontWeight: 700, lineHeight: 1.2,
+                                        }}
+                                      >
+                                        <span aria-hidden="true">✂</span>
+                                      </button>
+                                    </EditableUiSlot>
+                                    <span aria-hidden="true">·</span>
+                                    <span>{ayatsGroupIds.size} sur l’ayat</span>
                                   {hasActiveSelectionHere && (
                                     <>
                                       <span aria-hidden="true">·</span>
@@ -6708,6 +6756,7 @@ function AppInner({ currentUser, onSignOut }) {
                                     </>
                                   )}
                                 </div>
+                                {controlsExpanded && (
                                 <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
                                   {hasActiveSelectionHere && (
                                     <button
@@ -6837,6 +6886,7 @@ function AppInner({ currentUser, onSignOut }) {
                                     >＋ Nouveau groupe</button>
                                   )}
                                 </div>
+                                )}
                               </div>
                               {isCreatingGroupHere && (
                                 <div
@@ -6936,7 +6986,8 @@ function AppInner({ currentUser, onSignOut }) {
                                   >✕</button>
                                 </div>
                               )}
-                            </div>
+                              </div>
+                            </EditableUiSlot>
                           );
                         };
 
@@ -7417,39 +7468,41 @@ return (
                                           {isActiveTargetGroup ? "· SÉLECTION ACTIVE" : "· ＋ PARTIE"}
                                         </span>
                                       </button>
-                                      <div style={{ display:"flex", alignItems:"center", gap:4, flexShrink:0 }}>
-                                        <button
-                                          type="button"
-                                          className="btn-small"
-                                          data-testid={`inline-edit-group-btn-${group.id}`}
-                                          aria-label={`Modifier le groupe ${group.name || "Bloc"}`}
-                                          title="Modifier le nom ou la couleur du groupe"
-                                          onClick={e => {
-                                            e.stopPropagation();
-                                            setInlineGroupCreate(null);
-                                            setInlineGroupEdit({
-                                              ayatKey: ayatCompositeKey,
-                                              groupId: group.id,
-                                              name: group.name || "",
-                                              color: group.color || "#5bc8f5",
-                                              error: null,
-                                            });
-                                          }}
-                                          style={{ fontSize:9.5, padding:"2px 6px", color:"var(--text2)", borderColor:"rgba(255,255,255,0.14)" }}
-                                        >✎</button>
-                                        <button
-                                          type="button"
-                                          className="btn-small"
-                                          data-testid={`inline-delete-group-btn-${group.id}`}
-                                          aria-label={`Supprimer le groupe ${group.name || "Bloc"}`}
-                                          title="Supprimer ce groupe (conserve ses parties)"
-                                          onClick={e => {
-                                            e.stopPropagation();
-                                            handleDeleteInlineGroup(ayatSurahNum, ayat.numberInSurah, ayatCompositeKey, group, ld);
-                                          }}
-                                          style={{ fontSize:9.5, padding:"2px 6px", color:"var(--red)", borderColor:"rgba(224,90,90,0.35)" }}
-                                        >🗑</button>
-                                      </div>
+                                      {(showInlineGroupControls || isActiveTargetGroup) && (
+                                        <div style={{ display:"flex", alignItems:"center", gap:4, flexShrink:0 }}>
+                                          <button
+                                            type="button"
+                                            className="btn-small"
+                                            data-testid={`inline-edit-group-btn-${group.id}`}
+                                            aria-label={`Modifier le groupe ${group.name || "Bloc"}`}
+                                            title="Modifier le nom ou la couleur du groupe"
+                                            onClick={e => {
+                                              e.stopPropagation();
+                                              setInlineGroupCreate(null);
+                                              setInlineGroupEdit({
+                                                ayatKey: ayatCompositeKey,
+                                                groupId: group.id,
+                                                name: group.name || "",
+                                                color: group.color || "#5bc8f5",
+                                                error: null,
+                                              });
+                                            }}
+                                            style={{ fontSize:9.5, padding:"2px 6px", color:"var(--text2)", borderColor:"rgba(255,255,255,0.14)" }}
+                                          >✎</button>
+                                          <button
+                                            type="button"
+                                            className="btn-small"
+                                            data-testid={`inline-delete-group-btn-${group.id}`}
+                                            aria-label={`Supprimer le groupe ${group.name || "Bloc"}`}
+                                            title="Supprimer ce groupe (conserve ses parties)"
+                                            onClick={e => {
+                                              e.stopPropagation();
+                                              handleDeleteInlineGroup(ayatSurahNum, ayat.numberInSurah, ayatCompositeKey, group, ld);
+                                            }}
+                                            style={{ fontSize:9.5, padding:"2px 6px", color:"var(--red)", borderColor:"rgba(224,90,90,0.35)" }}
+                                          >🗑</button>
+                                        </div>
+                                      )}
                                     </div>
                                   )}
                                   {run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index))}
@@ -8770,12 +8823,14 @@ return (
                         playMainAyat(i); if (isMainPlaying) playWhenReady();
                       }}
                     >{playerConfig.nextBtnText()}</button>
-                    <PlaybackSpeedControl
-                      variant="select"
-                      compact={true}
-                      className="player-speed-select"
-                      testId="main-player-speed-select"
-                    />
+                    <EditableUiSlot elementId="playerSpeedSelect" inline={true}>
+                      <PlaybackSpeedControl
+                        variant="select"
+                        compact={true}
+                        className="player-speed-select"
+                        testId="main-player-speed-select"
+                      />
+                    </EditableUiSlot>
                   </>
                 </EditableUiSlot>
                 <EditableUiSlot
@@ -8930,7 +8985,8 @@ return (
             </div>
 
             {/* PROGRESS & TIMELINE BAR — Ligne dédiée pour éviter tout chevauchement et débordement de texte */}
-            <div className="player-progress-container">
+            <EditableUiSlot elementId="playerProgressBar" inline={false}>
+              <div className="player-progress-container">
               {(() => {
                 const sn = selectedSurah.number;
                 const ayatDurations = ayats.map(a => {
@@ -8997,7 +9053,8 @@ return (
                   </div>
                 );
               })()}
-            </div>
+              </div>
+            </EditableUiSlot>
 
             {/* LOOP CONFIG BAR */}
             {showLoopBar && (

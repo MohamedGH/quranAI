@@ -7,16 +7,38 @@ import { computeMastery, masteryColor } from "../common/Mastery.jsx";
 import { scanAyatTajweed } from "../../utils/tajweedRules.js";
 import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
-const ToRevisePanel = lazy(() => import("../revision/ToRevisePanel.jsx").then((m) => ({ default: m.ToRevisePanel })));
-const AyatCollectionsTab = lazy(() => import("../collections/AyatCollectionsTab.jsx").then((m) => ({ default: m.AyatCollectionsTab })));
-const DecouverteMode = lazy(() => import("./DecouverteMode.jsx").then((m) => ({ default: m.DecouverteMode })));
-const ApprentissageMode = lazy(() => import("./ApprentissageMode.jsx").then((m) => ({ default: m.ApprentissageMode })));
-const InfoMode = lazy(() => import("./InfoMode.jsx").then((m) => ({ default: m.InfoMode })));
-const AideMemoireMode = lazy(() => import("./AideMemoireMode.jsx").then((m) => ({ default: m.AideMemoireMode })));
-const RevisionEcritureMode = lazy(() => import("./RevisionEcritureMode.jsx").then((m) => ({ default: m.RevisionEcritureMode })));
-const TajweedExercice = lazy(() => import("./TajweedExercice.jsx").then((m) => ({ default: m.TajweedExercice })));
-const AyatMemorisationWorkflow = lazy(() => import("../memorisation/AyatMemorisationWorkflow.jsx").then((m) => ({ default: m.AyatMemorisationWorkflow })));
-const SubmenuSelectorModal = lazy(() => import("../common/SubmenuSelectorModal.jsx").then((m) => ({ default: m.SubmenuSelectorModal })));
+const isTransientImportError = (err) => {
+  const msg = String(err?.message || err || "");
+  return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(msg);
+};
+
+export const loadSubmenuModuleWithRetry = async (importer, retries = 2, delayMs = 350) => {
+  let lastError;
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      return await importer();
+    } catch (err) {
+      lastError = err;
+      if (attempt < retries && isTransientImportError(err)) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs * (attempt + 1)));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastError;
+};
+
+const ToRevisePanel = lazy(() => loadSubmenuModuleWithRetry(() => import("../revision/ToRevisePanel.jsx").then((m) => ({ default: m.ToRevisePanel }))));
+const AyatCollectionsTab = lazy(() => loadSubmenuModuleWithRetry(() => import("../collections/AyatCollectionsTab.jsx").then((m) => ({ default: m.AyatCollectionsTab }))));
+const DecouverteMode = lazy(() => loadSubmenuModuleWithRetry(() => import("./DecouverteMode.jsx").then((m) => ({ default: m.DecouverteMode }))));
+const ApprentissageMode = lazy(() => loadSubmenuModuleWithRetry(() => import("./ApprentissageMode.jsx").then((m) => ({ default: m.ApprentissageMode }))));
+const InfoMode = lazy(() => loadSubmenuModuleWithRetry(() => import("./InfoMode.jsx").then((m) => ({ default: m.InfoMode }))));
+const AideMemoireMode = lazy(() => loadSubmenuModuleWithRetry(() => import("./AideMemoireMode.jsx").then((m) => ({ default: m.AideMemoireMode }))));
+const RevisionEcritureMode = lazy(() => loadSubmenuModuleWithRetry(() => import("./RevisionEcritureMode.jsx").then((m) => ({ default: m.RevisionEcritureMode }))));
+const TajweedExercice = lazy(() => loadSubmenuModuleWithRetry(() => import("./TajweedExercice.jsx").then((m) => ({ default: m.TajweedExercice }))));
+const AyatMemorisationWorkflow = lazy(() => loadSubmenuModuleWithRetry(() => import("../memorisation/AyatMemorisationWorkflow.jsx").then((m) => ({ default: m.AyatMemorisationWorkflow }))));
+const SubmenuSelectorModal = lazy(() => loadSubmenuModuleWithRetry(() => import("../common/SubmenuSelectorModal.jsx").then((m) => ({ default: m.SubmenuSelectorModal }))));
 
 export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuMode, audioUrl, isMainPlaying, timestamps, onLoadTimestamps, onUpdateTimestamps, onLocalPlay, partSelectAyat, partSelectStep, onStartPartCreate, onStartPartGroupSelection, disableAutoScroll = false, onToggleAutoScroll, collections, ayatInCollections, onOpenCollModal, aideMemoireClickMode, setAideMemoireClickMode, spellCheck, onSetLoop, ayatLoopActive, translationLang, ayatTranslation, wbwWords, onFullScreen, globalPartGroups, globalWordColors, selectedGlobalWordColor, onSelectedGlobalWordColorChange, onUpdateGlobalWordColor, onClearGlobalWordColors, onCreateGlobalPartGroup, onUpdateGlobalPartGroup, onDeleteGlobalPartGroup }) {
   const [copied, setCopied] = useState(false);
@@ -204,24 +226,26 @@ export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLDat
           </EditableUiSlot>
 
           <div className="submenu-meta-actions">
-            <button
-              type="button"
-              className="mode-btn"
-              data-testid="ayat-auto-scroll-debug-toggle"
-              aria-label={disableAutoScroll ? "Activer le défilement automatique" : "Désactiver le défilement automatique"}
-              aria-pressed={Boolean(disableAutoScroll)}
-              title={disableAutoScroll ? "Défilement automatique désactivé" : "Défilement automatique activé"}
-              onClick={onToggleAutoScroll}
-              style={{
-                border: "1px solid var(--border2)",
-                color: disableAutoScroll ? "var(--gold2)" : "var(--text3)",
-                background: disableAutoScroll ? "rgba(251,191,36,.12)" : "transparent",
-                whiteSpace: "nowrap",
-                fontSize: 8,
-              }}
-            >
-              {disableAutoScroll ? "🐞 SCROLL OFF" : "🐞 SCROLL ON"}
-            </button>
+            <EditableUiSlot elementId="studyAutoScrollToggle" inline={true}>
+              <button
+                type="button"
+                className="mode-btn"
+                data-testid="ayat-auto-scroll-debug-toggle"
+                aria-label={disableAutoScroll ? "Activer le défilement automatique" : "Désactiver le défilement automatique"}
+                aria-pressed={Boolean(disableAutoScroll)}
+                title={disableAutoScroll ? "Défilement automatique désactivé" : "Défilement automatique activé"}
+                onClick={onToggleAutoScroll}
+                style={{
+                  border: "1px solid var(--border2)",
+                  color: disableAutoScroll ? "var(--gold2)" : "var(--text3)",
+                  background: disableAutoScroll ? "rgba(251,191,36,.12)" : "transparent",
+                  whiteSpace: "nowrap",
+                  fontSize: 8,
+                }}
+              >
+                {disableAutoScroll ? "🐞 SCROLL OFF" : "🐞 SCROLL ON"}
+              </button>
+            </EditableUiSlot>
             {/* Badge Maîtrise du verset */}
             <EditableUiSlot elementId="studyVerseMastery" inline={true}>
               <div

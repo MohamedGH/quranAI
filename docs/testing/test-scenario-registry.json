@@ -420,7 +420,8 @@
       "id": "ui.visibility",
       "feature": "Visibilité et personnalisation des éléments UI",
       "sourceFiles": [
-        "src/utils/uiVisibilityManager.js"
+        "src/utils/uiVisibilityManager.js",
+        "src/components/pages/AyatMasteryGuidePage.jsx"
       ],
       "testFiles": [
         "tests/uiVisibilityManager.test.js",

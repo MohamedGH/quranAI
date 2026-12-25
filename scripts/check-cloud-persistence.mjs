@@ -50,11 +50,17 @@ export function extractUnverifiablePersistenceCalls(diffText) {
 export function validateAddedPersistedKeys(diffText, syncUtilsSource) {
   const cloudKeys = getCloudManagedKeys(syncUtilsSource);
   const addedKeys = extractAddedPersistedKeys(diffText);
+  const unverifiableCalls = extractUnverifiablePersistenceCalls(diffText);
   return {
     addedKeys,
-    errors: addedKeys.filter(key => !cloudKeys.has(key)).map(key =>
-      "La clé locale \"" + key + "\" vient d'être persistée mais n'est pas déclarée dans CLOUD_SYNC_KEYS ou les mappings de préférences cloud."
-    )
+    errors: [
+      ...addedKeys.filter(key => !cloudKeys.has(key)).map(key =>
+        "La clé locale \"" + key + "\" vient d'être persistée mais n'est pas déclarée dans CLOUD_SYNC_KEYS ou les mappings de préférences cloud."
+      ),
+      ...unverifiableCalls.map(call =>
+        "Appel de persistance avec clé dynamique impossible à vérifier : " + call
+      )
+    ]
   };
 }
 

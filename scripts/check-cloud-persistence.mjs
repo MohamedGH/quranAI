@@ -35,6 +35,18 @@ export function extractAddedPersistedKeys(diffText) {
   return [...keys].sort();
 }
 
+export function extractUnverifiablePersistenceCalls(diffText) {
+  const calls = [];
+  for (const line of diffText.split(/\r?\n/)) {
+    if (!line.startsWith("+") || line.startsWith("+++")) continue;
+    const source = line.slice(1);
+    const call = source.match(/(?:safeSetItem|setItem|setLocal)\s*\((.*)/);
+    if (!call) continue;
+    if (!call[1].trim().match(/^["']/)) calls.push(source.trim());
+  }
+  return calls;
+}
+
 export function validateAddedPersistedKeys(diffText, syncUtilsSource) {
   const cloudKeys = getCloudManagedKeys(syncUtilsSource);
   const addedKeys = extractAddedPersistedKeys(diffText);
@@ -60,7 +72,7 @@ function main() {
   if (result.errors.length) {
     console.error("ÉCHEC — persistance locale sans contrat de synchronisation cloud :");
     for (const error of result.errors) console.error("- " + error);
-    console.error("Ajoutez la clé à CLOUD_SYNC_KEYS / aux mappings cloud, ou documentez explicitement une exception locale dans le contrat dédié.");
+    console.error("Ajoutez la clé à CLOUD_SYNC_KEYS / aux mappings cloud et vérifiez sa restauration.");
     process.exit(1);
   }
   console.log("Contrat local → cloud respecté : " + result.addedKeys.length + " clé(s) de persistance ajoutée(s) vérifiée(s).");

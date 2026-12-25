@@ -1,11 +1,18 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const SYNC_UTILS_PATH = "src/utils/syncUtils.js";
-const PERSISTENCE_CALL = /(?:safeSetItem|setItem|setLocal)\s*\(\s*([\x22\x27])([^\x22\x27]+)\1/g;
+const PERSISTENCE_CALL = /(?:safeSetItem|setItem|setLocal)\s*\(\s*(["'])([^"']+)\1/g;
 
 export function getCloudManagedKeys(syncUtilsSource) {
   const keys = new Set();
+  const dataBlock = syncUtilsSource.match(/export const DATA_KEYS = \[([\s\S]*?)\];/);
+  if (!dataBlock) throw new Error("DATA_KEYS introuvable dans syncUtils.js.");
+  for (const match of dataBlock[1].matchAll(/["']([^"']+)["']/g)) keys.add(match[1]);
+  for (const match of syncUtilsSource.matchAll(/DATA_KEYS\.([A-Z_]+)\s*=\s*["']([^"']+)["']/g)) keys.add(match[2]);
+
   const cloudBlock = syncUtilsSource.match(/CLOUD_SYNC_KEYS\s*=\s*Object\.freeze\(\[([\s\S]*?)\]\)/);
   if (!cloudBlock) throw new Error("CLOUD_SYNC_KEYS introuvable dans syncUtils.js.");
   for (const match of cloudBlock[1].matchAll(/["']([^"']+)["']/g)) keys.add(match[1]);
@@ -20,7 +27,7 @@ export function getCloudManagedKeys(syncUtilsSource) {
 
 export function extractAddedPersistedKeys(diffText) {
   const keys = new Set();
-  for (const line of diffText.split(/\\r?\\n/)) {
+  for (const line of diffText.split(/\r?\n/)) {
     if (!line.startsWith("+") || line.startsWith("+++")) continue;
     const source = line.slice(1);
     for (const match of source.matchAll(PERSISTENCE_CALL)) keys.add(match[2]);
@@ -47,8 +54,7 @@ function main() {
     return;
   }
   const diff = execFileSync("git", [
-    "diff", "--unified=0", baseSha + ".." + headSha, "--",
-    "src"
+    "diff", "--unified=0", baseSha + ".." + headSha, "--", "src"
   ], { encoding: "utf8" });
   const result = validateAddedPersistedKeys(diff, readFileSync(SYNC_UTILS_PATH, "utf8"));
   if (result.errors.length) {
@@ -60,4 +66,4 @@ function main() {
   console.log("Contrat local → cloud respecté : " + result.addedKeys.length + " clé(s) de persistance ajoutée(s) vérifiée(s).");
 }
 
-if (process.argv[1] && import.meta.url === new URL("file://" + process.argv[1]).href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main();

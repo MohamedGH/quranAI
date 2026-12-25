@@ -189,5 +189,249 @@ describe("GlobalWordColorsModal", () => {
     fireEvent.click(screen.getByTestId("modal-assign-group-g-1"));
     expect(onStartGroupSelection).toHaveBeenCalledWith("g-1");
   });
-});
 
+  it("permet de sélectionner une sourate et un ayat dans Couleurs globales pour afficher et colorer ses mots", async () => {
+    const onUpdateWordColor = vi.fn();
+    const surahs = [
+      { number: 1, englishName: "Al-Fatihah", name: "الفاتحة", numberOfAyahs: 2 },
+      { number: 112, englishName: "Al-Ikhlas", name: "الإخلاص", numberOfAyahs: 2 },
+    ];
+    const dataBySurah = {
+      1: {
+        ayahs: [
+          { numberInSurah: 1, text: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ" },
+          { numberInSurah: 2, text: "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ" },
+        ],
+      },
+      112: {
+        ayahs: [
+          { numberInSurah: 1, text: "قُلْ هُوَ اللَّهُ أَحَدٌ" },
+          { numberInSurah: 2, text: "اللَّهُ الصَّمَدُ" },
+        ],
+      },
+    };
+    const loadSurahAyats = vi.fn(async (surahNum) => dataBySurah[surahNum]);
+
+    render(
+      <GlobalWordColorsModal
+        isOpen
+        onClose={vi.fn()}
+        ayatTarget={null}
+        surahs={surahs}
+        defaultSurahNum={1}
+        defaultAyatNum={1}
+        loadSurahAyats={loadSurahAyats}
+        globalWordColors={{ [normalizeAr("اللَّهِ")]: "#5bc8f5" }}
+        selectedColor="#5bc8f5"
+        onSelectedColorChange={vi.fn()}
+        onUpdateWordColor={onUpdateWordColor}
+        onClearAllWordColors={vi.fn()}
+      />
+    );
+
+    // Default surah 1 ayat 1 loads and displays its 4 words
+    expect(await screen.findByTestId("modal-ayat-word-0")).toBeTruthy();
+    expect(screen.getByTestId("modal-ayat-word-0").textContent).toBe("بِسْمِ");
+    expect(screen.getByTestId("modal-ayat-word-3").textContent).toBe("الرَّحِيمِ");
+    expect(screen.getByTestId("modal-ayat-words-count").textContent).toContain("4 mots · 1 coloré");
+    expect(screen.getByTestId("global-word-colors-modal").textContent).toContain("S.1 · V.1");
+
+    // Clicking an already-colored word removes it
+    fireEvent.click(screen.getByTestId("modal-ayat-word-1"));
+    expect(onUpdateWordColor).toHaveBeenCalledWith("اللَّهِ", null);
+
+    // Navigate to next Ayat (S.1 · V.2)
+    fireEvent.click(screen.getByTestId("modal-next-ayat"));
+    expect(screen.getByTestId("modal-ayat-word-0").textContent).toBe("الْحَمْدُ");
+    expect(screen.getByTestId("global-word-colors-modal").textContent).toContain("S.1 · V.2");
+
+    // Switch to another Surah (112) => resets to Ayat 1 and loads its words
+    fireEvent.change(screen.getByTestId("modal-select-surah"), { target: { value: "112" } });
+    expect(await screen.findByText("قُلْ")).toBeTruthy();
+    expect(loadSurahAyats).toHaveBeenCalledWith(112);
+    expect(screen.getByTestId("global-word-colors-modal").textContent).toContain("S.112 · V.1");
+
+    // Select Ayat 2 directly from dropdown
+    fireEvent.change(screen.getByTestId("modal-select-ayat"), { target: { value: "2" } });
+    expect(screen.getByTestId("modal-ayat-word-1").textContent).toBe("الصَّمَدُ");
+    fireEvent.click(screen.getByTestId("modal-ayat-word-1"));
+    expect(onUpdateWordColor).toHaveBeenCalledWith("الصَّمَدُ", "#5bc8f5");
+  });
+
+  it("permet de créer, modifier et supprimer des expressions et modèles de parties communs dans l'onglet Parties", () => {
+    const onCreatePhrasePattern = vi.fn();
+    const onUpdatePhrasePattern = vi.fn();
+    const onDeletePhrasePattern = vi.fn();
+    const onCreatePartTemplate = vi.fn();
+    const onUpdatePartTemplate = vi.fn();
+    const onDeletePartTemplate = vi.fn();
+
+    render(
+      <GlobalWordColorsModal
+        isOpen
+        onClose={vi.fn()}
+        initialTab="parts"
+        ayatTarget={{ surahNum: 1, ayatNum: 1, ayatKey: "1:1", words: ["بِسْمِ", "اللَّهِ", "الرَّحْمَٰنِ"] }}
+        globalPartGroups={[{ id: "g-1", name: "Ouverture", color: "#5bc8f5" }]}
+        globalPhrasePatterns={[{ id: "ph-1", text: "بِسْمِ اللَّهِ", label: "Basmala", color: "#ffd166", groupId: "g-1" }]}
+        onCreatePhrasePattern={onCreatePhrasePattern}
+        onUpdatePhrasePattern={onUpdatePhrasePattern}
+        onDeletePhrasePattern={onDeletePhrasePattern}
+        globalPartTemplates={[{ id: "tpl-1", name: "Exhortation", color: "#6fcf9a", groupId: "g-1" }]}
+        onCreatePartTemplate={onCreatePartTemplate}
+        onUpdatePartTemplate={onUpdatePartTemplate}
+        onDeletePartTemplate={onDeletePartTemplate}
+      />
+    );
+
+    expect(screen.getByTestId("modal-tab-global-parts").getAttribute("aria-selected")).toBe("true");
+
+    // Pick words from displayed Ayat to build a phrase pattern
+    fireEvent.click(screen.getByTestId("modal-phrase-pick-word-0"));
+    fireEvent.click(screen.getByTestId("modal-phrase-pick-word-1"));
+    expect(screen.getByTestId("modal-create-phrase-text-input").value).toBe("بِسْمِ اللَّهِ");
+    fireEvent.change(screen.getByTestId("modal-create-phrase-label-input"), { target: { value: "Formule" } });
+    fireEvent.change(screen.getByTestId("modal-create-phrase-group-select"), { target: { value: "g-1" } });
+    fireEvent.change(screen.getByTestId("modal-create-phrase-color-picker"), { target: { value: "#ff7eb3" } });
+    fireEvent.click(screen.getByTestId("modal-create-phrase-submit"));
+    expect(onCreatePhrasePattern).toHaveBeenCalledWith({
+      text: "بِسْمِ اللَّهِ",
+      label: "Formule",
+      color: "#ff7eb3",
+      groupId: "g-1",
+    });
+
+    // Edit and delete existing phrase (2-step)
+    fireEvent.change(screen.getByTestId("modal-edit-phrase-color-ph-1"), { target: { value: "#2dd4bf" } });
+    expect(onUpdatePhrasePattern).toHaveBeenCalledWith("ph-1", { color: "#2dd4bf" });
+    fireEvent.click(screen.getByTestId("modal-delete-phrase-ph-1"));
+    expect(onDeletePhrasePattern).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("modal-confirm-delete-phrase-ph-1"));
+    expect(onDeletePhrasePattern).toHaveBeenCalledWith("ph-1");
+
+    // Create, edit and delete reusable part template
+    fireEvent.change(screen.getByTestId("modal-create-template-name-input"), { target: { value: "Promesse" } });
+    fireEvent.change(screen.getByTestId("modal-create-template-group-select"), { target: { value: "g-1" } });
+    fireEvent.change(screen.getByTestId("modal-create-template-color-picker"), { target: { value: "#c878ff" } });
+    fireEvent.click(screen.getByTestId("modal-create-template-submit"));
+    expect(onCreatePartTemplate).toHaveBeenCalledWith({
+      name: "Promesse",
+      color: "#c878ff",
+      groupId: "g-1",
+    });
+
+    fireEvent.change(screen.getByTestId("modal-edit-template-name-tpl-1"), { target: { value: "Rappel" } });
+    expect(onUpdatePartTemplate).toHaveBeenCalledWith("tpl-1", { name: "Rappel" });
+    fireEvent.change(screen.getByTestId("modal-edit-template-color-tpl-1"), { target: { value: "#f59e0b" } });
+    expect(onUpdatePartTemplate).toHaveBeenCalledWith("tpl-1", { color: "#f59e0b" });
+    fireEvent.click(screen.getByTestId("modal-delete-template-tpl-1"));
+    expect(onDeletePartTemplate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("modal-confirm-delete-template-tpl-1"));
+    expect(onDeletePartTemplate).toHaveBeenCalledWith("tpl-1");
+  });
+
+  it("permet de configurer les paramètres visuels/fonctionnels et les règles intelligentes de mots", () => {
+    const onUpdateWordColor = vi.fn();
+    const onUpdateWordStyle = vi.fn();
+    const onCreateWordRule = vi.fn();
+    const onUpdateWordRule = vi.fn();
+    const onDeleteWordRule = vi.fn();
+    const wordNorm = normalizeAr("اللَّهِ");
+    const encoded = encodeURIComponent(wordNorm);
+
+    render(
+      <GlobalWordColorsModal
+        isOpen
+        onClose={vi.fn()}
+        ayatTarget={{ surahNum: 1, ayatNum: 1, ayatKey: "1:1", words: ["بِسْمِ", "اللَّهِ"] }}
+        globalWordColors={{ [wordNorm]: "#ffd166" }}
+        globalWordStyles={{ [wordNorm]: { color: "#ffd166", bgMode: "soft", underline: "solid", border: "none", icon: "★", label: "Nom divin", hideMode: "none" } }}
+        onUpdateWordStyle={onUpdateWordStyle}
+        globalWordRules={[{ id: "r-1", matchType: "root", pattern: "رحم", color: "#5bc8f5", hideMode: "none" }]}
+        onCreateWordRule={onCreateWordRule}
+        onUpdateWordRule={onUpdateWordRule}
+        onDeleteWordRule={onDeleteWordRule}
+        globalPartGroups={[{ id: "g-1", name: "Noms divins", color: "#ffd166" }]}
+        selectedColor="#5bc8f5"
+        onSelectedColorChange={vi.fn()}
+        onUpdateWordColor={onUpdateWordColor}
+        onClearAllWordColors={vi.fn()}
+      />
+    );
+
+    // Toggle preset style panel and apply a stylized word click
+    fireEvent.click(screen.getByTestId("modal-toggle-word-style-options"));
+    fireEvent.change(screen.getByTestId("modal-word-preset-border"), { target: { value: "pill" } });
+    fireEvent.change(screen.getByTestId("modal-word-preset-hide-mode"), { target: { value: "blur" } });
+    fireEvent.click(screen.getByTestId("modal-ayat-word-0"));
+    expect(onUpdateWordColor).toHaveBeenCalledWith("بِسْمِ", "#5bc8f5");
+    expect(onUpdateWordStyle).toHaveBeenCalledWith("بِسْمِ", expect.objectContaining({
+      color: "#5bc8f5",
+      border: "pill",
+      hideMode: "blur",
+    }));
+
+    // Edit style of existing saved word
+    fireEvent.click(screen.getByTestId(`modal-edit-word-style-${encoded}`));
+    fireEvent.change(screen.getByTestId(`modal-word-style-${encoded}-underline`), { target: { value: "wavy" } });
+    expect(onUpdateWordStyle).toHaveBeenCalledWith(wordNorm, expect.objectContaining({
+      color: "#ffd166",
+      underline: "wavy",
+    }));
+
+    // Create a smart rule (prefix + mask + bold + icon)
+    fireEvent.change(screen.getByTestId("modal-rule-match-type"), { target: { value: "prefix" } });
+    fireEvent.change(screen.getByTestId("modal-rule-pattern-input"), { target: { value: "ال" } });
+    fireEvent.change(screen.getByTestId("modal-rule-underline"), { target: { value: "dotted" } });
+    fireEvent.change(screen.getByTestId("modal-rule-hide-mode"), { target: { value: "mask" } });
+    fireEvent.change(screen.getByTestId("modal-rule-icon"), { target: { value: "✦" } });
+    fireEvent.click(screen.getByTestId("modal-rule-bold"));
+    fireEvent.change(screen.getByTestId("modal-rule-label"), { target: { value: "Défini" } });
+    fireEvent.change(screen.getByTestId("modal-rule-group"), { target: { value: "g-1" } });
+    fireEvent.click(screen.getByTestId("modal-create-word-rule-submit"));
+    expect(onCreateWordRule).toHaveBeenCalledWith(expect.objectContaining({
+      matchType: "prefix",
+      pattern: "ال",
+      underline: "dotted",
+      hideMode: "mask",
+      icon: "✦",
+      bold: true,
+      label: "Défini",
+      groupId: "g-1",
+    }));
+
+    // Edit and delete existing smart rule (2-step)
+    fireEvent.change(screen.getByTestId("modal-edit-rule-hide-r-1"), { target: { value: "blur" } });
+    expect(onUpdateWordRule).toHaveBeenCalledWith("r-1", { hideMode: "blur" });
+    fireEvent.click(screen.getByTestId("modal-delete-rule-r-1"));
+    expect(onDeleteWordRule).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("modal-confirm-delete-rule-r-1"));
+    expect(onDeleteWordRule).toHaveBeenCalledWith("r-1");
+  });
+
+  it("permet de choisir la portée de mise en avant des mêmes racines (verset, page, hizb)", () => {
+    const onRootHighlightScopeChange = vi.fn();
+    const onSelectedHighlightRootChange = vi.fn();
+
+    render(
+      <GlobalWordColorsModal
+        isOpen
+        onClose={vi.fn()}
+        rootHighlightScope="page"
+        onRootHighlightScopeChange={onRootHighlightScopeChange}
+        selectedHighlightRoot="رحم"
+        onSelectedHighlightRootChange={onSelectedHighlightRootChange}
+      />
+    );
+
+    expect(screen.getByTestId("modal-root-scope-page").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByTestId("modal-root-scope-ayat"));
+    expect(onRootHighlightScopeChange).toHaveBeenCalledWith("ayat");
+    fireEvent.click(screen.getByTestId("modal-root-scope-hizb"));
+    expect(onRootHighlightScopeChange).toHaveBeenCalledWith("hizb");
+    fireEvent.click(screen.getByTestId("modal-root-scope-none"));
+    expect(onRootHighlightScopeChange).toHaveBeenCalledWith("none");
+    fireEvent.click(screen.getByTestId("modal-clear-focused-root"));
+    expect(onSelectedHighlightRootChange).toHaveBeenCalledWith(null);
+  });
+});

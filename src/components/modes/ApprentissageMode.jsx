@@ -9,7 +9,7 @@ import { segmentAyatTranslation } from "../../utils/translationUtils.js";
 import { safeGetItem, safeSetItem } from "../../utils/safeStorage.js";
 import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
-export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, audioUrl, isSelectingThisAyat, partSelectStep, onStartPartCreate, onStartPartGroupSelection, clickMode, setClickMode, translationLang, ayatTranslation, wbwWords, globalPartGroups, onUpdateGlobalPartGroup, onDeleteGlobalPartGroup }) {
+export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, audioUrl, isSelectingThisAyat, partSelectStep, onStartPartCreate, onStartPartGroupSelection, clickMode, setClickMode, translationLang, ayatTranslation, wbwWords, globalPartGroups, onUpdateGlobalPartGroup, onDeleteGlobalPartGroup, globalPartTemplates = [] }) {
   const words  = ayat.text ? ayat.text.split(" ").filter(Boolean) : [];
   const update = fn => setLData(surahNum, ayat.numberInSurah, fn);
   const allWordsLearned = words.length > 0 && words.every((_, i) => ld.wordsLearned?.[i]);
@@ -338,7 +338,7 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
               return <PartItem key={part.id} part={part} pi={pi} allParts={ld.parts || []} words={words}
                 timestamps={timestamps} audioUrl={audioUrl} update={update} translationLang={translationLang}
                 ayatTranslation={ayatTranslation} wbwWords={wbwWords} onOpenDebug={() => setShowDebugModal(true)}
-                chainMode={chainMode} onSetChainMode={handleSetChainMode} groups={partGroups} />;
+                chainMode={chainMode} onSetChainMode={handleSetChainMode} groups={partGroups} partTemplates={globalPartTemplates} />;
             })}
             {ld.parts?.length === 0 && !isSelectingThisAyat && !showCreateAudio && (
               <div style={{ fontSize: 9, color: "var(--text3)", letterSpacing: 1 }}>
@@ -689,7 +689,7 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
                         return <PartItem key={part.id} part={part} pi={pi} allParts={ld.parts || []} words={words}
                           timestamps={timestamps} audioUrl={audioUrl} update={update} translationLang={translationLang}
                           ayatTranslation={ayatTranslation} wbwWords={wbwWords} onOpenDebug={() => setShowDebugModal(true)}
-                          chainMode={chainMode} onSetChainMode={handleSetChainMode} groups={partGroups} />;
+                          chainMode={chainMode} onSetChainMode={handleSetChainMode} groups={partGroups} partTemplates={globalPartTemplates} />;
                       })}
                       {!groupedParts.length && <div style={{ fontSize:9, color:"var(--text3)" }}>Bloc vide — ajoutez directement une partie à cet ayat.</div>}
                       </div>

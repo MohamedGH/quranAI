@@ -69,6 +69,35 @@ if (typeof window !== "undefined" && "serviceWorker" in navigator) {
   }
 }
 
+const STARTUP_RECOVERY_KEY = "quranai:dynamic-import-recovery";
+const STARTUP_RECOVERY_WINDOW_MS = 45_000;
+const STALE_DYNAMIC_IMPORT_RE = /Failed to fetch dynamically imported module|Importing a module script failed|Outdated Optimize Dep|Loading chunk .* failed/i;
+
+function tryRecoverStaleStartupImport(error) {
+  const message = String(error?.message || error || "");
+  if (!STALE_DYNAMIC_IMPORT_RE.test(message)) return false;
+  try {
+    const raw = window.sessionStorage.getItem(STARTUP_RECOVERY_KEY);
+    const previous = raw ? JSON.parse(raw) : null;
+    const now = Date.now();
+    if (
+      previous?.resource === message &&
+      Number.isFinite(previous?.timestamp) &&
+      now - previous.timestamp < STARTUP_RECOVERY_WINDOW_MS
+    ) {
+      return false;
+    }
+    window.sessionStorage.setItem(
+      STARTUP_RECOVERY_KEY,
+      JSON.stringify({ resource: message, timestamp: now }),
+    );
+    window.location.reload();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function startQuranAI() {
   if (!rootElement) throw new Error("Élément #root introuvable");
 
@@ -121,6 +150,7 @@ async function startQuranAI() {
       ),
     );
   } catch (error) {
+    if (tryRecoverStaleStartupImport(error)) return;
     console.error("[QuranAI] Application startup failed:", error);
     rootElement.innerHTML = `
       <div role="alert" style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;background:#0c0e14;color:#e8e4d8;text-align:center;font-family:Georgia,serif;">

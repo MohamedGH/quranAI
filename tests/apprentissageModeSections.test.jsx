@@ -100,7 +100,7 @@ const initialPart = {
   recitAttempts: [{ date: "2026-12-20T10:00:00.000Z", score: 80 }],
 };
 
-function PartRenameHarness() {
+function PartRenameHarness({ partTemplates = [] } = {}) {
   const [data, setData] = useState({ parts: [initialPart] });
   return (
     <>
@@ -119,7 +119,8 @@ function PartRenameHarness() {
         onOpenDebug={() => {}}
         chainMode="none"
         onSetChainMode={() => {}}
-        groups={[{ id: "group-1", name: "Bloc initial" }]}
+        groups={[{ id: "group-1", name: "Bloc initial" }, { id: "global-group-2", name: "Commun" }]}
+        partTemplates={partTemplates}
       />
     </>
   );
@@ -381,6 +382,34 @@ describe("sections repliables indépendamment dans le mode Apprentissage", () =>
       recitAttempts: [{ date: "2026-12-20T10:00:00.000Z", score: 80 }],
     });
     expect(screen.getByText("Partie de révision · 2 MOTS")).toBeTruthy();
+  });
+
+  it("applique un modèle de partie commun depuis l'éditeur de nom sans écraser les données propres à l'ayat", () => {
+    render(
+      <PartRenameHarness
+        partTemplates={[{ id: "tpl-1", name: "Basmala", color: "#6fcf9a", groupId: "global-group-2" }]}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId("edit-part-name"));
+    fireEvent.change(screen.getByTestId("part-template-select"), { target: { value: "tpl-1" } });
+
+    const savedPart = readSavedState().parts[0];
+    expect(savedPart).toMatchObject({
+      id: "part-1",
+      name: "Basmala",
+      color: "#6fcf9a",
+      groupId: "global-group-2",
+      text: "بِسْمِ اللَّهِ",
+      wordIndices: [0, 1],
+      startMs: 120,
+      endMs: 450,
+      learned: true,
+      translations: { fr: "Au nom de Dieu" },
+      customTranslations: { fr: "Au nom de Dieu" },
+      recitAttempts: [{ date: "2026-12-20T10:00:00.000Z", score: 80 }],
+    });
+    expect(screen.getByText("Basmala · 2 MOTS")).toBeTruthy();
   });
 
   it("permet de replier séparément les deux groupes d'annotations", () => {

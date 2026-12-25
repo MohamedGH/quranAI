@@ -66,6 +66,16 @@ describe("Firebase auth bootstrap", () => {
     expect(main).toContain("await Promise.all([recoverySetup, diagnosticsSetup])");
   });
 
+  it("recharge automatiquement une seule fois si un module dynamique Vite obsolète échoue au démarrage", () => {
+    const main = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
+    expect(main).toContain("function tryRecoverStaleStartupImport(error)");
+    expect(main).toContain("Failed to fetch dynamically imported module");
+    expect(main).toContain("Outdated Optimize Dep");
+    expect(main).toContain('const STARTUP_RECOVERY_KEY = "quranai:dynamic-import-recovery"');
+    expect(main).toContain("if (tryRecoverStaleStartupImport(error)) return;");
+    expect(main).toContain("window.location.reload();");
+  });
+
   it("maintient un écran de chargement unique et continu jusqu'à l'écran final", () => {
     const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
     const main = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");

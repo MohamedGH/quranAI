@@ -1,9 +1,18 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  applyPartTemplate,
   assignPartToGroup,
+  buildGlobalPhraseWordMap,
+  buildGlobalWordVisualStyle,
+  computeRootHighlightMap,
   getAyatSelectionKey,
+  getAyatsForRootHighlightScope,
   isPartGroupSelectionForAyat,
+  matchesGlobalWordRule,
+  normalizeWordStyle,
+  resolveGlobalWordStyle,
+  resolveWordRootHighlight,
   unassignGroupParts,
   unassignPartFromGroup,
 } from "../src/utils/partGroupSelection.js";
@@ -123,6 +132,32 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(app).toContain("const effectivePartColor = part?.color || group?.color");
   });
 
+  it("conserve les mots colorés globalement même à l'intérieur d'un groupe ou d'une partie (avec ou sans Tajwid)", () => {
+    const app = source("../src/App.jsx");
+    const fullScreen = source("../src/components/common/AyatFullScreenModal.jsx");
+
+    const segmentBlock = app.slice(
+      app.indexOf("const renderAyatPartSegment = (seg, si) => {"),
+      app.indexOf("return (\n                            <div className=\"ayat-arabic\">")
+    );
+    expect(segmentBlock).toContain("const globalWordColor = globalWordColors[normalizeAr(w)] || null;");
+    expect(segmentBlock).toContain("const resolvedStyle = resolveGlobalWordStyle({");
+    expect(segmentBlock).toContain("const accentColor = resolvedStyle?.color || null;");
+    expect(segmentBlock).toContain("if(isUnk||isHl||accentColor) return <span key={ci}>{ch}</span>;");
+    expect(segmentBlock).toContain("data-global-word-color={globalWordColor || undefined}");
+    expect(segmentBlock).toContain("data-global-phrase-id={resolvedStyle?.phraseId || undefined}");
+    expect(segmentBlock).toContain("data-global-rule-id={resolvedStyle?.ruleId || undefined}");
+    expect(segmentBlock).toContain("data-global-hide-mode={visual.hideMode !== \"none\" ? visual.hideMode : undefined}");
+
+    expect(app).toContain('color  = globalWordColor || "var(--text2)"; cursor = "default";');
+    expect(fullScreen).toContain("ayatWords.some(word => globalWordColors[normalizeAr(word)])");
+    expect(fullScreen).toContain('color = globalWordColor || "var(--text2)";');
+    expect(fullScreen).toContain("anyTajweedActive && !isUnk && !isHl && !accentColor");
+    expect(fullScreen).toContain("data-global-word-color={globalWordColor || undefined}");
+    expect(fullScreen).toContain("data-global-phrase-id={resolvedStyle?.phraseId || undefined}");
+    expect(fullScreen).toContain("data-global-rule-id={resolvedStyle?.ruleId || undefined}");
+  });
+
   it("applique une couleur par forme arabe normalisée dans tous les Ayat sans exposer les contrôles couleur dans Apprentissage", () => {
     const app = source("../src/App.jsx");
     const learning = source("../src/components/modes/ApprentissageMode.jsx");
@@ -172,6 +207,8 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(app).toContain("onCreateGroup={createGlobalPartGroup}");
     expect(app).toContain("onUpdateGroup={updateGlobalPartGroup}");
     expect(app).toContain("onDeleteGroup={deleteGlobalPartGroup}");
+    expect(app).toContain("surahs={surahs || []}");
+    expect(app).toContain("loadSurahAyats={fetchAyats}");
   });
 
   it("défile vers le corps de l'Ayat lors de l'activation du mode d'ajout au groupe", () => {
@@ -255,5 +292,218 @@ describe("sélection d'une partie existante dans un Ayat", () => {
     expect(dissolvedGroupA.map(p => p.groupId)).toEqual([null, null, "group-b"]);
     expect(dissolvedGroupA[2]).toBe(initial[2]);
     expect(unassignGroupParts(dissolvedGroupA, "group-a")).toBe(dissolvedGroupA);
+  });
+});
+
+describe("expressions et modèles de parties communs", () => {
+  const norm = (s) => (s ? s.replace(/[ً-ٰٟ]/g, "").replace(/آ|أ|إ|ٱ/g, "ا").replace(/ى/g, "ي").trim() : "");
+
+  it("détecte les séquences arabes normalisées avec priorité à l'expression la plus longue sans chevauchement", () => {
+    const words = ["بِسْمِ", "اللَّهِ", "الرَّحْمَٰنِ", "الرَّحِيمِ"];
+    const patterns = [
+      { id: "short", text: "بسم الله", color: "#5bc8f5" },
+      { id: "long", text: "بسم الله الرحمن", color: "#ffd166" },
+    ];
+    const map = buildGlobalPhraseWordMap(words, patterns, norm);
+    expect(map.size).toBe(3);
+    expect(map.get(0)).toMatchObject({ pattern: { id: "long" }, isStart: true, isEnd: false });
+    expect(map.get(1)).toMatchObject({ pattern: { id: "long" }, isStart: false, isEnd: false });
+    expect(map.get(2)).toMatchObject({ pattern: { id: "long" }, isStart: false, isEnd: true });
+    expect(map.has(3)).toBe(false);
+
+    expect(buildGlobalPhraseWordMap([], patterns, norm).size).toBe(0);
+    expect(buildGlobalPhraseWordMap(words, [], norm).size).toBe(0);
+  });
+
+  it("applique un modèle de partie en préservant les données spécifiques à l'Ayat", () => {
+    const part = {
+      id: "part-7",
+      name: "Ancien",
+      wordIndices: [2, 3, 4],
+      startMs: 500,
+      endMs: 1800,
+      learned: true,
+      color: "#111111",
+      groupId: null,
+      translations: { fr: "Sens local" },
+      recitAttempts: [{ score: 92 }],
+    };
+    const template = { id: "tpl-1", name: "Promesse", color: "#6fcf9a", groupId: "global-group-1" };
+    const updated = applyPartTemplate(part, template);
+
+    expect(updated).toEqual({
+      ...part,
+      name: "Promesse",
+      color: "#6fcf9a",
+      groupId: "global-group-1",
+    });
+    expect(applyPartTemplate(part, null)).toBe(part);
+  });
+
+  it("persiste globalPhrasePatterns et globalPartTemplates et nettoie groupId lors de la suppression d'un groupe commun", () => {
+    const app = source("../src/App.jsx");
+    const submenu = source("../src/components/modes/Submenu.jsx");
+    const learning = source("../src/components/modes/ApprentissageMode.jsx");
+    const fullScreen = source("../src/components/common/AyatFullScreenModal.jsx");
+
+    expect(app).toContain('safeGetItem("quran_global_phrase_patterns", [])');
+    expect(app).toContain('safeSetItem("quran_global_phrase_patterns", globalPhrasePatterns)');
+    expect(app).toContain('safeGetItem("quran_global_part_templates", [])');
+    expect(app).toContain('safeSetItem("quran_global_part_templates", globalPartTemplates)');
+
+    const deleteGlobalBlock = app.slice(
+      app.indexOf("const deleteGlobalPartGroup ="),
+      app.indexOf("const createGlobalPhrasePattern =")
+    );
+    expect(deleteGlobalBlock).toContain("setGlobalPhrasePatterns(");
+    expect(deleteGlobalBlock).toContain("setGlobalPartTemplates(");
+    expect(deleteGlobalBlock).toContain("item.groupId === groupId ? { ...item, groupId: null } : item");
+
+    expect(app).toContain("globalPhrasePatterns={globalPhrasePatterns}");
+    expect(app).toContain("globalPartTemplates={globalPartTemplates}");
+    expect(app).toContain("onCreatePhrasePattern={createGlobalPhrasePattern}");
+    expect(app).toContain("onCreatePartTemplate={createGlobalPartTemplate}");
+    expect(submenu).toContain("globalPartTemplates={globalPartTemplates}");
+    expect(learning).toContain("partTemplates={globalPartTemplates}");
+    expect(fullScreen).toContain("globalPartTemplates={globalPartTemplates}");
+    expect(fullScreen).toContain("buildGlobalPhraseWordMap(ayatWords, globalPhrasePatterns, normalizeAr)");
+  });
+
+  it("identifie les mots par forme normalisée, voyelles exactes, racine, préfixe, suffixe, sous-chaîne et traduction", () => {
+    const getRoot = (w) => {
+      const n = norm(w);
+      return n.startsWith("ال") ? n.slice(2) : n;
+    };
+
+    expect(matchesGlobalWordRule({ matchType: "normalized", pattern: "بسم" }, { word: "بِسْمِ", normalizeWord: norm, getRoot })).toBe(true);
+    expect(matchesGlobalWordRule({ matchType: "exact", pattern: "بِسْمِ" }, { word: "بِسْمِ", normalizeWord: norm, getRoot })).toBe(true);
+    expect(matchesGlobalWordRule({ matchType: "exact", pattern: "بِسْمَ" }, { word: "بِسْمِ", normalizeWord: norm, getRoot })).toBe(false);
+    expect(matchesGlobalWordRule({ matchType: "root", pattern: "رحمن" }, { word: "الرَّحْمَٰنِ", normalizeWord: norm, getRoot })).toBe(true);
+    expect(matchesGlobalWordRule({ matchType: "prefix", pattern: "ال" }, { word: "الْعَالَمِينَ", normalizeWord: norm, getRoot })).toBe(true);
+    expect(matchesGlobalWordRule({ matchType: "suffix", pattern: "ين" }, { word: "الْعَالَمِينَ", normalizeWord: norm, getRoot })).toBe(true);
+    expect(matchesGlobalWordRule({ matchType: "contains", pattern: "عالم" }, { word: "الْعَالَمِينَ", normalizeWord: norm, getRoot })).toBe(true);
+    expect(matchesGlobalWordRule({ matchType: "translation", pattern: "miséricordieux" }, { word: "الرَّحِيمِ", wbwWord: "Le Très Miséricordieux", normalizeWord: norm, getRoot })).toBe(true);
+  });
+
+  it("résout les styles par priorité (mot direct > règle spécifique > expression) et applique les options visuelles/masquage", () => {
+    const resolvedFromRule = resolveGlobalWordStyle({
+      word: "الْعَالَمِينَ",
+      globalWordColors: {},
+      globalWordStyles: {},
+      globalWordRules: [
+        { id: "r-contains", matchType: "contains", pattern: "عالم", color: "#5bc8f5", underline: "dotted" },
+        { id: "r-prefix", matchType: "prefix", pattern: "ال", color: "#6fcf9a", border: "pill", bold: true, hideMode: "blur", icon: "★" },
+      ],
+      normalizeWord: norm,
+      getRoot: norm,
+    });
+    expect(resolvedFromRule.ruleId).toBe("r-prefix");
+    expect(resolvedFromRule.icon).toBe("★");
+
+    const visualBlur = buildGlobalWordVisualStyle(resolvedFromRule, { isRevealed: false });
+    expect(visualBlur.filter).toBe("blur(5px)");
+    expect(visualBlur.borderRadius).toBe(999);
+    expect(visualBlur.fontWeight).toBe(700);
+    expect(visualBlur.isBlurred).toBe(true);
+
+    const visualRevealed = buildGlobalWordVisualStyle(resolvedFromRule, { isRevealed: true });
+    expect(visualRevealed.filter).toBeUndefined();
+    expect(visualRevealed.isBlurred).toBe(false);
+
+    const maskedStyle = normalizeWordStyle({ color: "#ffd166", bgMode: "solid", underline: "wavy", hideMode: "mask", scale: "lg" });
+    const visualMasked = buildGlobalWordVisualStyle({ color: "#ffd166", style: maskedStyle });
+    expect(visualMasked.isMasked).toBe(true);
+    expect(visualMasked.textDecoration).toBe("underline wavy #ffd166");
+    expect(visualMasked.fontSize).toBe("1.12em");
+    expect(visualMasked.background).toBe("#ffd16644");
+
+    const app = source("../src/App.jsx");
+    expect(app).toContain('safeGetItem("quran_global_word_styles", {})');
+    expect(app).toContain('safeSetItem("quran_global_word_styles", globalWordStyles)');
+    expect(app).toContain('safeGetItem("quran_global_word_rules", [])');
+    expect(app).toContain('safeSetItem("quran_global_word_rules", globalWordRules)');
+    expect(app).toContain("setGlobalWordRules(current =>");
+    expect(app).toContain("setGlobalWordStyles(current =>");
+  });
+
+  it("met en avant les mots ayant la même racine dans un verset, une page ou un hizb", () => {
+    const simpleRoot = (w) => {
+      const n = norm(w);
+      return n.startsWith("ال") && n.length > 3 ? n.slice(2) : n;
+    };
+    const ayats = [
+      { numberInSurah: 1, page: 1, hizbQuarter: 1, text: "بِسْمِ اللَّهِ الرَّحْمَٰنِ فِي" },
+      { numberInSurah: 2, page: 1, hizbQuarter: 1, text: "الْحَمْدُ لِلَّهِ رَبِّ الرَّحْمَٰنِ فِي" },
+      { numberInSurah: 3, page: 2, hizbQuarter: 1, text: "الْعَلِيمُ الْحَكِيمُ" },
+      { numberInSurah: 4, page: 2, hizbQuarter: 5, text: "الْعَلِيمُ وَالرَّحْمَٰنِ" },
+    ];
+    const hizbCross = [
+      ayats[0],
+      ayats[1],
+      ayats[2],
+      { numberInSurah: 1, surahNumber: 2, page: 2, hizbQuarter: 2, text: "الْحَكِيمُ الْعَلِيمُ" },
+    ];
+
+    expect(getAyatsForRootHighlightScope({ scope: "none", targetAyat: ayats[0], allAyats: ayats })).toEqual([]);
+    expect(getAyatsForRootHighlightScope({ scope: "ayat", targetAyat: ayats[0], allAyats: ayats })).toEqual([ayats[0]]);
+    expect(getAyatsForRootHighlightScope({ scope: "page", targetAyat: ayats[0], allAyats: ayats })).toHaveLength(2);
+    expect(getAyatsForRootHighlightScope({ scope: "hizb", targetAyat: ayats[0], allAyats: ayats })).toHaveLength(3);
+    expect(getAyatsForRootHighlightScope({ scope: "hizb", targetAyat: ayats[0], allAyats: ayats, hizbCrossAyats: hizbCross })).toHaveLength(4);
+
+    // Stop word "في" is ignored unless explicitly focused
+    const pageMap = computeRootHighlightMap(
+      getAyatsForRootHighlightScope({ scope: "page", targetAyat: ayats[0], allAyats: ayats }),
+      { getRoot: simpleRoot, normalizeWord: norm, scope: "page" }
+    );
+    expect(pageMap.has(simpleRoot("الرَّحْمَٰنِ"))).toBe(true);
+    expect(pageMap.get(simpleRoot("الرَّحْمَٰنِ")).count).toBe(2);
+    expect(pageMap.get(simpleRoot("الرَّحْمَٰنِ")).scopeLabel).toBe("page");
+    expect(pageMap.has(simpleRoot("فِي"))).toBe(false);
+
+    // Cross-surah hizb detects repeated root across verses
+    const hizbMap = computeRootHighlightMap(
+      getAyatsForRootHighlightScope({ scope: "hizb", targetAyat: ayats[0], allAyats: ayats, hizbCrossAyats: hizbCross }),
+      { getRoot: simpleRoot, normalizeWord: norm, scope: "hizb" }
+    );
+    expect(hizbMap.get(simpleRoot("الْعَلِيمُ"))?.count).toBe(2);
+    expect(hizbMap.get(simpleRoot("الْحَكِيمُ"))?.count).toBe(2);
+
+    // Focused root works even for a single occurrence
+    const focusedMap = computeRootHighlightMap([ayats[0]], { getRoot: simpleRoot, normalizeWord: norm, scope: "ayat", focusRoot: "الله" });
+    expect(focusedMap.size).toBe(1);
+    const rootInfo = resolveWordRootHighlight({ word: "اللَّهِ", rootMap: focusedMap, getRoot: simpleRoot });
+    expect(rootInfo?.count).toBe(1);
+
+    // Priority: direct color overrides shared-root highlight; otherwise shared-root highlight applies
+    const fallbackStyled = resolveGlobalWordStyle({
+      word: "اللَّهِ",
+      globalWordColors: {},
+      rootHighlight: rootInfo,
+      normalizeWord: norm,
+      getRoot: simpleRoot,
+    });
+    expect(fallbackStyled.source).toBe("root-scope");
+    expect(fallbackStyled.sharedRoot).toBe(simpleRoot("اللَّهِ"));
+    expect(fallbackStyled.style.underline).toBe("dashed");
+
+    const directStyled = resolveGlobalWordStyle({
+      word: "اللَّهِ",
+      globalWordColors: { [norm("اللَّهِ")]: "#ff7eb3" },
+      rootHighlight: rootInfo,
+      normalizeWord: norm,
+      getRoot: simpleRoot,
+    });
+    expect(directStyled.source).toBe("word");
+    expect(directStyled.color).toBe("#ff7eb3");
+
+    const app = source("../src/App.jsx");
+    const fullScreen = source("../src/components/common/AyatFullScreenModal.jsx");
+    expect(app).toContain('safeGetItem("quran_root_highlight_scope", "none")');
+    expect(app).toContain('safeSetItem("quran_root_highlight_scope", rootHighlightScope)');
+    expect(app).toContain("const rootHighlightScopeCache = useMemo(");
+    expect(app).toContain("data-testid={`inline-root-highlight-scope-${ayat.numberInSurah}`}");
+    expect(app).toContain("data-shared-root={resolvedStyle?.sharedRoot || undefined}");
+    expect(fullScreen).toContain('data-testid="fullscreen-root-highlight-scope"');
+    expect(fullScreen).toContain("data-shared-root={resolvedStyle?.sharedRoot || undefined}");
   });
 });

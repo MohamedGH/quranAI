@@ -5,7 +5,19 @@ const normalizeAr = (s) => (s ? s.replace(/[ً-ٰٟ]/g, "").replace(/آ|أ|إ|ٱ
 
 import { masteryColor } from "./components/common/Mastery.jsx";
 import { stopQuranAudioForFullscreen } from "./utils/fullScreenAudio.js";
-import { assignPartToGroup, getAyatSelectionKey, isPartGroupSelectionForAyat, unassignGroupParts, unassignPartFromGroup } from "./utils/partGroupSelection.js";
+import {
+  ROOT_HIGHLIGHT_SCOPES,
+  assignPartToGroup,
+  buildGlobalPhraseWordMap,
+  buildGlobalWordVisualStyle,
+  computeRootHighlightMap,
+  getAyatSelectionKey,
+  isPartGroupSelectionForAyat,
+  resolveGlobalWordStyle,
+  resolveWordRootHighlight,
+  unassignGroupParts,
+  unassignPartFromGroup,
+} from "./utils/partGroupSelection.js";
 const INLINE_GROUP_PALETTE = ["#5bc8f5", "#ffd166", "#4caf81", "#ff7eb3", "#c878ff", "#f4a261"];
 import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense, lazy } from "react";
 import { Provider, useSelector, useDispatch, shallowEqual } from "react-redux";
@@ -448,6 +460,16 @@ function AppInner({ currentUser, onSignOut }) {
   useEffect(() => { safeSetItem("quran_disable_ayat_auto_scroll", disableAyatAutoScroll); }, [disableAyatAutoScroll]);
   const [globalPartGroups, setGlobalPartGroups] = useState(() => { const value = safeGetItem("quran_global_part_groups", []); return Array.isArray(value) ? value : []; });
   const [globalWordColors, setGlobalWordColors] = useState(() => { const value = safeGetItem("quran_global_word_colors", {}); return value && typeof value === "object" && !Array.isArray(value) ? value : {}; });
+  const [globalWordStyles, setGlobalWordStyles] = useState(() => { const value = safeGetItem("quran_global_word_styles", {}); return value && typeof value === "object" && !Array.isArray(value) ? value : {}; });
+  const [globalWordRules, setGlobalWordRules] = useState(() => { const value = safeGetItem("quran_global_word_rules", []); return Array.isArray(value) ? value : []; });
+  const [rootHighlightScope, setRootHighlightScope] = useState(() => {
+    const value = safeGetItem("quran_root_highlight_scope", "none");
+    return ["none", "ayat", "page", "hizb"].includes(value) ? value : "none";
+  });
+  const [selectedHighlightRoot, setSelectedHighlightRoot] = useState(null);
+  const [revealedGlobalWords, setRevealedGlobalWords] = useState({});
+  const [globalPhrasePatterns, setGlobalPhrasePatterns] = useState(() => { const value = safeGetItem("quran_global_phrase_patterns", []); return Array.isArray(value) ? value : []; });
+  const [globalPartTemplates, setGlobalPartTemplates] = useState(() => { const value = safeGetItem("quran_global_part_templates", []); return Array.isArray(value) ? value : []; });
   const [selectedGlobalWordColor, setSelectedGlobalWordColor] = useState("#ffd166");
   const [globalWordColorsModalTarget, setGlobalWordColorsModalTarget] = useState(null);
   const [inlineGroupCreate, setInlineGroupCreate] = useState(null);
@@ -477,6 +499,11 @@ function AppInner({ currentUser, onSignOut }) {
   }, []);
   useEffect(() => { safeSetItem("quran_global_part_groups", globalPartGroups); }, [globalPartGroups]);
   useEffect(() => { safeSetItem("quran_global_word_colors", globalWordColors); }, [globalWordColors]);
+  useEffect(() => { safeSetItem("quran_global_word_styles", globalWordStyles); }, [globalWordStyles]);
+  useEffect(() => { safeSetItem("quran_global_word_rules", globalWordRules); }, [globalWordRules]);
+  useEffect(() => { safeSetItem("quran_root_highlight_scope", rootHighlightScope); }, [rootHighlightScope]);
+  useEffect(() => { safeSetItem("quran_global_phrase_patterns", globalPhrasePatterns); }, [globalPhrasePatterns]);
+  useEffect(() => { safeSetItem("quran_global_part_templates", globalPartTemplates); }, [globalPartTemplates]);
  // sélection de parties existantes dans l'ayat
 
   // ── Selectors ──────────────────────────────────────────────────────
@@ -1733,6 +1760,21 @@ function AppInner({ currentUser, onSignOut }) {
   }, []);
   const deleteGlobalPartGroup = useCallback((groupId) => {
     setGlobalPartGroups(current => current.filter(group => group.id !== groupId));
+    setGlobalPhrasePatterns(current => (Array.isArray(current) ? current : []).map(item => item.groupId === groupId ? { ...item, groupId: null } : item));
+    setGlobalPartTemplates(current => (Array.isArray(current) ? current : []).map(item => item.groupId === groupId ? { ...item, groupId: null } : item));
+    setGlobalWordRules(current => (Array.isArray(current) ? current : []).map(item => item.groupId === groupId ? { ...item, groupId: null } : item));
+    setGlobalWordStyles(current => {
+      if (!current || typeof current !== "object") return {};
+      let changed = false;
+      const next = { ...current };
+      for (const [key, entry] of Object.entries(next)) {
+        if (entry?.groupId === groupId) {
+          next[key] = { ...entry, groupId: null };
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
     setPartGroupSelectionId(current => {
       if (current === groupId) {
         setPartGroupSelectionAyat(null);
@@ -1741,6 +1783,51 @@ function AppInner({ currentUser, onSignOut }) {
       return current;
     });
     setPartSelectGroupId(current => (current === groupId ? null : current));
+  }, []);
+  const createGlobalPhrasePattern = useCallback(({ text, label = "", color = "#5bc8f5", groupId = null }) => {
+    const cleanText = String(text || "").trim();
+    if (!cleanText) return null;
+    const entry = {
+      id: "global-phrase-" + Date.now(),
+      text: cleanText,
+      label: String(label || "").trim(),
+      color: color || "#5bc8f5",
+      groupId: groupId || null,
+    };
+    setGlobalPhrasePatterns(current => [...(Array.isArray(current) ? current : []), entry]);
+    return entry.id;
+  }, []);
+  const updateGlobalPhrasePattern = useCallback((patternId, changes) => {
+    setGlobalPhrasePatterns(current => {
+      const list = Array.isArray(current) ? current : [];
+      if (!list.some(item => item.id === patternId)) return list;
+      return list.map(item => item.id === patternId ? { ...item, ...changes } : item);
+    });
+  }, []);
+  const deleteGlobalPhrasePattern = useCallback((patternId) => {
+    setGlobalPhrasePatterns(current => (Array.isArray(current) ? current : []).filter(item => item.id !== patternId));
+  }, []);
+  const createGlobalPartTemplate = useCallback(({ name, color = "#5bc8f5", groupId = null }) => {
+    const cleanName = String(name || "").trim();
+    if (!cleanName) return null;
+    const entry = {
+      id: "global-template-" + Date.now(),
+      name: cleanName,
+      color: color || "#5bc8f5",
+      groupId: groupId || null,
+    };
+    setGlobalPartTemplates(current => [...(Array.isArray(current) ? current : []), entry]);
+    return entry.id;
+  }, []);
+  const updateGlobalPartTemplate = useCallback((templateId, changes) => {
+    setGlobalPartTemplates(current => {
+      const list = Array.isArray(current) ? current : [];
+      if (!list.some(item => item.id === templateId)) return list;
+      return list.map(item => item.id === templateId ? { ...item, ...changes } : item);
+    });
+  }, []);
+  const deleteGlobalPartTemplate = useCallback((templateId) => {
+    setGlobalPartTemplates(current => (Array.isArray(current) ? current : []).filter(item => item.id !== templateId));
   }, []);
   const handleCreateInlineGroup = useCallback((surahNum, ayatNum, ayatKey, { name, color, hasParts, existingCount = 0 }) => {
     const finalColor = color || "#5bc8f5";
@@ -1865,6 +1952,37 @@ function AppInner({ currentUser, onSignOut }) {
       else delete next[key];
       return next;
     });
+  }, []);
+  const setGlobalWordStyle = useCallback((word, styleObj) => {
+    const key = normalizeAr(word);
+    if (!key) return;
+    setGlobalWordStyles(current => {
+      const next = { ...(current && typeof current === "object" ? current : {}) };
+      if (styleObj && typeof styleObj === "object") next[key] = styleObj;
+      else delete next[key];
+      return next;
+    });
+  }, []);
+  const createGlobalWordRule = useCallback((rule) => {
+    const pattern = String(rule?.pattern || "").trim();
+    if (!pattern) return null;
+    const entry = {
+      ...rule,
+      id: "word-rule-" + Date.now(),
+      pattern,
+    };
+    setGlobalWordRules(current => [...(Array.isArray(current) ? current : []), entry]);
+    return entry.id;
+  }, []);
+  const updateGlobalWordRule = useCallback((ruleId, changes) => {
+    setGlobalWordRules(current => {
+      const list = Array.isArray(current) ? current : [];
+      if (!list.some(item => item.id === ruleId)) return list;
+      return list.map(item => item.id === ruleId ? { ...item, ...changes } : item);
+    });
+  }, []);
+  const deleteGlobalWordRule = useCallback((ruleId) => {
+    setGlobalWordRules(current => (Array.isArray(current) ? current : []).filter(item => item.id !== ruleId));
   }, []);
   const handleOpenCollectionModal = useCallback((entry) => {
     dispatch(collectionsActions.setCollModal(entry));
@@ -2042,6 +2160,32 @@ function AppInner({ currentUser, onSignOut }) {
     };
     return buildCrossSurahHizbAyats(resolvedActiveHizb, combinedMap, selectedSurah?.number);
   }, [hizbMode, resolvedActiveHizb, crossSurahAyatsBySurah, selectedSurah, ayats]);
+
+  // Precompute shared-root highlight maps by page or hizb to keep virtual scrolling fast
+  const rootHighlightScopeCache = useMemo(() => {
+    if (rootHighlightScope !== "page" && rootHighlightScope !== "hizb") return null;
+    const cache = new Map();
+    const list = rootHighlightScope === "hizb" && currentHizbCrossAyats.length > 0 ? currentHizbCrossAyats : ayats;
+    if (!Array.isArray(list) || list.length === 0) return cache;
+    const buckets = new Map();
+    for (const item of list) {
+      const bucketKey = rootHighlightScope === "page"
+        ? (Number.isFinite(Number(item?.page)) && Number(item?.page) > 0 ? `p:${Number(item.page)}` : null)
+        : (getAyatHizb(item) ? `h:${getAyatHizb(item)}` : null);
+      if (!bucketKey) continue;
+      if (!buckets.has(bucketKey)) buckets.set(bucketKey, []);
+      buckets.get(bucketKey).push(item);
+    }
+    for (const [bucketKey, bucketAyats] of buckets.entries()) {
+      cache.set(bucketKey, computeRootHighlightMap(bucketAyats, {
+        getRoot: arabicRoot,
+        normalizeWord: normalizeAr,
+        scope: rootHighlightScope,
+        focusRoot: selectedHighlightRoot,
+      }));
+    }
+    return cache;
+  }, [rootHighlightScope, selectedHighlightRoot, ayats, currentHizbCrossAyats, getAyatHizb]);
 
   // hizbMode: auto-change hizb when mainAyatIdx moves to a different hizb, then scroll to ayat
   useEffect(() => {
@@ -4138,7 +4282,7 @@ function AppInner({ currentUser, onSignOut }) {
     showGhunnah, showTajweedTone, showShadda, tajweedPalette,
     tajweedCustomColors, tajweedColorsEnabled, enableTimestamps,
     enableLetterByLetter, showParts, ayatFontSize, translationLang,
-    translations, wbwTranslations, globalWordColors, globalPartGroups,
+    translations, wbwTranslations, globalWordColors, globalWordStyles, globalWordRules, rootHighlightScope, selectedHighlightRoot, rootHighlightScopeCache, revealedGlobalWords, globalPartGroups, globalPhrasePatterns, globalPartTemplates,
     aideMemoireClickModes, uiElementsVisibility, uiEditMode, showStudyRecency,
     pageMode, hizbMode, quarterHizbMode, juzMode, submenuMode, collections,
     disableAyatAutoScroll, selectedGlobalWordColor, recitatorId, bitrateVersion,
@@ -6631,7 +6775,34 @@ function AppInner({ currentUser, onSignOut }) {
 
                         const aideMemoireClickMode = aideMemoireClickModes[ayat.numberInSurah]||null;
                         const showWordButtons = isSelecting || aideMemoireClickMode !== null;
-                        const showPartColors  = !isSelecting && ((showParts && Object.keys(wordPartMap).length > 0) || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah)) || ayatWords.some(word => globalWordColors[normalizeAr(word)]));
+                        const ayatWbw = wbwTranslations[`${translationLang}:${ayatSurahNum}`]?.[ayat.numberInSurah] || null;
+                        const phraseWordMap = !isSelecting && globalPhrasePatterns.length > 0
+                          ? buildGlobalPhraseWordMap(ayatWords, globalPhrasePatterns, normalizeAr)
+                          : null;
+                        const rootHighlightMap = !isSelecting && rootHighlightScope !== "none"
+                          ? (rootHighlightScope === "ayat"
+                            ? computeRootHighlightMap([ayat], {
+                              getRoot: arabicRoot,
+                              normalizeWord: normalizeAr,
+                              scope: "ayat",
+                              focusRoot: selectedHighlightRoot,
+                            })
+                            : (rootHighlightScope === "page"
+                              ? (rootHighlightScopeCache?.get(`p:${Number(ayat?.page)}`) || null)
+                              : (rootHighlightScopeCache?.get(`h:${getAyatHizb(ayat)}`) || null)))
+                          : null;
+                        const hasWordRuleMatch = !isSelecting && globalWordRules.length > 0 && ayatWords.some((word, idx) => Boolean(
+                          resolveGlobalWordStyle({
+                            word,
+                            wbwWord: Array.isArray(ayatWbw) ? ayatWbw[idx] : ayatWbw?.[idx],
+                            globalWordColors,
+                            globalWordStyles,
+                            globalWordRules,
+                            normalizeWord: normalizeAr,
+                            getRoot: arabicRoot,
+                          })
+                        ));
+                        const showPartColors  = !isSelecting && ((showParts && Object.keys(wordPartMap).length > 0) || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah)) || ayatWords.some(word => globalWordColors[normalizeAr(word)]) || Boolean(phraseWordMap && phraseWordMap.size > 0) || hasWordRuleMatch || Boolean(rootHighlightMap && rootHighlightMap.size > 0));
                         const hasAnyTajweed = showQalqala || showMadd || showIzhar || showIdgham || showIkhfa || showIqlab || showGhunnah || showShadda || showTajweedTone;
 
                         // Build highlight index set from ld.highlight
@@ -6760,6 +6931,44 @@ function AppInner({ currentUser, onSignOut }) {
                                     </EditableUiSlot>
                                     <span aria-hidden="true">·</span>
                                     <span>{ayatsGroupIds.size} sur l’ayat</span>
+                                    <span aria-hidden="true">·</span>
+                                    <label style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 9, color: rootHighlightScope !== "none" ? "#5bc8f5" : "var(--text3)" }}>
+                                      <span>Racines :</span>
+                                      <select
+                                        data-testid={`inline-root-highlight-scope-${ayat.numberInSurah}`}
+                                        aria-label="Mettre en avant les mots ayant la même racine"
+                                        value={rootHighlightScope}
+                                        onChange={(e) => {
+                                          e.stopPropagation();
+                                          setRootHighlightScope(e.target.value);
+                                          if (e.target.value === "none") setSelectedHighlightRoot(null);
+                                        }}
+                                        style={{
+                                          background: "var(--surface)",
+                                          color: rootHighlightScope !== "none" ? "#5bc8f5" : "var(--text2)",
+                                          border: rootHighlightScope !== "none" ? "1px solid rgba(91,200,245,0.45)" : "1px solid rgba(255,255,255,0.16)",
+                                          borderRadius: 5,
+                                          padding: "1px 5px",
+                                          fontSize: 9,
+                                          fontFamily: "inherit",
+                                        }}
+                                      >
+                                        {ROOT_HIGHLIGHT_SCOPES.map((opt) => (
+                                          <option key={opt.id} value={opt.id}>{opt.label}</option>
+                                        ))}
+                                      </select>
+                                    </label>
+                                    {selectedHighlightRoot && (
+                                      <button
+                                        type="button"
+                                        className="btn-small"
+                                        data-testid={`clear-focused-root-${ayat.numberInSurah}`}
+                                        onClick={(e) => { e.stopPropagation(); setSelectedHighlightRoot(null); }}
+                                        style={{ fontSize: 8.5, padding: "1px 6px", color: "var(--gold2)", borderColor: "var(--gold)" }}
+                                      >
+                                        ✕ {selectedHighlightRoot}
+                                      </button>
+                                    )}
                                   {hasActiveSelectionHere && (
                                     <>
                                       <span aria-hidden="true">·</span>
@@ -7094,13 +7303,13 @@ function AppInner({ currentUser, onSignOut }) {
                                 // so we just highlight the chosen start word)
                                 let bg = "transparent", border = "var(--border)", color = "var(--text2)", cursor = "pointer";
                                 const globalWordColor = globalWordColors[normalizeAr(w)] || null;
-                                if (globalWordColor && !inExistingPart && !partSelectGroupId && !partSelectStep) {
+                                if (globalWordColor && !partSelectStep) {
                                   bg = globalWordColor + "24"; border = globalWordColor; color = globalWordColor;
                                 }
                                 if (isPast || (inExistingPart && !partSelectGroupId)) {
                                   bg = isLearned ? "rgba(76,175,129,.15)" : PART_COLORS[pi % PART_COLORS.length] ?? "rgba(62,184,160,.1)";
                                   border = isLearned ? "var(--green)" : PART_BORDERS[pi % PART_BORDERS.length] ?? "var(--teal)";
-                                  color  = "var(--text2)"; cursor = "default";
+                                  color  = globalWordColor || "var(--text2)"; cursor = "default";
                                 } else if (isStart) {
                                   bg = "rgba(201,168,76,.25)"; border = "var(--gold2)"; color = "var(--gold2)";
                                 } else if (partSelectStep === 'start') {
@@ -7216,29 +7425,76 @@ function AppInner({ currentUser, onSignOut }) {
                                       const timeColor = isRevW ? getReviseTimeColor(wRevDate) : null;
 
                                       const globalWordColor = globalWordColors[normalizeAr(w)] || null;
-                                      const wColor  = isUnk ? "#ff7eb3" : isHl ? "#ffd166" : isRevW ? timeColor.hex : globalWordColor || undefined;
-                                      const wShadow = isUnk ? "0 0 8px rgba(255,126,179,.5)" : isHl ? "0 0 8px rgba(255,209,102,.6)" : isRevW ? timeColor.rgbaGlow : "none";
-                                      const wDecor  = isUnk ? "underline dotted #ff7eb3" : isRevW && !wRevChars?.length ? `underline wavy ${timeColor.hex}` : "none";
-                                      const wBg     = isUnk ? "rgba(255,126,179,.15)" : isHl ? "rgba(255,209,102,.12)" : isRevW && !wRevChars?.length ? timeColor.rgbaBg : globalWordColor ? globalWordColor + "24" : "transparent";
+                                      const phraseMatch = phraseWordMap?.get(wi) || null;
+                                      const rootHighlight = resolveWordRootHighlight({ word: w, rootMap: rootHighlightMap, getRoot: arabicRoot });
+                                      const resolvedStyle = resolveGlobalWordStyle({
+                                        word: w,
+                                        wbwWord: Array.isArray(ayatWbw) ? ayatWbw[wi] : ayatWbw?.[wi],
+                                        globalWordColors,
+                                        globalWordStyles,
+                                        globalWordRules,
+                                        phraseMatch,
+                                        rootHighlight,
+                                        normalizeWord: normalizeAr,
+                                        getRoot: arabicRoot,
+                                      });
+                                      const accentColor = resolvedStyle?.color || null;
+                                      const revealKey = `${ayatCompositeKey}:${wi}`;
+                                      const isRevealed = Boolean(revealedGlobalWords[revealKey]);
+                                      const visual = buildGlobalWordVisualStyle(resolvedStyle, {
+                                        isUnk,
+                                        isHl,
+                                        isRevW,
+                                        hasRevChars: Boolean(wRevChars?.length),
+                                        timeColor,
+                                        isRevealed,
+                                      });
                                       const renderCh = (ch,ci,arr2) => {
-                                        if(isUnk||isHl) return <span key={ci}>{ch}</span>;
+                                        if(isUnk||isHl||accentColor) return <span key={ci}>{ch}</span>;
                                         const tajStyle = hasAnyTajweed ? getTajweedStyleForChar(arr2, ci, { showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab, showGhunnah, showShadda, showTajweedTone }) : null;
                                         return <span key={ci} style={tajStyle || undefined}>{ch}</span>;
                                       };
+                                      const wordTitle = isRevW
+                                        ? `À réviser depuis : ${timeColor.timeLabel} (${timeColor.days}j)`
+                                        : (resolvedStyle?.hideMode && resolvedStyle.hideMode !== "none" && !isRevealed
+                                          ? `${resolvedStyle.label ? `${resolvedStyle.label} — ` : ""}Cliquer pour révéler`
+                                          : (resolvedStyle?.label || undefined));
                                       return (
                                         <span key={wii}
-                                          title={isRevW ? `À réviser depuis : ${timeColor.timeLabel} (${timeColor.days}j)` : undefined}
+                                          data-global-word-color={globalWordColor || undefined}
+                                          data-global-phrase-id={resolvedStyle?.phraseId || undefined}
+                                          data-global-rule-id={resolvedStyle?.ruleId || undefined}
+                                          data-shared-root={resolvedStyle?.sharedRoot || undefined}
+                                          data-shared-root-count={resolvedStyle?.sharedRootCount || undefined}
+                                          data-global-hide-mode={visual.hideMode !== "none" ? visual.hideMode : undefined}
+                                          title={wordTitle}
+                                          onClick={resolvedStyle?.hideMode && resolvedStyle.hideMode !== "none" ? (e) => {
+                                            e.stopPropagation();
+                                            setRevealedGlobalWords(prev => ({ ...prev, [revealKey]: !prev[revealKey] }));
+                                          } : undefined}
                                           style={{
-                                          color:wColor, textShadow:wShadow,
-                                          textDecoration:wDecor,
-                                          background: wBg,
-                                          borderRadius: (isUnk||isHl||isRevW)?3:0,
-                                          padding: (isUnk||isHl||isRevW)?"0 2px":0,
-                                          borderBottom: isRevW&&!wRevChars?.length ? `2px solid ${timeColor.rgbaBorder}` : 'none',
+                                          color: visual.color, textShadow: visual.textShadow,
+                                          textDecoration: visual.textDecoration,
+                                          background: visual.background,
+                                          borderTop: visual.borderTop,
+                                          borderRight: visual.borderRight,
+                                          borderLeft: visual.borderLeft,
+                                          borderRadius: visual.borderRadius,
+                                          padding: visual.padding,
+                                          borderBottom: visual.borderBottom,
+                                          fontWeight: visual.fontWeight,
+                                          fontSize: visual.fontSize,
+                                          opacity: visual.opacity,
+                                          filter: visual.filter,
+                                          display: visual.display,
+                                          cursor: visual.cursor,
                                         }}>
-                                          {hasAnyTajweed
-                                            ? (() => { const arr2=[...w]; return arr2.map((ch,ci)=>renderCh(ch,ci,arr2)); })()
-                                            : w}
+                                          {!isUnk && !isHl && resolvedStyle?.icon ? `${resolvedStyle.icon} ` : ""}
+                                          {visual.isMasked
+                                            ? "•••"
+                                            : (hasAnyTajweed
+                                              ? (() => { const arr2=[...w]; return arr2.map((ch,ci)=>renderCh(ch,ci,arr2)); })()
+                                              : w)}
                                           {wii < seg.words.length-1 ? " " : ""}
                                         </span>
                                       );
@@ -8039,6 +8295,7 @@ return (
                               onCreateGlobalPartGroup={createGlobalPartGroup}
                               onUpdateGlobalPartGroup={updateGlobalPartGroup}
                               onDeleteGlobalPartGroup={deleteGlobalPartGroup}
+                              globalPartTemplates={globalPartTemplates}
 
                               
                               collections={collections}
@@ -8537,12 +8794,24 @@ return (
               partGroupSelectionId={partGroupSelectionId}
               globalPartGroups={globalPartGroups}
               globalWordColors={globalWordColors}
+              globalWordStyles={globalWordStyles}
+              globalWordRules={globalWordRules}
               selectedGlobalWordColor={selectedGlobalWordColor}
               onSetGlobalWordColor={setGlobalWordColor}
               onSelectedGlobalWordColorChange={setSelectedGlobalWordColor}
               onCreateGlobalPartGroup={createGlobalPartGroup}
               onUpdateGlobalPartGroup={updateGlobalPartGroup}
               onDeleteGlobalPartGroup={deleteGlobalPartGroup}
+              globalPhrasePatterns={globalPhrasePatterns}
+              globalPartTemplates={globalPartTemplates}
+              rootHighlightScope={rootHighlightScope}
+              onRootHighlightScopeChange={(nextScope) => {
+                setRootHighlightScope(nextScope);
+                if (nextScope === "none") setSelectedHighlightRoot(null);
+              }}
+              selectedHighlightRoot={selectedHighlightRoot}
+              onSelectedHighlightRootChange={setSelectedHighlightRoot}
+              hizbCrossAyats={currentHizbCrossAyats}
 
 
               onStartPartCreate={(groupId = null) => {
@@ -8585,11 +8854,25 @@ return (
               ayatTarget={globalWordColorsModalTarget.standalone ? null : globalWordColorsModalTarget}
               initialTab={globalWordColorsModalTarget.tab || "colors"}
               globalWordColors={globalWordColors}
+              globalWordStyles={globalWordStyles}
+              onUpdateWordStyle={setGlobalWordStyle}
+              globalWordRules={globalWordRules}
+              onCreateWordRule={createGlobalWordRule}
+              onUpdateWordRule={updateGlobalWordRule}
+              onDeleteWordRule={deleteGlobalWordRule}
+              rootHighlightScope={rootHighlightScope}
+              onRootHighlightScopeChange={(nextScope) => {
+                setRootHighlightScope(nextScope);
+                if (nextScope === "none") setSelectedHighlightRoot(null);
+              }}
+              selectedHighlightRoot={selectedHighlightRoot}
+              onSelectedHighlightRootChange={setSelectedHighlightRoot}
               selectedColor={selectedGlobalWordColor}
               onSelectedColorChange={setSelectedGlobalWordColor}
               onUpdateWordColor={setGlobalWordColor}
               onClearAllWordColors={() => {
                 setGlobalWordColors({});
+                setGlobalWordStyles({});
                 if (globalWordColorsModalTarget?.ayatKey) {
                   showInlineGroupFeedback(globalWordColorsModalTarget.ayatKey, {
                     icon: "🗑",
@@ -8602,6 +8885,14 @@ return (
               onCreateGroup={createGlobalPartGroup}
               onUpdateGroup={updateGlobalPartGroup}
               onDeleteGroup={deleteGlobalPartGroup}
+              globalPhrasePatterns={globalPhrasePatterns}
+              onCreatePhrasePattern={createGlobalPhrasePattern}
+              onUpdatePhrasePattern={updateGlobalPhrasePattern}
+              onDeletePhrasePattern={deleteGlobalPhrasePattern}
+              globalPartTemplates={globalPartTemplates}
+              onCreatePartTemplate={createGlobalPartTemplate}
+              onUpdatePartTemplate={updateGlobalPartTemplate}
+              onDeletePartTemplate={deleteGlobalPartTemplate}
               onStartGroupSelection={(groupId) => {
                 const target = globalWordColorsModalTarget;
                 if (!target || target.standalone || !target.surahNum || !target.ayatNum) return;
@@ -8616,6 +8907,12 @@ return (
               }}
               isWordColorModeActive={Boolean(!globalWordColorsModalTarget.standalone && aideMemoireClickModes[globalWordColorsModalTarget.ayatNum] === "wordColor")}
               normalizeWord={normalizeAr}
+              surahs={surahs || []}
+              defaultSurahNum={selectedSurah?.number || null}
+              defaultAyatNum={openAyatNum || lastAyatBySurah?.[selectedSurah?.number] || 1}
+              loadedSurahNum={selectedSurah?.number || null}
+              loadedAyats={ayats || []}
+              loadSurahAyats={fetchAyats}
               onToggleWordColorMode={(enable) => {
                 const target = globalWordColorsModalTarget;
                 if (!target || target.standalone) return;

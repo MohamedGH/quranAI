@@ -18,6 +18,15 @@ import { getStudyRecencyInfo } from "../../utils/studyRecency.js";
 import { PlaybackSpeedControl } from "../audio/PlaybackSpeedControl.jsx";
 import { EditableUiSlot } from "./EditableUiSlot.jsx";
 import { buildFullscreenPartGroups, buildFullscreenPartIndex, buildFullscreenPartSegments } from "../../utils/fullscreenLearning.js";
+import {
+  ROOT_HIGHLIGHT_SCOPES,
+  buildGlobalPhraseWordMap,
+  buildGlobalWordVisualStyle,
+  computeRootHighlightMap,
+  getAyatsForRootHighlightScope,
+  resolveGlobalWordStyle,
+  resolveWordRootHighlight,
+} from "../../utils/partGroupSelection.js";
 
 // Helper for Arabic Eastern digits: e.g. 108 -> ۱۰۸
 function toArabicDigits(num) {
@@ -127,12 +136,21 @@ export function AyatFullScreenModal({
   partGroupSelectionId = null,
   globalPartGroups = [],
   globalWordColors = {},
+  globalWordStyles = {},
+  globalWordRules = [],
   selectedGlobalWordColor = "#ffd166",
   onSetGlobalWordColor,
   onSelectedGlobalWordColorChange,
   onCreateGlobalPartGroup,
   onUpdateGlobalPartGroup,
   onDeleteGlobalPartGroup,
+  globalPhrasePatterns = [],
+  globalPartTemplates = [],
+  rootHighlightScope = "none",
+  onRootHighlightScopeChange,
+  selectedHighlightRoot = null,
+  onSelectedHighlightRootChange,
+  hizbCrossAyats = [],
 
 
   onStartPartGroupSelection,
@@ -187,6 +205,7 @@ export function AyatFullScreenModal({
   });
 
   const [showTranslation, setShowTranslation] = useState(true);
+  const [revealedGlobalWords, setRevealedGlobalWords] = useState({});
   const [showSubmenu, setShowSubmenu] = useState(true);
   const [isNativeFs, setIsNativeFs] = useState(false);
   const [showQuickSettings, setShowQuickSettings] = useState(false);
@@ -626,7 +645,37 @@ export function AyatFullScreenModal({
 
 
     const showWordButtons = isSelecting || aideMemoireClickMode !== null;
-    const showPartColors  = !isSelecting && showParts && Object.keys(wordPartMap).length > 0;
+    const phraseWordMap = !isSelecting && globalPhrasePatterns.length > 0
+      ? buildGlobalPhraseWordMap(ayatWords, globalPhrasePatterns, normalizeAr)
+      : null;
+    const rootScopeAyats = !isSelecting && rootHighlightScope && rootHighlightScope !== "none"
+      ? getAyatsForRootHighlightScope({
+        scope: rootHighlightScope,
+        targetAyat: ayat,
+        allAyats: ayats,
+        hizbCrossAyats,
+      })
+      : [];
+    const rootHighlightMap = !isSelecting && rootScopeAyats.length > 0
+      ? computeRootHighlightMap(rootScopeAyats, {
+        getRoot: arabicRoot,
+        normalizeWord: normalizeAr,
+        scope: rootHighlightScope,
+        focusRoot: selectedHighlightRoot,
+      })
+      : null;
+    const hasWordRuleMatch = !isSelecting && globalWordRules.length > 0 && ayatWords.some((word, idx) => Boolean(
+      resolveGlobalWordStyle({
+        word,
+        wbwWord: Array.isArray(wbwWords) ? wbwWords[idx] : wbwWords?.[idx],
+        globalWordColors,
+        globalWordStyles,
+        globalWordRules,
+        normalizeWord: normalizeAr,
+        getRoot: arabicRoot,
+      })
+    ));
+    const showPartColors  = !isSelecting && ((showParts && Object.keys(wordPartMap).length > 0) || ayatWords.some(word => globalWordColors[normalizeAr(word)]) || Boolean(phraseWordMap && phraseWordMap.size > 0) || hasWordRuleMatch || Boolean(rootHighlightMap && rootHighlightMap.size > 0));
 
     if (showWordButtons) {
       return (
@@ -697,7 +746,7 @@ export function AyatFullScreenModal({
             if (isPast || inExistingPart) {
               bg = isLearnedPart ? "rgba(76,175,129,.18)" : PART_COLORS[pi % PART_COLORS.length] ?? "rgba(62,184,160,.12)";
               border = isLearnedPart ? "var(--green)" : PART_BORDERS[pi % PART_BORDERS.length] ?? "var(--teal)";
-              color = "var(--text2)";
+              color = globalWordColor || "var(--text2)";
               cursor = "default";
             } else if (isStart) {
               bg = "rgba(201,168,76,.35)";
@@ -793,27 +842,73 @@ export function AyatFullScreenModal({
                   const isHl      = highlightWordSet.has(wi);
                   const isRevW    = revWordSet === 'all' || (revWordSet && revWordSet.has(wi));
                   const wRevChars = isRevW ? revChars[wi] : null;
-                  const wColor    = isUnk ? "#ff7eb3" : isHl ? "#ffd166" : isRevW ? "var(--gold2)" : undefined;
-                  const wShadow   = isUnk ? "0 0 8px rgba(255,126,179,.5)" : isHl ? "0 0 8px rgba(255,209,102,.6)" : isRevW ? "0 0 6px rgba(201,168,76,.4)" : "none";
-                  const wDecor    = isUnk ? "underline dotted #ff7eb3" : isRevW && !wRevChars?.length ? "underline wavy var(--gold)" : "none";
-                  const wBg       = isUnk ? "rgba(255,126,179,.15)" : isHl ? "rgba(255,209,102,.15)" : isRevW && !wRevChars?.length ? "rgba(201,168,76,.2)" : "transparent";
+                  const globalWordColor = globalWordColors[normalizeAr(w)] || null;
+                  const phraseMatch = phraseWordMap?.get(wi) || null;
+                  const rootHighlight = resolveWordRootHighlight({ word: w, rootMap: rootHighlightMap, getRoot: arabicRoot });
+                  const resolvedStyle = resolveGlobalWordStyle({
+                    word: w,
+                    wbwWord: Array.isArray(wbwWords) ? wbwWords[wi] : wbwWords?.[wi],
+                    globalWordColors,
+                    globalWordStyles,
+                    globalWordRules,
+                    phraseMatch,
+                    rootHighlight,
+                    normalizeWord: normalizeAr,
+                    getRoot: arabicRoot,
+                  });
+                  const accentColor = resolvedStyle?.color || null;
+                  const revealKey = `${selectedSurah?.number || 0}:${ayat?.numberInSurah || 0}:${wi}`;
+                  const isRevealed = Boolean(revealedGlobalWords[revealKey]);
+                  const visual = buildGlobalWordVisualStyle(resolvedStyle, {
+                    isUnk,
+                    isHl,
+                    isRevW,
+                    hasRevChars: Boolean(wRevChars?.length),
+                    isRevealed,
+                  });
+                  const titleText = !isRevW && resolvedStyle?.hideMode && resolvedStyle.hideMode !== "none" && !isRevealed
+                    ? `${resolvedStyle.label ? `${resolvedStyle.label} — ` : ""}Cliquer pour révéler`
+                    : (!isRevW && resolvedStyle?.label ? resolvedStyle.label : undefined);
 
                   return (
                     <span
                       key={wii}
+                      data-global-word-color={globalWordColor || undefined}
+                      data-global-phrase-id={resolvedStyle?.phraseId || undefined}
+                      data-global-rule-id={resolvedStyle?.ruleId || undefined}
+                      data-shared-root={resolvedStyle?.sharedRoot || undefined}
+                      data-shared-root-count={resolvedStyle?.sharedRootCount || undefined}
+                      data-global-hide-mode={visual.hideMode !== "none" ? visual.hideMode : undefined}
+                      title={titleText}
+                      onClick={resolvedStyle?.hideMode && resolvedStyle.hideMode !== "none" ? (e) => {
+                        e.stopPropagation();
+                        setRevealedGlobalWords(prev => ({ ...prev, [revealKey]: !prev[revealKey] }));
+                      } : undefined}
                       style={{
-                        color: wColor,
-                        textShadow: wShadow,
-                        textDecoration: wDecor,
-                        background: wBg,
-                        borderRadius: (isUnk || isHl || isRevW) ? 4 : 0,
-                        padding: (isUnk || isHl || isRevW) ? "0 2px" : 0,
-                        borderBottom: isRevW && !wRevChars?.length ? "2px solid rgba(201,168,76,.6)" : "none",
+                        color: visual.color,
+                        textShadow: visual.textShadow,
+                        textDecoration: visual.textDecoration,
+                        background: visual.background,
+                        borderTop: visual.borderTop,
+                        borderRight: visual.borderRight,
+                        borderLeft: visual.borderLeft,
+                        borderRadius: visual.borderRadius,
+                        padding: visual.padding,
+                        borderBottom: visual.borderBottom,
+                        fontWeight: visual.fontWeight,
+                        fontSize: visual.fontSize,
+                        opacity: visual.opacity,
+                        filter: visual.filter,
+                        display: visual.display,
+                        cursor: visual.cursor,
                       }}
                     >
-                      {anyTajweedActive
-                        ? (() => { const arr2 = [...w]; return arr2.map((ch, ci) => renderTajweedChar(ch, ci, arr2)); })()
-                        : w}
+                      {!isUnk && !isHl && resolvedStyle?.icon ? `${resolvedStyle.icon} ` : ""}
+                      {visual.isMasked
+                        ? "•••"
+                        : (anyTajweedActive && !isUnk && !isHl && !accentColor
+                          ? (() => { const arr2 = [...w]; return arr2.map((ch, ci) => renderTajweedChar(ch, ci, arr2)); })()
+                          : w)}
                       {wii < seg.words.length - 1 ? " " : ""}
                     </span>
                   );
@@ -1839,6 +1934,33 @@ export function AyatFullScreenModal({
                 </button>
               </div>
             </div>
+            {onRootHighlightScopeChange && (
+              <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid rgba(255,255,255,0.08)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                <span style={{ fontSize: 10, fontWeight: 600, color: "var(--gold2)" }}>Même racine</span>
+                <select
+                  data-testid="fullscreen-root-highlight-scope"
+                  aria-label="Mettre en avant les mots ayant la même racine"
+                  value={rootHighlightScope}
+                  onChange={(event) => onRootHighlightScopeChange(event.target.value)}
+                  style={{ background: "var(--surface)", color: "var(--text)", border: "1px solid var(--border2)", borderRadius: 6, padding: "4px 8px", fontSize: 10 }}
+                >
+                  {ROOT_HIGHLIGHT_SCOPES.map((opt) => (
+                    <option key={opt.id} value={opt.id}>{opt.label}</option>
+                  ))}
+                </select>
+                {selectedHighlightRoot && onSelectedHighlightRootChange && (
+                  <button
+                    type="button"
+                    className="btn-small"
+                    data-testid="fullscreen-clear-focused-root"
+                    onClick={() => onSelectedHighlightRootChange(null)}
+                    style={{ fontSize: 9.5, padding: "3px 7px", color: "var(--gold2)", borderColor: "var(--gold)" }}
+                  >
+                    ✕ {selectedHighlightRoot}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -3119,6 +3241,7 @@ export function AyatFullScreenModal({
                     onCreateGlobalPartGroup={onCreateGlobalPartGroup}
                     onUpdateGlobalPartGroup={onUpdateGlobalPartGroup}
                     onDeleteGlobalPartGroup={onDeleteGlobalPartGroup}
+                    globalPartTemplates={globalPartTemplates}
                     onStartPartGroupSelection={onStartPartGroupSelection}
                     collections={collections}
                     ayatInCollections={ayatInCollections}

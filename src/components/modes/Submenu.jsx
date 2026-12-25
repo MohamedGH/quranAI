@@ -40,7 +40,7 @@ const TajweedExercice = lazy(() => loadSubmenuModuleWithRetry(() => import("./Ta
 const AyatMemorisationWorkflow = lazy(() => loadSubmenuModuleWithRetry(() => import("../memorisation/AyatMemorisationWorkflow.jsx").then((m) => ({ default: m.AyatMemorisationWorkflow }))));
 const SubmenuSelectorModal = lazy(() => loadSubmenuModuleWithRetry(() => import("../common/SubmenuSelectorModal.jsx").then((m) => ({ default: m.SubmenuSelectorModal }))));
 
-export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuMode, audioUrl, isMainPlaying, timestamps, onLoadTimestamps, onUpdateTimestamps, onLocalPlay, partSelectAyat, partSelectStep, onStartPartCreate, onStartPartGroupSelection, disableAutoScroll = false, onToggleAutoScroll, collections, ayatInCollections, onOpenCollModal, aideMemoireClickMode, setAideMemoireClickMode, spellCheck, onSetLoop, ayatLoopActive, translationLang, ayatTranslation, wbwWords, onFullScreen, globalPartGroups, globalWordColors, selectedGlobalWordColor, onSelectedGlobalWordColorChange, onUpdateGlobalWordColor, onClearGlobalWordColors, onCreateGlobalPartGroup, onUpdateGlobalPartGroup, onDeleteGlobalPartGroup }) {
+export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuMode, audioUrl, isMainPlaying, timestamps, onLoadTimestamps, onUpdateTimestamps, onLocalPlay, partSelectAyat, partSelectStep, onStartPartCreate, onStartPartGroupSelection, disableAutoScroll = false, onToggleAutoScroll, collections, ayatInCollections, onOpenCollModal, aideMemoireClickMode, setAideMemoireClickMode, spellCheck, onSetLoop, ayatLoopActive, translationLang, ayatTranslation, wbwWords, onFullScreen, globalPartGroups, globalWordColors, selectedGlobalWordColor, onSelectedGlobalWordColorChange, onUpdateGlobalWordColor, onClearGlobalWordColors, onCreateGlobalPartGroup, onUpdateGlobalPartGroup, onDeleteGlobalPartGroup, globalPartTemplates }) {
   const [copied, setCopied] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showSelectorModal, setShowSelectorModal] = useState(false);
@@ -368,7 +368,8 @@ export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLDat
                 onClearGlobalWordColors={onClearGlobalWordColors}
                 onCreateGlobalPartGroup={onCreateGlobalPartGroup}
                 onUpdateGlobalPartGroup={onUpdateGlobalPartGroup}
-                onDeleteGlobalPartGroup={onDeleteGlobalPartGroup} />
+                onDeleteGlobalPartGroup={onDeleteGlobalPartGroup}
+                globalPartTemplates={globalPartTemplates} />
             : submenuMode === "infos"
             ? <InfoMode ayat={ayat} ld={ld} setLData={setLData} surahNum={surahNum} />
             : submenuMode === "memoire"

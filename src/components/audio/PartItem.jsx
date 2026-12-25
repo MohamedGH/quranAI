@@ -2,6 +2,7 @@ import { RecitationChecker } from "../modes/RecitationChecker.jsx";
 import React, { useState, useMemo } from "react";
 import { PartAudioPlayer } from "./PartAudioPlayer.jsx";
 import { getPartTranslation } from "../../utils/translationUtils.js";
+import { applyPartTemplate } from "../../utils/partGroupSelection.js";
 
 export function PartItem({
   part,
@@ -18,6 +19,7 @@ export function PartItem({
   chainMode,
   onSetChainMode,
   groups = [],
+  partTemplates = [],
 }) {
   const [learningStep, setLearningStep] = useState(0); // 0=idle 1=écoute(audio+texte) 2=mémo(audio sans texte) 3=récit
   const [isEditingTranslation, setIsEditingTranslation] = useState(false);
@@ -129,6 +131,29 @@ export function PartItem({
             placeholder="Nom de cette partie…"
             style={{ flex:"1 1 180px", minWidth:0, padding:"6px 8px", borderRadius:5, border:"1px solid var(--gold)", background:"var(--surface2)", color:"var(--text)", fontSize:10 }}
           />
+          {partTemplates.length > 0 && (
+            <select
+              data-testid="part-template-select"
+              aria-label="Appliquer un modèle de partie commun"
+              value=""
+              onChange={event => {
+                const chosen = partTemplates.find(t => t.id === event.target.value);
+                if (!chosen) return;
+                update(d => ({
+                  ...d,
+                  parts: (d.parts || []).map(p => p.id === part.id ? applyPartTemplate(p, chosen) : p),
+                }));
+                setEditPartName(chosen.name || "");
+                setIsEditingName(false);
+              }}
+              style={{ flex:"1 1 150px", minWidth:0, padding:"5px 6px", borderRadius:5, border:"1px solid var(--border2)", background:"var(--surface2)", color:"var(--text2)", fontSize:9 }}
+            >
+              <option value="">Modèle commun…</option>
+              {partTemplates.map(template => (
+                <option key={template.id} value={template.id}>{template.name}</option>
+              ))}
+            </select>
+          )}
           <button type="button" className="btn-small" data-testid="save-part-name" onClick={saveEditedName}>ENREGISTRER</button>
           <button type="button" className="btn-small" onClick={() => setIsEditingName(false)}>ANNULER</button>
         </div>

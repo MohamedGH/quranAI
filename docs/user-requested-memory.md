@@ -14,7 +14,10 @@
 
 ## Entrées enregistrées
 
-*Aucune entrée pour le moment.*
+### 2026-12-25 — Éléments UI configurables dans l’Éditeur UI
+- **Information enregistrée :** tout nouvel élément d’interface ajouté à QuranAI doit être intégré à l’Éditeur UI et pouvoir y être désactivé (et réactivé).
+- **Portée :** projet QuranAI ; règle applicable à toute nouvelle fonctionnalité UI.
+- **État :** active.
 
 ## Format d'une nouvelle entrée
 

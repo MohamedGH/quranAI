@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractAddedPersistedKeys, getCloudManagedKeys, validateAddedPersistedKeys } from "../scripts/check-cloud-persistence.mjs";
+import { extractAddedPersistedKeys, extractUnverifiablePersistenceCalls, getCloudManagedKeys, validateAddedPersistedKeys } from "../scripts/check-cloud-persistence.mjs";
 import { readFileSync } from "node:fs";
 
 const syncUtils = readFileSync("src/utils/syncUtils.js", "utf8");
@@ -23,6 +23,13 @@ describe("local persistence must have cloud coverage", () => {
     expect(keys.has("quran_global_part_groups")).toBe(true);
     expect(keys.has("quran_ayatFontSize")).toBe(false);
     expect(keys.has("quran_ayatFontSize")).toBe(false);
+  });
+
+  it("rejects dynamic persistence keys that the workflow cannot map to cloud storage", () => {
+    const calls = extractUnverifiablePersistenceCalls(
+      '+ safeSetItem(storageKey, value);\\n+ PersistenceRepository.setLocal(resolveKey(), value);'
+    );
+    expect(calls).toHaveLength(2);
   });
 
   it("rejects a newly persisted key that is missing from cloud synchronization", () => {

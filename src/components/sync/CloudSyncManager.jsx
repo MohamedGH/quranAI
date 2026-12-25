@@ -78,6 +78,12 @@ export function CloudSyncManager({ uid }) {
       throw new Error("Firestore returned an invalid user-data document.");
     }
 
+    // AppInner owns several local-first React states; notify it after the
+    // repository has written every cloud-managed key back to local storage.
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("quran:cloud-restored"));
+    }
+
     const hydrated = [];
     if (mergedState.learnData) {
       dispatch(learnActions.restoreFromCloud(mergedState.learnData));

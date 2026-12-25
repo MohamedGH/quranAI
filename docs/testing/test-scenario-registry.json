@@ -263,11 +263,13 @@
       "id": "persistence.repository",
       "feature": "Persistance locale et restauration",
       "sourceFiles": [
-        "src/utils/persistenceRepository.js"
+        "src/utils/persistenceRepository.js",
+        "src/utils/syncUtils.js"
       ],
       "testFiles": [
         "tests/persistenceRepository.test.js",
-        "tests/cloudDataComparison.test.js"
+        "tests/cloudDataComparison.test.js",
+        "tests/cloudPersistenceContract.test.js"
       ],
       "layers": [
         "unit",
@@ -612,7 +614,8 @@
         "src/utils/learningDataCloudSync.js"
       ],
       "testFiles": [
-        "firebase-tests/learningNamesCloud.rules.test.js"
+        "firebase-tests/learningNamesCloud.rules.test.js",
+        "tests/cloudPersistenceContract.test.js"
       ],
       "layers": [
         "firebase-emulator"
@@ -635,10 +638,7 @@
       "id": "persistence.local-to-cloud-contract",
       "feature": "Chaque nouvelle clé de persistance locale doit être déclarée dans le payload cloud ou dans un mécanisme de préférences synchronisées.",
       "sourceFiles": [
-        "scripts/check-cloud-persistence.mjs",
-        "src/utils/syncUtils.js",
-        "src/utils/persistenceRepository.js",
-        "src/components/sync/CloudSyncManager.jsx"
+        "scripts/check-cloud-persistence.mjs"
       ],
       "testFiles": [
         "tests/cloudPersistenceContract.test.js",

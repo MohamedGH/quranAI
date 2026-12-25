@@ -21,14 +21,15 @@ describe("local persistence must have cloud coverage", () => {
     const keys = getCloudManagedKeys(syncUtils);
     expect(keys.has("quran_global_word_colors")).toBe(true);
     expect(keys.has("quran_global_part_groups")).toBe(true);
-    expect(keys.has("quran_ayatFontSize")).toBe(false);
-    expect(keys.has("quran_ayatFontSize")).toBe(false);
+    expect(keys.has("quran_ayatFontSize")).toBe(true);
+    expect(keys.has("quran_ayatFontSize")).toBe(true);
   });
 
   it("rejects dynamic persistence keys that the workflow cannot map to cloud storage", () => {
-    const calls = extractUnverifiablePersistenceCalls(
-      '+ safeSetItem(storageKey, value);\n+ PersistenceRepository.setLocal(resolveKey(), value);'
-    );
+    const calls = extractUnverifiablePersistenceCalls([
+      '+ safeSetItem(storageKey, value);',
+      '+ PersistenceRepository.setLocal(resolveKey(), value);'
+    ].join("\n"));
     expect(calls).toHaveLength(2);
     const result = validateAddedPersistedKeys(
       '+ safeSetItem(storageKey, value);',

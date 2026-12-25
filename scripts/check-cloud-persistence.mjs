@@ -65,7 +65,7 @@ export function validateAddedPersistedKeys(diffText, syncUtilsSource) {
 }
 
 function main() {
-  const baseSha = process.env.TEST_CONTRACT_BASE_SHA || "";
+  const baseSha = process.env.CLOUD_PERSISTENCE_BASE_SHA || process.env.TEST_CONTRACT_BASE_SHA || "";
   const headSha = process.env.TEST_CONTRACT_HEAD_SHA || "HEAD";
   if (!baseSha || /^0+$/.test(baseSha)) {
     console.log("Contrôle cloud-persistence ignoré : commit de base indisponible.");

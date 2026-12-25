@@ -618,7 +618,8 @@
         "tests/cloudPersistenceContract.test.js"
       ],
       "layers": [
-        "firebase-emulator"
+        "firebase-emulator",
+        "unit"
       ]
     },
     {

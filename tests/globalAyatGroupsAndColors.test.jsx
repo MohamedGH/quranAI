@@ -63,6 +63,8 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(app).not.toContain('GROUPES & PARTIES');
     expect(app).toContain('data-testid={`inline-create-part-btn-${ayat.numberInSurah}`}');
     expect(app).toContain('data-testid={`inline-create-group-btn-${ayat.numberInSurah}`}');
+    expect(app).not.toContain('data-testid={`inline-assign-existing-group-${ayat.numberInSurah}`}');
+    expect(app).not.toContain('Assigner à un groupe…');
     expect(app).toContain('data-testid={`inline-create-group-form-${ayat.numberInSurah}`}');
     expect(app).toContain('data-testid={`inline-edit-group-btn-${group.id}`}');
     expect(app).toContain('data-testid={`inline-edit-group-form-${group.id}`}');
@@ -76,6 +78,44 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(app).toContain('handleUndoInlineGroupDelete');
   });
 
+  it("garde locaux les groupes créés dans un ayat et réserve les groupes communs à la modale globale", () => {
+    const app = source("../src/App.jsx");
+    const updateGlobalBlock = app.slice(
+      app.indexOf("const updateGlobalPartGroup ="),
+      app.indexOf("const deleteGlobalPartGroup =")
+    );
+    expect(updateGlobalBlock).toContain("if (!groups.some(group => group.id === groupId)) return groups;");
+    expect(updateGlobalBlock).not.toContain('name: "Bloc", color: "#5bc8f5", ...changes');
+
+    const createInlineBlock = app.slice(
+      app.indexOf("const handleCreateInlineGroup ="),
+      app.indexOf("const handleSaveInlineGroupEdit =")
+    );
+    expect(createInlineBlock).not.toContain("createGlobalPartGroup");
+    expect(createInlineBlock).toContain("partGroups: [...(Array.isArray(d.partGroups) ? d.partGroups : []), localGroup]");
+    expect(createInlineBlock).toContain('const newGroupId = "group-" + Date.now();');
+
+    const saveInlineBlock = app.slice(
+      app.indexOf("const handleSaveInlineGroupEdit ="),
+      app.indexOf("const handleDeleteInlineGroup =")
+    );
+    expect(saveInlineBlock).toContain("const isGlobalGroup = Array.isArray(globalPartGroups) && globalPartGroups.some(g => g.id === targetId);");
+    expect(saveInlineBlock).toContain("if (isGlobalGroup) {\n      updateGlobalPartGroup(targetId, { name: trimmed, color: nextColor });\n    } else {");
+
+    const deleteInlineBlock = app.slice(
+      app.indexOf("const handleDeleteInlineGroup ="),
+      app.indexOf("const handleUndoInlineGroupDelete =")
+    );
+    expect(deleteInlineBlock).toContain("const isGlobalGroup = Array.isArray(globalPartGroups) && globalPartGroups.some(g => g.id === group.id);");
+    expect(deleteInlineBlock).toContain("if (isGlobalGroup) {\n      deleteGlobalPartGroup(group.id);\n    }");
+
+    const undoInlineBlock = app.slice(
+      app.indexOf("const handleUndoInlineGroupDelete ="),
+      app.indexOf("const setGlobalWordColor =")
+    );
+    expect(undoInlineBlock).toContain("if (snap.isGlobalGroup && Array.isArray(snap.prevGlobalGroups))");
+  });
+
   it("donne priorité à la couleur individuelle de la partie sur celle du groupe", () => {
     const item = source("../src/components/audio/PartItem.jsx");
     const app = source("../src/App.jsx");
@@ -83,29 +123,32 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(app).toContain("const effectivePartColor = part?.color || group?.color");
   });
 
-  it("applique une couleur par forme arabe normalisée dans tous les Ayat", () => {
+  it("applique une couleur par forme arabe normalisée dans tous les Ayat sans exposer les contrôles couleur dans Apprentissage", () => {
     const app = source("../src/App.jsx");
     const learning = source("../src/components/modes/ApprentissageMode.jsx");
+    const item = source("../src/components/audio/PartItem.jsx");
     expect(app).toContain('safeSetItem("quran_global_word_colors", globalWordColors)');
     expect(app).toContain("setGlobalWordColor(ayatWords[wi], selectedGlobalWordColor)");
     expect(app).toContain("globalWordColors[normalizeAr(w)]");
-    expect(learning).toContain('data-testid="toggle-global-word-color-mode"');
-    expect(learning).toContain('data-testid="global-word-color"');
+    expect(learning).not.toContain('data-testid="toggle-global-word-color-mode"');
+    expect(learning).not.toContain('data-testid="global-word-color"');
+    expect(learning).not.toContain("GroupColorPicker");
+    expect(item).not.toContain("Couleur de cette partie");
   });
 
-  it("permet de rechercher, modifier et supprimer les couleurs globales depuis le gestionnaire", () => {
+  it("gère la recherche, la modification et la suppression des couleurs globales dans la modale dédiée plutôt que dans Apprentissage", () => {
     const app = source("../src/App.jsx");
     const submenu = source("../src/components/modes/Submenu.jsx");
     const learning = source("../src/components/modes/ApprentissageMode.jsx");
+    const modal = source("../src/components/common/GlobalWordColorsModal.jsx");
     expect(app).toContain("onUpdateGlobalWordColor={setGlobalWordColor}");
     expect(submenu).toContain("onUpdateGlobalWordColor={onUpdateGlobalWordColor}");
-    expect(learning).toContain('data-testid="toggle-global-word-colors-manager"');
-    expect(learning).toContain('data-testid="global-word-colors-manager"');
-    expect(learning).toContain('data-testid="global-word-color-search"');
-    expect(learning).toContain('onUpdateGlobalWordColor?.(word, event.target.value)');
-    expect(learning).toContain('onUpdateGlobalWordColor?.(word, null)');
-    expect(learning).toContain('data-testid="clear-global-word-colors"');
-    expect(learning).toContain('Object.entries(globalWordColors || {})');
+    expect(learning).not.toContain('data-testid="toggle-global-word-colors-manager"');
+    expect(learning).not.toContain('data-testid="global-word-colors-manager"');
+    expect(learning).not.toContain('data-testid="global-word-color-search"');
+    expect(learning).not.toContain('data-testid="clear-global-word-colors"');
+    expect(modal).toContain('data-testid="modal-global-word-color-search"');
+    expect(modal).toContain('data-testid="modal-clear-global-word-colors"');
   });
 
   it("donne un retour visuel immédiat et conserve le mode coloration après chaque clic", () => {

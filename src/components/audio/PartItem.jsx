@@ -92,11 +92,6 @@ export function PartItem({
               setEditPartName(part.name || "");
               setIsEditingName(true);
             }}>✎ NOM</button>
-          <label title="Couleur de cette partie" style={{ display:"inline-flex", alignItems:"center", gap:3, fontSize:7, color:"var(--text3)" }}>
-            <input aria-label={"Couleur de la partie " + (pi + 1)} type="color" value={part.color || inheritedGroupColor || "#5bc8f5"}
-              onChange={e => update(d => ({ ...d, parts:d.parts.map(p => p.id === part.id ? { ...p, color:e.target.value } : p) }))}
-              style={{ width:22, height:20, padding:0, border:0, background:"transparent", cursor:"pointer" }} />
-          </label>
           <select aria-label={"Bloc de la partie " + (pi + 1)} value={part.groupId || ""}
             onChange={e => update(d => ({ ...d, parts:d.parts.map(p => p.id === part.id ? { ...p, groupId:e.target.value || null } : p) }))}
             style={{ maxWidth:105, minWidth:72, fontSize:8, padding:"3px 4px", borderRadius:5, background:"var(--surface2)", color:"var(--text2)", border:"1px solid var(--border2)" }}>

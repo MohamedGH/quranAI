@@ -333,12 +333,15 @@ describe("sections repliables indépendamment dans le mode Apprentissage", () =>
     expect(screen.getByRole("button", { name: "Renommer le bloc Bloc de révision" })).toBeTruthy();
   });
 
-  it("garde la couleur en brouillon pendant le glissement puis ne sauvegarde qu'à la confirmation", () => {
+  it("n'affiche plus les contrôles de couleur dans le mode Apprentissage ni sur les parties", () => {
     render(<GroupRenameHarness />);
-    fireEvent.input(screen.getByTestId("part-group-color-input-group-1"), { target: { value: "#ff0000" } });
-    expect(readSavedState().partGroups[0].color).toBe("#5bc8f5");
-    fireEvent.click(screen.getByTestId("save-part-group-color-group-1"));
-    expect(readSavedState().partGroups[0].color).toBe("#ff0000");
+    expect(screen.queryByTestId("global-word-color")).toBeNull();
+    expect(screen.queryByTestId("toggle-global-word-colors-manager")).toBeNull();
+    expect(screen.queryByTestId("toggle-global-word-color-mode")).toBeNull();
+    expect(screen.queryByTestId("part-group-color-input-group-1")).toBeNull();
+    expect(screen.queryByLabelText(/Couleur/i)).toBeNull();
+    render(<PartRenameHarness />);
+    expect(screen.queryByLabelText("Couleur de la partie 1")).toBeNull();
   });
 
   it("refuse un nom de groupe vide et permet d'annuler le renommage", () => {
@@ -403,5 +406,84 @@ describe("sections repliables indépendamment dans le mode Apprentissage", () =>
     expect(source).toContain("(annotationsOpen || clickMode)");
     expect(source).toContain('highlightOpen || clickMode === "highlight"');
     expect(source).toContain('unknownWordsOpen || clickMode === "unknown"');
+  });
+
+  it("crée, modifie et supprime les groupes d'ayat localement sans les rendre communs à tous les ayats", () => {
+    const onCreateGlobalPartGroup = vi.fn();
+    const onUpdateGlobalPartGroup = vi.fn();
+    const onDeleteGlobalPartGroup = vi.fn();
+    const globalGroups = [{ id: "global-group-1", name: "Groupe commun", color: "#ffd166" }];
+
+    function ScopedGroupsHarness() {
+      const [data, setData] = useState({
+        learned: false,
+        readCount: 0,
+        parts: [],
+        partGroups: [{ id: "group-local-1", name: "Bloc local", color: "#5bc8f5" }],
+        wordsLearned: {},
+        unknownWords: [],
+        highlight: "",
+      });
+      const setLData = (_surahNum, _ayatNum, updater) => setData(current => updater(current));
+      return (
+        <>
+          <output data-testid="scoped-learning-data">{JSON.stringify(data)}</output>
+          <ApprentissageMode
+            ayat={{ text: "بِسْمِ اللَّهِ", numberInSurah: 1 }}
+            surahNum={1}
+            ld={data}
+            setLData={setLData}
+            timestamps={null}
+            audioUrl={null}
+            isSelectingThisAyat={false}
+            partSelectStep={null}
+            onStartPartCreate={() => {}}
+            onStartPartGroupSelection={() => {}}
+            clickMode={null}
+            setClickMode={() => {}}
+            translationLang={null}
+            ayatTranslation={null}
+            wbwWords={null}
+            globalPartGroups={globalGroups}
+            onCreateGlobalPartGroup={onCreateGlobalPartGroup}
+            onUpdateGlobalPartGroup={onUpdateGlobalPartGroup}
+            onDeleteGlobalPartGroup={onDeleteGlobalPartGroup}
+          />
+        </>
+      );
+    }
+
+    render(<ScopedGroupsHarness />);
+
+    // 1. Créer un nouveau groupe dans l'ayat => stocké localement uniquement
+    fireEvent.click(screen.getByTestId("toggle-parts"));
+    fireEvent.change(screen.getByPlaceholderText("Nom du nouveau bloc…"), { target: { value: "Mon groupe d'ayat" } });
+    fireEvent.click(screen.getByRole("button", { name: /CRÉER UN BLOC/i }));
+
+    expect(onCreateGlobalPartGroup).not.toHaveBeenCalled();
+    const afterCreate = JSON.parse(screen.getByTestId("scoped-learning-data").textContent);
+    expect(afterCreate.partGroups.some(g => g.name === "Mon groupe d'ayat")).toBe(true);
+
+    // 2. Renommer et supprimer le groupe local => aucun appel global, et pas de sélecteur couleur
+    fireEvent.click(screen.getByRole("button", { name: "Renommer le bloc Bloc local" }));
+    fireEvent.change(screen.getByTestId("edit-part-group-name-input"), { target: { value: "Bloc local renommé" } });
+    fireEvent.click(screen.getByTestId("save-part-group-name"));
+    expect(onUpdateGlobalPartGroup).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("part-group-color-input-group-local-1")).toBeNull();
+
+    const localSection = screen.getByTestId("part-group-group-local-1");
+    fireEvent.click([...localSection.querySelectorAll("button")].find(b => b.textContent.includes("DÉGROUPER")));
+    expect(onDeleteGlobalPartGroup).not.toHaveBeenCalled();
+
+    // 3. Modifier et supprimer le groupe commun => passe par les callbacks globaux
+    fireEvent.click(screen.getByRole("button", { name: "Renommer le bloc Groupe commun" }));
+    fireEvent.change(screen.getByTestId("edit-part-group-name-input"), { target: { value: "Commun modifié" } });
+    fireEvent.click(screen.getByTestId("save-part-group-name"));
+    expect(onUpdateGlobalPartGroup).toHaveBeenCalledWith("global-group-1", { name: "Commun modifié" });
+    expect(screen.queryByTestId("part-group-color-input-global-group-1")).toBeNull();
+
+    const globalSection = screen.getByTestId("part-group-global-group-1");
+    fireEvent.click([...globalSection.querySelectorAll("button")].find(b => b.textContent.includes("DÉGROUPER")));
+    expect(onDeleteGlobalPartGroup).toHaveBeenCalledWith("global-group-1");
   });
 });

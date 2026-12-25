@@ -1727,10 +1727,8 @@ function AppInner({ currentUser, onSignOut }) {
   const updateGlobalPartGroup = useCallback((groupId, changes) => {
     setGlobalPartGroups(current => {
       const groups = Array.isArray(current) ? current : [];
-      const exists = groups.some(group => group.id === groupId);
-      return exists
-        ? groups.map(group => group.id === groupId ? { ...group, ...changes } : group)
-        : [...groups, { id: groupId, name: "Bloc", color: "#5bc8f5", ...changes }];
+      if (!groups.some(group => group.id === groupId)) return groups;
+      return groups.map(group => group.id === groupId ? { ...group, ...changes } : group);
     });
   }, []);
   const deleteGlobalPartGroup = useCallback((groupId) => {
@@ -1747,7 +1745,12 @@ function AppInner({ currentUser, onSignOut }) {
   const handleCreateInlineGroup = useCallback((surahNum, ayatNum, ayatKey, { name, color, hasParts, existingCount = 0 }) => {
     const finalColor = color || "#5bc8f5";
     const finalName = String(name || "").trim() || `Bloc ${existingCount + 1}`;
-    const newGroupId = createGlobalPartGroup(finalName, finalColor);
+    const newGroupId = "group-" + Date.now();
+    const localGroup = { id: newGroupId, name: finalName, color: finalColor };
+    setLData(surahNum, ayatNum, d => ({
+      ...d,
+      partGroups: [...(Array.isArray(d.partGroups) ? d.partGroups : []), localGroup],
+    }));
     setInlineGroupCreate(null);
     if (hasParts) {
       setPartSelectGroupId(null);
@@ -1758,7 +1761,7 @@ function AppInner({ currentUser, onSignOut }) {
       setPartGroupSelectionId(newGroupId);
       showInlineGroupFeedback(ayatKey, {
         icon: "✓",
-        message: `Groupe « ${finalName} » créé — cliquez sur des parties de l’ayat pour les y ajouter.`,
+        message: `Groupe local « ${finalName} » créé — cliquez sur des parties de l’ayat pour les y ajouter.`,
         color: finalColor,
       }, 7000);
     } else {
@@ -1770,12 +1773,12 @@ function AppInner({ currentUser, onSignOut }) {
       dispatch(learnActions.setPartSelectStart(null));
       showInlineGroupFeedback(ayatKey, {
         icon: "✓",
-        message: `Groupe « ${finalName} » créé — cliquez le 1er puis le dernier mot dans l’ayat.`,
+        message: `Groupe local « ${finalName} » créé — cliquez le 1er puis le dernier mot dans l’ayat.`,
         color: finalColor,
       }, 7000);
     }
     return newGroupId;
-  }, [createGlobalPartGroup, dispatch, showInlineGroupFeedback]);
+  }, [dispatch, setLData, showInlineGroupFeedback]);
   const handleSaveInlineGroupEdit = useCallback((surahNum, ayatNum, ayatKey) => {
     if (!inlineGroupEdit || inlineGroupEdit.ayatKey !== ayatKey) return;
     const trimmed = String(inlineGroupEdit.name || "").trim();
@@ -1785,34 +1788,42 @@ function AppInner({ currentUser, onSignOut }) {
     }
     const nextColor = inlineGroupEdit.color || "#5bc8f5";
     const targetId = inlineGroupEdit.groupId;
-    setLData(surahNum, ayatNum, d => ({
-      ...d,
-      partGroups: (d.partGroups || []).map(g => g.id === targetId ? { ...g, name: trimmed, color: nextColor } : g),
-    }));
-    updateGlobalPartGroup(targetId, { name: trimmed, color: nextColor });
+    const isGlobalGroup = Array.isArray(globalPartGroups) && globalPartGroups.some(g => g.id === targetId);
+    if (isGlobalGroup) {
+      updateGlobalPartGroup(targetId, { name: trimmed, color: nextColor });
+    } else {
+      setLData(surahNum, ayatNum, d => ({
+        ...d,
+        partGroups: (d.partGroups || []).map(g => g.id === targetId ? { ...g, name: trimmed, color: nextColor } : g),
+      }));
+    }
     setInlineGroupEdit(null);
     showInlineGroupFeedback(ayatKey, {
       icon: "✓",
       message: `Groupe « ${trimmed} » modifié.`,
       color: nextColor,
     }, 5000);
-  }, [inlineGroupEdit, setLData, updateGlobalPartGroup, showInlineGroupFeedback]);
+  }, [globalPartGroups, inlineGroupEdit, setLData, updateGlobalPartGroup, showInlineGroupFeedback]);
   const handleDeleteInlineGroup = useCallback((surahNum, ayatNum, ayatKey, group, currentLd) => {
     if (!group?.id) return;
+    const isGlobalGroup = Array.isArray(globalPartGroups) && globalPartGroups.some(g => g.id === group.id);
     const undoSnapshot = {
       surahNum,
       ayatNum,
       group,
+      isGlobalGroup,
       prevLocalGroups: Array.isArray(currentLd?.partGroups) ? currentLd.partGroups : [],
       prevParts: Array.isArray(currentLd?.parts) ? currentLd.parts : [],
-      prevGlobalGroups: Array.isArray(globalPartGroups) ? globalPartGroups : [],
+      prevGlobalGroups: isGlobalGroup && Array.isArray(globalPartGroups) ? globalPartGroups : null,
     };
     setLData(surahNum, ayatNum, d => ({
       ...d,
       partGroups: (d.partGroups || []).filter(g => g.id !== group.id),
       parts: unassignGroupParts(d.parts || [], group.id),
     }));
-    deleteGlobalPartGroup(group.id);
+    if (isGlobalGroup) {
+      deleteGlobalPartGroup(group.id);
+    }
     setInlineGroupEdit(prev => (prev?.groupId === group.id ? null : prev));
     if (partGroupSelectionId === group.id) {
       setPartGroupSelectionId(null);
@@ -1831,7 +1842,9 @@ function AppInner({ currentUser, onSignOut }) {
   const handleUndoInlineGroupDelete = useCallback((feedback) => {
     const snap = feedback?.undoSnapshot;
     if (!snap) return;
-    setGlobalPartGroups(snap.prevGlobalGroups);
+    if (snap.isGlobalGroup && Array.isArray(snap.prevGlobalGroups)) {
+      setGlobalPartGroups(snap.prevGlobalGroups);
+    }
     setLData(snap.surahNum, snap.ayatNum, d => ({
       ...d,
       partGroups: snap.prevLocalGroups,
@@ -6776,41 +6789,6 @@ function AppInner({ currentUser, onSignOut }) {
                                       style={{ fontSize: 9, padding: "2px 8px", borderColor: "var(--gold2)", color: "var(--gold2)" }}
                                     >✓ Terminer</button>
                                   )}
-                                  {hasPartsForAyat && catalogEntries.length > 0 && !isCreatingGroupHere && (
-                                    <select
-                                      aria-label="Sélectionner un groupe existant pour ajouter des parties"
-                                      data-testid={`inline-assign-existing-group-${ayat.numberInSurah}`}
-                                      value={hasActiveSelectionHere ? (partGroupSelectionId || "") : ""}
-                                      onClick={e => e.stopPropagation()}
-                                      onChange={e => {
-                                        e.stopPropagation();
-                                        const chosenId = e.target.value;
-                                        if (!chosenId) {
-                                          setPartGroupSelectionId(null);
-                                          setPartGroupSelectionAyat(null);
-                                          return;
-                                        }
-                                        const chosen = partGroupCatalog.get(chosenId);
-                                        setPartGroupSelectionAyat(ayatCompositeKey);
-                                        setPartGroupSelectionId(chosenId);
-                                        showInlineGroupFeedback(ayatCompositeKey, {
-                                          icon: "＋",
-                                          message: `Cliquez sur des parties de l’ayat pour les ajouter ou retirer de « ${chosen?.name || "Bloc"} ».`,
-                                          color: chosen?.color || "#5bc8f5",
-                                        }, 6000);
-                                      }}
-                                      style={{
-                                        fontSize: 9, padding: "3px 6px", borderRadius: 5,
-                                        border: "1px solid var(--border)", background: "var(--surface2)", color: "var(--text2)",
-                                        fontFamily: "'Cinzel',serif", cursor: "pointer",
-                                      }}
-                                    >
-                                      <option value="">Assigner à un groupe…</option>
-                                      {catalogEntries.map(g => (
-                                        <option key={g.id} value={g.id}>{g.name || "Bloc"}</option>
-                                      ))}
-                                    </select>
-                                  )}
                                   {!isCreatingGroupHere && !isOtherSurah && (
                                     <button
                                       type="button"
@@ -6869,21 +6847,22 @@ function AppInner({ currentUser, onSignOut }) {
                                     >✓ Fin coloration</button>
                                   )}
                                   {!isCreatingGroupHere && (
-                                    <button
-                                      type="button"
-                                      className="btn-small"
-                                      data-testid={`inline-create-group-btn-${ayat.numberInSurah}`}
-                                      onClick={e => {
-                                        e.stopPropagation();
-                                        setInlineGroupEdit(null);
-                                        setInlineGroupCreate({
-                                          ayatKey: ayatCompositeKey,
-                                          name: "",
-                                          color: INLINE_GROUP_PALETTE[catalogEntries.length % INLINE_GROUP_PALETTE.length],
-                                        });
-                                      }}
-                                      style={{ fontSize: 9, padding: "2px 8px", borderColor: "rgba(91,200,245,0.45)", color: "#5bc8f5" }}
-                                    >＋ Nouveau groupe</button>
+                                      <button
+                                        type="button"
+                                        className="btn-small"
+                                        data-testid={`inline-create-group-btn-${ayat.numberInSurah}`}
+                                        title="Créer un groupe local propre à cet ayat"
+                                        onClick={e => {
+                                          e.stopPropagation();
+                                          setInlineGroupEdit(null);
+                                          setInlineGroupCreate({
+                                            ayatKey: ayatCompositeKey,
+                                            name: "",
+                                            color: INLINE_GROUP_PALETTE[catalogEntries.length % INLINE_GROUP_PALETTE.length],
+                                          });
+                                        }}
+                                        style={{ fontSize: 9, padding: "2px 8px", borderColor: "rgba(91,200,245,0.45)", color: "#5bc8f5" }}
+                                      >＋ Nouveau groupe</button>
                                   )}
                                 </div>
                                 )}

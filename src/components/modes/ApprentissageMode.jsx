@@ -9,36 +9,7 @@ import { segmentAyatTranslation } from "../../utils/translationUtils.js";
 import { safeGetItem, safeSetItem } from "../../utils/safeStorage.js";
 import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
-const GroupColorPicker = React.memo(function GroupColorPicker({ groupId, groupName, value, onSave }) {
-  const persistedColor = value || "#5bc8f5";
-  const [draftColor, setDraftColor] = useState(persistedColor);
-  useEffect(() => setDraftColor(persistedColor), [persistedColor]);
-  const hasPendingChange = draftColor.toLowerCase() !== persistedColor.toLowerCase();
-
-  return (
-    <>
-      <label style={{ fontSize:8, color:"var(--text3)" }}>
-        Couleur
-        <input data-testid={"part-group-color-input-" + groupId}
-          aria-label={"Couleur du bloc " + (groupName || groupId)}
-          type="color" value={draftColor}
-          onInput={event => setDraftColor(event.currentTarget.value)}
-          onChange={event => setDraftColor(event.currentTarget.value)} />
-      </label>
-      {hasPendingChange && <>
-        <button type="button" className="btn-small"
-          data-testid={"save-part-group-color-" + groupId}
-          aria-label={"Enregistrer la couleur du bloc " + (groupName || groupId)}
-          onClick={() => onSave(groupId, draftColor)}>✓</button>
-        <button type="button" className="btn-small"
-          aria-label={"Annuler la couleur du bloc " + (groupName || groupId)}
-          onClick={() => setDraftColor(persistedColor)}>✕</button>
-      </>}
-    </>
-  );
-});
-
-export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, audioUrl, isSelectingThisAyat, partSelectStep, onStartPartCreate, onStartPartGroupSelection, clickMode, setClickMode, translationLang, ayatTranslation, wbwWords, globalPartGroups, globalWordColors, selectedGlobalWordColor, onSelectedGlobalWordColorChange, onUpdateGlobalWordColor, onClearGlobalWordColors, onCreateGlobalPartGroup, onUpdateGlobalPartGroup, onDeleteGlobalPartGroup }) {
+export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, audioUrl, isSelectingThisAyat, partSelectStep, onStartPartCreate, onStartPartGroupSelection, clickMode, setClickMode, translationLang, ayatTranslation, wbwWords, globalPartGroups, onUpdateGlobalPartGroup, onDeleteGlobalPartGroup }) {
   const words  = ayat.text ? ayat.text.split(" ").filter(Boolean) : [];
   const update = fn => setLData(surahNum, ayat.numberInSurah, fn);
   const allWordsLearned = words.length > 0 && words.every((_, i) => ld.wordsLearned?.[i]);
@@ -58,11 +29,6 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
   }));
   const [showDebugModal, setShowDebugModal] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
-  const [globalWordColorsMenuOpen, setGlobalWordColorsMenuOpen] = useState(false);
-  const [globalWordColorSearch, setGlobalWordColorSearch] = useState("");
-  const managedGlobalWordColors = useMemo(() => Object.entries(globalWordColors || {})
-    .filter(([word]) => word.toLocaleLowerCase().includes(globalWordColorSearch.trim().toLocaleLowerCase()))
-    .sort(([a], [b]) => a.localeCompare(b, "ar")), [globalWordColors, globalWordColorSearch]);
 
   const [editingPartGroupId, setEditingPartGroupId] = useState(null);
   const [editPartGroupName, setEditPartGroupName] = useState("");
@@ -74,14 +40,19 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
     setEditingPartGroupId(null);
     setEditPartGroupName("");
   };
+  const isGlobalPartGroup = (groupId) =>
+    Array.isArray(globalPartGroups) && globalPartGroups.some(group => group.id === groupId);
   const savePartGroupName = groupId => {
     const name = editPartGroupName.trim();
     if (!name) return;
-    update(d => ({
-      ...d,
-      partGroups: (d.partGroups || []).map(group => group.id === groupId ? { ...group, name } : group),
-    }));
-    onUpdateGlobalPartGroup?.(groupId, { name });
+    if (isGlobalPartGroup(groupId)) {
+      onUpdateGlobalPartGroup?.(groupId, { name });
+    } else {
+      update(d => ({
+        ...d,
+        partGroups: (d.partGroups || []).map(group => group.id === groupId ? { ...group, name } : group),
+      }));
+    }
     cancelPartGroupRename();
   };
 
@@ -115,8 +86,7 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
   const createPartGroup = () => {
     const id = "group-" + Date.now();
     const name = newGroupName.trim() || `Bloc ${partGroups.length + 1}`;
-    if (onCreateGlobalPartGroup) onCreateGlobalPartGroup(name);
-    else update(d => ({ ...d, partGroups: [...(d.partGroups || []), { id, name, color: "#5bc8f5" }] }));
+    update(d => ({ ...d, partGroups: [...(d.partGroups || []), { id, name, color: "#5bc8f5" }] }));
     setNewGroupName("");
     setPartsOpen(true);
     return id;
@@ -125,14 +95,11 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
     setPartsOpen(true);
     onStartPartGroupSelection?.(groupId);
   };
-  const setGroupColor = (groupId, color) => {
-    if (onUpdateGlobalPartGroup) onUpdateGlobalPartGroup(groupId, { color });
-    else update(d => ({ ...d, partGroups: (d.partGroups || []).map(g => g.id === groupId ? { ...g, color } : g) }));
-  };
   const deletePartGroup = groupId => {
     update(d => ({ ...d, partGroups: (d.partGroups || []).filter(g => g.id !== groupId), parts: (d.parts || []).map(p => p.groupId === groupId ? { ...p, groupId: null } : p) }));
-    if (onDeleteGlobalPartGroup) onDeleteGlobalPartGroup(groupId);
-    else update(d => ({ ...d, partGroups: (d.partGroups || []).filter(g => g.id !== groupId) }));
+    if (isGlobalPartGroup(groupId)) {
+      onDeleteGlobalPartGroup?.(groupId);
+    }
   };
 
   // Mode d'enchaînement audio des parties ("none" | "prev" | "all")
@@ -303,54 +270,6 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
                 </button>
               )}
               <div style={{ display:"flex", gap:6, width:"100%", flexWrap:"wrap", alignItems:"center" }}>
-                <label style={{ display:"inline-flex", alignItems:"center", gap:5, fontSize:8, color:"var(--text3)" }}>
-                  Couleur globale des mots
-                  <input aria-label="Couleur globale des mots" data-testid="global-word-color" type="color" value={selectedGlobalWordColor || "#ffd166"} onChange={event => onSelectedGlobalWordColorChange?.(event.target.value)} />
-                </label>
-                <button type="button" className="btn-small" data-testid="toggle-global-word-colors-manager" aria-expanded={globalWordColorsMenuOpen} onClick={() => setGlobalWordColorsMenuOpen(value => !value)}>
-                  ⚙ GÉRER LES COULEURS ({Object.keys(globalWordColors || {}).length})
-                </button>
-                {globalWordColorsMenuOpen && (
-                  <section data-testid="global-word-colors-manager" aria-label="Gestion des couleurs globales des mots"
-                    style={{ width:"100%", display:"flex", flexDirection:"column", gap:8, padding:10, border:"1px solid var(--border2)", borderRadius:9, background:"var(--surface2)" }}>
-                    <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, flexWrap:"wrap" }}>
-                      <strong style={{ color:"var(--gold2)", fontSize:10 }}>COULEURS GLOBALES ENREGISTRÉES</strong>
-                      <span style={{ color:"var(--text3)", fontSize:9 }}>{managedGlobalWordColors.length} mot(s) affiché(s) / {Object.keys(globalWordColors || {}).length}</span>
-                    </div>
-                    <input type="search" aria-label="Rechercher un mot coloré" data-testid="global-word-color-search"
-                      value={globalWordColorSearch} onChange={event => setGlobalWordColorSearch(event.target.value)}
-                      placeholder="Rechercher un mot arabe…" style={{ width:"100%", boxSizing:"border-box", background:"var(--surface)", color:"var(--text)", border:"1px solid var(--border2)", borderRadius:6, padding:"7px 9px", fontSize:11 }} />
-                    {managedGlobalWordColors.length === 0 ? (
-                      <div role="status" style={{ color:"var(--text3)", fontSize:10, padding:8, textAlign:"center" }}>
-                        {Object.keys(globalWordColors || {}).length ? "Aucun mot ne correspond à la recherche." : "Aucune couleur globale enregistrée."}
-                      </div>
-                    ) : (
-                      <div style={{ display:"flex", flexDirection:"column", gap:5, maxHeight:240, overflowY:"auto" }}>
-                        {managedGlobalWordColors.map(([word, color]) => (
-                          <div key={word} data-testid={"managed-global-word-color-" + encodeURIComponent(word)}
-                            style={{ display:"flex", alignItems:"center", gap:8, padding:"5px 7px", borderRadius:6, background:"var(--surface)", border:"1px solid var(--border)" }}>
-                            <span lang="ar" dir="rtl" style={{ flex:1, minWidth:0, color:"var(--text)", fontSize:17, textAlign:"right" }}>{word}</span>
-                            <input type="color" aria-label={"Modifier la couleur de " + word} data-testid={"edit-global-word-color-" + encodeURIComponent(word)}
-                              value={/^#[0-9a-f]{6}$/i.test(color) ? color : "#ffd166"}
-                              onChange={event => onUpdateGlobalWordColor?.(word, event.target.value)} />
-                            <button type="button" className="btn-small" aria-label={"Supprimer la couleur de " + word}
-                              data-testid={"delete-global-word-color-" + encodeURIComponent(word)}
-                              onClick={() => onUpdateGlobalWordColor?.(word, null)}>✕</button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {Object.keys(globalWordColors || {}).length > 0 && (
-                      <button type="button" className="btn-small" data-testid="clear-global-word-colors"
-                        onClick={() => { if (window.confirm("Supprimer toutes les couleurs globales des mots ?")) onClearGlobalWordColors?.(); }}>
-                        🗑 EFFACER TOUTES LES COULEURS
-                      </button>
-                    )}
-                  </section>
-                )}
-                <button type="button" className="btn-small" data-testid="toggle-global-word-color-mode" aria-pressed={clickMode === "wordColor"} onClick={() => setClickMode?.(clickMode === "wordColor" ? null : "wordColor")}>
-                  {clickMode === "wordColor" ? "✓ CLIQUEZ SUR LES MOTS (ACTIF)" : "🎨 COLORER LES MOTS PARTOUT"}
-                </button>
                 <input aria-label="Nom du bloc" value={newGroupName} onChange={e => setNewGroupName(e.target.value)}
                   placeholder="Nom du nouveau bloc…" style={{ flex:"1 1 130px", minWidth:0, background:"var(--surface2)", color:"var(--text)", border:"1px solid var(--border2)", borderRadius:6, padding:"6px 8px", fontSize:10 }} />
                 <button type="button" className="btn-small" onClick={createPartGroup}>
@@ -760,7 +679,6 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
                               onClick={() => startPartGroupRename(group)}>✎</button>
                           </>
                         )}
-                        <GroupColorPicker groupId={group.id} groupName={group.name} value={group.color} onSave={setGroupColor} />
                         <button type="button" className="btn-small" onClick={() => startPartInGroup(group.id)}>＋ AJOUTER UNE PARTIE</button>
                         <button type="button" className="btn-small" onClick={() => deletePartGroup(group.id)} title="Dissoudre le bloc sans supprimer ses parties">DÉGROUPER</button>
                       </div>

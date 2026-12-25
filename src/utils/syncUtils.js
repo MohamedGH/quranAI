@@ -13,6 +13,14 @@ export const DATA_KEYS = [
   "quran_goal_targetSurah",
   "quran_goal_targetDate",
   "quran_revision_mastery",
+  // Global learning configuration: locally persisted and shared across devices.
+  "quran_global_part_groups",
+  "quran_global_word_colors",
+  "quran_global_word_styles",
+  "quran_global_word_rules",
+  "quran_root_highlight_scope",
+  "quran_global_phrase_patterns",
+  "quran_global_part_templates",
 ];
 DATA_KEYS.LEARN       = "quran_learnData";
 DATA_KEYS.COLLECTIONS = "quran_collections";

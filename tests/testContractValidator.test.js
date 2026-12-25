@@ -169,6 +169,19 @@ describe("test scenario traceability contract", () => {
     expect(workflow).not.toContain("npx vitest run tests/decouverteTajweed.test.js");
   });
 
+  it("runs the local-to-cloud persistence guard on every main push", () => {
+    const packageJson = JSON.parse(readRootFile("package.json"));
+    const workflow = readRootFile(".github/workflows/quiz-regression.yml");
+    const guard = readRootFile("scripts/check-cloud-persistence.mjs");
+
+    expect(packageJson.scripts["check:cloud-persistence"]).toBe("node scripts/check-cloud-persistence.mjs");
+    expect(workflow).toContain("npm run check:cloud-persistence");
+    expect(workflow).toContain("TEST_CONTRACT_BASE_SHA");
+    expect(guard).toContain("CLOUD_SYNC_KEYS");
+    expect(guard).toContain("safeSetItem");
+    expect(guard).toContain("validateAddedPersistedKeys");
+  });
+
   it("assigns the quiz regression workflow to one scenario only", () => {
     const registry = JSON.parse(readRootFile("docs/testing/test-scenario-registry.json"));
     const owners = registry.scenarios

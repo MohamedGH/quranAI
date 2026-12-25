@@ -99,7 +99,21 @@ describe("Firebase auth bootstrap", () => {
     ]) {
       expect(app).not.toContain(`import { ${mode} }`);
     }
-    expect(submenu).toContain('const ApprentissageMode = lazy(() => import("./ApprentissageMode.jsx")');
+    for (const mode of [
+      "DecouverteMode",
+      "ApprentissageMode",
+      "InfoMode",
+      "AideMemoireMode",
+      "RevisionEcritureMode",
+      "TajweedExercice",
+    ]) {
+      // Modes remain split into on-demand chunks and use the shared retry
+      // loader so transient deployment/cache errors do not break navigation.
+      const lazyImport = new RegExp(
+        `const ${mode} = lazy\\(\\(\\) => loadSubmenuModuleWithRetry\\(\\(\\) => import\\("\\\./${mode}\\.jsx"\\)`
+      );
+      expect(submenu).toMatch(lazyImport);
+    }
   });
   it("ne lance pas la résolution Google quand aucun redirect n'est en attente", () => {
     const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");

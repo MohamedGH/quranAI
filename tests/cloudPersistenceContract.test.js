@@ -27,9 +27,14 @@ describe("local persistence must have cloud coverage", () => {
 
   it("rejects dynamic persistence keys that the workflow cannot map to cloud storage", () => {
     const calls = extractUnverifiablePersistenceCalls(
-      '+ safeSetItem(storageKey, value);\\n+ PersistenceRepository.setLocal(resolveKey(), value);'
+      '+ safeSetItem(storageKey, value);\n+ PersistenceRepository.setLocal(resolveKey(), value);'
     );
     expect(calls).toHaveLength(2);
+    const result = validateAddedPersistedKeys(
+      '+ safeSetItem(storageKey, value);',
+      syncUtils
+    );
+    expect(result.errors[0]).toContain("clé dynamique");
   });
 
   it("rejects a newly persisted key that is missing from cloud synchronization", () => {

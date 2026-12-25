@@ -31,6 +31,46 @@
 - **Exigence de qualité :** prévoir dans la même livraison les tests de non-régression couvrant l’enregistrement cloud, la récupération/restauration et la conservation des champs concernés.
 - **État :** active.
 
+### 2026-12-25 — Respect obligatoire des workflows CI/CD QuranAI
+
+- **Information enregistrée :** tous les workflows CI/CD de QuranAI sont des contrôles obligatoires. Respecter leur ordre, leurs conditions et leurs résultats ; ne jamais considérer une livraison comme terminée tant que les contrôles requis pour le même commit ne sont pas tous terminés avec succès.
+- **Portée :** toute modification, correction ou nouvelle fonctionnalité du dépôt QuranAI ; travail directement sur `main`, sans pull request sauf demande explicite.
+
+#### 1. `Quiz regression checks` — `.github/workflows/quiz-regression.yml`
+
+Déclenché à chaque push sur `main`, sur pull request vers `main`, ou manuellement. C'est le workflow principal de contrôle et de déploiement. Il doit réussir toutes les étapes suivantes :
+
+1. Installer les dépendances.
+2. Exécuter `check:test-contract` : valider le registre des scénarios ; toute source fonctionnelle modifiée doit être rattachée à un scénario et accompagnée d'un test de non-régression modifié ; tout fichier de test modifié doit être enregistré.
+3. Exécuter `check:cloud-persistence` : refuser l'ajout d'une persistance locale si sa clé n'est pas couverte par le contrat de synchronisation cloud. Les clés dynamiques impossibles à vérifier doivent également faire échouer le contrôle ; les clés doivent être explicites et leur restauration cloud vérifiée.
+4. Exécuter tous les tests unitaires, composants et intégration Vitest enregistrés dans `docs/testing/test-scenario-registry.json`.
+5. Installer Chromium pour Playwright, construire l'application et vérifier le budget JavaScript initial.
+6. Lancer les tests Firebase et les tests navigateur Playwright enregistrés, avec les émulateurs Firebase Auth, Firestore et Storage.
+7. Sur un push vers `main`, vérifier le credential de déploiement Firebase.
+8. Déployer l'application sur Firebase Hosting en canal `live`, puis déployer les règles de sécurité Firestore.
+
+Une pull request exécute les contrôles, mais ne déclenche pas les déploiements de production.
+
+#### 2. `Full application validation` — `.github/workflows/full-app-validation.yml`
+
+Déclenché après la fin de `Quiz regression checks`. Il ne s'exécute que si ce dernier a réussi (ou sur lancement manuel). Il récupère le SHA exact du commit testé et exécute toute la suite Vitest (`npm test`), le build complet et le contrôle du budget JavaScript. Son succès est obligatoire pour valider la livraison.
+
+#### 3. `Production Lighthouse audit` — `.github/workflows/lighthouse-production.yml`
+
+Déclenché après la fin réussie de `Quiz regression checks` (ou manuellement). Il audite le site de production `https://quran-learn26.web.app/` avec Lighthouse en profil mobile, sur trois exécutions, et conserve les artefacts de rapport. Son succès est également obligatoire pour valider la livraison.
+
+#### Règle d'exécution et de clôture
+
+- Après chaque push, identifier le SHA du commit et suivre le workflow `Quiz regression checks` correspondant.
+- Attendre son succès complet, y compris les tests émulateurs/navigateur et, sur `main`, les déploiements Hosting et Firestore.
+- Vérifier ensuite que `Full application validation` et `Production Lighthouse audit` ont eux aussi réussi sur le même SHA.
+- Un statut `in_progress`, `queued`, `pending`, `skipped`, `cancelled` ou `failure` ne vaut jamais succès.
+- En cas d'échec, lire les logs du job fautif, corriger la cause, ajouter ou adapter les tests de non-régression, pousser la correction sur `main`, puis recommencer les vérifications jusqu'au succès de tous les workflows requis.
+- Ne jamais annoncer une tâche comme terminée, un déploiement comme validé ou une livraison comme prête avant cette confirmation. Dans le compte rendu, fournir le SHA, les numéros et liens des exécutions ainsi que le lien du site déployé lorsque le déploiement a réussi.
+- Ces workflows complètent les règles déjà enregistrées : chaque nouvel élément UI doit être configurable/désactivable dans l'Éditeur UI ; chaque état persistant localement doit être synchronisé et restaurable depuis le cloud, avec des tests couvrant le cycle aller-retour et la conservation des champs.
+
+- **État :** active ; à respecter pour chaque livraison QuranAI.
+
 ## Format d'une nouvelle entrée
 
 ```markdown

@@ -25,6 +25,12 @@
 - **Exigence de qualité :** couvrir par des tests de non-régression la conservation et le aller-retour de l’ensemble des champs d’état synchronisés.
 - **État :** active.
 
+### 2026-12-25 — Transfert cloud inclus dans chaque fonctionnalité
+- **Information enregistrée :** lors de l’implémentation d’une fonctionnalité qui crée ou modifie un état applicatif, ajouter également le transfert cloud de cet état. La fonctionnalité doit donc prendre en charge sa synchronisation vers le cloud ainsi que sa restauration depuis le cloud, sans laisser ses nouvelles données ou préférences uniquement en local.
+- **Portée :** projet QuranAI ; toute nouvelle fonctionnalité qui introduit ou modifie un état applicatif (données, préférences, progression, configuration ou sous-états).
+- **Exigence de qualité :** prévoir dans la même livraison les tests de non-régression couvrant l’enregistrement cloud, la récupération/restauration et la conservation des champs concernés.
+- **État :** active.
+
 ## Format d'une nouvelle entrée
 
 ```markdown

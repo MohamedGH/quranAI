@@ -268,7 +268,8 @@
       ],
       "testFiles": [
         "tests/persistenceRepository.test.js",
-        "tests/cloudDataComparison.test.js"
+        "tests/cloudDataComparison.test.js",
+        "tests/cloudPersistenceContract.test.js"
       ],
       "layers": [
         "unit",

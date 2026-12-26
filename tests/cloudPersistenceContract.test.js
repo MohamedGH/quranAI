@@ -25,6 +25,16 @@ describe("local persistence must have cloud coverage", () => {
     expect(keys.has("quran_ayatFontSize")).toBe(true);
   });
 
+  it("accepts dynamic keys only when they are indexed through a registered cloud preference mapping", () => {
+    const mapped = '+ safeSetItem(QURAN_PREFERENCE_STORAGE_KEYS[field], normalized);';
+    expect(extractUnverifiablePersistenceCalls(mapped)).toEqual([]);
+    expect(validateAddedPersistedKeys(mapped, syncUtils).errors).toEqual([]);
+
+    const unknown = '+ safeSetItem(UNREGISTERED_STORAGE_KEYS[field], normalized);';
+    expect(extractUnverifiablePersistenceCalls(unknown)).toHaveLength(1);
+    expect(validateAddedPersistedKeys(unknown, syncUtils).errors[0]).toContain("clé dynamique");
+  });
+
   it("rejects dynamic persistence keys that the workflow cannot map to cloud storage", () => {
     const calls = extractUnverifiablePersistenceCalls([
       '+ safeSetItem(storageKey, value);',

@@ -187,7 +187,7 @@ export const PersistenceRepository = {
         for (const [field, storageKey] of Object.entries(QURAN_PREFERENCE_STORAGE_KEYS)) {
           if (Object.prototype.hasOwnProperty.call(merged.quran, field)) {
             const normalized = normalizeQuranPreferenceValue(field, merged.quran[field]);
-            if (normalized !== undefined) safeSetItem(storageKey, normalized);
+            if (normalized !== undefined) safeSetItem(QURAN_PREFERENCE_STORAGE_KEYS[field], normalized);
           }
         }
       } else if (

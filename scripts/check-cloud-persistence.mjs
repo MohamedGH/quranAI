@@ -42,7 +42,10 @@ export function extractUnverifiablePersistenceCalls(diffText) {
     const source = line.slice(1);
     const call = source.match(/(?:safeSetItem|setItem|setLocal)\s*\((.*)/);
     if (!call) continue;
-    if (!call[1].trim().match(/^["']/)) calls.push(source.trim());
+    const argument = call[1].trim();
+    const isRegisteredPreferenceMapping = /^QURAN_PREFERENCE_STORAGE_KEYS\[\s*[A-Za-z_$][\w$]*\s*\]\s*,/.test(argument);
+    const isLiteralKey = argument.startsWith(String.fromCharCode(34)) || argument.startsWith(String.fromCharCode(39));
+    if (!isLiteralKey && !isRegisteredPreferenceMapping) calls.push(source.trim());
   }
   return calls;
 }

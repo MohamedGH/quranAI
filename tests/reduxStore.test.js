@@ -218,6 +218,21 @@ describe("Redux Store & Production Slice Integration", () => {
       store.dispatch(collectionsActions.deleteCollection(myColl.id));
       expect(sel.collections(store.getState()).find((c) => c.id === myColl.id)).toBeUndefined();
     });
+
+    it("supports optional color, rename/recolor via updateCollection, and updates updatedAt", () => {
+      store.dispatch(collectionsActions.createCollection({ name: "Douas", color: "#5bc8f5" }));
+      const created = sel.collections(store.getState()).find((c) => c.name === "Douas");
+      expect(created).toBeDefined();
+      expect(created.color).toBe("#5bc8f5");
+      expect(created.updatedAt).toBeTruthy();
+
+      store.dispatch(collectionsActions.updateCollection({ id: created.id, name: "Invocations", color: "#6fcf9a" }));
+      const renamed = sel.collections(store.getState()).find((c) => c.id === created.id);
+      expect(renamed.name).toBe("Invocations");
+      expect(renamed.color).toBe("#6fcf9a");
+
+      store.dispatch(collectionsActions.deleteCollection(created.id));
+    });
   });
 
   describe("Voice Slice", () => {

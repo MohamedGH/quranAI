@@ -254,5 +254,31 @@ describe("HeaderToolsModal - Tabs and UX Profile integration", () => {
     expect(onClose).toHaveBeenCalledTimes(2);
     expect(onOpenGlobalWordColorsModal).toHaveBeenCalledWith("groups");
   });
+
+  it("persists Arabic keyboard toggle and notifies cloud sync", () => {
+    const onUpdated = vi.fn();
+    window.addEventListener("quran:preferences-updated", onUpdated);
+    try {
+      render(
+        React.createElement(
+          Provider,
+          { store },
+          React.createElement(
+            MemoryRouter,
+            null,
+            React.createElement(HeaderToolsModal, createModalProps({ initialTab: "tools" }))
+          )
+        )
+      );
+      const toggle = document.getElementById("toggle-arabic-keyboard-switch");
+      expect(toggle).toBeTruthy();
+      fireEvent.click(toggle);
+      expect(localStorage.getItem("quran_arabic_keyboard")).toBe("1");
+      expect(onUpdated).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener("quran:preferences-updated", onUpdated);
+      localStorage.removeItem("quran_arabic_keyboard");
+    }
+  });
 });
 

@@ -56,4 +56,12 @@ describe("Specialized quiz exercise presentation", () => {
     expect(appCss).toContain(".ux-profile-low_vision");
     expect(appCss).toContain(".header-ux-badge.ux-low_vision");
   });
+
+  it("allows desktop header navigation bar to expand beyond 500px to fit all icons cleanly", () => {
+    const headerNavRule = appCss.match(/\.header-nav\{([^}]*)\}/)?.[1] || "";
+    expect(headerNavRule).toContain("max-width:none");
+    expect(headerNavRule).not.toContain("max-width:500px");
+    expect(appCss).toContain(".ui-edit-header-nav-slot{flex:1 1 auto;min-width:0;max-width:100%;}");
+    expect(appCss).toContain("@media (max-width:1360px) and (min-width:1081px)");
+  });
 });

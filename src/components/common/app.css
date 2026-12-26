@@ -76,10 +76,11 @@
   .header-bismillah{font-family:'Amiri Quran',serif;font-size:18px;color:var(--gold);opacity:.7;margin-left:auto;direction:rtl;}
 
   /* ── HEADER PAGE NAV ──────────────────────────────────────────────── */
-  .header-nav{display:flex;align-items:center;gap:3px;flex:1;max-width:500px;min-width:0;background:rgba(255,255,255,.03);border-radius:10px;padding:2.5px;border:1px solid rgba(255,255,255,.06);box-shadow:inset 0 1px 3px rgba(0,0,0,.3);overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+  .ui-edit-header-nav-slot{flex:1 1 auto;min-width:0;max-width:100%;}
+  .header-nav{display:flex;align-items:center;gap:3px;flex:1 1 auto;max-width:none;min-width:0;background:rgba(255,255,255,.03);border-radius:10px;padding:2.5px;border:1px solid rgba(255,255,255,.06);box-shadow:inset 0 1px 3px rgba(0,0,0,.3);overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
   .header-nav::-webkit-scrollbar{display:none;}
   
-  .header-nav-btn{font-family:'Cinzel',serif;font-size:8.5px;font-weight:600;letter-spacing:.8px;padding:5px 9px;border:1px solid transparent;background:transparent;color:var(--text3);cursor:pointer;border-radius:7px;transition:all .2s cubic-bezier(0.4, 0, 0.2, 1);white-space:nowrap;flex:1 0 max-content;min-width:max-content;display:flex;align-items:center;justify-content:center;gap:5px;-webkit-tap-highlight-color:transparent;}
+  .header-nav-btn{font-family:'Cinzel',serif;font-size:8.5px;font-weight:600;letter-spacing:.6px;padding:5px 8px;border:1px solid transparent;background:transparent;color:var(--text3);cursor:pointer;border-radius:7px;transition:all .2s cubic-bezier(0.4, 0, 0.2, 1);white-space:nowrap;flex:1 0 max-content;min-width:max-content;display:flex;align-items:center;justify-content:center;gap:4px;-webkit-tap-highlight-color:transparent;}
   .header-nav-btn:hover{color:var(--text2);background:rgba(255,255,255,.06);}
   .header-nav-btn:active{transform:scale(0.96);}
   .header-nav-btn .nav-icon{font-size:13px;line-height:1;display:inline-flex;align-items:center;justify-content:center;}
@@ -2403,8 +2404,18 @@
   .empty-arabic{font-family:'Amiri Quran',serif;font-size:32px;color:var(--gold);opacity:.3;direction:rtl;}
 
   /* ══════════════════════════════════════════════════════════════════
-     RESPONSIVE — TABLET  (≤ 1080px / ≤ 900px)
+     RESPONSIVE — COMPACT DESKTOP (1081px – 1360px) & TABLET (≤ 1080px)
   ══════════════════════════════════════════════════════════════════ */
+  @media (max-width:1360px) and (min-width:1081px) {
+    .header{ gap:6px; padding-left:10px; padding-right:10px; }
+    .header-nav-btn{ padding:5px 6px; font-size:8px; letter-spacing:.4px; gap:3.5px; }
+    .header-actions{ gap:4px; }
+    .header-ui-edit-btn{ padding:0 7px; font-size:8.5px; }
+    .header-tool-btn, .header-compact-btn{ padding:0 8px; font-size:8.5px; }
+    #header-compact-btn .desktop-only,
+    #header-tools-btn .desktop-only,
+    #header-quran-performance-btn .desktop-only{ display:none; }
+  }
   @media (max-width:1080px) {
     .desktop-only { display:none !important; }
     .header-actions { overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }

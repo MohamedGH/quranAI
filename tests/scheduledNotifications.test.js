@@ -147,4 +147,18 @@ describe("scheduled notifications", () => {
     const permission = getBrowserNotificationPermission();
     expect(["unsupported", "default", "granted", "denied"]).toContain(permission);
   });
+
+  it("emits quran:preferences-updated whenever reminders, settings or snoozes change", () => {
+    const onUpdated = vi.fn();
+    window.addEventListener("quran:preferences-updated", onUpdated);
+    try {
+      saveReminders([{ id: "sync-r1", title: "Test", time: "08:00", enabled: true }]);
+      saveReminderSettings({ masterEnabled: true });
+      snoozeReminder("sync-r1", 5);
+      clearSnooze("sync-r1");
+      expect(onUpdated).toHaveBeenCalledTimes(4);
+    } finally {
+      window.removeEventListener("quran:preferences-updated", onUpdated);
+    }
+  });
 });

@@ -313,6 +313,7 @@ describe("GlobalWordColorsModal", () => {
     fireEvent.change(screen.getByTestId("modal-create-template-name-input"), { target: { value: "Promesse" } });
     fireEvent.change(screen.getByTestId("modal-create-template-group-select"), { target: { value: "g-1" } });
     fireEvent.change(screen.getByTestId("modal-create-template-color-picker"), { target: { value: "#c878ff" } });
+    expect(screen.getByTestId("modal-create-template-preview").textContent).toContain("Promesse");
     fireEvent.click(screen.getByTestId("modal-create-template-submit"));
     expect(onCreatePartTemplate).toHaveBeenCalledWith({
       name: "Promesse",
@@ -324,6 +325,10 @@ describe("GlobalWordColorsModal", () => {
     expect(onUpdatePartTemplate).toHaveBeenCalledWith("tpl-1", { name: "Rappel" });
     fireEvent.change(screen.getByTestId("modal-edit-template-color-tpl-1"), { target: { value: "#f59e0b" } });
     expect(onUpdatePartTemplate).toHaveBeenCalledWith("tpl-1", { color: "#f59e0b" });
+    fireEvent.change(screen.getByTestId("modal-edit-template-group-tpl-1"), { target: { value: "" } });
+    expect(onUpdatePartTemplate).toHaveBeenCalledWith("tpl-1", { groupId: null });
+    fireEvent.change(screen.getByTestId("modal-edit-template-group-tpl-1"), { target: { value: "g-1" } });
+    expect(onUpdatePartTemplate).toHaveBeenCalledWith("tpl-1", { groupId: "g-1" });
     fireEvent.click(screen.getByTestId("modal-delete-template-tpl-1"));
     expect(onDeletePartTemplate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("modal-confirm-delete-template-tpl-1"));
@@ -433,5 +438,235 @@ describe("GlobalWordColorsModal", () => {
     expect(onRootHighlightScopeChange).toHaveBeenCalledWith("none");
     fireEvent.click(screen.getByTestId("modal-clear-focused-root"));
     expect(onSelectedHighlightRootChange).toHaveBeenCalledWith(null);
+  });
+
+  it("affiche les sourates et versets d'occurrence dans MOTS ENREGISTRÉS, permet de scanner le Coran et de naviguer vers un verset", async () => {
+    const wordAllah = normalizeAr("اللَّهُ");
+    const wordMercy = normalizeAr("الرَّحِيمِ");
+    const wordAbsent = normalizeAr("مَلِكِ");
+    const encodedAllah = encodeURIComponent(wordAllah);
+    const encodedMercy = encodeURIComponent(wordMercy);
+    const encodedAbsent = encodeURIComponent(wordAbsent);
+
+    const surahs = [
+      { number: 1, englishName: "Al-Fatihah", name: "الفاتحة", numberOfAyahs: 3 },
+      { number: 112, englishName: "Al-Ikhlas", name: "الإخلاص", numberOfAyahs: 2 },
+    ];
+    const loadedFatihah = [
+      { numberInSurah: 1, text: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ" },
+      { numberInSurah: 2, text: "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ" },
+      { numberInSurah: 3, text: "الرَّحْمَٰنِ الرَّحِيمِ" },
+    ];
+    const ikhlasSimple = [
+      { num: 1, text: "قُلْ هُوَ اللَّهُ أَحَدٌ" },
+      { num: 2, text: "اللَّهُ اللَّهُ الصَّمَدُ" },
+    ];
+    const loadSurahText = vi.fn(async (surahNum) => (surahNum === 112 ? ikhlasSimple : []));
+    const loadSurahAyats = vi.fn(async (surahNum) => (surahNum === 112 ? { ayahs: ikhlasSimple.map((a) => ({ numberInSurah: a.num, text: a.text })) } : { ayahs: [] }));
+
+    const { rerender } = render(
+      <GlobalWordColorsModal
+        isOpen
+        onClose={vi.fn()}
+        ayatTarget={{ surahNum: 1, ayatNum: 1, ayatKey: "1:1", words: ["بِسْمِ", "اللَّهِ", "الرَّحْمَٰنِ", "الرَّحِيمِ"] }}
+        surahs={surahs}
+        loadedSurahNum={1}
+        loadedAyats={loadedFatihah}
+        loadSurahAyats={loadSurahAyats}
+        loadSurahText={loadSurahText}
+        globalWordColors={{
+          [wordAllah]: "#5bc8f5",
+          [wordMercy]: "#6fcf9a",
+          [wordAbsent]: "#ffd166",
+        }}
+        selectedColor="#5bc8f5"
+        onSelectedColorChange={vi.fn()}
+        onUpdateWordColor={vi.fn()}
+      />
+    );
+
+    // Deduplicated occurrence in loaded Surah 1 (ayatTarget + loadedFatihah both have 1:1)
+    const occMercy = screen.getByTestId(`modal-word-occurrences-${encodedMercy}`);
+    expect(occMercy.textContent).toContain("2 occ.");
+    expect(occMercy.textContent).toContain("S.1 Al-Fatihah");
+    expect(occMercy.textContent).toContain("v.1");
+    expect(occMercy.textContent).toContain("v.3");
+
+    // Absent word shows honest fallback for currently loaded surah
+    expect(screen.getByTestId(`modal-word-occurrences-${encodedAbsent}`).textContent).toContain("Aucune occurrence dans S.1");
+
+    // Scan remaining surahs via lightweight loadSurahText
+    fireEvent.click(screen.getByTestId("modal-scan-all-surahs-occurrences"));
+    expect(await screen.findByText(/2 sourates analysées/)).toBeTruthy();
+    expect(loadSurahText).toHaveBeenCalledWith(112);
+
+    // Cross-surah occurrences & repeat count (S.1 v.1 + S.112 v.1 + S.112 v.2 ×2 = 4)
+    const occAllah = screen.getByTestId(`modal-word-occurrences-${encodedAllah}`);
+    expect(occAllah.textContent).toContain("4 occ.");
+    expect(occAllah.textContent).toContain("S.1 Al-Fatihah");
+    expect(occAllah.textContent).toContain("S.112 Al-Ikhlas");
+    expect(occAllah.textContent).toContain("v.2 ×2");
+
+    // Clicking an occurrence verse selects that surah and verse in the modal selector
+    fireEvent.click(screen.getByTestId(`modal-word-occurrence-${encodedAllah}-112-2`));
+    expect(screen.getByTestId("modal-select-surah").value).toBe("112");
+    expect(screen.getByTestId("modal-select-ayat").value).toBe("2");
+
+    // Hidden when UI Editor disables savedWordOccurrences
+    rerender(
+      <GlobalWordColorsModal
+        isOpen
+        onClose={vi.fn()}
+        surahs={surahs}
+        loadedSurahNum={1}
+        loadedAyats={loadedFatihah}
+        loadSurahAyats={loadSurahAyats}
+        loadSurahText={loadSurahText}
+        showSavedWordOccurrences={false}
+        globalWordColors={{ [wordMercy]: "#6fcf9a" }}
+        selectedColor="#5bc8f5"
+        onSelectedColorChange={vi.fn()}
+        onUpdateWordColor={vi.fn()}
+      />
+    );
+    expect(screen.queryByTestId(`modal-word-occurrences-${encodedMercy}`)).toBeNull();
+    expect(screen.queryByTestId("modal-scan-all-surahs-occurrences")).toBeNull();
+  });
+
+  it("permet de déplier et replier les occurrences lorsque la liste dépasse le seuil compact", () => {
+    const wordNorm = normalizeAr("اللَّهُ");
+    const encoded = encodeURIComponent(wordNorm);
+    const loadedMany = Array.from({ length: 8 }, (_, idx) => ({
+      numberInSurah: idx + 1,
+      text: `قُلْ اللَّهُ ${idx + 1}`,
+    }));
+
+    render(
+      <GlobalWordColorsModal
+        isOpen
+        onClose={vi.fn()}
+        surahs={[{ number: 2, englishName: "Al-Baqarah", name: "البقرة", numberOfAyahs: 8 }]}
+        loadedSurahNum={2}
+        loadedAyats={loadedMany}
+        globalWordColors={{ [wordNorm]: "#ffd166" }}
+        selectedColor="#ffd166"
+        onSelectedColorChange={vi.fn()}
+        onUpdateWordColor={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByTestId(`modal-word-occurrence-${encoded}-2-8`)).toBeNull();
+    const toggleBtn = screen.getByTestId(`modal-word-occurrences-toggle-${encoded}`);
+    expect(toggleBtn.textContent).toContain("Voir tout (+2)");
+
+    fireEvent.click(toggleBtn);
+    expect(screen.getByTestId(`modal-word-occurrence-${encoded}-2-8`)).toBeTruthy();
+    expect(screen.getByTestId(`modal-word-occurrences-toggle-${encoded}`).textContent).toBe("Réduire");
+
+    fireEvent.click(screen.getByTestId(`modal-word-occurrences-toggle-${encoded}`));
+    expect(screen.queryByTestId(`modal-word-occurrence-${encoded}-2-8`)).toBeNull();
+  });
+
+  it("permet de créer des groupes de versets, d'y ajouter/retirer des versets, de les modifier et de les supprimer", async () => {
+    const onCreateVerseGroup = vi.fn();
+    const onUpdateVerseGroup = vi.fn();
+    const onDeleteVerseGroup = vi.fn();
+    const onToggleAyatInVerseGroup = vi.fn();
+
+    const surahs = [
+      { number: 1, englishName: "Al-Fatihah", name: "الفاتحة", numberOfAyahs: 2 },
+      { number: 112, englishName: "Al-Ikhlas", name: "الإخلاص", numberOfAyahs: 2 },
+    ];
+    const verseGroups = [
+      {
+        id: "vg-1",
+        name: "Patience",
+        color: "#c878ff",
+        ayats: [{ surahNum: 1, surahEn: "Al-Fatihah", ayatNum: 1, text: "بِسْمِ اللَّهِ" }],
+      },
+    ];
+    const loadSurahText = vi.fn(async (surahNum) => (
+      surahNum === 112
+        ? [{ num: 1, text: "قُلْ هُوَ اللَّهُ أَحَدٌ" }, { num: 2, text: "اللَّهُ الصَّمَدُ" }]
+        : []
+    ));
+
+    const { rerender } = render(
+      <GlobalWordColorsModal
+        isOpen
+        onClose={vi.fn()}
+        initialTab="groups"
+        ayatTarget={{ surahNum: 1, ayatNum: 1, ayatKey: "1:1", words: ["بِسْمِ", "اللَّهِ"] }}
+        surahs={surahs}
+        loadSurahText={loadSurahText}
+        verseGroups={verseGroups}
+        onCreateVerseGroup={onCreateVerseGroup}
+        onUpdateVerseGroup={onUpdateVerseGroup}
+        onDeleteVerseGroup={onDeleteVerseGroup}
+        onToggleAyatInVerseGroup={onToggleAyatInVerseGroup}
+      />
+    );
+
+    // Create a new verse group with chosen color
+    fireEvent.change(screen.getByTestId("modal-create-verse-group-name-input"), { target: { value: "Douas" } });
+    fireEvent.click(screen.getByTestId("modal-create-verse-group-swatch-6fcf9a"));
+    fireEvent.click(screen.getByTestId("modal-create-verse-group-submit"));
+    expect(onCreateVerseGroup).toHaveBeenCalledWith("Douas", "#6fcf9a");
+
+    // Rename & recolor existing verse group
+    fireEvent.change(screen.getByTestId("modal-edit-verse-group-name-vg-1"), { target: { value: "Rappel" } });
+    expect(onUpdateVerseGroup).toHaveBeenCalledWith("vg-1", { name: "Rappel" });
+    fireEvent.change(screen.getByTestId("modal-edit-verse-group-color-vg-1"), { target: { value: "#5bc8f5" } });
+    expect(onUpdateVerseGroup).toHaveBeenCalledWith("vg-1", { color: "#5bc8f5" });
+
+    // One-click toggle current verse (already in vg-1 -> removes it)
+    fireEvent.click(screen.getByTestId("modal-verse-group-toggle-current-vg-1"));
+    expect(onToggleAyatInVerseGroup).toHaveBeenCalledWith(
+      "vg-1",
+      expect.objectContaining({ surahNum: 1, ayatNum: 1, surahEn: "Al-Fatihah" })
+    );
+
+    // Expand group, pick another surah/verse (112:2), and add it
+    fireEvent.click(screen.getByTestId("modal-toggle-verse-group-vg-1"));
+    expect(screen.getByTestId("modal-verse-group-ayats-vg-1").textContent).toContain("S.1 Al-Fatihah · v.1");
+    fireEvent.change(screen.getByTestId("modal-verse-group-pick-surah-vg-1"), { target: { value: "112" } });
+    fireEvent.change(screen.getByTestId("modal-verse-group-pick-ayat-vg-1"), { target: { value: "2" } });
+    fireEvent.click(screen.getByTestId("modal-verse-group-add-ayat-vg-1"));
+    expect(await screen.findByText(/S\.112 Al-Ikhlas · v\.2 ajouté/)).toBeTruthy();
+    expect(loadSurahText).toHaveBeenCalledWith(112);
+    expect(onToggleAyatInVerseGroup).toHaveBeenCalledWith(
+      "vg-1",
+      expect.objectContaining({ surahNum: 112, ayatNum: 2, surahEn: "Al-Ikhlas", text: "اللَّهُ الصَّمَدُ" })
+    );
+
+    // Remove existing verse from inside expanded group
+    fireEvent.click(screen.getByTestId("modal-verse-group-remove-vg-1-1-1"));
+    expect(onToggleAyatInVerseGroup).toHaveBeenCalledWith("vg-1", verseGroups[0].ayats[0]);
+
+    // 2-step inline delete confirmation (no window.confirm)
+    fireEvent.click(screen.getByTestId("modal-delete-verse-group-vg-1"));
+    fireEvent.click(screen.getByTestId("modal-cancel-delete-verse-group-vg-1"));
+    expect(onDeleteVerseGroup).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("modal-delete-verse-group-vg-1"));
+    fireEvent.click(screen.getByTestId("modal-confirm-delete-verse-group-vg-1"));
+    expect(onDeleteVerseGroup).toHaveBeenCalledWith("vg-1");
+
+    // Quick-add selector in Couleurs globales tab
+    fireEvent.click(screen.getByTestId("modal-tab-global-colors"));
+    fireEvent.change(screen.getByTestId("modal-ayat-add-to-verse-group"), { target: { value: "vg-1" } });
+    expect(onToggleAyatInVerseGroup).toHaveBeenCalledTimes(4);
+
+    // Hidden when UI Editor disables verseGroupsPanel
+    rerender(
+      <GlobalWordColorsModal
+        isOpen
+        onClose={vi.fn()}
+        initialTab="groups"
+        showVerseGroups={false}
+        verseGroups={verseGroups}
+        onCreateVerseGroup={onCreateVerseGroup}
+      />
+    );
+    expect(screen.queryByTestId("modal-verse-groups-section")).toBeNull();
   });
 });

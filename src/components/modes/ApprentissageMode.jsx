@@ -8,8 +8,15 @@ import { arabicRoot } from "../../utils/arabicUtils.js";
 import { segmentAyatTranslation } from "../../utils/translationUtils.js";
 import { safeGetItem, safeSetItem } from "../../utils/safeStorage.js";
 import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
+import { applyPartTemplate } from "../../utils/partGroupSelection.js";
 
-export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, audioUrl, isSelectingThisAyat, partSelectStep, onStartPartCreate, onStartPartGroupSelection, clickMode, setClickMode, translationLang, ayatTranslation, wbwWords, globalPartGroups, onUpdateGlobalPartGroup, onDeleteGlobalPartGroup, globalPartTemplates = [] }) {
+export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, audioUrl, isSelectingThisAyat, partSelectStep, onStartPartCreate, onStartPartGroupSelection, clickMode, setClickMode, translationLang, ayatTranslation, wbwWords, globalPartGroups, onUpdateGlobalPartGroup, onDeleteGlobalPartGroup, globalPartTemplates = [], selectedPartTemplateId, onSelectedPartTemplateIdChange }) {
+  const [localSelectedTemplateId, setLocalSelectedTemplateId] = useState("");
+  const activePartTemplateId = onSelectedPartTemplateIdChange ? (selectedPartTemplateId || "") : localSelectedTemplateId;
+  const handleSelectedPartTemplateIdChange = (nextId) => {
+    if (onSelectedPartTemplateIdChange) onSelectedPartTemplateIdChange(nextId);
+    else setLocalSelectedTemplateId(nextId);
+  };
   const words  = ayat.text ? ayat.text.split(" ").filter(Boolean) : [];
   const update = fn => setLData(surahNum, ayat.numberInSurah, fn);
   const allWordsLearned = words.length > 0 && words.every((_, i) => ld.wordsLearned?.[i]);
@@ -104,9 +111,15 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
 
   // Mode d'enchaînement audio des parties ("none" | "prev" | "all")
   const [chainMode, setChainMode] = useState(() => safeGetItem("quran_part_chain_mode", "none"));
+  useEffect(() => {
+    const restoreChainMode = () => setChainMode(safeGetItem("quran_part_chain_mode", "none"));
+    window.addEventListener("quran:preferences-restored", restoreChainMode);
+    return () => window.removeEventListener("quran:preferences-restored", restoreChainMode);
+  }, []);
   const handleSetChainMode = (mode) => {
     setChainMode(mode);
     safeSetItem("quran_part_chain_mode", mode);
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
   };
 
   // Workflow complet pour l'ayat principale (Écouter, Mémoriser, Réciter)
@@ -146,9 +159,9 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
     return w.chars?.[w.chars.length - 1]?.end ?? null;
   }, [timestamps, wordsInParts]);
 
-  const handleCreateFromAudio = ({ wordIndices, text, startMs, endMs }) => {
+  const handleCreateFromAudio = ({ wordIndices, text, startMs, endMs, templateId }) => {
     const existingParts = ld.parts || [];
-    const newPart = {
+    const basePart = {
       id: Date.now(),
       wordIndices,
       text,
@@ -156,6 +169,11 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
       endMs: endMs != null ? endMs : undefined,
       learned: !!ld.learned,
     };
+    const resolvedTemplateId = templateId !== undefined ? templateId : activePartTemplateId;
+    const chosenTemplate = resolvedTemplateId
+      ? globalPartTemplates.find(t => t.id === resolvedTemplateId)
+      : null;
+    const newPart = chosenTemplate ? applyPartTemplate(basePart, chosenTemplate) : basePart;
     const allPartsSimulated = [...existingParts, newPart];
     const autoTrans = ayatTranslation
       ? segmentAyatTranslation(ayatTranslation, wordIndices, words.length, allPartsSimulated, wbwWords, words, translationLang || 'fr')
@@ -264,6 +282,50 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
                   🎵 CRÉER VIA AUDIO
                 </button>
               )}
+              {globalPartTemplates.length > 0 && (() => {
+                const selectedTemplate = activePartTemplateId
+                  ? globalPartTemplates.find(t => t.id === activePartTemplateId) || null
+                  : null;
+                return (
+                  <EditableUiSlot elementId="partTemplatePicker" inline={true}>
+                    <div style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "nowrap" }}>
+                      <label style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 10, color: "var(--text3)", whiteSpace: "nowrap" }}>
+                        {selectedTemplate && (
+                          <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: selectedTemplate.color || "#c878ff", flexShrink: 0 }} />
+                        )}
+                        <span>Modèle</span>
+                        <select
+                          data-testid="create-part-template-select"
+                          aria-label="Modèle pour la prochaine partie"
+                          value={activePartTemplateId}
+                          onChange={e => handleSelectedPartTemplateIdChange(e.target.value)}
+                          style={{
+                            maxWidth: 185, minWidth: 126, fontSize: 10, padding: "4px 8px", minHeight: 28,
+                            borderRadius: 6, background: "var(--surface2)",
+                            color: selectedTemplate ? (selectedTemplate.color || "#c878ff") : "var(--text2)",
+                            border: selectedTemplate ? `1px solid ${selectedTemplate.color || "#c878ff"}88` : "1px solid var(--border2)",
+                          }}
+                        >
+                          <option value="">Sans modèle</option>
+                          {globalPartTemplates.map(template => (
+                            <option key={template.id} value={template.id}>{template.name}</option>
+                          ))}
+                        </select>
+                      </label>
+                      {selectedTemplate && (
+                        <button
+                          type="button"
+                          className="btn-small"
+                          aria-label="Retirer le modèle sélectionné"
+                          title="Ne plus appliquer de modèle à la création"
+                          onClick={() => handleSelectedPartTemplateIdChange("")}
+                          style={{ fontSize: 9.5, padding: "3px 6px", color: "var(--text3)", borderColor: "var(--border2)" }}
+                        >✕</button>
+                      )}
+                    </div>
+                  </EditableUiSlot>
+                );
+              })()}
               {ld.parts?.length > 0 && (
                 <button className="btn-small" style={{ marginLeft: "auto" }} onClick={() => update(d => ({ ...d, parts: [], wordsLearned: {} }))}>
                   ↺ VIDER LES PARTIES
@@ -295,6 +357,9 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
                 existingWordIndices={wordsInParts}
                 initialSeekMs={lastPartEndMs}
                 onCreatePart={handleCreateFromAudio}
+                partTemplates={globalPartTemplates}
+                selectedTemplateId={activePartTemplateId}
+                onSelectTemplate={handleSelectedPartTemplateIdChange}
               />
             )}
 

@@ -33,11 +33,17 @@ export function PartAudioPlayer({
 
   // Chain mode: "none" | "prev" | "all"
   const [internalChainMode, setInternalChainMode] = useState(() => safeGetItem("quran_part_chain_mode", "none"));
+  useEffect(() => {
+    const restoreChainMode = () => setInternalChainMode(safeGetItem("quran_part_chain_mode", "none"));
+    window.addEventListener("quran:preferences-restored", restoreChainMode);
+    return () => window.removeEventListener("quran:preferences-restored", restoreChainMode);
+  }, []);
   const chainMode = propChainMode !== undefined ? propChainMode : internalChainMode;
   const updateChainMode = (mode) => {
     if (onSetChainMode) onSetChainMode(mode);
     setInternalChainMode(mode);
     safeSetItem("quran_part_chain_mode", mode);
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
   };
 
   // Currently playing segment in queue

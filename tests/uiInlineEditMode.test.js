@@ -551,6 +551,10 @@ describe("Direct Inline UI Editing Mode (+ / − on Live UI Canvas)", () => {
       expect(CSS).toMatch(/\.ui-edit-toolbar-actions\s*\{[^}]*flex-wrap:\s*nowrap;/);
       expect(CSS).toMatch(/\.ui-edit-toolbar-actions\s*\{[^}]*overflow-x:\s*auto;/);
       expect(CSS).toMatch(/\.edge-pills-bar\s*\{[^}]*flex-wrap:\s*wrap;/);
+      expect(CSS).toContain(".ui-edit-header-nav-slot{flex:1 1 auto;min-width:0;max-width:100%;}");
+      const desktopHeaderNavRule = CSS.match(/\.header-nav\{([^}]*)\}/)?.[1] || "";
+      expect(desktopHeaderNavRule).toContain("max-width:none");
+      expect(desktopHeaderNavRule).not.toContain("max-width:500px");
     });
 
     it("enables direct toggle of SurahHeader action buttons, Submenu study header components, and page headers in UI edit mode", () => {

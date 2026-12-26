@@ -60,4 +60,41 @@ describe("ConcordancePage regression — highlightText with fetchSurahSimple arr
     // Must not render the wrong verse (index shift bug)
     expect(document.body.textContent).not.toContain("بِسْمِ");
   });
+
+  it("reloads linked ayats on cloud restore and writes empty array with sync event when cleared", async () => {
+    const onUpdated = vi.fn();
+    window.addEventListener("quran:preferences-updated", onUpdated);
+    try {
+      render(
+        <Provider store={store}>
+          <ConcordancePage
+            surahs={[{ number: 1, englishName: "Al-Faatiha", name: "الفاتحة" }]}
+            onNavigate={vi.fn()}
+            collections={[]}
+            onOpenCollModal={vi.fn()}
+            ayatInCollectionsFn={() => []}
+          />
+        </Provider>
+      );
+
+      localStorage.setItem(
+        "quran_concordLinks",
+        JSON.stringify([{ key: "1:2", surahNum: 1, surahEn: "Al-Faatiha", ayatNum: 2, text: "الْحَمْدُ" }])
+      );
+      window.dispatchEvent(new Event("quran:preferences-restored"));
+
+      await waitFor(() => {
+        expect(screen.getByText(/AYATS LIÉS · 1/)).toBeTruthy();
+      });
+
+      screen.getByText("EFFACER TOUS LES LIENS").click();
+      await waitFor(() => {
+        expect(localStorage.getItem("quran_concordLinks")).toBe("[]");
+      });
+      expect(onUpdated).toHaveBeenCalled();
+    } finally {
+      window.removeEventListener("quran:preferences-updated", onUpdated);
+      localStorage.removeItem("quran_concordLinks");
+    }
+  });
 });

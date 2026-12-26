@@ -3,6 +3,7 @@ import React, { useState, useMemo } from "react";
 import { PartAudioPlayer } from "./PartAudioPlayer.jsx";
 import { getPartTranslation } from "../../utils/translationUtils.js";
 import { applyPartTemplate } from "../../utils/partGroupSelection.js";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 export function PartItem({
   part,
@@ -28,6 +29,7 @@ export function PartItem({
 
   const [editTransText, setEditTransText] = useState("");
   const inheritedGroupColor = groups.find(group => group.id === part.groupId)?.color;
+  const assignedTemplate = part.templateId ? partTemplates.find(t => t.id === part.templateId) || null : null;
   const effectivePartColor = part.color || inheritedGroupColor || null;
 
   const fakeAyat = useMemo(() => ({ text: part.text, numberInSurah: part.id }), [part.text, part.id]);
@@ -83,9 +85,33 @@ export function PartItem({
   };
 
   return (
-    <div className={`part-item${part.learned ? " part-learned" : ""}`} style={effectivePartColor ? { borderColor:effectivePartColor, background:effectivePartColor + "0d" } : undefined}>
+    <div className={`part-item${part.learned ? " part-learned" : ""}`} data-template-id={assignedTemplate?.id || undefined} style={effectivePartColor ? { borderColor:effectivePartColor, background:effectivePartColor + "0d" } : undefined}>
       <div className="part-header" style={effectivePartColor ? { borderLeft:"3px solid " + effectivePartColor, paddingLeft:8, background:effectivePartColor + "12" } : undefined}>
-        <div className="part-label">{part.name?.trim() || `PARTIE ${pi + 1}`} · {part.wordIndices?.length || 0} MOTS</div>
+        <div className="part-label">
+          {part.name?.trim() || `PARTIE ${pi + 1}`} · {part.wordIndices?.length || 0} MOTS
+          {assignedTemplate && (
+            <EditableUiSlot elementId="partTemplatePicker" inline={true}>
+              <span
+                title={`Partie modèle associée : ${assignedTemplate.name}`}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                  marginInlineStart: 6,
+                  fontSize: 9.5,
+                  fontWeight: 600,
+                  color: assignedTemplate.color || "var(--gold2)",
+                  verticalAlign: "middle",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                <span aria-hidden="true" style={{ color: "var(--text3)", fontWeight: 400 }}>·</span>
+                <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 2, background: assignedTemplate.color || "var(--gold)", flexShrink: 0 }} />
+                <span data-testid="part-template-badge">{assignedTemplate.name}</span>
+              </span>
+            </EditableUiSlot>
+          )}
+        </div>
         <div className="part-header-actions">
           <button type="button" className="btn-small" data-testid="edit-part-name"
             aria-label={"Renommer la partie " + (pi + 1)}
@@ -100,6 +126,61 @@ export function PartItem({
             <option value="">Sans bloc</option>
             {groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
           </select>
+          {partTemplates.length > 0 && (
+            <EditableUiSlot elementId="partTemplatePicker" inline={true}>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 4, flexWrap: "nowrap" }}>
+                {assignedTemplate && (
+                  <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 2, background: assignedTemplate.color || "#c878ff", flexShrink: 0 }} />
+                )}
+                <select
+                  data-testid="part-header-template-select"
+                  aria-label={"Modèle de la partie " + (pi + 1)}
+                  value={assignedTemplate ? assignedTemplate.id : ""}
+                  onChange={e => {
+                    const nextId = e.target.value;
+                    if (!nextId) {
+                      update(d => ({
+                        ...d,
+                        parts: (d.parts || []).map(p => p.id === part.id ? { ...p, templateId: null } : p),
+                      }));
+                      return;
+                    }
+                    const chosen = partTemplates.find(t => t.id === nextId);
+                    if (!chosen) return;
+                    update(d => ({
+                      ...d,
+                      parts: (d.parts || []).map(p => p.id === part.id ? applyPartTemplate(p, chosen) : p),
+                    }));
+                  }}
+                  style={{
+                    maxWidth: 136, minWidth: 86, fontSize: 9.5, padding: "4px 6px", minHeight: 26,
+                    borderRadius: 6, background: "var(--surface2)",
+                    color: assignedTemplate ? (assignedTemplate.color || "var(--gold2)") : "var(--text2)",
+                    border: assignedTemplate ? `1px solid ${assignedTemplate.color || "var(--gold)"}88` : "1px solid var(--border2)",
+                  }}
+                >
+                  <option value="">Sans modèle</option>
+                  {partTemplates.map(template => (
+                    <option key={template.id} value={template.id}>{template.name}</option>
+                  ))}
+                </select>
+                {assignedTemplate && (
+                  <button
+                    type="button"
+                    className="btn-small"
+                    data-testid="part-header-clear-template"
+                    aria-label="Dissocier le modèle de cette partie"
+                    title={`Dissocier le modèle « ${assignedTemplate.name} »`}
+                    onClick={() => update(d => ({
+                      ...d,
+                      parts: (d.parts || []).map(p => p.id === part.id ? { ...p, templateId: null } : p),
+                    }))}
+                    style={{ fontSize: 9.5, padding: "3px 6px", color: "var(--text3)", borderColor: "var(--border2)" }}
+                  >✕</button>
+                )}
+              </div>
+            </EditableUiSlot>
+          )}
           <button onClick={advance} style={{
             fontSize:8, letterSpacing:1, padding:'3px 8px', borderRadius:6, cursor:'pointer',
             fontFamily:"'Cinzel',serif", transition:'all .2s', whiteSpace:'nowrap',
@@ -132,27 +213,29 @@ export function PartItem({
             style={{ flex:"1 1 180px", minWidth:0, padding:"6px 8px", borderRadius:5, border:"1px solid var(--gold)", background:"var(--surface2)", color:"var(--text)", fontSize:10 }}
           />
           {partTemplates.length > 0 && (
-            <select
-              data-testid="part-template-select"
-              aria-label="Appliquer un modèle de partie commun"
-              value=""
-              onChange={event => {
-                const chosen = partTemplates.find(t => t.id === event.target.value);
-                if (!chosen) return;
-                update(d => ({
-                  ...d,
-                  parts: (d.parts || []).map(p => p.id === part.id ? applyPartTemplate(p, chosen) : p),
-                }));
-                setEditPartName(chosen.name || "");
-                setIsEditingName(false);
-              }}
-              style={{ flex:"1 1 150px", minWidth:0, padding:"5px 6px", borderRadius:5, border:"1px solid var(--border2)", background:"var(--surface2)", color:"var(--text2)", fontSize:9 }}
-            >
-              <option value="">Modèle commun…</option>
-              {partTemplates.map(template => (
-                <option key={template.id} value={template.id}>{template.name}</option>
-              ))}
-            </select>
+            <EditableUiSlot elementId="partTemplatePicker" inline={true}>
+              <select
+                data-testid="part-template-select"
+                aria-label="Appliquer un modèle de partie commun"
+                value={assignedTemplate ? assignedTemplate.id : ""}
+                onChange={event => {
+                  const chosen = partTemplates.find(t => t.id === event.target.value);
+                  if (!chosen) return;
+                  update(d => ({
+                    ...d,
+                    parts: (d.parts || []).map(p => p.id === part.id ? applyPartTemplate(p, chosen) : p),
+                  }));
+                  setEditPartName(chosen.name || "");
+                  setIsEditingName(false);
+                }}
+                style={{ flex:"1 1 150px", minWidth:0, padding:"5px 6px", borderRadius:5, border:"1px solid var(--border2)", background:"var(--surface2)", color:"var(--text2)", fontSize:9 }}
+              >
+                <option value="">Modèle commun…</option>
+                {partTemplates.map(template => (
+                  <option key={template.id} value={template.id}>{template.name}</option>
+                ))}
+              </select>
+            </EditableUiSlot>
           )}
           <button type="button" className="btn-small" data-testid="save-part-name" onClick={saveEditedName}>ENREGISTRER</button>
           <button type="button" className="btn-small" onClick={() => setIsEditingName(false)}>ANNULER</button>

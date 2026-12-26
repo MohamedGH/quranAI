@@ -1187,9 +1187,27 @@ const collectionsSlice = createSlice({
   },
   reducers: {
     createCollection: (s, a) => {
-      // a.payload = name string
-      if (!a.payload?.trim()) return;
-      s.list = [...s.list, { id: Date.now(), name: a.payload.trim(), ayats: [], createdAt: new Date().toISOString() }];
+      // a.payload = name string OR { name, color }
+      const rawName = typeof a.payload === "string" ? a.payload : a.payload?.name;
+      const color = typeof a.payload === "object" && /^#[0-9a-f]{6}$/i.test(a.payload?.color) ? a.payload.color : null;
+      if (!rawName?.trim()) return;
+      const now = new Date().toISOString();
+      const entry = { id: Date.now(), name: rawName.trim(), ayats: [], createdAt: now, updatedAt: now };
+      if (color) entry.color = color;
+      s.list = [...s.list, entry];
+      save("quran_collections", s.list);
+    },
+    updateCollection: (s, a) => {
+      // a.payload = { id, name?, color? }
+      const { id, name, color } = a.payload || {};
+      const now = new Date().toISOString();
+      s.list = s.list.map(c => {
+        if (c.id !== id) return c;
+        const next = { ...c, updatedAt: now };
+        if (typeof name === "string" && name.trim()) next.name = name.trim();
+        if (typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color)) next.color = color;
+        return next;
+      });
       save("quran_collections", s.list);
     },
     deleteCollection: (s, a) => {
@@ -1201,33 +1219,42 @@ const collectionsSlice = createSlice({
       // a.payload = { collId, ayatEntry }
       const { collId, ayatEntry } = a.payload;
       const key = `${ayatEntry.surahNum}:${ayatEntry.ayatNum}`;
+      const now = new Date().toISOString();
       s.list = s.list.map(c => {
         if (c.id !== collId) return c;
-        const exists = c.ayats.some(a => `${a.surahNum}:${a.ayatNum}` === key);
-        return { ...c, ayats: exists ? c.ayats.filter(a => `${a.surahNum}:${a.ayatNum}` !== key) : [...c.ayats, ayatEntry] };
+        const exists = c.ayats.some(item => `${item.surahNum}:${item.ayatNum}` === key);
+        return {
+          ...c,
+          updatedAt: now,
+          ayats: exists ? c.ayats.filter(item => `${item.surahNum}:${item.ayatNum}` !== key) : [...c.ayats, ayatEntry],
+        };
       });
       save("quran_collections", s.list);
     },
     createCollectionWithAyat: (s, a) => {
-      // a.payload = { name, ayatEntry }
-      const { name, ayatEntry } = a.payload;
+      // a.payload = { name, ayatEntry, color? }
+      const { name, ayatEntry, color } = a.payload;
       if (!name?.trim()) return;
-      s.list = [...s.list, { id: Date.now(), name: name.trim(), ayats: [ayatEntry], createdAt: new Date().toISOString() }];
+      const now = new Date().toISOString();
+      const entry = { id: Date.now(), name: name.trim(), ayats: [ayatEntry], createdAt: now, updatedAt: now };
+      if (typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color)) entry.color = color;
+      s.list = [...s.list, entry];
       save("quran_collections", s.list);
     },
     createCollectionWithMultipleAyats: (s, a) => {
-      // a.payload = { name, ayats }
-      const { name, ayats } = a.payload || {};
+      // a.payload = { name, ayats, color? }
+      const { name, ayats, color } = a.payload || {};
       if (!name?.trim() || !Array.isArray(ayats) || ayats.length === 0) return;
-      s.list = [
-        ...s.list,
-        {
-          id: Date.now(),
-          name: name.trim(),
-          ayats,
-          createdAt: new Date().toISOString(),
-        },
-      ];
+      const now = new Date().toISOString();
+      const entry = {
+        id: Date.now(),
+        name: name.trim(),
+        ayats,
+        createdAt: now,
+        updatedAt: now,
+      };
+      if (typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color)) entry.color = color;
+      s.list = [...s.list, entry];
       save("quran_collections", s.list);
     },
     setCollModal: (s, a) => { s.collModal = a.payload; },

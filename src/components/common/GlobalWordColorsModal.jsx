@@ -10,10 +10,12 @@ import {
   WORD_SCALE_OPTIONS,
   WORD_UNDERLINE_STYLES,
   buildGlobalWordVisualStyle,
+  computeSavedWordOccurrences,
   formatWordStyleSummary,
   hasExtraWordStyle,
   normalizeWordStyle,
 } from "../../utils/partGroupSelection.js";
+import { SURAH_INFO } from "../../utils/arabicUtils.js";
 
 const defaultNormalizeAr = (s) => (s ? s.replace(/[ً-ٰٟ]/g, "").replace(/آ|أ|إ|ٱ/g, "ا").replace(/ى/g, "ي").trim() : "");
 
@@ -291,6 +293,14 @@ export function GlobalWordColorsModal({
   loadedSurahNum = null,
   loadedAyats = EMPTY_ARRAY,
   loadSurahAyats = null,
+  loadSurahText = null,
+  showSavedWordOccurrences = true,
+  showVerseGroups = true,
+  verseGroups = EMPTY_ARRAY,
+  onCreateVerseGroup,
+  onUpdateVerseGroup,
+  onDeleteVerseGroup,
+  onToggleAyatInVerseGroup,
 }) {
   const resolveInitialTab = (tab) => (tab === "groups" || tab === "parts" ? tab : "colors");
   const [activeTab, setActiveTab] = useState(resolveInitialTab(initialTab));
@@ -304,7 +314,15 @@ export function GlobalWordColorsModal({
   const [isLoadingAyat, setIsLoadingAyat] = useState(false);
   const [ayatLoadError, setAyatLoadError] = useState(null);
   const surahAyahsCacheRef = useRef(new Map());
+  const ayatSelectorRef = useRef(null);
+  const scanTokenRef = useRef(0);
   const hasInitializedSelectionRef = useRef(false);
+  const [cacheVersion, setCacheVersion] = useState(0);
+  const [expandedOccurrenceWords, setExpandedOccurrenceWords] = useState(EMPTY_OBJECT);
+  const [isScanningAllSurahs, setIsScanningAllSurahs] = useState(false);
+  const [scanProgress, setScanProgress] = useState(0);
+  const [scanTotal, setScanTotal] = useState(0);
+  const [scanCompleted, setScanCompleted] = useState(false);
 
   // Common groups management state
   const [groupSearch, setGroupSearch] = useState("");
@@ -313,6 +331,18 @@ export function GlobalWordColorsModal({
   const [confirmDeleteGroupId, setConfirmDeleteGroupId] = useState(null);
   const [groupDraftNames, setGroupDraftNames] = useState({});
   const [groupFeedback, setGroupFeedback] = useState(null);
+
+  // Verse groups (collections) management state
+  const [newVerseGroupName, setNewVerseGroupName] = useState("");
+  const [newVerseGroupColor, setNewVerseGroupColor] = useState("#c878ff");
+  const [verseGroupSearch, setVerseGroupSearch] = useState("");
+  const [expandedVerseGroupId, setExpandedVerseGroupId] = useState(null);
+  const [confirmDeleteVerseGroupId, setConfirmDeleteVerseGroupId] = useState(null);
+  const [verseGroupDraftNames, setVerseGroupDraftNames] = useState({});
+  const [verseGroupPickSurah, setVerseGroupPickSurah] = useState({});
+  const [verseGroupPickAyat, setVerseGroupPickAyat] = useState({});
+  const [verseGroupFeedback, setVerseGroupFeedback] = useState(null);
+  const [addingVerseToGroupId, setAddingVerseToGroupId] = useState(null);
 
   // Common parts (phrases + templates) management state
   const [newPhraseText, setNewPhraseText] = useState("");
@@ -350,6 +380,23 @@ export function GlobalWordColorsModal({
     [globalPartGroups]
   );
   const groupsCount = safeGroups.length;
+  const safeVerseGroups = useMemo(
+    () => (Array.isArray(verseGroups) ? verseGroups : EMPTY_ARRAY),
+    [verseGroups]
+  );
+  const verseGroupsCount = safeVerseGroups.length;
+  const filteredVerseGroups = useMemo(() => {
+    const query = verseGroupSearch.trim().toLocaleLowerCase();
+    return safeVerseGroups.filter((group) => {
+      if (!query) return true;
+      return String(group?.name || "").toLocaleLowerCase().includes(query);
+    });
+  }, [safeVerseGroups, verseGroupSearch]);
+  const totalVersesInGroups = useMemo(
+    () => safeVerseGroups.reduce((sum, group) => sum + (Array.isArray(group?.ayats) ? group.ayats.length : 0), 0),
+    [safeVerseGroups]
+  );
+  const activeNewVerseGroupHex = /^#[0-9a-f]{6}$/i.test(newVerseGroupColor) ? newVerseGroupColor : "#c878ff";
   const safePhrases = useMemo(
     () => (Array.isArray(globalPhrasePatterns) ? globalPhrasePatterns : EMPTY_ARRAY),
     [globalPhrasePatterns]
@@ -384,9 +431,61 @@ export function GlobalWordColorsModal({
     ? safeLoadedAyats
     : null;
 
+  const savedWordKeys = useMemo(() => Object.keys(safeColors), [safeColors]);
+
+  const occurrenceData = useMemo(() => {
+    if (!isOpen || !showSavedWordOccurrences || savedWordKeys.length === 0) {
+      return { byWord: new Map(), scannedSurahNums: [] };
+    }
+    const ayatsBySurah = new Map();
+    if (Number(loadedSurahNum) > 0 && safeLoadedAyats.length > 0) {
+      ayatsBySurah.set(Number(loadedSurahNum), safeLoadedAyats);
+    }
+    for (const [surahKey, ayahsList] of surahAyahsCacheRef.current.entries()) {
+      if (!ayatsBySurah.has(Number(surahKey)) && Array.isArray(ayahsList) && ayahsList.length > 0) {
+        ayatsBySurah.set(Number(surahKey), ayahsList);
+      }
+    }
+    if (
+      ayatTarget?.surahNum &&
+      ayatTarget?.ayatNum &&
+      Array.isArray(ayatTarget.words) &&
+      ayatTarget.words.length > 0
+    ) {
+      const targetSurahNum = Number(ayatTarget.surahNum);
+      const existing = ayatsBySurah.get(targetSurahNum);
+      const targetEntry = { numberInSurah: Number(ayatTarget.ayatNum), words: ayatTarget.words };
+      ayatsBySurah.set(targetSurahNum, existing ? [targetEntry, ...existing] : [targetEntry]);
+    }
+    return computeSavedWordOccurrences({
+      words: savedWordKeys,
+      ayatsBySurah,
+      surahs: safeSurahs,
+      normalizeWord,
+    });
+  }, [
+    isOpen,
+    showSavedWordOccurrences,
+    savedWordKeys,
+    loadedSurahNum,
+    safeLoadedAyats,
+    safeSurahs,
+    normalizeWord,
+    ayatTarget?.surahNum,
+    ayatTarget?.ayatNum,
+    ayatTarget?.words,
+    cacheVersion,
+  ]);
+
   useEffect(() => {
     if (!isOpen) {
       hasInitializedSelectionRef.current = false;
+      scanTokenRef.current += 1;
+      setIsScanningAllSurahs(false);
+      setScanProgress(0);
+      setScanTotal(0);
+      setScanCompleted(false);
+      setExpandedOccurrenceWords(EMPTY_OBJECT);
       setConfirmClearAll(false);
       setSearch("");
       setGroupSearch("");
@@ -394,6 +493,15 @@ export function GlobalWordColorsModal({
       setConfirmDeleteGroupId(null);
       setGroupDraftNames({});
       setGroupFeedback(null);
+      setNewVerseGroupName("");
+      setVerseGroupSearch("");
+      setExpandedVerseGroupId(null);
+      setConfirmDeleteVerseGroupId(null);
+      setVerseGroupDraftNames({});
+      setVerseGroupPickSurah({});
+      setVerseGroupPickAyat({});
+      setVerseGroupFeedback(null);
+      setAddingVerseToGroupId(null);
       setNewPhraseText("");
       setNewPhraseLabel("");
       setNewPhraseGroupId("");
@@ -488,6 +596,7 @@ export function GlobalWordColorsModal({
         const ayahsList = Array.isArray(result) ? result : (Array.isArray(result?.ayahs) ? result.ayahs : EMPTY_ARRAY);
         if (ayahsList.length > 0) {
           surahAyahsCacheRef.current.set(Number(selectedSurahNum), ayahsList);
+          setCacheVersion((v) => v + 1);
           setFetchedAyahs(ayahsList);
           setAyatLoadError(null);
         } else {
@@ -531,10 +640,215 @@ export function GlobalWordColorsModal({
     return EMPTY_ARRAY;
   }, [isTargetAyatSelected, ayatTarget?.words, selectedAyatObj?.text]);
 
+  const canScanAllSurahs = Boolean(
+    safeSurahs.length > 0 && (typeof loadSurahText === "function" || typeof loadSurahAyats === "function")
+  );
+
+  const handleStopScan = () => {
+    scanTokenRef.current += 1;
+    setIsScanningAllSurahs(false);
+  };
+
+  const handleScanAllSurahs = async () => {
+    if (!canScanAllSurahs || isScanningAllSurahs) return;
+    const fetcher = typeof loadSurahText === "function" ? loadSurahText : loadSurahAyats;
+    const targetSurahNums = safeSurahs
+      .map((s) => Number(s?.number))
+      .filter((n) => Number.isFinite(n) && n > 0);
+    if (targetSurahNums.length === 0) return;
+
+    const token = ++scanTokenRef.current;
+    setIsScanningAllSurahs(true);
+    setScanCompleted(false);
+    setScanProgress(0);
+    setScanTotal(targetSurahNums.length);
+
+    let done = 0;
+    const BATCH_SIZE = 6;
+    for (let i = 0; i < targetSurahNums.length; i += BATCH_SIZE) {
+      if (scanTokenRef.current !== token) return;
+      const batch = targetSurahNums.slice(i, i + BATCH_SIZE);
+      let updatedCache = false;
+      await Promise.all(batch.map(async (surahNum) => {
+        try {
+          if (surahNum === Number(loadedSurahNum) && safeLoadedAyats.length > 0) {
+            return;
+          }
+          const existing = surahAyahsCacheRef.current.get(surahNum);
+          if (Array.isArray(existing) && existing.length > 0) {
+            return;
+          }
+          const result = await Promise.resolve(fetcher(surahNum));
+          if (scanTokenRef.current !== token) return;
+          const ayahsList = Array.isArray(result)
+            ? result
+            : (Array.isArray(result?.ayahs) ? result.ayahs : EMPTY_ARRAY);
+          if (ayahsList.length > 0) {
+            surahAyahsCacheRef.current.set(surahNum, ayahsList);
+            updatedCache = true;
+          }
+        } catch {
+          // Ignore individual surah fetch errors during background scan
+        }
+      }));
+      if (scanTokenRef.current !== token) return;
+      done = Math.min(targetSurahNums.length, i + batch.length);
+      setScanProgress(done);
+      if (updatedCache) {
+        setCacheVersion((v) => v + 1);
+      }
+    }
+
+    if (scanTokenRef.current === token) {
+      setIsScanningAllSurahs(false);
+      setScanCompleted(true);
+    }
+  };
+
+  const handleJumpToOccurrence = (surahNum, ayatNum) => {
+    if (!Number.isFinite(Number(surahNum)) || !Number.isFinite(Number(ayatNum))) return;
+    setSelectedSurahNum(Number(surahNum));
+    setSelectedAyatNum(Number(ayatNum));
+    ayatSelectorRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  };
+
+  const resolveSurahInfo = (surahNum) => {
+    const n = Number(surahNum);
+    const meta = safeSurahs.find((s) => Number(s?.number) === n) || null;
+    const fallback = SURAH_INFO[n - 1] || null;
+    return {
+      surahNum: n,
+      surahEn: meta?.englishName || meta?.frenchName || fallback?.en || `Sourate ${n}`,
+      surahAr: meta?.name || fallback?.ar || "",
+      numberOfAyahs: Number(meta?.numberOfAyahs || fallback?.count || 0),
+    };
+  };
+
+  const buildCurrentAyatEntry = () => {
+    const targetSurah = Number(selectedSurahNum || ayatTarget?.surahNum || 0);
+    const targetAyat = Number(selectedAyatNum || ayatTarget?.ayatNum || 0);
+    if (!targetSurah || !targetAyat) return null;
+    const info = resolveSurahInfo(targetSurah);
+    const text = isTargetAyatSelected
+      ? (ayatTarget.words || []).join(" ")
+      : (selectedAyatObj?.text || "");
+    return {
+      surahNum: targetSurah,
+      surahEn: info.surahEn,
+      ayatNum: targetAyat,
+      text,
+      number: selectedAyatObj?.number || null,
+    };
+  };
+
+  const resolveAyatEntryForAdd = async (rawSurahNum, rawAyatNum) => {
+    const sNum = Number(rawSurahNum);
+    const aNum = Number(rawAyatNum);
+    if (!Number.isFinite(sNum) || sNum <= 0 || !Number.isFinite(aNum) || aNum <= 0) return null;
+    const info = resolveSurahInfo(sNum);
+    let text = "";
+    let globalNumber = null;
+
+    if (Number(ayatTarget?.surahNum) === sNum && Number(ayatTarget?.ayatNum) === aNum && Array.isArray(ayatTarget?.words)) {
+      text = ayatTarget.words.join(" ");
+    }
+
+    const fromLoaded = Number(loadedSurahNum) === sNum
+      ? safeLoadedAyats.find((a) => getAyahNumber(a) === aNum)
+      : null;
+    const fromCache = surahAyahsCacheRef.current.get(sNum)?.find?.((a) => getAyahNumber(a) === aNum) || null;
+    const match = fromLoaded || fromCache;
+    if (match) {
+      if (!text && match.text) text = match.text;
+      if (match.number) globalNumber = match.number;
+    } else if (!text) {
+      const fetcher = typeof loadSurahText === "function" ? loadSurahText : loadSurahAyats;
+      if (typeof fetcher === "function") {
+        try {
+          const result = await Promise.resolve(fetcher(sNum));
+          const list = Array.isArray(result) ? result : (Array.isArray(result?.ayahs) ? result.ayahs : EMPTY_ARRAY);
+          if (list.length > 0) {
+            surahAyahsCacheRef.current.set(sNum, list);
+            setCacheVersion((v) => v + 1);
+            const found = list.find((a) => getAyahNumber(a) === aNum);
+            if (found?.text) text = found.text;
+            if (found?.number) globalNumber = found.number;
+          }
+        } catch {
+          // Allow adding the verse reference even if text fetch fails offline
+        }
+      }
+    }
+
+    return {
+      surahNum: sNum,
+      surahEn: info.surahEn,
+      ayatNum: aNum,
+      text,
+      number: globalNumber,
+    };
+  };
+
+  const isAyatInVerseGroup = (group, surahNum, ayatNum) => {
+    const key = `${Number(surahNum)}:${Number(ayatNum)}`;
+    return Array.isArray(group?.ayats) && group.ayats.some((a) => `${Number(a.surahNum)}:${Number(a.ayatNum)}` === key);
+  };
+
+  const handleCreateVerseGroupSubmit = (event) => {
+    event.preventDefault();
+    const trimmed = newVerseGroupName.trim();
+    if (!trimmed) return;
+    onCreateVerseGroup?.(trimmed, activeNewVerseGroupHex);
+    setNewVerseGroupName("");
+    setVerseGroupFeedback(`Groupe de versets « ${trimmed} » créé.`);
+  };
+
+  const handleVerseGroupNameChange = (groupId, value) => {
+    setVerseGroupDraftNames((prev) => ({ ...prev, [groupId]: value }));
+    const trimmed = value.trim();
+    if (trimmed) {
+      onUpdateVerseGroup?.(groupId, { name: trimmed });
+    }
+  };
+
+  const handleVerseGroupNameBlur = (groupId) => {
+    setVerseGroupDraftNames((prev) => {
+      if (!(groupId in prev)) return prev;
+      const next = { ...prev };
+      delete next[groupId];
+      return next;
+    });
+  };
+
+  const handleAddPickedVerseToGroup = async (group) => {
+    if (!onToggleAyatInVerseGroup) return;
+    const defaultPickSurah = selectedSurahNum || ayatTarget?.surahNum || (safeSurahs[0] ? Number(safeSurahs[0].number) : 1);
+    const sNum = Number(verseGroupPickSurah[group.id] ?? defaultPickSurah);
+    const aNum = Number(verseGroupPickAyat[group.id] ?? 1);
+    if (!sNum || !aNum) return;
+    if (isAyatInVerseGroup(group, sNum, aNum)) {
+      setVerseGroupFeedback(`S.${sNum} · V.${aNum} est déjà dans « ${group.name} ».`);
+      return;
+    }
+    setAddingVerseToGroupId(group.id);
+    try {
+      const entry = await resolveAyatEntryForAdd(sNum, aNum);
+      if (!entry) return;
+      onToggleAyatInVerseGroup(group.id, entry);
+      setVerseGroupFeedback(`S.${entry.surahNum} ${entry.surahEn} · v.${entry.ayatNum} ajouté à « ${group.name} ».`);
+    } finally {
+      setAddingVerseToGroupId(null);
+    }
+  };
+
   if (!isOpen) return null;
 
   const hasAyatTarget = Boolean(ayatTarget?.surahNum && ayatTarget?.ayatNum);
   const showAyatSelector = safeSurahs.length > 0;
+  const currentVerseEntry = buildCurrentAyatEntry();
+  const canManageVerseGroups = Boolean(
+    showVerseGroups && (typeof onCreateVerseGroup === "function" || verseGroupsCount > 0)
+  );
   const coloredWordsInAyatCount = displayedAyatWords.reduce((count, word) => {
     const normalized = normalizeWord(word);
     return normalized && safeColors[normalized] ? count + 1 : count;
@@ -754,7 +1068,7 @@ export function GlobalWordColorsModal({
             onClick={() => setActiveTab("groups")}
             style={tabButtonStyle(activeTab === "groups")}
           >
-            ▦ Groupes ({groupsCount})
+            ▦ Groupes ({showVerseGroups ? groupsCount + verseGroupsCount : groupsCount})
           </button>
           <button
             type="button"
@@ -976,6 +1290,7 @@ export function GlobalWordColorsModal({
 
                   {showAyatSelector && (
                     <div
+                      ref={ayatSelectorRef}
                       data-testid="modal-ayat-selector"
                       style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}
                     >
@@ -1139,6 +1454,79 @@ export function GlobalWordColorsModal({
                       </div>
                     </>
                   )}
+
+                  {showVerseGroups && currentVerseEntry && onToggleAyatInVerseGroup && (
+                    <div
+                      data-testid="modal-ayat-verse-group-bar"
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        flexWrap: "wrap",
+                        paddingTop: 6,
+                        borderTop: "1px solid var(--border)",
+                        fontSize: 10,
+                        color: "var(--text3)",
+                      }}
+                    >
+                      <span style={{ fontVariantNumeric: "tabular-nums" }}>
+                        Groupe de versets ({currentVerseEntry.surahNum}:{currentVerseEntry.ayatNum})
+                      </span>
+                      {safeVerseGroups.length === 0 ? (
+                        <button
+                          type="button"
+                          data-testid="modal-open-create-verse-group"
+                          onClick={() => setActiveTab("groups")}
+                          style={{
+                            background: "transparent",
+                            border: "none",
+                            padding: 0,
+                            cursor: "pointer",
+                            color: "#c878ff",
+                            fontSize: 10,
+                            textDecoration: "underline",
+                            textUnderlineOffset: 2,
+                          }}
+                        >
+                          ＋ Créer un groupe de versets
+                        </button>
+                      ) : (
+                        <select
+                          aria-label={`Ajouter S.${currentVerseEntry.surahNum} V.${currentVerseEntry.ayatNum} à un groupe de versets`}
+                          data-testid="modal-ayat-add-to-verse-group"
+                          value=""
+                          onChange={(event) => {
+                            const rawId = event.target.value;
+                            if (!rawId) return;
+                            const targetGroup = safeVerseGroups.find((g) => String(g.id) === String(rawId));
+                            if (targetGroup) {
+                              onToggleAyatInVerseGroup(targetGroup.id, currentVerseEntry);
+                            }
+                          }}
+                          style={{
+                            flex: "0 1 200px",
+                            minWidth: 140,
+                            background: "var(--surface)",
+                            color: "var(--text)",
+                            border: "1px solid var(--border2)",
+                            borderRadius: 6,
+                            padding: "4px 7px",
+                            fontSize: 10.5,
+                          }}
+                        >
+                          <option value="">＋ Ajouter / retirer d’un groupe…</option>
+                          {safeVerseGroups.map((group) => {
+                            const inGroup = isAyatInVerseGroup(group, currentVerseEntry.surahNum, currentVerseEntry.ayatNum);
+                            return (
+                              <option key={group.id} value={String(group.id)}>
+                                {inGroup ? "✓ " : ""}{group.name} ({Array.isArray(group.ayats) ? group.ayats.length : 0})
+                              </option>
+                            );
+                          })}
+                        </select>
+                      )}
+                    </div>
+                  )}
                 </section>
               )}
 
@@ -1160,9 +1548,54 @@ export function GlobalWordColorsModal({
                   <strong style={{ fontSize: 10, letterSpacing: 0.7, color: "var(--gold2)", fontFamily: "'Cinzel', serif" }}>
                     MOTS ENREGISTRÉS
                   </strong>
-                  <span style={{ fontSize: 9.5, color: "var(--text3)" }}>
-                    {managedEntries.length} affiché{managedEntries.length > 1 ? "s" : ""} / {totalCount}
-                  </span>
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    {showSavedWordOccurrences && totalCount > 0 && canScanAllSurahs && (
+                      isScanningAllSurahs ? (
+                        <button
+                          type="button"
+                          data-testid="modal-stop-scan-surahs-occurrences"
+                          onClick={handleStopScan}
+                          style={{
+                            background: "transparent",
+                            border: "none",
+                            padding: 0,
+                            cursor: "pointer",
+                            fontSize: 9.5,
+                            color: "var(--gold2)",
+                            fontVariantNumeric: "tabular-nums",
+                            textDecoration: "underline",
+                            textUnderlineOffset: 2,
+                          }}
+                        >
+                          {scanProgress}/{scanTotal} sourates · Arrêter
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          data-testid="modal-scan-all-surahs-occurrences"
+                          onClick={handleScanAllSurahs}
+                          style={{
+                            background: "transparent",
+                            border: "none",
+                            padding: 0,
+                            cursor: "pointer",
+                            fontSize: 9.5,
+                            color: scanCompleted ? "var(--green, #6fcf9a)" : "var(--gold2)",
+                            fontVariantNumeric: "tabular-nums",
+                            textDecoration: "underline",
+                            textUnderlineOffset: 2,
+                          }}
+                        >
+                          {scanCompleted
+                            ? `✓ ${occurrenceData.scannedSurahNums.length} sourates analysées`
+                            : "Rechercher dans tout le Coran"}
+                        </button>
+                      )
+                    )}
+                    <span style={{ fontSize: 9.5, color: "var(--text3)", fontVariantNumeric: "tabular-nums" }}>
+                      {managedEntries.length} affiché{managedEntries.length > 1 ? "s" : ""} / {totalCount}
+                    </span>
+                  </div>
                 </div>
 
                 <input
@@ -1191,13 +1624,38 @@ export function GlobalWordColorsModal({
                       : "Aucune couleur globale enregistrée pour le moment."}
                   </div>
                 ) : (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 230, overflowY: "auto" }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 300, overflowY: "auto" }}>
                     {managedEntries.map(([word, color]) => {
                       const entryHex = /^#[0-9a-f]{6}$/i.test(color) ? color : "#ffd166";
                       const encoded = encodeURIComponent(word);
                       const entryStyle = normalizeWordStyle(safeWordStyles[word] || entryHex, entryHex);
                       const summaryTags = formatWordStyleSummary(entryStyle);
                       const isEditingStyle = editingWordStyleKey === word;
+                      const wordOcc = showSavedWordOccurrences
+                        ? (occurrenceData.byWord.get(word) || { totalOccurrences: 0, totalVerses: 0, surahs: [] })
+                        : null;
+                      const isOccExpanded = Boolean(expandedOccurrenceWords[word]);
+                      const MAX_VISIBLE_SURAHS = 3;
+                      const MAX_VISIBLE_AYATS_PER_SURAH = 6;
+                      const visibleSurahs = wordOcc
+                        ? (isOccExpanded ? wordOcc.surahs : wordOcc.surahs.slice(0, MAX_VISIBLE_SURAHS))
+                        : EMPTY_ARRAY;
+                      const hasHiddenOccurrences = Boolean(
+                        wordOcc && (
+                          wordOcc.surahs.length > MAX_VISIBLE_SURAHS
+                          || wordOcc.surahs.some((s) => s.ayats.length > MAX_VISIBLE_AYATS_PER_SURAH)
+                        )
+                      );
+                      const hiddenVerseCount = wordOcc && hasHiddenOccurrences
+                        ? Math.max(
+                          0,
+                          wordOcc.totalVerses - visibleSurahs.reduce(
+                            (sum, s) => sum + Math.min(s.ayats.length, MAX_VISIBLE_AYATS_PER_SURAH),
+                            0
+                          )
+                        )
+                        : 0;
+                      const scannedCount = occurrenceData.scannedSurahNums.length;
                       return (
                         <div
                           key={word}
@@ -1205,7 +1663,7 @@ export function GlobalWordColorsModal({
                           style={{
                             display: "flex",
                             flexDirection: "column",
-                            gap: 6,
+                            gap: 5,
                             padding: "6px 10px",
                             borderRadius: 7,
                             background: "var(--surface)",
@@ -1272,6 +1730,122 @@ export function GlobalWordColorsModal({
                               ✕
                             </button>
                           </div>
+                          {showSavedWordOccurrences && wordOcc && (
+                            <div
+                              data-testid={`modal-word-occurrences-${encoded}`}
+                              style={{
+                                display: "flex",
+                                flexWrap: "wrap",
+                                alignItems: "baseline",
+                                gap: "2px 6px",
+                                paddingTop: 4,
+                                borderTop: "1px solid var(--border)",
+                                fontSize: 10,
+                                lineHeight: 1.45,
+                                color: "var(--text3)",
+                                fontVariantNumeric: "tabular-nums",
+                              }}
+                            >
+                              {wordOcc.surahs.length === 0 ? (
+                                <span>
+                                  {scannedCount === 0
+                                    ? "Chargez une sourate pour afficher les occurrences."
+                                    : scannedCount === 1
+                                      ? `Aucune occurrence dans S.${occurrenceData.scannedSurahNums[0]}`
+                                      : `Aucune occurrence dans les ${scannedCount} sourates chargées`}
+                                </span>
+                              ) : (
+                                <>
+                                  <span style={{ color: "var(--text2)", fontWeight: 600 }}>
+                                    {wordOcc.totalOccurrences} occ.
+                                  </span>
+                                  {visibleSurahs.map((surahGroup, sIdx) => {
+                                    const visibleAyats = isOccExpanded
+                                      ? surahGroup.ayats
+                                      : surahGroup.ayats.slice(0, MAX_VISIBLE_AYATS_PER_SURAH);
+                                    const hiddenInSurah = surahGroup.ayats.length - visibleAyats.length;
+                                    return (
+                                      <React.Fragment key={surahGroup.surahNum}>
+                                        <span aria-hidden="true" style={{ opacity: 0.45 }}>
+                                          {sIdx === 0 ? "·" : "│"}
+                                        </span>
+                                        <span style={{ color: "var(--text2)" }}>
+                                          S.{surahGroup.surahNum} {surahGroup.surahName}
+                                        </span>
+                                        <span style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "baseline", gap: "0 4px" }}>
+                                          {visibleAyats.map((occ, aIdx) => (
+                                            <React.Fragment key={occ.ayatNum}>
+                                              {aIdx > 0 && (
+                                                <span aria-hidden="true" style={{ opacity: 0.45 }}>,</span>
+                                              )}
+                                              {showAyatSelector ? (
+                                                <button
+                                                  type="button"
+                                                  data-testid={`modal-word-occurrence-${encoded}-${surahGroup.surahNum}-${occ.ayatNum}`}
+                                                  aria-label={`Voir sourate ${surahGroup.surahNum} ${surahGroup.surahName}, verset ${occ.ayatNum}`}
+                                                  title={`Afficher S.${surahGroup.surahNum} ${surahGroup.surahName} · v.${occ.ayatNum}`}
+                                                  onClick={() => handleJumpToOccurrence(surahGroup.surahNum, occ.ayatNum)}
+                                                  style={{
+                                                    background: "transparent",
+                                                    border: "none",
+                                                    padding: 0,
+                                                    cursor: "pointer",
+                                                    color: entryHex,
+                                                    fontSize: 10,
+                                                    fontVariantNumeric: "tabular-nums",
+                                                    textDecoration: "underline",
+                                                    textDecorationColor: `${entryHex}88`,
+                                                    textUnderlineOffset: 2,
+                                                  }}
+                                                >
+                                                  v.{occ.ayatNum}{occ.count > 1 ? ` ×${occ.count}` : ""}
+                                                </button>
+                                              ) : (
+                                                <span
+                                                  data-testid={`modal-word-occurrence-${encoded}-${surahGroup.surahNum}-${occ.ayatNum}`}
+                                                  style={{ color: entryHex, fontVariantNumeric: "tabular-nums" }}
+                                                >
+                                                  v.{occ.ayatNum}{occ.count > 1 ? ` ×${occ.count}` : ""}
+                                                </span>
+                                              )}
+                                            </React.Fragment>
+                                          ))}
+                                          {hiddenInSurah > 0 && (
+                                            <span style={{ opacity: 0.65 }}>+{hiddenInSurah}</span>
+                                          )}
+                                        </span>
+                                      </React.Fragment>
+                                    );
+                                  })}
+                                  {hasHiddenOccurrences && (
+                                    <button
+                                      type="button"
+                                      data-testid={`modal-word-occurrences-toggle-${encoded}`}
+                                      onClick={() => setExpandedOccurrenceWords((prev) => ({
+                                        ...prev,
+                                        [word]: !isOccExpanded,
+                                      }))}
+                                      style={{
+                                        background: "transparent",
+                                        border: "none",
+                                        padding: 0,
+                                        cursor: "pointer",
+                                        color: "var(--gold2)",
+                                        fontSize: 9.5,
+                                        marginLeft: 2,
+                                        textDecoration: "underline",
+                                        textUnderlineOffset: 2,
+                                      }}
+                                    >
+                                      {isOccExpanded
+                                        ? "Réduire"
+                                        : (hiddenVerseCount > 0 ? `Voir tout (+${hiddenVerseCount})` : "Voir tout")}
+                                    </button>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          )}
                           {isEditingStyle && onUpdateWordStyle && (
                             <div style={{ paddingTop: 6, borderTop: "1px solid var(--border)" }}>
                               <WordStyleFields
@@ -1557,6 +2131,500 @@ export function GlobalWordColorsModal({
               aria-labelledby="modal-tab-global-groups"
               style={{ display: "flex", flexDirection: "column", gap: 14 }}
             >
+              {/* Verse Groups (Collections — cloud synced via quran_collections) */}
+              {canManageVerseGroups && (
+                <section
+                  data-testid="modal-verse-groups-section"
+                  aria-label="Groupes de versets"
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 10,
+                    padding: 12,
+                    borderRadius: 10,
+                    border: "1px solid var(--border)",
+                    background: "var(--surface2)",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                    <strong style={{ fontSize: 10, letterSpacing: 0.7, color: "#c878ff", fontFamily: "'Cinzel', serif" }}>
+                      GROUPES DE VERSETS
+                    </strong>
+                    <span style={{ fontSize: 9.5, color: "var(--text3)", fontVariantNumeric: "tabular-nums" }}>
+                      {verseGroupsCount} groupe{verseGroupsCount > 1 ? "s" : ""} · {totalVersesInGroups} verset{totalVersesInGroups > 1 ? "s" : ""}
+                    </span>
+                  </div>
+
+                  {onCreateVerseGroup && (
+                    <form
+                      data-testid="modal-create-verse-group-form"
+                      onSubmit={handleCreateVerseGroupSubmit}
+                      style={{ display: "flex", flexDirection: "column", gap: 8 }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                        <input
+                          type="text"
+                          data-testid="modal-create-verse-group-name-input"
+                          aria-label="Nom du nouveau groupe de versets"
+                          value={newVerseGroupName}
+                          onChange={(event) => setNewVerseGroupName(event.target.value)}
+                          placeholder="Ex: Douas, Patience, Miséricorde…"
+                          style={{
+                            flex: "1 1 180px",
+                            minWidth: 0,
+                            boxSizing: "border-box",
+                            background: "var(--surface)",
+                            color: "var(--text)",
+                            border: "1px solid var(--border2)",
+                            borderRadius: 7,
+                            padding: "7px 10px",
+                            fontSize: 11.5,
+                          }}
+                        />
+                        <input
+                          type="color"
+                          data-testid="modal-create-verse-group-color-picker"
+                          aria-label="Couleur du groupe de versets"
+                          value={activeNewVerseGroupHex}
+                          onChange={(event) => setNewVerseGroupColor(event.target.value)}
+                          style={{ width: 34, height: 28, border: "none", background: "transparent", cursor: "pointer", padding: 0 }}
+                        />
+                        <button
+                          type="submit"
+                          className="btn-small"
+                          data-testid="modal-create-verse-group-submit"
+                          disabled={!newVerseGroupName.trim()}
+                          style={{
+                            padding: "7px 12px",
+                            fontSize: 10.5,
+                            fontWeight: 700,
+                            borderColor: activeNewVerseGroupHex,
+                            color: activeNewVerseGroupHex,
+                            background: `${activeNewVerseGroupHex}1c`,
+                            opacity: newVerseGroupName.trim() ? 1 : 0.5,
+                          }}
+                        >
+                          ＋ Créer
+                        </button>
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        {GLOBAL_WORD_COLOR_PRESETS.map((swatch) => {
+                          const isSelected = activeNewVerseGroupHex.toLowerCase() === swatch.toLowerCase();
+                          return (
+                            <button
+                              key={swatch}
+                              type="button"
+                              aria-label={`Choisir la couleur de groupe de versets ${swatch}`}
+                              data-testid={`modal-create-verse-group-swatch-${swatch.replace("#", "")}`}
+                              onClick={() => setNewVerseGroupColor(swatch)}
+                              style={{
+                                width: 20,
+                                height: 20,
+                                borderRadius: 5,
+                                border: isSelected ? "2px solid #fff" : "1px solid rgba(255,255,255,0.22)",
+                                background: swatch,
+                                boxShadow: isSelected ? `0 0 0 2px ${swatch}88` : "none",
+                                cursor: "pointer",
+                                padding: 0,
+                              }}
+                            />
+                          );
+                        })}
+                      </div>
+                    </form>
+                  )}
+
+                  {verseGroupFeedback && (
+                    <div
+                      role="status"
+                      data-testid="modal-verse-group-feedback"
+                      style={{
+                        fontSize: 10,
+                        padding: "6px 9px",
+                        borderRadius: 7,
+                        border: "1px solid rgba(111, 207, 154, 0.45)",
+                        background: "rgba(111, 207, 154, 0.12)",
+                        color: "#6fcf9a",
+                      }}
+                    >
+                      ✓ {verseGroupFeedback}
+                    </div>
+                  )}
+
+                  {verseGroupsCount > 3 && (
+                    <input
+                      type="search"
+                      data-testid="modal-verse-group-search"
+                      aria-label="Rechercher un groupe de versets"
+                      value={verseGroupSearch}
+                      onChange={(event) => setVerseGroupSearch(event.target.value)}
+                      placeholder="Rechercher un groupe de versets…"
+                      style={{
+                        width: "100%",
+                        boxSizing: "border-box",
+                        background: "var(--surface)",
+                        color: "var(--text)",
+                        border: "1px solid var(--border2)",
+                        borderRadius: 7,
+                        padding: "6px 9px",
+                        fontSize: 11,
+                      }}
+                    />
+                  )}
+
+                  {filteredVerseGroups.length === 0 ? (
+                    <div role="status" style={{ color: "var(--text3)", fontSize: 10.5, padding: "8px 4px", textAlign: "center" }}>
+                      {verseGroupsCount > 0
+                        ? "Aucun groupe de versets ne correspond à la recherche."
+                        : "Aucun groupe de versets créé. Créez-en un ci-dessus pour y ranger des versets."}
+                    </div>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 290, overflowY: "auto" }}>
+                      {filteredVerseGroups.map((group) => {
+                        const groupHex = /^#[0-9a-f]{6}$/i.test(group?.color) ? group.color : "#c878ff";
+                        const ayatsList = Array.isArray(group?.ayats) ? group.ayats : EMPTY_ARRAY;
+                        const isExpanded = expandedVerseGroupId === group.id;
+                        const isConfirmingDelete = confirmDeleteVerseGroupId === group.id;
+                        const inputValue = group.id in verseGroupDraftNames ? verseGroupDraftNames[group.id] : (group.name || "");
+                        const currentInGroup = Boolean(
+                          currentVerseEntry && isAyatInVerseGroup(group, currentVerseEntry.surahNum, currentVerseEntry.ayatNum)
+                        );
+                        const defaultPickSurah = selectedSurahNum || ayatTarget?.surahNum || (safeSurahs[0] ? Number(safeSurahs[0].number) : 1);
+                        const pickedSurahNum = Number(verseGroupPickSurah[group.id] ?? defaultPickSurah);
+                        const pickedSurahInfo = resolveSurahInfo(pickedSurahNum);
+                        const pickedAyatNum = Number(verseGroupPickAyat[group.id] ?? 1);
+                        const isAddingThisGroup = addingVerseToGroupId === group.id;
+                        return (
+                          <div
+                            key={group.id}
+                            data-testid={`modal-verse-group-${group.id}`}
+                            style={{
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: 6,
+                              padding: "8px 10px",
+                              borderRadius: 8,
+                              background: "var(--surface)",
+                              border: `1px solid ${groupHex}66`,
+                            }}
+                          >
+                            <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
+                              {onUpdateVerseGroup ? (
+                                <input
+                                  type="color"
+                                  data-testid={`modal-edit-verse-group-color-${group.id}`}
+                                  aria-label={`Modifier la couleur du groupe ${group.name}`}
+                                  value={groupHex}
+                                  onChange={(event) => onUpdateVerseGroup(group.id, { color: event.target.value })}
+                                  style={{ width: 26, height: 22, border: "none", background: "transparent", cursor: "pointer", padding: 0 }}
+                                />
+                              ) : (
+                                <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: "50%", background: groupHex, flexShrink: 0 }} />
+                              )}
+                              {onUpdateVerseGroup ? (
+                                <input
+                                  type="text"
+                                  data-testid={`modal-edit-verse-group-name-${group.id}`}
+                                  aria-label={`Renommer le groupe ${group.name}`}
+                                  value={inputValue}
+                                  onChange={(event) => handleVerseGroupNameChange(group.id, event.target.value)}
+                                  onBlur={() => handleVerseGroupNameBlur(group.id)}
+                                  style={{
+                                    flex: "1 1 130px",
+                                    minWidth: 0,
+                                    boxSizing: "border-box",
+                                    background: "var(--surface2)",
+                                    color: groupHex,
+                                    fontWeight: 600,
+                                    border: "1px solid var(--border)",
+                                    borderRadius: 6,
+                                    padding: "4px 8px",
+                                    fontSize: 11.5,
+                                  }}
+                                />
+                              ) : (
+                                <span style={{ flex: "1 1 130px", minWidth: 0, color: groupHex, fontWeight: 600, fontSize: 11.5 }}>
+                                  {group.name}
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                className="btn-small"
+                                data-testid={`modal-toggle-verse-group-${group.id}`}
+                                aria-expanded={isExpanded}
+                                onClick={() => setExpandedVerseGroupId(isExpanded ? null : group.id)}
+                                style={{
+                                  fontSize: 9.5,
+                                  padding: "4px 8px",
+                                  color: isExpanded ? groupHex : "var(--text2)",
+                                  borderColor: isExpanded ? groupHex : "var(--border2)",
+                                  fontVariantNumeric: "tabular-nums",
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                {ayatsList.length} verset{ayatsList.length > 1 ? "s" : ""} {isExpanded ? "▾" : "▸"}
+                              </button>
+                              {currentVerseEntry && onToggleAyatInVerseGroup && (
+                                <button
+                                  type="button"
+                                  className="btn-small"
+                                  data-testid={`modal-verse-group-toggle-current-${group.id}`}
+                                  aria-pressed={currentInGroup}
+                                  title={currentInGroup
+                                    ? `Retirer S.${currentVerseEntry.surahNum}:${currentVerseEntry.ayatNum} de « ${group.name} »`
+                                    : `Ajouter S.${currentVerseEntry.surahNum}:${currentVerseEntry.ayatNum} à « ${group.name} »`}
+                                  onClick={() => {
+                                    onToggleAyatInVerseGroup(group.id, currentVerseEntry);
+                                    setVerseGroupFeedback(
+                                      currentInGroup
+                                        ? `S.${currentVerseEntry.surahNum} · V.${currentVerseEntry.ayatNum} retiré de « ${group.name} ».`
+                                        : `S.${currentVerseEntry.surahNum} · V.${currentVerseEntry.ayatNum} ajouté à « ${group.name} ».`
+                                    );
+                                  }}
+                                  style={{
+                                    fontSize: 9.5,
+                                    padding: "4px 8px",
+                                    borderColor: currentInGroup ? groupHex : "var(--border2)",
+                                    color: currentInGroup ? groupHex : "var(--text2)",
+                                    background: currentInGroup ? `${groupHex}1f` : "transparent",
+                                    fontVariantNumeric: "tabular-nums",
+                                    whiteSpace: "nowrap",
+                                  }}
+                                >
+                                  {currentInGroup ? `✓ ${currentVerseEntry.surahNum}:${currentVerseEntry.ayatNum}` : `＋ ${currentVerseEntry.surahNum}:${currentVerseEntry.ayatNum}`}
+                                </button>
+                              )}
+                              {onDeleteVerseGroup && !isConfirmingDelete && (
+                                <button
+                                  type="button"
+                                  className="btn-small"
+                                  data-testid={`modal-delete-verse-group-${group.id}`}
+                                  aria-label={`Supprimer le groupe ${group.name}`}
+                                  onClick={() => setConfirmDeleteVerseGroupId(group.id)}
+                                  style={{ padding: "4px 7px", fontSize: 10, color: "var(--red)" }}
+                                >
+                                  🗑
+                                </button>
+                              )}
+                            </div>
+
+                            {isConfirmingDelete && (
+                              <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6, paddingTop: 2 }}>
+                                <span style={{ fontSize: 10, color: "var(--red)", marginRight: "auto" }}>
+                                  Supprimer « {group.name} » ({ayatsList.length} verset{ayatsList.length > 1 ? "s" : ""}) ?
+                                </span>
+                                <button
+                                  type="button"
+                                  className="btn-small"
+                                  data-testid={`modal-cancel-delete-verse-group-${group.id}`}
+                                  onClick={() => setConfirmDeleteVerseGroupId(null)}
+                                  style={{ fontSize: 9.5, padding: "4px 8px" }}
+                                >
+                                  Annuler
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn-small"
+                                  data-testid={`modal-confirm-delete-verse-group-${group.id}`}
+                                  onClick={() => {
+                                    onDeleteVerseGroup(group.id);
+                                    setConfirmDeleteVerseGroupId(null);
+                                    if (expandedVerseGroupId === group.id) setExpandedVerseGroupId(null);
+                                    setVerseGroupFeedback(`Groupe « ${group.name} » supprimé.`);
+                                  }}
+                                  style={{ fontSize: 9.5, padding: "4px 8px", borderColor: "var(--red)", color: "var(--red)", fontWeight: 700 }}
+                                >
+                                  Confirmer
+                                </button>
+                              </div>
+                            )}
+
+                            {isExpanded && (
+                              <div
+                                data-testid={`modal-verse-group-content-${group.id}`}
+                                style={{
+                                  display: "flex",
+                                  flexDirection: "column",
+                                  gap: 6,
+                                  paddingTop: 6,
+                                  borderTop: "1px solid var(--border)",
+                                }}
+                              >
+                                {showAyatSelector && onToggleAyatInVerseGroup && (
+                                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                                    <select
+                                      aria-label={`Choisir une sourate à ajouter dans ${group.name}`}
+                                      data-testid={`modal-verse-group-pick-surah-${group.id}`}
+                                      value={pickedSurahNum}
+                                      onChange={(event) => {
+                                        const nextS = Number(event.target.value);
+                                        setVerseGroupPickSurah((prev) => ({ ...prev, [group.id]: nextS }));
+                                        setVerseGroupPickAyat((prev) => ({ ...prev, [group.id]: 1 }));
+                                      }}
+                                      style={{
+                                        flex: "1 1 150px",
+                                        minWidth: 0,
+                                        background: "var(--surface2)",
+                                        color: "var(--text)",
+                                        border: "1px solid var(--border2)",
+                                        borderRadius: 6,
+                                        padding: "4px 7px",
+                                        fontSize: 10.5,
+                                      }}
+                                    >
+                                      {safeSurahs.map((surah) => (
+                                        <option key={surah.number} value={surah.number}>
+                                          {surah.number}. {surah.englishName || `Sourate ${surah.number}`}
+                                        </option>
+                                      ))}
+                                    </select>
+                                    <select
+                                      aria-label={`Choisir un verset à ajouter dans ${group.name}`}
+                                      data-testid={`modal-verse-group-pick-ayat-${group.id}`}
+                                      value={pickedAyatNum}
+                                      onChange={(event) => {
+                                        setVerseGroupPickAyat((prev) => ({ ...prev, [group.id]: Number(event.target.value) || 1 }));
+                                      }}
+                                      style={{
+                                        minWidth: 78,
+                                        background: "var(--surface2)",
+                                        color: "var(--text)",
+                                        border: "1px solid var(--border2)",
+                                        borderRadius: 6,
+                                        padding: "4px 6px",
+                                        fontSize: 10.5,
+                                        fontVariantNumeric: "tabular-nums",
+                                      }}
+                                    >
+                                      {Array.from({ length: Math.max(1, pickedSurahInfo.numberOfAyahs || 1) }, (_, idx) => idx + 1).map((num) => (
+                                        <option key={num} value={num}>
+                                          v.{num}
+                                        </option>
+                                      ))}
+                                    </select>
+                                    <button
+                                      type="button"
+                                      className="btn-small"
+                                      data-testid={`modal-verse-group-add-ayat-${group.id}`}
+                                      disabled={isAddingThisGroup}
+                                      onClick={() => handleAddPickedVerseToGroup(group)}
+                                      style={{
+                                        fontSize: 9.5,
+                                        padding: "4px 9px",
+                                        borderColor: groupHex,
+                                        color: groupHex,
+                                        background: `${groupHex}1a`,
+                                        whiteSpace: "nowrap",
+                                      }}
+                                    >
+                                      {isAddingThisGroup ? "Ajout…" : "＋ Ajouter"}
+                                    </button>
+                                  </div>
+                                )}
+
+                                <div data-testid={`modal-verse-group-ayats-${group.id}`} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                                  {ayatsList.length === 0 ? (
+                                    <span style={{ fontSize: 10, color: "var(--text3)", padding: "2px 0" }}>
+                                      Aucun verset dans ce groupe.
+                                    </span>
+                                  ) : (
+                                    ayatsList.map((entry) => {
+                                      const info = resolveSurahInfo(entry.surahNum);
+                                      const label = `S.${entry.surahNum} ${entry.surahEn || info.surahEn} · v.${entry.ayatNum}`;
+                                      return (
+                                        <div
+                                          key={`${entry.surahNum}:${entry.ayatNum}`}
+                                          style={{
+                                            display: "flex",
+                                            alignItems: "center",
+                                            gap: 8,
+                                            padding: "3px 0",
+                                            borderBottom: "1px solid rgba(255,255,255,0.05)",
+                                            fontSize: 10.5,
+                                          }}
+                                        >
+                                          {showAyatSelector ? (
+                                            <button
+                                              type="button"
+                                              data-testid={`modal-verse-group-jump-${group.id}-${entry.surahNum}-${entry.ayatNum}`}
+                                              onClick={() => {
+                                                setActiveTab("colors");
+                                                setSelectedSurahNum(Number(entry.surahNum));
+                                                setSelectedAyatNum(Number(entry.ayatNum));
+                                              }}
+                                              style={{
+                                                background: "transparent",
+                                                border: "none",
+                                                padding: 0,
+                                                cursor: "pointer",
+                                                color: groupHex,
+                                                fontSize: 10.5,
+                                                fontVariantNumeric: "tabular-nums",
+                                                textDecoration: "underline",
+                                                textDecorationColor: `${groupHex}88`,
+                                                textUnderlineOffset: 2,
+                                                whiteSpace: "nowrap",
+                                              }}
+                                            >
+                                              {label}
+                                            </button>
+                                          ) : (
+                                            <span style={{ color: groupHex, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+                                              {label}
+                                            </span>
+                                          )}
+                                          {entry.text && (
+                                            <span
+                                              lang="ar"
+                                              dir="rtl"
+                                              style={{
+                                                flex: 1,
+                                                minWidth: 0,
+                                                overflow: "hidden",
+                                                textOverflow: "ellipsis",
+                                                whiteSpace: "nowrap",
+                                                fontFamily: "'Amiri Quran', serif",
+                                                fontSize: 14,
+                                                color: "var(--text2)",
+                                              }}
+                                            >
+                                              {entry.text}
+                                            </span>
+                                          )}
+                                          {onToggleAyatInVerseGroup && (
+                                            <button
+                                              type="button"
+                                              data-testid={`modal-verse-group-remove-${group.id}-${entry.surahNum}-${entry.ayatNum}`}
+                                              aria-label={`Retirer ${label} de ${group.name}`}
+                                              onClick={() => onToggleAyatInVerseGroup(group.id, entry)}
+                                              style={{
+                                                marginLeft: entry.text ? 0 : "auto",
+                                                background: "transparent",
+                                                border: "none",
+                                                padding: "2px 4px",
+                                                cursor: "pointer",
+                                                color: "var(--text3)",
+                                                fontSize: 10,
+                                              }}
+                                            >
+                                              ✕
+                                            </button>
+                                          )}
+                                        </div>
+                                      );
+                                    })
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              )}
+
               {/* Create Shared Group */}
               <form
                 data-testid="modal-create-group-form"
@@ -2207,6 +3275,29 @@ export function GlobalWordColorsModal({
                     ＋ Créer
                   </button>
                 </div>
+                {newTemplateName.trim() && (() => {
+                  const previewGroup = safeGroups.find((g) => g.id === newTemplateGroupId);
+                  return (
+                    <div
+                      data-testid="modal-create-template-preview"
+                      style={{
+                        display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap",
+                        paddingTop: 6, borderTop: "1px solid var(--border)",
+                        fontSize: 10.5, color: "var(--text3)",
+                      }}
+                    >
+                      <span>Aperçu :</span>
+                      <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: activeNewTemplateHex, flexShrink: 0 }} />
+                      <span style={{ color: activeNewTemplateHex, fontWeight: 600 }}>{newTemplateName.trim()}</span>
+                      {previewGroup && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>Groupe : {previewGroup.name || "Bloc"}</span>
+                        </>
+                      )}
+                    </div>
+                  );
+                })()}
               </form>
 
               <section
@@ -2230,7 +3321,7 @@ export function GlobalWordColorsModal({
                     Aucun modèle de partie enregistré.
                   </div>
                 ) : (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 190, overflowY: "auto" }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 7, maxHeight: 260, overflowY: "auto" }}>
                     {safeTemplates.map((template) => {
                       const templateHex = /^#[0-9a-f]{6}$/i.test(template?.color) ? template.color : "#c878ff";
                       const isConfirming = confirmDeleteTemplateId === template.id;
@@ -2241,14 +3332,14 @@ export function GlobalWordColorsModal({
                           style={{
                             display: "flex",
                             flexDirection: "column",
-                            gap: 5,
-                            padding: "7px 9px",
+                            gap: 6,
+                            padding: "9px 11px",
                             borderRadius: 8,
                             background: "var(--surface)",
-                            border: `1px solid ${templateHex}66`,
+                            border: `1px solid ${templateHex}55`,
                           }}
                         >
-                          <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                             <input
                               type="color"
                               data-testid={`modal-edit-template-color-${template.id}`}
@@ -2276,6 +3367,28 @@ export function GlobalWordColorsModal({
                                 fontSize: 11.5,
                               }}
                             />
+                            {safeGroups.length > 0 && (
+                              <select
+                                data-testid={`modal-edit-template-group-${template.id}`}
+                                aria-label={`Groupe associé au modèle ${template.name}`}
+                                value={template.groupId || ""}
+                                onChange={(event) => onUpdatePartTemplate?.(template.id, { groupId: event.target.value || null })}
+                                style={{
+                                  background: "var(--surface2)",
+                                  color: "var(--text2)",
+                                  border: "1px solid var(--border)",
+                                  borderRadius: 6,
+                                  padding: "4px 6px",
+                                  fontSize: 10,
+                                  maxWidth: 140,
+                                }}
+                              >
+                                <option value="">Sans groupe</option>
+                                {safeGroups.map((group) => (
+                                  <option key={group.id} value={group.id}>{group.name || "Bloc"}</option>
+                                ))}
+                              </select>
+                            )}
                             {!isConfirming && (
                               <button
                                 type="button"

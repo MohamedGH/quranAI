@@ -14,9 +14,15 @@ export function RecitationChecker({ ayat, saveScore, attempts }) {
   const [recResult, setRecResult]       = useState(null);
   const [recording, setRecording]       = useState(false);
   const [showDebug, setShowDebug]       = useState(() => safeGetItem("quran_recitation_debug_enabled", false) === true);
+  useEffect(() => {
+    const restoreDebug = () => setShowDebug(safeGetItem("quran_recitation_debug_enabled", false) === true);
+    window.addEventListener("quran:preferences-restored", restoreDebug);
+    return () => window.removeEventListener("quran:preferences-restored", restoreDebug);
+  }, []);
   const toggleDebug = () => setShowDebug(current => {
     const next = !current;
     safeSetItem("quran_recitation_debug_enabled", next);
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
     return next;
   });
   const [inputMode, setInputMode]       = useState('mic');

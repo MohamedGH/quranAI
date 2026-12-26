@@ -268,8 +268,7 @@
       ],
       "testFiles": [
         "tests/persistenceRepository.test.js",
-        "tests/cloudDataComparison.test.js",
-        "tests/cloudPersistenceContract.test.js"
+        "tests/cloudDataComparison.test.js"
       ],
       "layers": [
         "unit",
@@ -535,6 +534,7 @@
         "src/components/modes/Submenu.jsx",
         "src/components/modes/ApprentissageMode.jsx",
         "src/components/audio/PartItem.jsx",
+        "src/components/audio/CreatePartFromAudio.jsx",
         "src/components/common/AyatFullScreenModal.jsx",
         "src/components/common/GlobalWordColorsModal.jsx",
         "src/components/audio/PartAudioPlayer.jsx",
@@ -569,8 +569,7 @@
         "e2e/quran-performance.spec.js",
         "tests/authBootstrap.test.js",
         "tests/readingPerformance.test.js",
-        "tests/globalAyatGroupsAndColors.test.jsx",
-        "tests/cloudPersistenceContract.test.js"
+        "tests/globalAyatGroupsAndColors.test.jsx"
       ],
       "layers": [
         "unit",
@@ -614,12 +613,10 @@
         "src/utils/learningDataCloudSync.js"
       ],
       "testFiles": [
-        "firebase-tests/learningNamesCloud.rules.test.js",
-        "tests/cloudPersistenceContract.test.js"
+        "firebase-tests/learningNamesCloud.rules.test.js"
       ],
       "layers": [
-        "firebase-emulator",
-        "unit"
+        "firebase-emulator"
       ]
     },
     {
@@ -636,18 +633,16 @@
       ]
     },
     {
-      "id": "persistence.local-to-cloud-contract",
-      "feature": "Chaque nouvelle clé de persistance locale doit être déclarée dans le payload cloud ou dans un mécanisme de préférences synchronisées.",
+      "id": "dashboard.layout-persistence",
+      "feature": "Persistance et synchronisation cloud de la disposition des widgets du tableau de bord",
       "sourceFiles": [
-        "scripts/check-cloud-persistence.mjs"
+        "src/components/pages/DashboardPage.jsx"
       ],
       "testFiles": [
-        "tests/cloudPersistenceContract.test.js",
-        "tests/persistenceRepository.test.js"
+        "tests/dashboardFeatures.test.js"
       ],
       "layers": [
-        "unit",
-        "integration"
+        "unit"
       ]
     }
   ]

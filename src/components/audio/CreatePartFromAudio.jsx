@@ -1,8 +1,19 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { applyAudioPlaybackRate } from "../../utils/safeAudioPlayer.js";
 import { useSyncedAudioPlaybackRate } from "../../hooks/useSyncedAudioPlaybackRate.js";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
-export function CreatePartFromAudio({ ayat, timestamps, audioUrl, existingWordIndices, initialSeekMs, onCreatePart }) {
+export function CreatePartFromAudio({
+  ayat,
+  timestamps,
+  audioUrl,
+  existingWordIndices,
+  initialSeekMs,
+  onCreatePart,
+  partTemplates = [],
+  selectedTemplateId = "",
+  onSelectTemplate = null,
+}) {
   const audioRef    = useRef(null);
   const playbackRate = useSyncedAudioPlaybackRate(audioRef);
   const rafRef      = useRef(null);
@@ -10,6 +21,12 @@ export function CreatePartFromAudio({ ayat, timestamps, audioUrl, existingWordIn
   const [playing, setPlaying]     = useState(false);
   const [startMs, setStartMs]     = useState(null);
   const [endMs,   setEndMs]       = useState(null);
+  const [localTemplateId, setLocalTemplateId] = useState("");
+  const activeTemplateId = onSelectTemplate ? (selectedTemplateId || "") : localTemplateId;
+  const handleTemplateChange = (nextId) => {
+    if (onSelectTemplate) onSelectTemplate(nextId);
+    else setLocalTemplateId(nextId);
+  };
 
   const words = ayat.text ? ayat.text.split(" ").filter(Boolean) : [];
 
@@ -79,7 +96,13 @@ export function CreatePartFromAudio({ ayat, timestamps, audioUrl, existingWordIn
     if (!canCreate) return;
     const text = coveredIndices.map(wi => words[wi]).join(" ");
     const newStart = endMs ?? 0;
-    onCreatePart({ wordIndices: coveredIndices, text, startMs, endMs });
+    onCreatePart({
+      wordIndices: coveredIndices,
+      text,
+      startMs,
+      endMs,
+      templateId: activeTemplateId || null,
+    });
     setStartMs(newStart);
     setEndMs(null);
     if (audioRef.current) {
@@ -152,6 +175,58 @@ export function CreatePartFromAudio({ ayat, timestamps, audioUrl, existingWordIn
           Aucun mot dans cet intervalle — ajustez les marqueurs
         </div>
       )}
+
+      {partTemplates.length > 0 && (() => {
+        const selectedTemplate = activeTemplateId
+          ? partTemplates.find((template) => template.id === activeTemplateId) || null
+          : null;
+        return (
+          <EditableUiSlot elementId="partTemplatePicker" inline={true}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 8, paddingTop: 6, borderTop: "1px solid var(--border)" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "nowrap" }}>
+                <label style={{ display: "flex", alignItems: "center", gap: 6, flex: 1, minWidth: 0, fontSize: 10.5, color: "var(--text2)", whiteSpace: "nowrap" }}>
+                  {selectedTemplate && (
+                    <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: selectedTemplate.color || "#c878ff", flexShrink: 0 }} />
+                  )}
+                  <span>Modèle</span>
+                  <select
+                    data-testid="cpa-template-select"
+                    aria-label="Modèle de partie à appliquer à la création audio"
+                    value={activeTemplateId}
+                    onChange={(e) => handleTemplateChange(e.target.value)}
+                    style={{
+                      flex: 1, minWidth: 0, fontSize: 10.5, padding: "5px 8px", minHeight: 30,
+                      borderRadius: 6, background: "var(--surface2)",
+                      color: selectedTemplate ? (selectedTemplate.color || "#c878ff") : "var(--text2)",
+                      border: selectedTemplate ? `1px solid ${selectedTemplate.color || "#c878ff"}88` : "1px solid var(--border2)",
+                    }}
+                  >
+                    <option value="">Sans modèle de partie</option>
+                    {partTemplates.map((template) => (
+                      <option key={template.id} value={template.id}>{template.name}</option>
+                    ))}
+                  </select>
+                </label>
+                {selectedTemplate && (
+                  <button
+                    type="button"
+                    className="btn-small"
+                    aria-label="Retirer le modèle sélectionné"
+                    title="Ne plus appliquer de modèle"
+                    onClick={() => handleTemplateChange("")}
+                    style={{ fontSize: 10, padding: "4px 8px", color: "var(--text3)", borderColor: "var(--border2)", whiteSpace: "nowrap" }}
+                  >✕</button>
+                )}
+              </div>
+              {selectedTemplate && (
+                <div style={{ fontSize: 10, color: "var(--text3)", lineHeight: 1.4 }}>
+                  La partie créée recevra le nom « <span style={{ color: selectedTemplate.color || "#c878ff", fontWeight: 600 }}>{selectedTemplate.name}</span> » et sa couleur.
+                </div>
+              )}
+            </div>
+          </EditableUiSlot>
+        );
+      })()}
 
       <button className="cpa-create-btn" onClick={handleCreate} disabled={!canCreate}>
         + CRÉER LA PARTIE ({coveredIndices.length} mot{coveredIndices.length !== 1 ? "s" : ""})

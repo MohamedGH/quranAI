@@ -5,7 +5,9 @@ import {
   assignPartToGroup,
   buildGlobalPhraseWordMap,
   buildGlobalWordVisualStyle,
+  buildRootInfoEntries,
   computeRootHighlightMap,
+  computeSavedWordOccurrences,
   getAyatSelectionKey,
   getAyatsForRootHighlightScope,
   isPartGroupSelectionForAyat,
@@ -240,12 +242,28 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     ].forEach((slot) => {
       expect(app).toContain(slot);
     });
+    const navBlock = app.slice(
+      app.indexOf('<nav className="header-nav"'),
+      app.indexOf("</nav>")
+    );
+    expect(navBlock).not.toContain("headerNavGlobalColorsGroups");
+    expect(navBlock).not.toContain('id="header-nav-global-colors-groups"');
+
     const editBtnBlock = app.slice(
       app.indexOf("Direct Inline UI Edit Mode Toggle"),
-      app.indexOf("Toggleable Coran 3D Quick Launcher")
+      app.indexOf("Global Word Colors & Common Groups Quick Trigger")
     );
     expect(editBtnBlock).toContain('id="header-ui-edit-btn"');
     expect(editBtnBlock).not.toContain("EditableUiSlot");
+
+    const colorsTriggerBlock = app.slice(
+      app.indexOf("Global Word Colors & Common Groups Quick Trigger"),
+      app.indexOf("Toggleable Coran 3D Quick Launcher")
+    );
+    expect(colorsTriggerBlock).toContain('elementId="headerNavGlobalColorsGroups"');
+    expect(colorsTriggerBlock).toContain('id="header-nav-global-colors-groups"');
+    expect(colorsTriggerBlock).toContain('header-ui-edit-btn');
+    expect(colorsTriggerBlock).toContain('<span className="desktop-only">COULEURS</span>');
   });
 });
 
@@ -333,6 +351,7 @@ describe("expressions et modèles de parties communs", () => {
 
     expect(updated).toEqual({
       ...part,
+      templateId: "tpl-1",
       name: "Promesse",
       color: "#6fcf9a",
       groupId: "global-group-1",
@@ -505,5 +524,181 @@ describe("expressions et modèles de parties communs", () => {
     expect(app).toContain("data-shared-root={resolvedStyle?.sharedRoot || undefined}");
     expect(fullScreen).toContain('data-testid="fullscreen-root-highlight-scope"');
     expect(fullScreen).toContain("data-shared-root={resolvedStyle?.sharedRoot || undefined}");
+  });
+
+  it("synchronise et restaure avec le cloud les états durables de l'application, du plein écran et du lecteur de parties", () => {
+    const app = source("../src/App.jsx");
+    const fullScreen = source("../src/components/common/AyatFullScreenModal.jsx");
+    const partAudioPlayer = source("../src/components/audio/PartAudioPlayer.jsx");
+    const apprentissageMode = source("../src/components/modes/ApprentissageMode.jsx");
+
+    expect(app).toContain("const lastGlobalPrefsSnapshotRef = useRef(null);");
+    expect(app).toContain('window.dispatchEvent(new Event("quran:preferences-updated"))');
+    expect(app).toContain('window.addEventListener("quran:preferences-restored", restoreGlobalPreferences)');
+    expect(app).toContain('setGlobalWordColors(nextColors)');
+    expect(app).toContain('setGlobalWordStyles(nextStyles)');
+    expect(app).toContain('setGlobalWordRules(nextRules)');
+    expect(app).toContain('setRootHighlightScope(nextScope)');
+    expect(app).toContain('setGlobalPhrasePatterns(nextPhrases)');
+    expect(app).toContain('setGlobalPartTemplates(nextTemplates)');
+    expect(app).toContain('setGlobalPartGroups(nextGroups)');
+    expect(app).toContain('setDisableAyatAutoScroll(nextDisableAutoScroll)');
+    expect(app).toContain('setShowInlineGroupControls(nextShowInlineGroupControls)');
+
+    expect(fullScreen).toContain('window.addEventListener("quran:preferences-restored", restoreFontSize)');
+    expect(fullScreen).toContain('window.dispatchEvent(new Event("quran:preferences-updated"))');
+
+    expect(partAudioPlayer).toContain('window.addEventListener("quran:preferences-restored", restoreChainMode)');
+    expect(partAudioPlayer).toContain('window.dispatchEvent(new Event("quran:preferences-updated"))');
+
+    expect(apprentissageMode).toContain('window.addEventListener("quran:preferences-restored", restoreChainMode)');
+    expect(apprentissageMode).toContain('window.dispatchEvent(new Event("quran:preferences-updated"))');
+
+    expect(app).toContain("rootHighlightScope={rootHighlightScope}");
+    expect(app).toContain("onRootHighlightScopeChange={(nextScope) => {");
+    expect(app).toContain("selectedHighlightRoot={selectedHighlightRoot}");
+    expect(app).toContain("onSelectedHighlightRootChange={setSelectedHighlightRoot}");
+    expect(app).toContain("rootInfoTabOpen={rootInfoTabOpen}");
+    expect(app).toContain('safeSetItem("quran_root_info_tab_open", rootInfoTabOpen)');
+    expect(app).toContain("setRootInfoTabOpen(nextRootInfoTabOpen)");
+
+    const infoSummary = buildRootInfoEntries(
+      [
+        { numberInSurah: 1, surahNumber: 1, page: 1, text: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ" },
+        { numberInSurah: 3, surahNumber: 1, page: 1, text: "الرَّحْمَٰنِ الرَّحِيمِ" },
+      ],
+      {
+        getRoot: (w) => {
+          const n = String(w || "").replace(/[ً-ٰٟ]/g, "").replace(/آ|أ|إ|ٱ/g, "ا").trim();
+          if (n.includes("رحم") || n.includes("رحيم")) return "رحم";
+          if (n === "الله" || n === "لله") return "الله";
+          return n;
+        },
+        getMeaning: (root) => (root === "رحم" ? "Miséricorde" : ""),
+        scope: "page",
+      }
+    );
+    expect(infoSummary.repeatedRootsCount).toBe(1);
+    expect(infoSummary.distinctRootsCount).toBe(3);
+    expect(infoSummary.repeatedEntries[0]).toMatchObject({
+      root: "رحم",
+      count: 4,
+      verseCount: 2,
+      meaning: "Miséricorde",
+      isHighlighted: true,
+    });
+    expect(infoSummary.repeatedEntries[0].forms.map((f) => f.count)).toEqual([2, 2]);
+    expect(infoSummary.repeatedEntries[0].verses.map((v) => v.numberInSurah)).toEqual([1, 3]);
+  });
+
+  it("permet de sélectionner un modèle de partie à la création et de l'attribuer après création, avec écoute cloud-restored", () => {
+    const app = source("../src/App.jsx");
+    const submenu = source("../src/components/modes/Submenu.jsx");
+    const apprentissage = source("../src/components/modes/ApprentissageMode.jsx");
+    const partItem = source("../src/components/audio/PartItem.jsx");
+    const createAudio = source("../src/components/audio/CreatePartFromAudio.jsx");
+
+    // Helper persists templateId while preserving part-specific data
+    const applied = applyPartTemplate(
+      { id: "p-1", name: "Ancien", wordIndices: [0, 1], text: "بِسْمِ اللَّهِ", startMs: 10, endMs: 50, learned: true },
+      { id: "tpl-9", name: "Introduction", color: "#5bc8f5", groupId: "grp-1" }
+    );
+    expect(applied).toMatchObject({
+      id: "p-1",
+      templateId: "tpl-9",
+      name: "Introduction",
+      color: "#5bc8f5",
+      groupId: "grp-1",
+      wordIndices: [0, 1],
+      text: "بِسْمِ اللَّهِ",
+      startMs: 10,
+      endMs: 50,
+      learned: true,
+    });
+
+    // App listens to quran:cloud-restored and cleans it up
+    expect(app).toContain('window.addEventListener("quran:cloud-restored", restoreGlobalPreferences)');
+    expect(app).toContain('window.removeEventListener("quran:cloud-restored", restoreGlobalPreferences)');
+
+    // Inline word-by-word creation supports template selection and forwards to Submenu
+    expect(app).toContain('const [partSelectTemplateId, setPartSelectTemplateId] = useState("")');
+    expect(app).toContain('data-testid="inline-create-part-template-select"');
+    expect(app).toContain("applyPartTemplate(basePartObj, chosenTemplate)");
+    expect(app).toContain("selectedPartTemplateId={partSelectTemplateId}");
+    expect(app).toContain("onSelectedPartTemplateIdChange={setPartSelectTemplateId}");
+    expect(submenu).toContain("selectedPartTemplateId={selectedPartTemplateId}");
+    expect(submenu).toContain("onSelectedPartTemplateIdChange={onSelectedPartTemplateIdChange}");
+
+    // Audio creation & post-creation header expose template selectors wrapped in UI Editor slot
+    expect(createAudio).toContain('data-testid="cpa-template-select"');
+    expect(createAudio).toContain('elementId="partTemplatePicker"');
+    expect(createAudio).toContain("templateId: activeTemplateId || null");
+    expect(apprentissage).toContain('data-testid="create-part-template-select"');
+    expect(apprentissage).toContain("applyPartTemplate(basePart, chosenTemplate)");
+    expect(partItem).toContain('data-testid="part-header-template-select"');
+    expect(partItem).toContain('data-testid="part-header-clear-template"');
+    expect(partItem).toContain('data-testid="part-template-badge"');
+    expect(partItem).toContain('elementId="partTemplatePicker"');
+
+    // Inline ayat view allows associating/dissociating a part template directly on an existing part
+    expect(app).toContain("const [partTemplateAssignTarget, setPartTemplateAssignTarget] = useState(null);");
+    expect(app).toContain('if (e.key === "Escape") setPartTemplateAssignTarget(null);');
+    expect(app).toContain("partSelectAyat, partSelectStep, partSelectStart, partSelectGroupId, partSelectTemplateId, partTemplateAssignTarget,");
+    expect(app).toContain("const partTemplateCatalog = new Map(");
+    expect(app).toContain("data-testid={`inline-template-assign-banner-${ayat.numberInSurah}`}");
+    expect(app).toContain("data-testid={`inline-assign-template-select-${ayat.numberInSurah}`}");
+    expect(app).toContain("data-testid={`inline-stop-template-assign-${ayat.numberInSurah}`}");
+    expect(app).toContain("data-testid={`inline-part-template-badge-${part.id}`}");
+    expect(app).toContain("applyPartTemplate(p, activeAssignTemplateObj)");
+    expect(app).toContain("uiElementsVisibility.partTemplatePicker !== false");
+  });
+
+  it("calcule les occurrences (sourate et versets) des mots enregistrés et câble la modal dans App.jsx", () => {
+    const app = source("../src/App.jsx");
+    const modal = source("../src/components/common/GlobalWordColorsModal.jsx");
+
+    const wordAllah = "الله";
+    const wordMercy = "الرحيم";
+    const wordMissing = "ملك";
+    const result = computeSavedWordOccurrences({
+      words: [wordAllah, wordMercy, wordMissing],
+      surahs: [
+        { number: 1, englishName: "Al-Fatihah", name: "الفاتحة" },
+        { number: 112, englishName: "Al-Ikhlas", name: "الإخلاص" },
+      ],
+      ayatsBySurah: new Map([
+        [1, [
+          { numberInSurah: 1, text: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ" },
+          // Duplicate 1:1 entry must not be double-counted
+          { numberInSurah: 1, words: ["بِسْمِ", "اللَّهِ", "الرَّحْمَٰنِ", "الرَّحِيمِ"] },
+          { numberInSurah: 3, text: "الرَّحْمَٰنِ الرَّحِيمِ" },
+        ]],
+        [112, [
+          { num: 1, text: "قُلْ هُوَ اللَّهُ أَحَدٌ" },
+          { num: 2, text: "اللَّهُ اللَّهُ الصَّمَدُ" },
+        ]],
+      ]),
+    });
+
+    expect(result.scannedSurahNums).toEqual([1, 112]);
+    expect(result.byWord.get(wordAllah)).toEqual({
+      totalOccurrences: 4,
+      totalVerses: 3,
+      surahs: [
+        { surahNum: 1, surahName: "Al-Fatihah", surahNameAr: "الفاتحة", ayats: [{ ayatNum: 1, count: 1 }] },
+        { surahNum: 112, surahName: "Al-Ikhlas", surahNameAr: "الإخلاص", ayats: [{ ayatNum: 1, count: 1 }, { ayatNum: 2, count: 2 }] },
+      ],
+    });
+    expect(result.byWord.get(wordMercy)?.totalOccurrences).toBe(2);
+    expect(result.byWord.get(wordMissing)).toEqual({ totalOccurrences: 0, totalVerses: 0, surahs: [] });
+
+    expect(app).toContain("loadSurahText={fetchSurahSimple}");
+    expect(app).toContain('showSavedWordOccurrences={isElementVisible(uiElementsVisibility, "savedWordOccurrences")}');
+    expect(app).toContain('showVerseGroups={isElementVisible(uiElementsVisibility, "verseGroupsPanel")}');
+    expect(app).toContain("verseGroups={collections}");
+    expect(app).toContain("onToggleAyatInVerseGroup={toggleAyatInCollection}");
+    expect(app).toContain("collectionsActions.updateCollection({ id, ...changes })");
+    expect(modal).toContain("computeSavedWordOccurrences");
+    expect(modal).toContain('data-testid="modal-verse-groups-section"');
   });
 });

@@ -66,8 +66,8 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
       UI_CATEGORIES.forEach((c) => expect(Object.isFrozen(c)).toBe(true));
     });
 
-    it("defines 131 modular UI elements across all defined categories", () => {
-      expect(UI_ELEMENTS).toHaveLength(131);
+    it("defines 136 modular UI elements across all defined categories", () => {
+      expect(UI_ELEMENTS).toHaveLength(136);
       expect(Object.isFrozen(UI_ELEMENTS)).toBe(true);
 
       const validCatIds = new Set(UI_CATEGORIES.map((c) => c.id));
@@ -77,6 +77,27 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
         expect(typeof el.label).toBe("string");
         expect(typeof el.desc).toBe("string");
         expect(el.defaultVisible).toBe(true);
+      });
+
+      expect(UI_ELEMENTS.find((el) => el.id === "surahActRoot")).toMatchObject({
+        category: "surahHeader",
+        defaultVisible: true,
+      });
+      expect(UI_ELEMENTS.find((el) => el.id === "surahRootInfoTab")).toMatchObject({
+        category: "surahHeader",
+        defaultVisible: true,
+      });
+      expect(UI_ELEMENTS.find((el) => el.id === "partTemplatePicker")).toMatchObject({
+        category: "studyHeader",
+        defaultVisible: true,
+      });
+      expect(UI_ELEMENTS.find((el) => el.id === "savedWordOccurrences")).toMatchObject({
+        category: "studyHeader",
+        defaultVisible: true,
+      });
+      expect(UI_ELEMENTS.find((el) => el.id === "verseGroupsPanel")).toMatchObject({
+        category: "studyHeader",
+        defaultVisible: true,
       });
     });
 
@@ -193,9 +214,12 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
       expect(headerEls.some((e) => e.id === "headerNavHistory")).toBe(true);
 
       const studyEls = getElementsByCategory("studyHeader");
-      expect(studyEls.length).toBe(15);
+      expect(studyEls.length).toBe(18);
       expect(studyEls.every((e) => e.category === "studyHeader")).toBe(true);
       expect(studyEls.some((e) => e.id === "studyAutoScrollToggle")).toBe(true);
+      expect(studyEls.some((e) => e.id === "partTemplatePicker")).toBe(true);
+      expect(studyEls.some((e) => e.id === "savedWordOccurrences")).toBe(true);
+      expect(studyEls.some((e) => e.id === "verseGroupsPanel")).toBe(true);
 
       const ayatEls = getElementsByCategory("ayat");
       expect(ayatEls.length).toBe(9);
@@ -594,6 +618,82 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
       );
 
       expect(screen.queryByRole("region", { name: "Guide débutant" })).toBeNull();
+    });
+
+    it("renders and toggles root word info & recurrence counts inside RACINE and respects surahRootInfoTab UI visibility", () => {
+      const ayatsSample = [
+        { numberInSurah: 1, surahNumber: 1, page: 1, text: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ" },
+        { numberInSurah: 2, surahNumber: 1, page: 1, text: "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ" },
+        { numberInSurah: 3, surahNumber: 1, page: 1, text: "الرَّحْمَٰنِ الرَّحِيمِ" },
+      ];
+      const onFocusRoot = vi.fn();
+      const renderHeader = () =>
+        React.createElement(
+          Provider,
+          { store },
+          React.createElement(SurahHeader, {
+            selectedSurah: mockSurah,
+            surahs: [mockSurah],
+            setSelectedSurah: () => {},
+            setSidebarOpen: () => {},
+            ayats: ayatsSample,
+            getLData: () => ({ learned: false }),
+            setLData: () => {},
+            surahStats: { 1: { mastery: 0 } },
+            pageMode: false,
+            setPageMode: () => {},
+            activePageCoran: null,
+            setactivePageCoran: () => {},
+            mainAyatIdx: 0,
+            learnData: {},
+            lkey: () => "1:1",
+            jumpToAyatNumber: () => {},
+            rootHighlightScope: "page",
+            onRootHighlightScopeChange: () => {},
+            selectedHighlightRoot: null,
+            onSelectedHighlightRootChange: onFocusRoot,
+            translationLang: "fr",
+            TRANS_LABELS: { fr: "FR" },
+            wbwTranslations: { "fr:1": { 1: ["Au nom de", "Allah", "Le Tout Miséricordieux", "Le Très Miséricordieux"] } },
+          })
+        );
+
+      const { rerender } = render(renderHeader());
+
+      // Open RACINE panel
+      fireEvent.click(screen.getByTestId("surah-header-root-btn"));
+      expect(screen.getByTestId("surah-header-root-panel")).toBeDefined();
+
+      // Toggleable tab is open by default and shows word info & recurrence counts
+      const tabToggle = screen.getByTestId("surah-header-root-info-tab-toggle");
+      expect(tabToggle.getAttribute("aria-expanded")).toBe("true");
+      const tabPanel = screen.getByTestId("surah-header-root-info-tab-panel");
+      expect(tabPanel.textContent).toContain("Page 1");
+      expect(tabPanel.textContent).toContain("2 récurrences");
+      expect(tabPanel.textContent).toContain("Miséricordieux");
+
+      // Switch to all words and back to repeated
+      fireEvent.click(screen.getByTestId("root-info-filter-all"));
+      expect(screen.getAllByTestId("root-info-entry").length).toBeGreaterThanOrEqual(4);
+      fireEvent.click(screen.getByTestId("root-info-filter-repeated"));
+
+      // Toggle tab collapsed, then re-open
+      fireEvent.click(tabToggle);
+      expect(tabToggle.getAttribute("aria-expanded")).toBe("false");
+      expect(screen.queryByTestId("surah-header-root-info-tab-panel")).toBeNull();
+
+      fireEvent.click(tabToggle);
+      expect(tabToggle.getAttribute("aria-expanded")).toBe("true");
+      expect(screen.getByTestId("surah-header-root-info-tab-panel")).toBeDefined();
+
+      // Focus button triggers selected root callback
+      fireEvent.click(screen.getByTestId("root-info-focus-رحمن"));
+      expect(onFocusRoot).toHaveBeenCalledWith("رحمن");
+
+      // UI Editor can hide surahRootInfoTab completely
+      store.dispatch(uiActions.setUiElementVisibility({ id: "surahRootInfoTab", visible: false }));
+      rerender(renderHeader());
+      expect(screen.queryByTestId("surah-header-root-info-tab")).toBeNull();
     });
   });
 });

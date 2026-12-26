@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, render } from "@testing-library/react";
 
 vi.mock("../src/utils/audioRecorder.js", () => ({
   IS_ANDROID: false,
@@ -66,5 +66,33 @@ describe("RecitationChecker debug toggle", () => {
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
     expect(screen.queryByTestId("recitation-debug-panel")).toBeNull();
     expect(localStorage.getItem(DEBUG_STORAGE_KEY)).toBe("false");
+  });
+
+  it("emits cloud preference updates on toggle and restores live state from cloud events", () => {
+    const onUpdated = vi.fn();
+    window.addEventListener("quran:preferences-updated", onUpdated);
+    try {
+      render(
+        <RecitationChecker
+          ayat={{ text: "بِسْمِ اللَّهِ" }}
+          attempts={[]}
+          saveScore={() => {}}
+        />
+      );
+      fireEvent.click(screen.getByText("🎙 CORRECTION DE RÉCITATION"));
+      const toggle = screen.getByRole("button", { name: "Mode debug de récitation" });
+      expect(toggle.getAttribute("aria-pressed")).toBe("false");
+
+      fireEvent.click(toggle);
+      expect(onUpdated).toHaveBeenCalledTimes(1);
+
+      localStorage.setItem(DEBUG_STORAGE_KEY, "false");
+      act(() => {
+        window.dispatchEvent(new Event("quran:preferences-restored"));
+      });
+      expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    } finally {
+      window.removeEventListener("quran:preferences-updated", onUpdated);
+    }
   });
 });

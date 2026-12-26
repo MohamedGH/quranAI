@@ -78,18 +78,105 @@ export const QURAN_PREFERENCE_STORAGE_KEYS = Object.freeze({
   book3DBookmark: "quran_book3d_bookmark", book3DViewMode: "quran_book3d_view_mode",
   book3DReciter: "quran_book3d_reciter", book3DShowStand: "quran_book3d_show_stand",
   book3DShowDust: "quran_book3d_show_dust", book3DShowGlow: "quran_book3d_show_glow",
+  disableAyatAutoScroll: "quran_disable_ayat_auto_scroll",
+  showInlineGroupControls: "quran_show_inline_group_controls",
+  globalPartGroups: "quran_global_part_groups",
+  globalWordColors: "quran_global_word_colors",
+  globalWordStyles: "quran_global_word_styles",
+  globalWordRules: "quran_global_word_rules",
+  rootHighlightScope: "quran_root_highlight_scope",
+  rootInfoTabOpen: "quran_root_info_tab_open",
+  globalPhrasePatterns: "quran_global_phrase_patterns",
+  globalPartTemplates: "quran_global_part_templates",
+  partChainMode: "quran_part_chain_mode",
+  recitationDebugEnabled: "quran_recitation_debug_enabled",
+  fullScreenFontSize: "quran_fs_fontsize",
+  arabicKeyboardOpen: "quran_arabic_keyboard",
+  concordanceLinks: "quran_concordLinks",
+  dashboardLayout: "quran_dash_layout",
+  scheduledReminders: "quran_scheduled_reminders",
+  remindersSettings: "quran_reminders_settings",
+  remindersSnooze: "quran_reminders_snooze",
 });
+const ROOT_HIGHLIGHT_SCOPE_VALUES = new Set(["none", "ayat", "page", "hizb"]);
+const PART_CHAIN_MODE_VALUES = new Set(["none", "prev", "all"]);
+const isPlainObject = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
+export const QURAN_PREFERENCE_FALLBACKS = Object.freeze({
+  book2DSpread: 0, book3DSpread: 1, book3DViewMode: "3d",
+  reciterId: "ar.alafasy", book3DReciter: "alafasy",
+  book3DShowStand: true, book3DShowDust: true, book3DShowGlow: true,
+  disableAyatAutoScroll: false,
+  showInlineGroupControls: true,
+  globalPartGroups: [],
+  globalWordColors: {},
+  globalWordStyles: {},
+  globalWordRules: [],
+  rootHighlightScope: "none",
+  rootInfoTabOpen: true,
+  globalPhrasePatterns: [],
+  globalPartTemplates: [],
+  partChainMode: "none",
+  recitationDebugEnabled: false,
+  fullScreenFontSize: null,
+  arabicKeyboardOpen: 0,
+  concordanceLinks: [],
+  dashboardLayout: null,
+  scheduledReminders: null,
+  remindersSettings: null,
+  remindersSnooze: {},
+});
+export function normalizeQuranPreferenceValue(field, value) {
+  switch (field) {
+    case "globalWordColors":
+    case "globalWordStyles":
+    case "remindersSnooze":
+      return isPlainObject(value) ? value : undefined;
+    case "remindersSettings":
+      return value === null || isPlainObject(value) ? value : undefined;
+    case "globalPartGroups":
+    case "globalWordRules":
+    case "globalPhrasePatterns":
+    case "globalPartTemplates":
+    case "concordanceLinks":
+      return Array.isArray(value) ? value : undefined;
+    case "dashboardLayout":
+    case "scheduledReminders":
+      return value === null || Array.isArray(value) ? value : undefined;
+    case "disableAyatAutoScroll":
+    case "showInlineGroupControls":
+    case "recitationDebugEnabled":
+    case "rootInfoTabOpen":
+      return typeof value === "boolean" ? value : undefined;
+    case "rootHighlightScope":
+      return typeof value === "string" && ROOT_HIGHLIGHT_SCOPE_VALUES.has(value) ? value : undefined;
+    case "partChainMode":
+      return typeof value === "string" && PART_CHAIN_MODE_VALUES.has(value) ? value : undefined;
+    case "arabicKeyboardOpen":
+      if (value === 1 || value === "1" || value === true) return 1;
+      if (value === 0 || value === "0" || value === false) return 0;
+      return undefined;
+    case "fullScreenFontSize": {
+      if (value === null || value === "") return null;
+      const num = Number(value);
+      return Number.isFinite(num) && num > 0 ? num : undefined;
+    }
+    default:
+      return value;
+  }
+}
 const pickPreferences = (source, mapping) => Object.fromEntries(
   Object.keys(mapping).filter((field) => source && Object.prototype.hasOwnProperty.call(source, field) && source[field] !== undefined)
     .map((field) => [field, source[field]])
 );
 export function serializeCloudPreferences({ ui = {}, player = {}, quran = {} } = {}) {
-  const fallbacks = {
-    book2DSpread: 0, book3DSpread: 1, book3DViewMode: "3d",
-    reciterId: "ar.alafasy", book3DReciter: "alafasy",
-    book3DShowStand: true, book3DShowDust: true, book3DShowGlow: true,
-  };
-  const quranPreferences = Object.fromEntries(Object.entries(QURAN_PREFERENCE_STORAGE_KEYS).map(([field, key]) => [field, safeGetItem(key, fallbacks[field] ?? null)]));
+  const quranPreferences = Object.fromEntries(
+    Object.entries(QURAN_PREFERENCE_STORAGE_KEYS).map(([field, key]) => {
+      const fallback = QURAN_PREFERENCE_FALLBACKS[field] ?? null;
+      const raw = safeGetItem(key, fallback);
+      const normalized = normalizeQuranPreferenceValue(field, raw);
+      return [field, normalized !== undefined ? normalized : fallback];
+    })
+  );
   const lastSelectedSurah = safeGetItem(
     QURAN_PREFERENCE_STORAGE_KEYS.lastSelectedSurah,
     Number(quran?.selectedSurah?.number) || null
@@ -295,16 +382,32 @@ export function mergeActivity(base, incoming) {
 }
 
 export function mergeCollections(base, incoming) {
-  const out = base.map(c => ({ ...c }));
-  for (const col of incoming) {
+  const safeBase = Array.isArray(base) ? base : [];
+  const safeIncoming = Array.isArray(incoming) ? incoming : [];
+  const out = safeBase.map(c => ({
+    ...c,
+    ayats: Array.isArray(c.ayats) ? [...c.ayats] : [],
+  }));
+  for (const col of safeIncoming) {
+    if (!col || typeof col !== "object") continue;
+    const incomingAyats = Array.isArray(col.ayats) ? col.ayats : [];
     const existing = out.find(c => c.id === col.id);
     if (!existing) {
-      out.push({ ...col });
+      out.push({ ...col, ayats: [...incomingAyats] });
       continue;
+    }
+    const existingNewer = (existing.updatedAt || "") >= (col.updatedAt || "");
+    const winner = existingNewer ? existing : col;
+    const loser = existingNewer ? col : existing;
+    existing.name = winner.name ?? loser.name;
+    const nextColor = winner.color || loser.color;
+    if (nextColor) existing.color = nextColor;
+    if (winner.updatedAt || loser.updatedAt) {
+      existing.updatedAt = winner.updatedAt || loser.updatedAt;
     }
     // Merge ayats: dedupe by surahNum:ayatNum
     const ayatKeys = new Set(existing.ayats.map(a => `${a.surahNum}:${a.ayatNum}`));
-    for (const a of col.ayats) {
+    for (const a of incomingAyats) {
       const k = `${a.surahNum}:${a.ayatNum}`;
       if (!ayatKeys.has(k)) {
         existing.ayats.push(a);

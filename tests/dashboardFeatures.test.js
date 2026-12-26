@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   computeDashboardKpis,
   computeActivityStreak,
@@ -163,6 +164,18 @@ describe("Dashboard Charts, Widgets & Analytics Test Suite", () => {
       expect(stats[1].learned).toBe(4);
       expect(stats[1].pct).toBe(100);
       expect(stats[1].status).toBe("completed");
+    });
+  });
+
+  describe("Dashboard layout cloud sync", () => {
+    it("notifies cloud sync on layout save and reloads on cloud restore", () => {
+      const dashboardSource = readFileSync(
+        new URL("../src/components/pages/DashboardPage.jsx", import.meta.url),
+        "utf8"
+      );
+      expect(dashboardSource).toContain('safeSetItem("quran_dash_layout", l)');
+      expect(dashboardSource).toContain('window.dispatchEvent(new Event("quran:preferences-updated"))');
+      expect(dashboardSource).toContain('window.addEventListener("quran:preferences-restored", restoreLayout)');
     });
   });
 });

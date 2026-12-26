@@ -225,5 +225,21 @@ describe("Font scale 16-72px and Mode Malvoyant controls across header/options U
     expect(optionsModal).toContain("max={MAX_AYAT_FONT_SIZE}");
     expect(optionsModal).toContain("MAX_AYAT_FONT_SIZE");
   });
+
+  it("exposes the Racine action in the SurahHeader bar with UI Editor toggle, scope panel, and toggleable word info & recurrence tab", () => {
+    const surahHeader = readFileSync(new URL("../src/components/common/SurahHeader.jsx", import.meta.url), "utf8");
+    const rootSlots = surahHeader.match(/elementId="surahActRoot"/g) || [];
+    expect(rootSlots.length).toBe(2);
+    expect(surahHeader).toContain('elementId="surahRootInfoTab"');
+    expect(surahHeader).toContain('data-testid="surah-header-root-btn"');
+    expect(surahHeader).toContain('data-testid="surah-header-root-panel"');
+    expect(surahHeader).toContain('data-testid="surah-header-root-info-tab-toggle"');
+    expect(surahHeader).toContain('data-testid="surah-header-root-info-tab-panel"');
+    expect(surahHeader).toContain('data-testid="root-info-recurrence-count"');
+    expect(surahHeader).toContain("buildRootInfoEntries");
+    expect(surahHeader).toContain("data-testid={`surah-header-root-scope-${scope.id}`}");
+    expect(surahHeader).toContain('data-testid="surah-header-clear-focused-root"');
+    expect(surahHeader).toContain("onRootHighlightScopeChange?.(scope.id)");
+  });
 });
 

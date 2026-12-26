@@ -7,6 +7,7 @@ import { masteryColor } from "./components/common/Mastery.jsx";
 import { stopQuranAudioForFullscreen } from "./utils/fullScreenAudio.js";
 import {
   ROOT_HIGHLIGHT_SCOPES,
+  applyPartTemplate,
   assignPartToGroup,
   buildGlobalPhraseWordMap,
   buildGlobalWordVisualStyle,
@@ -454,6 +455,16 @@ function AppInner({ currentUser, onSignOut }) {
   const markInitialRouteReady = useCallback(() => setInitialRouteReady(true), []);
   const markBook3dReady = useCallback(() => setBook3dReady(true), []);
   const [partSelectGroupId, setPartSelectGroupId] = useState(null); // sélection de plages de mots (création de partie)
+  const [partSelectTemplateId, setPartSelectTemplateId] = useState("");
+  const [partTemplateAssignTarget, setPartTemplateAssignTarget] = useState(null);
+  useEffect(() => {
+    if (!partTemplateAssignTarget) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setPartTemplateAssignTarget(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [partTemplateAssignTarget]);
   const [partGroupSelectionId, setPartGroupSelectionId] = useState(null);
   const [partGroupSelectionAyat, setPartGroupSelectionAyat] = useState(null);
   const [disableAyatAutoScroll, setDisableAyatAutoScroll] = useState(() => safeGetItem("quran_disable_ayat_auto_scroll", false) === true);
@@ -466,6 +477,7 @@ function AppInner({ currentUser, onSignOut }) {
     const value = safeGetItem("quran_root_highlight_scope", "none");
     return ["none", "ayat", "page", "hizb"].includes(value) ? value : "none";
   });
+  const [rootInfoTabOpen, setRootInfoTabOpen] = useState(() => safeGetItem("quran_root_info_tab_open", true) !== false);
   const [selectedHighlightRoot, setSelectedHighlightRoot] = useState(null);
   const [revealedGlobalWords, setRevealedGlobalWords] = useState({});
   const [globalPhrasePatterns, setGlobalPhrasePatterns] = useState(() => { const value = safeGetItem("quran_global_phrase_patterns", []); return Array.isArray(value) ? value : []; });
@@ -497,27 +509,98 @@ function AppInner({ currentUser, onSignOut }) {
       }, durationMs);
     }
   }, []);
-  useEffect(() => { safeSetItem("quran_global_part_groups", globalPartGroups); window.dispatchEvent(new Event("quran:preferences-updated")); }, [globalPartGroups]);
-  useEffect(() => { safeSetItem("quran_global_word_colors", globalWordColors); window.dispatchEvent(new Event("quran:preferences-updated")); }, [globalWordColors]);
-  useEffect(() => { safeSetItem("quran_global_word_styles", globalWordStyles); window.dispatchEvent(new Event("quran:preferences-updated")); }, [globalWordStyles]);
-  useEffect(() => { safeSetItem("quran_global_word_rules", globalWordRules); window.dispatchEvent(new Event("quran:preferences-updated")); }, [globalWordRules]);
-  useEffect(() => { safeSetItem("quran_root_highlight_scope", rootHighlightScope); window.dispatchEvent(new Event("quran:preferences-updated")); }, [rootHighlightScope]);
-  useEffect(() => { safeSetItem("quran_global_phrase_patterns", globalPhrasePatterns); window.dispatchEvent(new Event("quran:preferences-updated")); }, [globalPhrasePatterns]);
-  useEffect(() => { safeSetItem("quran_global_part_templates", globalPartTemplates); window.dispatchEvent(new Event("quran:preferences-updated")); }, [globalPartTemplates]);
-
-  // Cloud restore happens after AppInner has mounted; refresh the local-first React states.
+  useEffect(() => { safeSetItem("quran_global_part_groups", globalPartGroups); }, [globalPartGroups]);
+  useEffect(() => { safeSetItem("quran_global_word_colors", globalWordColors); }, [globalWordColors]);
+  useEffect(() => { safeSetItem("quran_global_word_styles", globalWordStyles); }, [globalWordStyles]);
+  useEffect(() => { safeSetItem("quran_global_word_rules", globalWordRules); }, [globalWordRules]);
+  useEffect(() => { safeSetItem("quran_root_highlight_scope", rootHighlightScope); }, [rootHighlightScope]);
+  useEffect(() => { safeSetItem("quran_root_info_tab_open", rootInfoTabOpen); }, [rootInfoTabOpen]);
+  useEffect(() => { safeSetItem("quran_global_phrase_patterns", globalPhrasePatterns); }, [globalPhrasePatterns]);
+  useEffect(() => { safeSetItem("quran_global_part_templates", globalPartTemplates); }, [globalPartTemplates]);
+  const lastGlobalPrefsSnapshotRef = useRef(null);
   useEffect(() => {
-    const restoreGlobalLearningPreferences = () => {
-      setGlobalPartGroups(safeGetItem("quran_global_part_groups", []));
-      setGlobalWordColors(safeGetItem("quran_global_word_colors", {}));
-      setGlobalWordStyles(safeGetItem("quran_global_word_styles", {}));
-      setGlobalWordRules(safeGetItem("quran_global_word_rules", []));
-      setRootHighlightScope(safeGetItem("quran_root_highlight_scope", "none"));
-      setGlobalPhrasePatterns(safeGetItem("quran_global_phrase_patterns", []));
-      setGlobalPartTemplates(safeGetItem("quran_global_part_templates", []));
+    const snapshot = JSON.stringify({
+      disableAyatAutoScroll,
+      showInlineGroupControls,
+      globalPartGroups,
+      globalWordColors,
+      globalWordStyles,
+      globalWordRules,
+      rootHighlightScope,
+      rootInfoTabOpen,
+      globalPhrasePatterns,
+      globalPartTemplates,
+    });
+    if (lastGlobalPrefsSnapshotRef.current === null) {
+      lastGlobalPrefsSnapshotRef.current = snapshot;
+      return;
+    }
+    if (lastGlobalPrefsSnapshotRef.current === snapshot) return;
+    lastGlobalPrefsSnapshotRef.current = snapshot;
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
+  }, [
+    disableAyatAutoScroll,
+    showInlineGroupControls,
+    globalPartGroups,
+    globalWordColors,
+    globalWordStyles,
+    globalWordRules,
+    rootHighlightScope,
+    rootInfoTabOpen,
+    globalPhrasePatterns,
+    globalPartTemplates,
+  ]);
+  useEffect(() => {
+    const restoreGlobalPreferences = () => {
+      const nextDisableAutoScroll = safeGetItem("quran_disable_ayat_auto_scroll", false) === true;
+      const nextShowInlineGroupControls = safeGetItem("quran_show_inline_group_controls", true) !== false;
+      const rawGroups = safeGetItem("quran_global_part_groups", []);
+      const nextGroups = Array.isArray(rawGroups) ? rawGroups : [];
+      const rawColors = safeGetItem("quran_global_word_colors", {});
+      const nextColors = rawColors && typeof rawColors === "object" && !Array.isArray(rawColors) ? rawColors : {};
+      const rawStyles = safeGetItem("quran_global_word_styles", {});
+      const nextStyles = rawStyles && typeof rawStyles === "object" && !Array.isArray(rawStyles) ? rawStyles : {};
+      const rawRules = safeGetItem("quran_global_word_rules", []);
+      const nextRules = Array.isArray(rawRules) ? rawRules : [];
+      const rawScope = safeGetItem("quran_root_highlight_scope", "none");
+      const nextScope = ["none", "ayat", "page", "hizb"].includes(rawScope) ? rawScope : "none";
+      const nextRootInfoTabOpen = safeGetItem("quran_root_info_tab_open", true) !== false;
+      const rawPhrases = safeGetItem("quran_global_phrase_patterns", []);
+      const nextPhrases = Array.isArray(rawPhrases) ? rawPhrases : [];
+      const rawTemplates = safeGetItem("quran_global_part_templates", []);
+      const nextTemplates = Array.isArray(rawTemplates) ? rawTemplates : [];
+      lastGlobalPrefsSnapshotRef.current = JSON.stringify({
+        disableAyatAutoScroll: nextDisableAutoScroll,
+        showInlineGroupControls: nextShowInlineGroupControls,
+        globalPartGroups: nextGroups,
+        globalWordColors: nextColors,
+        globalWordStyles: nextStyles,
+        globalWordRules: nextRules,
+        rootHighlightScope: nextScope,
+        rootInfoTabOpen: nextRootInfoTabOpen,
+        globalPhrasePatterns: nextPhrases,
+        globalPartTemplates: nextTemplates,
+      });
+      setDisableAyatAutoScroll(nextDisableAutoScroll);
+      setShowInlineGroupControls(nextShowInlineGroupControls);
+      setGlobalPartGroups(nextGroups);
+      setGlobalWordColors(nextColors);
+      setGlobalWordStyles(nextStyles);
+      setGlobalWordRules(nextRules);
+      setRootHighlightScope(nextScope);
+      setRootInfoTabOpen(nextRootInfoTabOpen);
+      setGlobalPhrasePatterns(nextPhrases);
+      setGlobalPartTemplates(nextTemplates);
+      try {
+        setShowArabicKeyboard(localStorage.getItem("quran_arabic_keyboard") === "1");
+      } catch {}
     };
-    window.addEventListener("quran:cloud-restored", restoreGlobalLearningPreferences);
-    return () => window.removeEventListener("quran:cloud-restored", restoreGlobalLearningPreferences);
+    window.addEventListener("quran:preferences-restored", restoreGlobalPreferences);
+    window.addEventListener("quran:cloud-restored", restoreGlobalPreferences);
+    return () => {
+      window.removeEventListener("quran:preferences-restored", restoreGlobalPreferences);
+      window.removeEventListener("quran:cloud-restored", restoreGlobalPreferences);
+    };
   }, []);
  // sélection de parties existantes dans l'ayat
 
@@ -1754,6 +1837,7 @@ function AppInner({ currentUser, onSignOut }) {
     dispatch(quranActions.setSubmenuMode("apprentissage"));
     dispatch(quranActions.setOpenAyatNum(ayatNum));
     setPartSelectGroupId(null);
+    setPartTemplateAssignTarget(null);
     setPartGroupSelectionAyat(getAyatSelectionKey(surahNum, ayatNum));
     dispatch(learnActions.setPartSelectAyat(null));
     dispatch(learnActions.setPartSelectStep(null));
@@ -4290,7 +4374,7 @@ function AppInner({ currentUser, onSignOut }) {
     selectedSurah?.number, ayats, learnData, masteryMap, tsVersion,
     openAyatNum, openCrossAyatKey, playingAyatNum, isMainPlaying, mainAyatIdx,
     crossPlayingAyat, loopActive, loopStart, loopEnd,
-    partSelectAyat, partSelectStep, partSelectStart, partSelectGroupId,
+    partSelectAyat, partSelectStep, partSelectStart, partSelectGroupId, partSelectTemplateId, partTemplateAssignTarget,
     partGroupSelectionId, partGroupSelectionAyat, playingPart, localPlaying,
     inlineGroupCreate, inlineGroupEdit, inlineGroupFeedback, showInlineGroupControls,
     showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab,
@@ -4406,7 +4490,7 @@ function AppInner({ currentUser, onSignOut }) {
           </div>
 
           {/* Page nav tabs — Profile-adapted Segmented pill control */}
-          <EditableUiSlot elementId="headerNav" inline={true}>
+          <EditableUiSlot elementId="headerNav" inline={true} className="ui-edit-header-nav-slot">
             <nav className="header-nav" aria-label="Navigation principale">
               {navTabs.map(({ id, icon, label, title }) => (
                 <button
@@ -4461,38 +4545,6 @@ function AppInner({ currentUser, onSignOut }) {
                   <span className="nav-label">MAÎTRISE</span>
                 </button>
               </EditableUiSlot>
-              <EditableUiSlot elementId="headerNavGlobalColorsGroups" inline={true}>
-                <button
-                  id="header-nav-global-colors-groups"
-                  data-testid="header-nav-global-colors-groups"
-                  type="button"
-                  className="header-nav-btn"
-                  aria-haspopup="dialog"
-                  aria-expanded={Boolean(globalWordColorsModalTarget)}
-                  onClick={() => {
-                    setGlobalWordColorsModalTarget({
-                      standalone: true,
-                      tab: "colors",
-                      surahNum: null,
-                      ayatNum: null,
-                      ayatKey: null,
-                      words: [],
-                    });
-                    setSidebarOpen(false);
-                  }}
-                  title="Gérer les couleurs globales des mots et les groupes communs à tous les ayats"
-                  aria-label="Couleurs globales et groupes communs"
-                  style={globalWordColorsModalTarget ? {
-                    background: "linear-gradient(135deg,rgba(91,200,245,.22),rgba(255,209,102,.14))",
-                    color: "#ffd166",
-                    borderColor: "rgba(255,209,102,.38)",
-                    boxShadow: "0 2px 10px rgba(91,200,245,.18),inset 0 1px 0 rgba(255,209,102,.2)",
-                  } : undefined}
-                >
-                  <span className="nav-icon">🎨</span>
-                  <span className="nav-label">GLOBAL</span>
-                </button>
-              </EditableUiSlot>
               {isChild && !isQuranUnlocked && (
                 <button
                   id="btn-child-nav-locked-quran"
@@ -4537,6 +4589,34 @@ function AppInner({ currentUser, onSignOut }) {
               <span>{uiEditMode ? '✓' : '✏️'}</span>
               <span className="desktop-only">{uiEditMode ? 'FIN UI' : 'UI ±'}</span>
             </button>
+
+            {/* Global Word Colors & Common Groups Quick Trigger */}
+            <EditableUiSlot elementId="headerNavGlobalColorsGroups" inline={true}>
+              <button
+                id="header-nav-global-colors-groups"
+                data-testid="header-nav-global-colors-groups"
+                type="button"
+                className={`header-ui-edit-btn${globalWordColorsModalTarget ? ' active' : ''}`}
+                aria-haspopup="dialog"
+                aria-expanded={Boolean(globalWordColorsModalTarget)}
+                onClick={() => {
+                  setGlobalWordColorsModalTarget({
+                    standalone: true,
+                    tab: "colors",
+                    surahNum: null,
+                    ayatNum: null,
+                    ayatKey: null,
+                    words: [],
+                  });
+                  setSidebarOpen(false);
+                }}
+                title="Gérer les couleurs globales des mots et les groupes communs à tous les ayats"
+                aria-label="Couleurs globales et groupes communs"
+              >
+                <span>🎨</span>
+                <span className="desktop-only">COULEURS</span>
+              </button>
+            </EditableUiSlot>
 
             {/* Toggleable Coran 3D Quick Launcher */}
             <EditableUiSlot
@@ -5256,6 +5336,16 @@ function AppInner({ currentUser, onSignOut }) {
                   setTimestampsMap={setTimestampsMap}
                   navigate={navigate}
                   onNavigateSurah={handleNavigateSurah}
+                  rootHighlightScope={rootHighlightScope}
+                  onRootHighlightScopeChange={(nextScope) => {
+                    setRootHighlightScope(nextScope);
+                    if (nextScope === "none") setSelectedHighlightRoot(null);
+                  }}
+                  selectedHighlightRoot={selectedHighlightRoot}
+                  onSelectedHighlightRootChange={setSelectedHighlightRoot}
+                  rootInfoTabOpen={rootInfoTabOpen}
+                  onToggleRootInfoTab={() => setRootInfoTabOpen((v) => !v)}
+                  wbwTranslations={wbwTranslations}
                 /> 
 
                 {/* ── Page mode navigator bar ── */}
@@ -6729,13 +6819,22 @@ function AppInner({ currentUser, onSignOut }) {
                             ? (translations[`${translationLang}:${ayatSurahNum}`].find(t => t.numberInSurah === ayat.numberInSurah)?.text || "")
                             : "";
                           const curWbw = wbwTranslations[`${translationLang}:${ayatSurahNum}`]?.[ayat.numberInSurah];
-                          const newPartObj = {
+                          const basePartObj = {
                             id: Date.now(),
                             wordIndices: indices,
                             text: indices.map(i => ayatWords[i]).join(" "),
                             learned: !!ld?.learned,
                             ...(partSelectGroupId ? { groupId: partSelectGroupId } : {})
                           };
+                          const chosenTemplate = partSelectTemplateId
+                            ? globalPartTemplates.find(t => t.id === partSelectTemplateId)
+                            : null;
+                          const templatedPartObj = chosenTemplate
+                            ? applyPartTemplate(basePartObj, chosenTemplate)
+                            : basePartObj;
+                          const newPartObj = partSelectGroupId
+                            ? { ...templatedPartObj, groupId: partSelectGroupId }
+                            : templatedPartObj;
                           const allPartsSimulated = [...(ld?.parts || []), newPartObj];
                           const autoTrans = ayatTransText
                             ? segmentAyatTranslation(ayatTransText, indices, ayatWords.length, allPartsSimulated, curWbw, ayatWords, translationLang || 'fr')
@@ -6769,7 +6868,7 @@ function AppInner({ currentUser, onSignOut }) {
                             setPartSelectStart(null);
                             setPartSelectStep('start');
                           } else {
-                            setPartSelectAyat(null); setPartSelectStep(null); setPartSelectStart(null); setPartSelectGroupId(null);
+                            setPartSelectAyat(null); setPartSelectStep(null); setPartSelectStart(null); setPartSelectGroupId(null); setPartSelectTemplateId("");
                           }
                         }
                       };
@@ -6840,6 +6939,11 @@ function AppInner({ currentUser, onSignOut }) {
                             ...(Array.isArray(globalPartGroups) ? globalPartGroups : []),
                           ].map(group => [group.id, group])
                         );
+                        const partTemplateCatalog = new Map(
+                          (Array.isArray(globalPartTemplates) ? globalPartTemplates : [])
+                            .filter(tpl => tpl && tpl.id)
+                            .map(tpl => [tpl.id, tpl])
+                        );
                         const hasFeedbackHere = inlineGroupFeedback?.ayatKey === ayatCompositeKey;
                         const isCreatingGroupHere = inlineGroupCreate?.ayatKey === ayatCompositeKey;
                         const renderInlineGroupFeedbackBanner = () => {
@@ -6891,9 +6995,13 @@ function AppInner({ currentUser, onSignOut }) {
                         const renderInlineGroupToolbar = (hasPartsForAyat) => {
                           const hasActiveSelectionHere = isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, ayatCompositeKey);
                           const activeSelGroup = hasActiveSelectionHere ? partGroupCatalog.get(partGroupSelectionId) : null;
+                          const activeAssignTemplate = partTemplateAssignTarget?.ayatKey === ayatCompositeKey
+                            ? partTemplateCatalog.get(partTemplateAssignTarget.templateId) || null
+                            : null;
+                          const hasActiveTemplateAssignHere = Boolean(activeAssignTemplate);
                           const ayatsGroupIds = new Set((ld.parts || []).map(p => p?.groupId).filter(Boolean));
                           const catalogEntries = [...partGroupCatalog.values()];
-                          const controlsExpanded = showInlineGroupControls || isCreatingGroupHere || hasActiveSelectionHere || aideMemoireClickModes[ayat.numberInSurah] === "wordColor";
+                          const controlsExpanded = showInlineGroupControls || isCreatingGroupHere || hasActiveSelectionHere || hasActiveTemplateAssignHere || aideMemoireClickModes[ayat.numberInSurah] === "wordColor";
                           return (
                             <EditableUiSlot elementId="ayatInlineGroupToolbar" inline={false}>
                               <div
@@ -6903,8 +7011,12 @@ function AppInner({ currentUser, onSignOut }) {
                                 style={{
                                   display: "flex", flexDirection: "column", gap: 6, marginBottom: 6,
                                   padding: "5px 8px", borderRadius: 8,
-                                  border: hasActiveSelectionHere ? `1px solid ${activeSelGroup?.color || "var(--gold2)"}` : "1px solid rgba(255,255,255,0.08)",
-                                  background: hasActiveSelectionHere ? "rgba(201,168,76,0.08)" : "rgba(19, 22, 31, 0.55)",
+                                  border: hasActiveSelectionHere
+                                    ? `1px solid ${activeSelGroup?.color || "var(--gold2)"}`
+                                    : (hasActiveTemplateAssignHere
+                                      ? `1px solid ${activeAssignTemplate?.color || "#c878ff"}`
+                                      : "1px solid rgba(255,255,255,0.08)"),
+                                  background: (hasActiveSelectionHere || hasActiveTemplateAssignHere) ? "rgba(201,168,76,0.08)" : "rgba(19, 22, 31, 0.55)",
                                 }}
                               >
                                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
@@ -6929,6 +7041,7 @@ function AppInner({ currentUser, onSignOut }) {
                                             if (!next) {
                                               setInlineGroupCreate(null);
                                               setInlineGroupEdit(null);
+                                              setPartTemplateAssignTarget(null);
                                             }
                                             return next;
                                           });
@@ -6984,35 +7097,128 @@ function AppInner({ currentUser, onSignOut }) {
                                         ✕ {selectedHighlightRoot}
                                       </button>
                                     )}
-                                  {hasActiveSelectionHere && (
-                                    <>
-                                      <span aria-hidden="true">·</span>
-                                      <span style={{ color: activeSelGroup?.color || "var(--gold2)", fontWeight: 700 }}>
-                                        Sélection : {activeSelGroup?.name || "Bloc"} (cliquer une partie)
-                                      </span>
-                                    </>
-                                  )}
-                                </div>
-                                {controlsExpanded && (
-                                <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
-                                  {hasActiveSelectionHere && (
-                                    <button
-                                      type="button"
-                                      className="btn-small"
-                                      data-testid={`inline-stop-group-selection-${ayat.numberInSurah}`}
-                                      onClick={e => {
-                                        e.stopPropagation();
-                                        setPartGroupSelectionId(null);
-                                        setPartGroupSelectionAyat(null);
-                                        showInlineGroupFeedback(ayatCompositeKey, {
-                                          icon: "✓",
-                                          message: `Sélection terminée pour « ${activeSelGroup?.name || "Bloc"} ».`,
-                                          color: activeSelGroup?.color || "var(--teal)",
-                                        }, 4000);
-                                      }}
-                                      style={{ fontSize: 9, padding: "2px 8px", borderColor: "var(--gold2)", color: "var(--gold2)" }}
-                                    >✓ Terminer</button>
-                                  )}
+                                   {hasActiveSelectionHere && (
+                                     <>
+                                       <span aria-hidden="true">·</span>
+                                       <span style={{ color: activeSelGroup?.color || "var(--gold2)", fontWeight: 700 }}>
+                                         Sélection : {activeSelGroup?.name || "Bloc"} (cliquer une partie)
+                                       </span>
+                                     </>
+                                   )}
+                                 </div>
+                                 {hasActiveTemplateAssignHere && (() => {
+                                   const tplColor = activeAssignTemplate?.color || "#c878ff";
+                                   const linkedPartsCount = (ld.parts || []).filter(p => p?.templateId === activeAssignTemplate.id).length;
+                                   return (
+                                     <div
+                                       data-testid={`inline-template-assign-banner-${ayat.numberInSurah}`}
+                                       role="status"
+                                       style={{
+                                         display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap",
+                                         paddingTop: 6, borderTop: `1px solid ${tplColor}40`,
+                                         fontSize: 10.5, color: "var(--text2)", lineHeight: 1.4,
+                                       }}
+                                     >
+                                       <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap", minWidth: 0 }}>
+                                         <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: tplColor, flexShrink: 0 }} />
+                                         <span style={{ fontWeight: 600, color: tplColor }}>{activeAssignTemplate.name}</span>
+                                         <span aria-hidden="true" style={{ color: "var(--text3)" }}>·</span>
+                                         <span style={{ fontVariantNumeric: "tabular-nums", color: "var(--text2)" }}>
+                                           {linkedPartsCount} partie{linkedPartsCount > 1 ? "s" : ""} associée{linkedPartsCount > 1 ? "s" : ""}
+                                         </span>
+                                         <span aria-hidden="true" style={{ color: "var(--text3)" }}>·</span>
+                                         <span style={{ fontSize: 10, color: "var(--text3)" }}>
+                                           Cliquez une partie pour associer ou retirer (Échap pour quitter)
+                                         </span>
+                                       </div>
+                                       <button
+                                         type="button"
+                                         className="btn-small"
+                                         data-testid={`inline-stop-template-assign-${ayat.numberInSurah}`}
+                                         onClick={e => {
+                                           e.stopPropagation();
+                                           setPartTemplateAssignTarget(null);
+                                           showInlineGroupFeedback(ayatCompositeKey, {
+                                             icon: "✓",
+                                             message: `Association terminée pour le modèle « ${activeAssignTemplate?.name || "Modèle"} ».`,
+                                             color: tplColor,
+                                           }, 4000);
+                                         }}
+                                         style={{ fontSize: 9.5, padding: "4px 10px", borderColor: tplColor, color: tplColor, fontWeight: 600, whiteSpace: "nowrap", flexShrink: 0 }}
+                                       >Terminer</button>
+                                     </div>
+                                   );
+                                 })()}
+                                 {controlsExpanded && (
+                                 <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                                   {hasActiveSelectionHere && (
+                                     <button
+                                       type="button"
+                                       className="btn-small"
+                                       data-testid={`inline-stop-group-selection-${ayat.numberInSurah}`}
+                                       onClick={e => {
+                                         e.stopPropagation();
+                                         setPartGroupSelectionId(null);
+                                         setPartGroupSelectionAyat(null);
+                                         showInlineGroupFeedback(ayatCompositeKey, {
+                                           icon: "✓",
+                                           message: `Sélection terminée pour « ${activeSelGroup?.name || "Bloc"} ».`,
+                                           color: activeSelGroup?.color || "var(--teal)",
+                                         }, 4000);
+                                       }}
+                                       style={{ fontSize: 9.5, padding: "4px 10px", borderColor: "var(--gold2)", color: "var(--gold2)", whiteSpace: "nowrap" }}
+                                     >Terminer</button>
+                                   )}
+                                   {globalPartTemplates.length > 0 && hasPartsForAyat && !isCreatingGroupHere && (
+                                     <EditableUiSlot elementId="partTemplatePicker" inline={true}>
+                                       <label style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 10, color: "var(--text3)", whiteSpace: "nowrap" }}>
+                                         {activeAssignTemplate && (
+                                           <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: activeAssignTemplate.color || "#c878ff", flexShrink: 0 }} />
+                                         )}
+                                         <span>Modèle</span>
+                                         <select
+                                           data-testid={`inline-assign-template-select-${ayat.numberInSurah}`}
+                                           aria-label="Choisir une partie modèle à associer à une partie"
+                                           value={activeAssignTemplate?.id || ""}
+                                           onClick={e => e.stopPropagation()}
+                                           onChange={e => {
+                                             e.stopPropagation();
+                                             const nextTemplateId = e.target.value;
+                                             if (!nextTemplateId) {
+                                               setPartTemplateAssignTarget(null);
+                                               return;
+                                             }
+                                             const chosen = partTemplateCatalog.get(nextTemplateId);
+                                             if (!chosen) return;
+                                             setInlineGroupCreate(null);
+                                             setInlineGroupEdit(null);
+                                             setPartGroupSelectionId(null);
+                                             setPartGroupSelectionAyat(null);
+                                             setPartSelectAyat(null);
+                                             setPartSelectStep(null);
+                                             setPartSelectStart(null);
+                                             setPartSelectGroupId(null);
+                                             setPartTemplateAssignTarget({ ayatKey: ayatCompositeKey, templateId: nextTemplateId });
+                                             showInlineGroupFeedback(ayatCompositeKey, {
+                                               icon: "✓",
+                                               message: `Mode association actif pour « ${chosen.name} » — cliquez une partie dans l’ayat.`,
+                                               color: chosen.color || "#c878ff",
+                                             }, 5000);
+                                           }}
+                                           style={{
+                                             maxWidth: 185, minWidth: 128, fontSize: 10, padding: "4px 8px", minHeight: 26,
+                                             borderRadius: 6, background: "var(--surface)", color: activeAssignTemplate ? (activeAssignTemplate.color || "#c878ff") : "var(--text2)",
+                                             border: activeAssignTemplate ? `1px solid ${activeAssignTemplate.color || "#c878ff"}` : "1px solid var(--border2)",
+                                           }}
+                                         >
+                                           <option value="">Associer un modèle…</option>
+                                           {globalPartTemplates.map(template => (
+                                             <option key={template.id} value={template.id}>{template.name}</option>
+                                           ))}
+                                         </select>
+                                       </label>
+                                     </EditableUiSlot>
+                                   )}
                                   {!isCreatingGroupHere && !isOtherSurah && (
                                     <button
                                       type="button"
@@ -7035,6 +7241,7 @@ function AppInner({ currentUser, onSignOut }) {
                                         setInlineGroupEdit(null);
                                         setPartGroupSelectionId(null);
                                         setPartGroupSelectionAyat(null);
+                                        setPartTemplateAssignTarget(null);
                                         setPartSelectGroupId(null);
                                         setPartSelectAyat(ayat.numberInSurah);
                                         setPartSelectStep("start");
@@ -7377,16 +7584,49 @@ function AppInner({ currentUser, onSignOut }) {
                                 const segBg     = hasPart ? (isPlaying ? "rgba(62,184,160,.28)" : isLearned ? "rgba(76,175,129,.18)" : PART_COLORS[pi%PART_COLORS.length]) : "transparent";
                                 const segBorder = hasPart ? `1px solid ${isPlaying ? "var(--teal2)" : isLearned ? "var(--green)" : PART_BORDERS[pi%PART_BORDERS.length]}` : "none";
                                 const group = part?.groupId ? partGroupCatalog.get(part.groupId) : null;
+                                const assignedTemplate = part?.templateId ? partTemplateCatalog.get(part.templateId) || null : null;
                                 const effectivePartColor = part?.color || group?.color;
                                 const isGroupTarget = isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah));
                                 const isInTargetGroup = isGroupTarget && part?.groupId === partGroupSelectionId;
                                 const activeTargetGroupObj = isGroupTarget ? partGroupCatalog.get(partGroupSelectionId) : null;
+                                const activeAssignTemplateObj = partTemplateAssignTarget?.ayatKey === ayatCompositeKey
+                                  ? partTemplateCatalog.get(partTemplateAssignTarget.templateId) || null
+                                  : null;
+                                const isTemplateAssignTarget = Boolean(activeAssignTemplateObj);
+                                const isInTargetTemplate = isTemplateAssignTarget && part?.templateId === activeAssignTemplateObj.id;
                                 const isEditingThisPartsGroup = Boolean(part?.groupId && inlineGroupEdit?.ayatKey === ayatCompositeKey && inlineGroupEdit?.groupId === part.groupId);
+                                const templateTitleSuffix = assignedTemplate ? ` · Modèle : ${assignedTemplate.name}` : "";
                                 return (
                                   <span key={si}
                                     data-testid={part ? `inline-ayat-part-${part.id}` : undefined}
+                                    data-template-id={assignedTemplate?.id || undefined}
                                     onClick={e=>{
                                       e.stopPropagation();
+                                      if (isTemplateAssignTarget) {
+                                        if (!part) return;
+                                        if (isInTargetTemplate) {
+                                          setLData(ayatSurahNum, ayat.numberInSurah, d => ({
+                                            ...d,
+                                            parts: (d.parts || []).map(p => p.id === part.id ? { ...p, templateId: null } : p),
+                                          }));
+                                          showInlineGroupFeedback(ayatCompositeKey, {
+                                            icon: "↺",
+                                            message: `Modèle « ${activeAssignTemplateObj.name} » dissocié de la partie.`,
+                                            color: activeAssignTemplateObj.color || "#c878ff",
+                                          }, 4500);
+                                        } else {
+                                          setLData(ayatSurahNum, ayat.numberInSurah, d => ({
+                                            ...d,
+                                            parts: (d.parts || []).map(p => p.id === part.id ? applyPartTemplate(p, activeAssignTemplateObj) : p),
+                                          }));
+                                          showInlineGroupFeedback(ayatCompositeKey, {
+                                            icon: "✓",
+                                            message: `Modèle « ${activeAssignTemplateObj.name} » associé à la partie.`,
+                                            color: activeAssignTemplateObj.color || "#c878ff",
+                                          }, 4500);
+                                        }
+                                        return;
+                                      }
                                       if (isGroupTarget) {
                                         if (!part) return;
                                         if (isInTargetGroup) {
@@ -7414,21 +7654,27 @@ function AppInner({ currentUser, onSignOut }) {
                                       }
                                       if(canPlay) playPartInline(part,false);
                                     }}
-                                    title={isGroupTarget ? (part ? (isInTargetGroup ? "Cliquer pour retirer cette partie du groupe" : "Cliquer pour ajouter cette partie au groupe") : "Aucune partie à sélectionner") : (canPlay ? (isPlaying?"Stopper":"Lire cette partie") : undefined)}
+                                    title={isTemplateAssignTarget
+                                      ? (part ? (isInTargetTemplate ? `Cliquer pour dissocier le modèle « ${activeAssignTemplateObj.name} »` : `Cliquer pour associer le modèle « ${activeAssignTemplateObj.name} »`) : "Aucune partie à sélectionner")
+                                      : (isGroupTarget ? (part ? (isInTargetGroup ? "Cliquer pour retirer cette partie du groupe" : "Cliquer pour ajouter cette partie au groupe") : "Aucune partie à sélectionner") : (canPlay ? `${isPlaying ? "Stopper" : "Lire cette partie"}${templateTitleSuffix}` : (assignedTemplate ? `Modèle : ${assignedTemplate.name}` : undefined)))}
                                     style={{
                                       display:"inline-block",
                                       maxWidth:"100%",
                                       boxSizing:"border-box",
-                                      background:isGroupTarget && part && !isInTargetGroup
-                                        ? ((activeTargetGroupObj?.color || "#c9a84c") + "18")
-                                        : (effectivePartColor ? effectivePartColor + "24" : segBg),
-                                      border:isGroupTarget && part && !isInTargetGroup
-                                        ? `2px dashed ${activeTargetGroupObj?.color || "var(--gold2)"}`
-                                        : (effectivePartColor ? `1.5px solid ${effectivePartColor}` : segBorder),
+                                      background:isTemplateAssignTarget && part && !isInTargetTemplate
+                                        ? ((activeAssignTemplateObj?.color || "#c878ff") + "18")
+                                        : (isGroupTarget && part && !isInTargetGroup
+                                          ? ((activeTargetGroupObj?.color || "#c9a84c") + "18")
+                                          : (effectivePartColor ? effectivePartColor + "24" : segBg)),
+                                      border:isTemplateAssignTarget && part && !isInTargetTemplate
+                                        ? `2px dashed ${activeAssignTemplateObj?.color || "#c878ff"}`
+                                        : (isGroupTarget && part && !isInTargetGroup
+                                          ? `2px dashed ${activeTargetGroupObj?.color || "var(--gold2)"}`
+                                          : (effectivePartColor ? `1.5px solid ${effectivePartColor}` : segBorder)),
                                       borderRadius:6, padding:"1px 7px", margin:"2px 2px",
-                                      cursor:isGroupTarget && part ? "pointer" : (canPlay?"pointer":"default"),
-                                      outline:isInTargetGroup ? "2px solid var(--gold2)" : "none",
-                                      boxShadow: isInTargetGroup ? "0 0 8px rgba(201,168,76,0.28)" : "none",
+                                      cursor:(isGroupTarget || isTemplateAssignTarget) && part ? "pointer" : (canPlay?"pointer":"default"),
+                                      outline:(isInTargetGroup || isInTargetTemplate) ? "2px solid var(--gold2)" : "none",
+                                      boxShadow: (isInTargetGroup || isInTargetTemplate) ? "0 0 8px rgba(201,168,76,0.28)" : "none",
                                       transition:"all .15s",
                                     }}>
                                     {seg.words.map(({w,wi},wii) => {
@@ -7514,6 +7760,28 @@ function AppInner({ currentUser, onSignOut }) {
                                         </span>
                                       );
                                     })}
+                                    {assignedTemplate && !isEditingThisPartsGroup && part && uiElementsVisibility.partTemplatePicker !== false && (
+                                      <span
+                                        data-testid={`inline-part-template-badge-${part.id}`}
+                                        style={{
+                                          marginInlineStart: 6,
+                                          fontSize: 9.5,
+                                          fontWeight: 600,
+                                          color: assignedTemplate.color || "#c878ff",
+                                          verticalAlign: "middle",
+                                          direction: "ltr",
+                                          display: "inline-flex",
+                                          alignItems: "center",
+                                          gap: 4,
+                                          lineHeight: 1.3,
+                                        }}
+                                      >
+                                        <span aria-hidden="true" style={{ color: "var(--text3)", fontWeight: 400 }}>·</span>
+                                        <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 2, background: assignedTemplate.color || "#c878ff", flexShrink: 0 }} />
+                                        {isInTargetTemplate && <span aria-hidden="true">✓</span>}
+                                        <span>{assignedTemplate.name}</span>
+                                      </span>
+                                    )}
                                     {isEditingThisPartsGroup && part && (
                                       <button
                                         type="button"
@@ -8013,16 +8281,62 @@ return (
 
                           {/* Selection hint bar shown above the ayat when selecting */}
                           {(isSelecting || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah))) && (
-                            <div data-testid="part-group-selection-hint" data-ayat-number={ayat.numberInSurah} style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 22px 2px", background: "rgba(201,168,76,.05)" }}>
+                            <div data-testid="part-group-selection-hint" data-ayat-number={ayat.numberInSurah} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "6px 22px 2px", background: "rgba(201,168,76,.05)" }}>
                               <span style={{ fontSize: 9, letterSpacing: 1.5, color: partSelectStep === 'start' ? "var(--gold2)" : "var(--teal2)", fontFamily: "'Cinzel',serif" }}>
                                 {partGroupSelectionId ? "AJOUT AU BLOC — CLIQUEZ UNE PARTIE EXISTANTE DANS L’AYAT" : (partSelectStep === 'start' ? "① CLIQUEZ LE PREMIER MOT" : `② CLIQUEZ LE DERNIER MOT — début : `)}
                                 {partSelectStep === 'end' && partSelectStart !== null && (
                                   <span style={{ fontFamily: "'Amiri Quran',serif", fontSize: 15, color: "var(--gold2)", marginRight: 4 }}>{ayatWords[partSelectStart]}</span>
                                 )}
                               </span>
-                              <button onClick={e => { e.stopPropagation(); setPartSelectAyat(null); setPartSelectStep(null); setPartSelectStart(null); setPartSelectGroupId(null); setPartGroupSelectionId(null); setPartGroupSelectionAyat(null); }}
-                                style={{ marginLeft: "auto", fontSize: 9, letterSpacing: 1, padding: "3px 8px", border: "1px solid var(--border2)", background: "transparent", color: "var(--text3)", cursor: "pointer", borderRadius: 4, fontFamily: "'Cinzel',serif" }}>
-                                ANNULER
+                              {isSelecting && !partGroupSelectionId && globalPartTemplates.length > 0 && (() => {
+                                const selectedInlineTpl = partSelectTemplateId
+                                  ? globalPartTemplates.find(t => t.id === partSelectTemplateId) || null
+                                  : null;
+                                return (
+                                  <EditableUiSlot elementId="partTemplatePicker" inline={true}>
+                                    <div style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "nowrap" }}>
+                                      <label style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 10, color: "var(--text3)", whiteSpace: "nowrap" }}>
+                                        {selectedInlineTpl && (
+                                          <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: selectedInlineTpl.color || "#c878ff", flexShrink: 0 }} />
+                                        )}
+                                        <span>Modèle</span>
+                                        <select
+                                          data-testid="inline-create-part-template-select"
+                                          aria-label="Modèle pour la partie en cours de création"
+                                          value={partSelectTemplateId}
+                                          onClick={e => e.stopPropagation()}
+                                          onChange={e => setPartSelectTemplateId(e.target.value)}
+                                          style={{
+                                            maxWidth: 190, minWidth: 126, fontSize: 10, padding: "4px 8px", minHeight: 26,
+                                            borderRadius: 6,
+                                            border: selectedInlineTpl ? `1px solid ${selectedInlineTpl.color || "#c878ff"}` : "1px solid var(--border2)",
+                                            background: "var(--surface2)",
+                                            color: selectedInlineTpl ? (selectedInlineTpl.color || "#c878ff") : "var(--text2)",
+                                          }}
+                                        >
+                                          <option value="">Sans modèle</option>
+                                          {globalPartTemplates.map(template => (
+                                            <option key={template.id} value={template.id}>{template.name}</option>
+                                          ))}
+                                        </select>
+                                      </label>
+                                      {selectedInlineTpl && (
+                                        <button
+                                          type="button"
+                                          className="btn-small"
+                                          aria-label="Retirer le modèle sélectionné"
+                                          title="Ne plus appliquer de modèle"
+                                          onClick={e => { e.stopPropagation(); setPartSelectTemplateId(""); }}
+                                          style={{ fontSize: 10, padding: "3px 6px", color: "var(--text3)", borderColor: "var(--border2)" }}
+                                        >✕</button>
+                                      )}
+                                    </div>
+                                  </EditableUiSlot>
+                                );
+                              })()}
+                              <button onClick={e => { e.stopPropagation(); setPartSelectAyat(null); setPartSelectStep(null); setPartSelectStart(null); setPartSelectGroupId(null); setPartSelectTemplateId(""); setPartGroupSelectionId(null); setPartGroupSelectionAyat(null); }}
+                                style={{ marginLeft: "auto", fontSize: 9.5, letterSpacing: 0.6, padding: "4px 10px", border: "1px solid var(--border2)", background: "transparent", color: "var(--text2)", cursor: "pointer", borderRadius: 6, whiteSpace: "nowrap" }}>
+                                Annuler
                               </button>
                             </div>
                           )}
@@ -8311,6 +8625,8 @@ return (
                               onUpdateGlobalPartGroup={updateGlobalPartGroup}
                               onDeleteGlobalPartGroup={deleteGlobalPartGroup}
                               globalPartTemplates={globalPartTemplates}
+                              selectedPartTemplateId={partSelectTemplateId}
+                              onSelectedPartTemplateIdChange={setPartSelectTemplateId}
 
                               
                               collections={collections}
@@ -8928,6 +9244,18 @@ return (
               loadedSurahNum={selectedSurah?.number || null}
               loadedAyats={ayats || []}
               loadSurahAyats={fetchAyats}
+              loadSurahText={fetchSurahSimple}
+              showSavedWordOccurrences={isElementVisible(uiElementsVisibility, "savedWordOccurrences")}
+              showVerseGroups={isElementVisible(uiElementsVisibility, "verseGroupsPanel")}
+              verseGroups={collections}
+              onCreateVerseGroup={(name, color) => {
+                dispatch(collectionsActions.createCollection({ name, color }));
+              }}
+              onUpdateVerseGroup={(id, changes) => {
+                dispatch(collectionsActions.updateCollection({ id, ...changes }));
+              }}
+              onDeleteVerseGroup={deleteCollection}
+              onToggleAyatInVerseGroup={toggleAyatInCollection}
               onToggleWordColorMode={(enable) => {
                 const target = globalWordColorsModalTarget;
                 if (!target || target.standalone) return;
@@ -9400,7 +9728,11 @@ return (
       </div>
       <ArabicKeyboard
         show={showArabicKeyboard}
-        onClose={() => { setShowArabicKeyboard(false); try { localStorage.setItem('quran_arabic_keyboard', '0'); } catch {} }}
+        onClose={() => {
+          setShowArabicKeyboard(false);
+          try { localStorage.setItem('quran_arabic_keyboard', '0'); } catch {}
+          if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
+        }}
       />
       <OfflineIndicator />
       {activeTajweedAnnouncement && (

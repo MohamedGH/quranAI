@@ -196,9 +196,16 @@ export function DashboardPage({ learnData, surahs, onNavigate, goals, activity, 
   const [dragIdx,   setDragIdx]   = useState(null);
   const [dragOver,  setDragOver]  = useState(null);
 
+  useEffect(() => {
+    const restoreLayout = () => setLayout(loadLayout());
+    window.addEventListener("quran:preferences-restored", restoreLayout);
+    return () => window.removeEventListener("quran:preferences-restored", restoreLayout);
+  }, []);
+
   const saveLayout = (l) => {
     setLayout(l);
     safeSetItem("quran_dash_layout", l);
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
   };
 
   const toggleVisible = (id) => saveLayout(layout.map(w => w.id === id ? { ...w, visible: !w.visible } : w));

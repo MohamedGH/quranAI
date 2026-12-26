@@ -946,13 +946,12 @@ export function HeaderToolsModal({
                 <div
                   id="toggle-arabic-keyboard-switch"
                   onClick={() => {
-                    setShowArabicKeyboard((v) => {
-                      const next = !v;
-                      try {
-                        localStorage.setItem('quran_arabic_keyboard', next ? '1' : '0');
-                      } catch {}
-                      return next;
-                    });
+                    const next = !showArabicKeyboard;
+                    setShowArabicKeyboard(next);
+                    try {
+                      localStorage.setItem('quran_arabic_keyboard', next ? '1' : '0');
+                    } catch {}
+                    if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
                   }}
                   style={{
                     width: 44,

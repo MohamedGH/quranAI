@@ -15,6 +15,14 @@ import {
   getStudyRecencyInfo,
   matchesStudyRecencyFilter,
 } from "../../utils/studyRecency.js";
+import {
+  ROOT_HIGHLIGHT_SCOPES,
+  buildRootInfoEntries,
+  getAyatsForRootHighlightScope,
+} from "../../utils/partGroupSelection.js";
+import { arabicRoot, wordTranslit, ARABIC_ROOTS } from "../../utils/arabicUtils.js";
+
+const normalizeRootAr = (s) => (s ? s.replace(/[ً-ٰٟ]/g, "").replace(/آ|أ|إ|ٱ/g, "ا").replace(/ى/g, "ي").trim() : "");
 
 export function SurahHeader({
   selectedSurah,
@@ -96,6 +104,14 @@ export function SurahHeader({
   setTimestampsMap,
   navigate,
   onNavigateSurah,
+  // Same-root highlighting
+  rootHighlightScope = "none",
+  onRootHighlightScopeChange,
+  selectedHighlightRoot = null,
+  onSelectedHighlightRootChange,
+  rootInfoTabOpen,
+  onToggleRootInfoTab,
+  wbwTranslations = null,
 }) {
   const [showSurahInfo, setShowSurahInfo] = useState(false);
   const [showAyatJump, setShowAyatJump] = useState(false);
@@ -105,6 +121,9 @@ export function SurahHeader({
   const [showLangDrawer, setShowLangDrawer] = useState(false);
   const [showColorPickerModal, setShowColorPickerModal] = useState(false);
   const [showMasteryFilter, setShowMasteryFilter] = useState(false);
+  const [showRootPanel, setShowRootPanel] = useState(false);
+  const [localRootInfoTabOpen, setLocalRootInfoTabOpen] = useState(true);
+  const [rootInfoFilterMode, setRootInfoFilterMode] = useState("auto");
   const [showAllOptionsModal, setShowAllOptionsModal] = useState(false);
 
   const dispatch = useDispatch();
@@ -185,6 +204,68 @@ export function SurahHeader({
       return true;
     }).length;
   }, [ayats, learnData, selectedSurah?.number, masteryFilterRange, masteryFilterActive, ayatFilterRange, ayatFilterActive, studyRecencyFilter, totalAyahsInSurah]);
+
+  const effectiveRootInfoTabOpen = rootInfoTabOpen !== undefined ? Boolean(rootInfoTabOpen) : localRootInfoTabOpen;
+  const handleToggleRootInfoTab = () => {
+    if (typeof onToggleRootInfoTab === "function") onToggleRootInfoTab();
+    else setLocalRootInfoTabOpen((v) => !v);
+  };
+
+  const rootInfoSummary = React.useMemo(() => {
+    if (!showRootPanel || !effectiveRootInfoTabOpen || !Array.isArray(ayats) || ayats.length === 0) {
+      return null;
+    }
+    const targetAyat = ayats[mainAyatIdx] || ayats[0];
+    const effectiveScope = rootHighlightScope !== "none" ? rootHighlightScope : "ayat";
+    const resolveHizb = (a) => (a?.hizb != null ? a.hizb : (a?.hizbQuarter != null ? Math.ceil(Number(a.hizbQuarter) / 4) : null));
+    const scopeAyats = getAyatsForRootHighlightScope({
+      scope: effectiveScope,
+      targetAyat,
+      allAyats: ayats,
+      hizbCrossAyats: currentHizbCrossAyats,
+      getAyatHizb: resolveHizb,
+    });
+    const snFallback = selectedSurah?.number || 1;
+    const getMeaning = (root, forms, verses) => {
+      if (ARABIC_ROOTS && ARABIC_ROOTS[root]) return ARABIC_ROOTS[root];
+      const formWord = forms?.[0]?.word;
+      const fromTranslit = wordTranslit(root) || (formWord ? wordTranslit(formWord) : null);
+      if (fromTranslit) return fromTranslit;
+      if (wbwTranslations && translationLang && Array.isArray(verses)) {
+        for (const v of verses) {
+          const vSurah = v.surahNumber || snFallback;
+          const wbwList = wbwTranslations[`${translationLang}:${vSurah}`]?.[v.numberInSurah];
+          if (wbwList && Array.isArray(v.wordIndices)) {
+            for (const wi of v.wordIndices) {
+              const rawWbw = Array.isArray(wbwList) ? wbwList[wi] : wbwList?.[wi];
+              const txt = typeof rawWbw === "string"
+                ? rawWbw.trim()
+                : String(rawWbw?.text || rawWbw?.translation || rawWbw?.meaning || "").trim();
+              if (txt) return txt;
+            }
+          }
+        }
+      }
+      return "";
+    };
+    return buildRootInfoEntries(scopeAyats, {
+      getRoot: arabicRoot,
+      normalizeWord: normalizeRootAr,
+      getMeaning,
+      scope: effectiveScope,
+      focusRoot: null,
+    });
+  }, [
+    showRootPanel,
+    effectiveRootInfoTabOpen,
+    ayats,
+    mainAyatIdx,
+    rootHighlightScope,
+    currentHizbCrossAyats,
+    selectedSurah?.number,
+    wbwTranslations,
+    translationLang,
+  ]);
 
   if (!selectedSurah) return null;
 
@@ -603,6 +684,7 @@ export function SurahHeader({
                     setShowLangDrawer(v => !v);
                     setShowTajweedDrawer(false);
                     setShowOptionsDrawer(false);
+                    setShowRootPanel(false);
                   }}
                   className={`m-action-btn lang ${translationLang ? 'active' : ''}`}
                 >
@@ -653,13 +735,47 @@ export function SurahHeader({
                   )}
                 </button>
               </EditableUiSlot>
+
+              {/* Same-Root Highlighting Trigger for Child & Beginner Mode */}
+              <EditableUiSlot elementId="surahActRoot" inline={true}>
+                <button
+                  type="button"
+                  data-testid="surah-header-root-btn"
+                  onClick={() => {
+                    setShowRootPanel(v => !v);
+                    setShowLangDrawer(false);
+                    setShowTajweedDrawer(false);
+                    setShowOptionsDrawer(false);
+                    setShowAyatJump(false);
+                    setShowMasteryFilter(false);
+                  }}
+                  className={`m-action-btn root-highlight ${rootHighlightScope !== "none" || showRootPanel ? "active" : ""}`}
+                  title="Mettre en avant les mots partageant la même racine arabe"
+                  style={rootHighlightScope !== "none" ? { borderColor: "#4ecdc4", color: "#80efe6", background: "rgba(78,205,196,0.16)" } : undefined}
+                >
+                  <span className="m-act-icon">🌿</span>
+                  <span className="m-act-label">
+                    {rootHighlightScope === "ayat"
+                      ? "RACINE · V"
+                      : rootHighlightScope === "page"
+                      ? "RACINE · P"
+                      : rootHighlightScope === "hizb"
+                      ? "RACINE · H"
+                      : "RACINE"}
+                  </span>
+                </button>
+              </EditableUiSlot>
             </>
           ) : (
             <>
               {/* 1. Jump to Verse */}
               <EditableUiSlot elementId="surahActJump" inline={true}>
                 <button
-                  onClick={() => setShowAyatJump(v => !v)}
+                  onClick={() => {
+                    setShowAyatJump(v => !v);
+                    setShowRootPanel(false);
+                    setShowMasteryFilter(false);
+                  }}
                   className={`m-action-btn jump ${showAyatJump ? 'active' : ''}`}
                 >
                   <span className="m-act-icon">🔎</span>
@@ -674,6 +790,7 @@ export function SurahHeader({
                     setShowTajweedDrawer(v => !v);
                     setShowOptionsDrawer(false);
                     setShowLangDrawer(false);
+                    setShowRootPanel(false);
                   }}
                   className={`m-action-btn tajweed ${activeTjCount > 0 ? 'active' : ''}`}
                 >
@@ -690,6 +807,7 @@ export function SurahHeader({
                     setShowLangDrawer(v => !v);
                     setShowTajweedDrawer(false);
                     setShowOptionsDrawer(false);
+                    setShowRootPanel(false);
                   }}
                   className={`m-action-btn lang ${translationLang ? 'active' : ''}`}
                 >
@@ -725,6 +843,7 @@ export function SurahHeader({
                     setShowOptionsDrawer(v => !v);
                     setShowTajweedDrawer(false);
                     setShowLangDrawer(false);
+                    setShowRootPanel(false);
                   }}
                   className={`m-action-btn options ${anyOpt || showTsBar ? 'active' : ''}`}
                 >
@@ -744,6 +863,36 @@ export function SurahHeader({
                 </button>
               </EditableUiSlot>
 
+              {/* 4b. Same-Root Highlighting */}
+              <EditableUiSlot elementId="surahActRoot" inline={true}>
+                <button
+                  type="button"
+                  data-testid="surah-header-root-btn"
+                  onClick={() => {
+                    setShowRootPanel(v => !v);
+                    setShowTajweedDrawer(false);
+                    setShowOptionsDrawer(false);
+                    setShowLangDrawer(false);
+                    setShowAyatJump(false);
+                    setShowMasteryFilter(false);
+                  }}
+                  className={`m-action-btn root-highlight ${rootHighlightScope !== "none" || showRootPanel ? "active" : ""}`}
+                  title="Mettre en avant les mots partageant la même racine arabe (verset, page ou hizb)"
+                  style={rootHighlightScope !== "none" ? { borderColor: "#4ecdc4", color: "#80efe6", background: "rgba(78,205,196,0.16)" } : undefined}
+                >
+                  <span className="m-act-icon">🌿</span>
+                  <span className="m-act-label">
+                    {rootHighlightScope === "ayat"
+                      ? "RACINE · V"
+                      : rootHighlightScope === "page"
+                      ? "RACINE · P"
+                      : rootHighlightScope === "hizb"
+                      ? "RACINE · H"
+                      : "RACINE"}
+                  </span>
+                </button>
+              </EditableUiSlot>
+
               {/* 5. Filter Action Button (Custom Ayat Range, Mastery Level & Study Recency) */}
               <EditableUiSlot elementId="surahActFilter" inline={true}>
                 <button
@@ -753,6 +902,7 @@ export function SurahHeader({
                     setShowOptionsDrawer(false);
                     setShowLangDrawer(false);
                     setShowAyatJump(false);
+                    setShowRootPanel(false);
                   }}
                   className={`m-action-btn mastery-filter ${isAnyFilterActive || showMasteryFilter ? 'active' : ''}`}
                   title={
@@ -785,6 +935,384 @@ export function SurahHeader({
           )}
         </div>
       </EditableUiSlot>
+
+      {/* ── Same-Root Highlight Inline Panel ── */}
+      {showRootPanel && (
+        <div
+          className="m-jump-panel"
+          data-testid="surah-header-root-panel"
+          style={{
+            background: "var(--surface2)",
+            borderBottom: "1px solid var(--border)",
+            padding: "10px 14px",
+            display: "flex",
+            flexDirection: "column",
+            gap: 8,
+            animation: "panelDropdownIn 0.16s ease-out forwards",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <span style={{ fontSize: 10, letterSpacing: 1.1, fontFamily: "'Cinzel',serif", color: "#80efe6", fontWeight: 600 }}>
+              🌿 MÊMES RACINES ARABES
+            </span>
+            <button
+              type="button"
+              className="m-close-inline-btn"
+              onClick={() => setShowRootPanel(false)}
+              aria-label="Fermer"
+            >
+              ✕
+            </button>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+            {ROOT_HIGHLIGHT_SCOPES.map((scope) => {
+              const isSelected = rootHighlightScope === scope.id;
+              return (
+                <button
+                  key={scope.id}
+                  type="button"
+                  data-testid={`surah-header-root-scope-${scope.id}`}
+                  aria-pressed={isSelected}
+                  onClick={() => onRootHighlightScopeChange?.(scope.id)}
+                  style={{
+                    fontSize: 10,
+                    padding: "5px 10px",
+                    borderRadius: 6,
+                    border: isSelected ? "1px solid #4ecdc4" : "1px solid var(--border2)",
+                    background: isSelected ? "rgba(78,205,196,0.22)" : "rgba(255,255,255,0.03)",
+                    color: isSelected ? "#80efe6" : "var(--text2)",
+                    fontWeight: isSelected ? 700 : 500,
+                    cursor: "pointer",
+                  }}
+                >
+                  {scope.label}
+                </button>
+              );
+            })}
+            {selectedHighlightRoot && (
+              <button
+                type="button"
+                data-testid="surah-header-clear-focused-root"
+                onClick={() => onSelectedHighlightRootChange?.(null)}
+                style={{
+                  fontSize: 10,
+                  padding: "5px 10px",
+                  borderRadius: 6,
+                  border: "1px solid rgba(255,209,102,0.5)",
+                  background: "rgba(255,209,102,0.14)",
+                  color: "#ffd166",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                Racine : « {selectedHighlightRoot} » ×
+              </button>
+            )}
+          </div>
+          <div style={{ fontSize: 9, color: "var(--text3)" }}>
+            Met en évidence les mots partageant la même racine (hors mots-outils courants).
+          </div>
+
+          <EditableUiSlot elementId="surahRootInfoTab" inline={false}>
+            <div data-testid="surah-header-root-info-tab" style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 2 }}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveRootInfoTabOpen}
+                aria-expanded={effectiveRootInfoTabOpen}
+                aria-controls="surah-header-root-info-tab-panel"
+                data-testid="surah-header-root-info-tab-toggle"
+                onClick={handleToggleRootInfoTab}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  width: "100%",
+                  padding: "6px 10px",
+                  borderRadius: 7,
+                  border: effectiveRootInfoTabOpen ? "1px solid rgba(78,205,196,0.45)" : "1px solid var(--border2)",
+                  background: effectiveRootInfoTabOpen ? "rgba(78,205,196,0.12)" : "rgba(255,255,255,0.03)",
+                  color: effectiveRootInfoTabOpen ? "#80efe6" : "var(--text2)",
+                  fontSize: 10,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  textAlign: "left",
+                }}
+              >
+                <span>
+                  📊 Informations mots &amp; récurrences
+                  {rootInfoSummary ? ` (${rootInfoSummary.repeatedRootsCount} répétée${rootInfoSummary.repeatedRootsCount > 1 ? "s" : ""} / ${rootInfoSummary.distinctRootsCount} racines)` : ""}
+                </span>
+                <span style={{ fontSize: 9, opacity: 0.9 }}>
+                  {effectiveRootInfoTabOpen ? "▾ Masquer" : "▸ Afficher"}
+                </span>
+              </button>
+
+              {effectiveRootInfoTabOpen && (
+                <div
+                  id="surah-header-root-info-tab-panel"
+                  role="tabpanel"
+                  data-testid="surah-header-root-info-tab-panel"
+                  style={{
+                    background: "var(--surface3)",
+                    borderRadius: 8,
+                    border: "1px solid var(--border2)",
+                    padding: "8px 10px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
+                  }}
+                >
+                  {(() => {
+                    if (!rootInfoSummary || rootInfoSummary.allEntries.length === 0) {
+                      return (
+                        <div style={{ fontSize: 9.5, color: "var(--text3)" }}>
+                          Aucune racine détectée pour ce segment.
+                        </div>
+                      );
+                    }
+                    const effectiveFilterMode = rootInfoFilterMode === "auto"
+                      ? (rootInfoSummary.repeatedEntries.length > 0 ? "repeated" : "all")
+                      : rootInfoFilterMode;
+                    const visibleEntries = effectiveFilterMode === "repeated"
+                      ? rootInfoSummary.repeatedEntries
+                      : rootInfoSummary.allEntries;
+                    const scopeTitle = rootHighlightScope === "none"
+                      ? `Aperçu verset ${activeAyat?.numberInSurah ?? 1}`
+                      : rootHighlightScope === "ayat"
+                      ? `Verset ${activeAyat?.numberInSurah ?? 1}`
+                      : rootHighlightScope === "page"
+                      ? `Page ${displayPage ?? "—"}`
+                      : `Hizb ${displayHizb ?? "—"}`;
+
+                    return (
+                      <>
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6 }}>
+                          <div style={{ fontSize: 9.5, color: "var(--text2)", display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                            <strong style={{ color: "#80efe6" }}>{scopeTitle}</strong>
+                            <span>· {rootInfoSummary.totalWords} mots</span>
+                            <span>· {rootInfoSummary.distinctRootsCount} racines</span>
+                            <span>· {rootInfoSummary.repeatedRootsCount} récurrente(s)</span>
+                          </div>
+                          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                            <button
+                              type="button"
+                              data-testid="root-info-filter-repeated"
+                              aria-pressed={effectiveFilterMode === "repeated"}
+                              onClick={() => setRootInfoFilterMode("repeated")}
+                              style={{
+                                fontSize: 9,
+                                padding: "3px 8px",
+                                borderRadius: 5,
+                                border: effectiveFilterMode === "repeated" ? "1px solid #4ecdc4" : "1px solid var(--border2)",
+                                background: effectiveFilterMode === "repeated" ? "rgba(78,205,196,0.2)" : "rgba(255,255,255,0.03)",
+                                color: effectiveFilterMode === "repeated" ? "#80efe6" : "var(--text2)",
+                                cursor: "pointer",
+                                fontWeight: effectiveFilterMode === "repeated" ? 700 : 500,
+                              }}
+                            >
+                              Récurrentes ({rootInfoSummary.repeatedRootsCount})
+                            </button>
+                            <button
+                              type="button"
+                              data-testid="root-info-filter-all"
+                              aria-pressed={effectiveFilterMode === "all"}
+                              onClick={() => setRootInfoFilterMode("all")}
+                              style={{
+                                fontSize: 9,
+                                padding: "3px 8px",
+                                borderRadius: 5,
+                                border: effectiveFilterMode === "all" ? "1px solid #4ecdc4" : "1px solid var(--border2)",
+                                background: effectiveFilterMode === "all" ? "rgba(78,205,196,0.2)" : "rgba(255,255,255,0.03)",
+                                color: effectiveFilterMode === "all" ? "#80efe6" : "var(--text2)",
+                                cursor: "pointer",
+                                fontWeight: effectiveFilterMode === "all" ? 700 : 500,
+                              }}
+                            >
+                              Tous les mots ({rootInfoSummary.distinctRootsCount})
+                            </button>
+                          </div>
+                        </div>
+
+                        {visibleEntries.length === 0 ? (
+                          <div style={{ fontSize: 9.5, color: "var(--text3)" }}>
+                            Aucune racine ne se répète 2+ fois sur cette portée. Passez sur « Tous les mots » pour voir chaque mot.
+                          </div>
+                        ) : (
+                          <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 230, overflowY: "auto", paddingRight: 2 }}>
+                            {visibleEntries.slice(0, 40).map((entry) => {
+                              const isFocused = selectedHighlightRoot === entry.root;
+                              const accent = entry.color || "#5bc8f5";
+                              return (
+                                <div
+                                  key={entry.root}
+                                  data-testid="root-info-entry"
+                                  data-root={entry.root}
+                                  style={{
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    gap: 4,
+                                    padding: "7px 9px",
+                                    borderRadius: 7,
+                                    border: isFocused ? "1px solid #ffd166" : "1px solid rgba(255,255,255,0.08)",
+                                    background: isFocused ? "rgba(255,209,102,0.10)" : "rgba(255,255,255,0.025)",
+                                  }}
+                                >
+                                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                                    <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
+                                      <span
+                                        style={{
+                                          display: "inline-block",
+                                          width: 8,
+                                          height: 8,
+                                          borderRadius: "50%",
+                                          background: accent,
+                                          boxShadow: `0 0 6px ${accent}`,
+                                          flexShrink: 0,
+                                        }}
+                                      />
+                                      <span
+                                        dir="rtl"
+                                        style={{
+                                          fontFamily: "'Amiri Quran', 'Scheherazade New', serif",
+                                          fontSize: 16,
+                                          fontWeight: 700,
+                                          color: accent,
+                                          lineHeight: 1.2,
+                                        }}
+                                      >
+                                        {entry.root}
+                                      </span>
+                                      <span style={{ fontSize: 9, color: "var(--text3)" }}>
+                                        {entry.letterCount} lettres
+                                      </span>
+                                      {entry.meaning && (
+                                        <span
+                                          style={{
+                                            fontSize: 9.5,
+                                            color: "var(--gold2)",
+                                            background: "rgba(201,168,76,0.12)",
+                                            border: "1px solid rgba(201,168,76,0.28)",
+                                            borderRadius: 4,
+                                            padding: "1px 6px",
+                                          }}
+                                        >
+                                          {entry.meaning}
+                                        </span>
+                                      )}
+                                    </div>
+
+                                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                                      <span
+                                        data-testid="root-info-recurrence-count"
+                                        style={{
+                                          fontSize: 9.5,
+                                          fontWeight: 700,
+                                          color: accent,
+                                          background: `${accent}1f`,
+                                          border: `1px solid ${accent}55`,
+                                          borderRadius: 999,
+                                          padding: "2px 8px",
+                                          whiteSpace: "nowrap",
+                                        }}
+                                      >
+                                        {entry.count} récurrence{entry.count > 1 ? "s" : ""} · {entry.verseCount} v.
+                                      </span>
+                                      <button
+                                        type="button"
+                                        data-testid={`root-info-focus-${entry.root}`}
+                                        onClick={() => {
+                                          if (isFocused) {
+                                            onSelectedHighlightRootChange?.(null);
+                                          } else {
+                                            onSelectedHighlightRootChange?.(entry.root);
+                                            if (rootHighlightScope === "none") {
+                                              onRootHighlightScopeChange?.("ayat");
+                                            }
+                                          }
+                                        }}
+                                        style={{
+                                          fontSize: 8.5,
+                                          padding: "2px 7px",
+                                          borderRadius: 5,
+                                          border: isFocused ? "1px solid #ffd166" : "1px solid var(--border2)",
+                                          background: isFocused ? "rgba(255,209,102,0.18)" : "rgba(255,255,255,0.04)",
+                                          color: isFocused ? "#ffd166" : "var(--text2)",
+                                          cursor: "pointer",
+                                          fontWeight: 600,
+                                        }}
+                                      >
+                                        {isFocused ? "Ciblée ✓" : "Cibler"}
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6, fontSize: 9.5, color: "var(--text2)" }}>
+                                    <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 5 }}>
+                                      <span style={{ color: "var(--text3)" }}>Formes :</span>
+                                      {entry.forms.slice(0, 6).map((f) => (
+                                        <span
+                                          key={f.word}
+                                          dir="rtl"
+                                          style={{
+                                            fontFamily: "'Amiri Quran', serif",
+                                            fontSize: 13,
+                                            color: "var(--text)",
+                                            background: "rgba(255,255,255,0.04)",
+                                            borderRadius: 4,
+                                            padding: "0 5px",
+                                          }}
+                                        >
+                                          {f.word}{f.count > 1 ? ` (${f.count}×)` : ""}
+                                        </span>
+                                      ))}
+                                    </div>
+
+                                    {entry.verses.length > 0 && (
+                                      <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 4 }}>
+                                        <span style={{ color: "var(--text3)" }}>Versets :</span>
+                                        {entry.verses.slice(0, 8).map((v) => {
+                                          const sameSurah = !v.surahNumber || v.surahNumber === sn;
+                                          const refLabel = sameSurah ? `v.${v.numberInSurah}` : `${v.surahNumber}:${v.numberInSurah}`;
+                                          return (
+                                            <button
+                                              key={`${v.surahNumber || sn}:${v.numberInSurah}`}
+                                              type="button"
+                                              disabled={!sameSurah || !jumpToAyatNumber}
+                                              onClick={() => sameSurah && v.numberInSurah && jumpToAyatNumber?.(v.numberInSurah)}
+                                              title={sameSurah ? `Aller au verset ${v.numberInSurah} (${v.count}×)` : `Sourate ${v.surahNumber}, verset ${v.numberInSurah} (${v.count}×)`}
+                                              style={{
+                                                fontSize: 8.5,
+                                                padding: "1px 5px",
+                                                borderRadius: 4,
+                                                border: "1px solid var(--border2)",
+                                                background: "rgba(255,255,255,0.03)",
+                                                color: sameSurah ? "var(--teal2)" : "var(--text3)",
+                                                cursor: sameSurah && jumpToAyatNumber ? "pointer" : "default",
+                                              }}
+                                            >
+                                              {refLabel}{v.count > 1 ? ` (${v.count}×)` : ""}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
+              )}
+            </div>
+          </EditableUiSlot>
+        </div>
+      )}
 
       {/* ── Custom Ayat Range & Mastery Filter Inline Panel ── */}
       {showMasteryFilter && (

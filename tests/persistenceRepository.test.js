@@ -377,6 +377,35 @@ describe("Unified Persistence Repository", () => {
     expect(storedLearn["1:1"].learned).toBe(true);
   });
 
+  it("merges verse group color, name, updatedAt, and deduplicated verses without mutating local arrays", () => {
+    const localAyats = [{ surahNum: 1, ayatNum: 1, text: "بِسْمِ" }];
+    PersistenceRepository.setLocal(DATA_KEYS.COLLECTIONS, [
+      { id: 202, name: "Ancien nom", color: "#5bc8f5", ayats: localAyats, updatedAt: "2026-01-01T00:00:00Z" }
+    ]);
+
+    const merged = PersistenceRepository.mergeCloudData({
+      [DATA_KEYS.COLLECTIONS]: [
+        {
+          id: 202,
+          name: "Invocations",
+          color: "#6fcf9a",
+          ayats: [
+            { surahNum: 1, ayatNum: 1, text: "بِسْمِ" },
+            { surahNum: 2, ayatNum: 255, text: "اللَّهُ" },
+          ],
+          updatedAt: "2026-02-01T00:00:00Z",
+        },
+      ],
+    });
+
+    expect(localAyats).toHaveLength(1);
+    expect(merged.collections).toHaveLength(1);
+    expect(merged.collections[0].name).toBe("Invocations");
+    expect(merged.collections[0].color).toBe("#6fcf9a");
+    expect(merged.collections[0].updatedAt).toBe("2026-02-01T00:00:00Z");
+    expect(merged.collections[0].ayats.map((a) => `${a.surahNum}:${a.ayatNum}`)).toEqual(["1:1", "2:255"]);
+  });
+
   it("sends and restores every global learning configuration key through the cloud contract", () => {
     const values = {
       quran_global_part_groups: [{ id: "g1", name: "Groupe" }],
@@ -436,5 +465,95 @@ describe("Unified Persistence Repository", () => {
       groupId: "group-local",
       learned: true,
     });
+  });
+
+  it("round-trips all durable learning, UI, concordance, dashboard and reminder preferences through cloud sync", () => {
+    const sampleState = {
+      quran_disable_ayat_auto_scroll: true,
+      quran_show_inline_group_controls: false,
+      quran_global_part_groups: [{ id: "g-1", name: "Ouverture", color: "#ffd166" }],
+      quran_global_word_colors: { "الله": "#ff7eb3" },
+      quran_global_word_styles: { "الله": { bold: true, underline: "dashed" } },
+      quran_global_word_rules: [{ id: "r-1", type: "root", value: "رحم", color: "#4ecdc4" }],
+      quran_root_highlight_scope: "hizb",
+      quran_root_info_tab_open: false,
+      quran_global_phrase_patterns: [{ id: "p-1", text: "بسم الله", color: "#a78bfa" }],
+      quran_global_part_templates: [{ id: "t-1", name: "Template", parts: ["بسم الله"] }],
+      quran_part_chain_mode: "all",
+      quran_recitation_debug_enabled: true,
+      quran_fs_fontsize: 46,
+      quran_arabic_keyboard: 1,
+      quran_concordLinks: [{ key: "1:2", surahNum: 1, surahEn: "Al-Faatiha", ayatNum: 2, text: "الْحَمْدُ" }],
+      quran_dash_layout: [{ id: "kpis", visible: false, size: 1 }],
+      quran_scheduled_reminders: [{ id: "rem-1", title: "Soir", time: "20:00", enabled: true }],
+      quran_reminders_settings: { masterEnabled: true, volume: 0.7 },
+      quran_reminders_snooze: { "rem-1": 1760000000000 },
+    };
+
+    for (const [key, value] of Object.entries(sampleState)) {
+      PersistenceRepository.setLocal(key, value);
+    }
+
+    const serialized = serializeCloudPreferences({ ui: {}, player: {}, quran: {} });
+    expect(serialized.quran).toMatchObject({
+      disableAyatAutoScroll: true,
+      showInlineGroupControls: false,
+      globalPartGroups: sampleState.quran_global_part_groups,
+      globalWordColors: sampleState.quran_global_word_colors,
+      globalWordStyles: sampleState.quran_global_word_styles,
+      globalWordRules: sampleState.quran_global_word_rules,
+      rootHighlightScope: "hizb",
+      rootInfoTabOpen: false,
+      globalPhrasePatterns: sampleState.quran_global_phrase_patterns,
+      globalPartTemplates: sampleState.quran_global_part_templates,
+      partChainMode: "all",
+      recitationDebugEnabled: true,
+      fullScreenFontSize: 46,
+      arabicKeyboardOpen: 1,
+      concordanceLinks: sampleState.quran_concordLinks,
+      dashboardLayout: sampleState.quran_dash_layout,
+      scheduledReminders: sampleState.quran_scheduled_reminders,
+      remindersSettings: sampleState.quran_reminders_settings,
+      remindersSnooze: sampleState.quran_reminders_snooze,
+    });
+
+    // Clear local storage to simulate a second device restoring from cloud
+    globalThis.localStorage.clear();
+    const merged = PersistenceRepository.mergeCloudData({ [DATA_KEYS.OPTIONS]: serialized });
+    expect(merged.options.quran.rootHighlightScope).toBe("hizb");
+    expect(merged.options.quran.globalWordColors).toEqual(sampleState.quran_global_word_colors);
+    expect(globalThis.localStorage.getItem("quran_arabic_keyboard")).toBe("1");
+    expect(globalThis.localStorage.getItem("quran_fs_fontsize")).toBe("46");
+
+    for (const [key, expectedValue] of Object.entries(sampleState)) {
+      expect(PersistenceRepository.getLocal(key)).toEqual(expectedValue);
+    }
+
+    // Corrupt/null values from legacy cloud documents must not erase valid local state
+    PersistenceRepository.mergeCloudData({
+      [DATA_KEYS.OPTIONS]: {
+        schemaVersion: 1,
+        quran: {
+          globalWordColors: null,
+          globalWordStyles: "bad",
+          globalWordRules: null,
+          globalPartGroups: {},
+          globalPhrasePatterns: null,
+          globalPartTemplates: null,
+          rootHighlightScope: "invalid-scope",
+          rootInfoTabOpen: "bad",
+          partChainMode: "invalid-mode",
+          disableAyatAutoScroll: "yes",
+          showInlineGroupControls: 1,
+          recitationDebugEnabled: null,
+          concordanceLinks: "bad",
+          remindersSnooze: null,
+          arabicKeyboardOpen: "maybe",
+        },
+      },
+    });
+    for (const [key, expectedValue] of Object.entries(sampleState)) {
+      expect(PersistenceRepository.getLocal(key)).toEqual(expectedValue);
+    }
   });
 });

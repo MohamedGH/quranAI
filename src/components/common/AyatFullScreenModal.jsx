@@ -395,10 +395,21 @@ export function AyatFullScreenModal({
   }, []);
 
   // Update font size helper
+  useEffect(() => {
+    const restoreFontSize = () => {
+      try {
+        const saved = localStorage.getItem("quran_fs_fontsize");
+        if (saved) setFontSize(Math.max(18, Math.min(MAX_AYAT_FONT_SIZE, parseInt(saved, 10))));
+      } catch {}
+    };
+    window.addEventListener("quran:preferences-restored", restoreFontSize);
+    return () => window.removeEventListener("quran:preferences-restored", restoreFontSize);
+  }, []);
   const updateFontSize = (delta) => {
     setFontSize((prev) => {
       const next = Math.max(18, Math.min(MAX_AYAT_FONT_SIZE, prev + delta));
       try { localStorage.setItem("quran_fs_fontsize", String(next)); } catch {}
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
       return next;
     });
   };

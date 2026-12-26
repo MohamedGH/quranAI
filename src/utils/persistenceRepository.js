@@ -9,6 +9,7 @@ import {
   UI_PREFERENCE_STORAGE_KEYS,
   PLAYER_PREFERENCE_STORAGE_KEYS,
   QURAN_PREFERENCE_STORAGE_KEYS,
+  normalizeQuranPreferenceValue,
   mergeLearnData,
   mergeActivity,
   mergeCollections,
@@ -149,6 +150,15 @@ export const PersistenceRepository = {
       } else if (key === DATA_KEYS.OPTIONS) {
         if (!isRecord(incoming)) continue;
         const localOptions = asRecord(local);
+        const mergedQuran = { ...asRecord(localOptions.quran) };
+        for (const [field, value] of Object.entries(asRecord(incoming.quran))) {
+          if (Object.prototype.hasOwnProperty.call(QURAN_PREFERENCE_STORAGE_KEYS, field)) {
+            const normalized = normalizeQuranPreferenceValue(field, value);
+            if (normalized !== undefined) mergedQuran[field] = normalized;
+          } else {
+            mergedQuran[field] = value;
+          }
+        }
         merged = {
           ...localOptions,
           ...incoming,
@@ -164,7 +174,7 @@ export const PersistenceRepository = {
             ),
           },
           player: { ...asRecord(localOptions.player), ...asRecord(incoming.player) },
-          quran: { ...asRecord(localOptions.quran), ...asRecord(incoming.quran) },
+          quran: mergedQuran,
           schemaVersion: Math.max(1, Number(incoming.schemaVersion) || Number(localOptions.schemaVersion) || 1),
         };
         mergedState.options = merged;
@@ -175,7 +185,10 @@ export const PersistenceRepository = {
           if (Object.prototype.hasOwnProperty.call(merged.player, field)) safeSetItem(storageKey, merged.player[field]);
         }
         for (const [field, storageKey] of Object.entries(QURAN_PREFERENCE_STORAGE_KEYS)) {
-          if (Object.prototype.hasOwnProperty.call(merged.quran, field)) safeSetItem(storageKey, merged.quran[field]);
+          if (Object.prototype.hasOwnProperty.call(merged.quran, field)) {
+            const normalized = normalizeQuranPreferenceValue(field, merged.quran[field]);
+            if (normalized !== undefined) safeSetItem(storageKey, normalized);
+          }
         }
       } else if (
         key === DATA_KEYS.LOOP_BY_SURAH ||

@@ -8,7 +8,35 @@ import { store } from "../src/store.js";
 import { resolve } from "node:path";
 
 vi.mock("../src/components/audio/CreatePartFromAudio.jsx", () => ({
-  CreatePartFromAudio: () => null,
+  CreatePartFromAudio: ({ onCreatePart, partTemplates = [], selectedTemplateId = "", onSelectTemplate }) => (
+    <div data-testid="mock-create-part-from-audio">
+      {partTemplates.length > 0 && (
+        <select
+          data-testid="mock-cpa-template-select"
+          value={selectedTemplateId}
+          onChange={e => onSelectTemplate?.(e.target.value)}
+        >
+          <option value="">Sans modèle</option>
+          {partTemplates.map(t => (
+            <option key={t.id} value={t.id}>{t.name}</option>
+          ))}
+        </select>
+      )}
+      <button
+        type="button"
+        data-testid="mock-cpa-create-btn"
+        onClick={() => onCreatePart({
+          wordIndices: [0, 1],
+          text: "بِسْمِ اللَّهِ",
+          startMs: 100,
+          endMs: 500,
+          templateId: selectedTemplateId || null,
+        })}
+      >
+        Créer via audio
+      </button>
+    </div>
+  ),
 }));
 vi.mock("../src/components/audio/PartAudioPlayer.jsx", () => ({
   PartAudioPlayer: () => null,
@@ -397,6 +425,7 @@ describe("sections repliables indépendamment dans le mode Apprentissage", () =>
     const savedPart = readSavedState().parts[0];
     expect(savedPart).toMatchObject({
       id: "part-1",
+      templateId: "tpl-1",
       name: "Basmala",
       color: "#6fcf9a",
       groupId: "global-group-2",
@@ -410,6 +439,107 @@ describe("sections repliables indépendamment dans le mode Apprentissage", () =>
       recitAttempts: [{ date: "2026-12-20T10:00:00.000Z", score: 80 }],
     });
     expect(screen.getByText("Basmala · 2 MOTS")).toBeTruthy();
+  });
+
+  it("attribue et retire directement un modèle de partie depuis l'en-tête après création sans perdre les données de l'ayat", () => {
+    render(
+      <PartRenameHarness
+        partTemplates={[
+          { id: "tpl-1", name: "Basmala", color: "#6fcf9a", groupId: "global-group-2" },
+          { id: "tpl-2", name: "Ouverture", color: "#ffd166", groupId: "group-1" },
+        ]}
+      />
+    );
+
+    const headerSelect = screen.getByTestId("part-header-template-select");
+    expect(headerSelect.value).toBe("");
+
+    fireEvent.change(headerSelect, { target: { value: "tpl-1" } });
+    expect(readSavedState().parts[0]).toMatchObject({
+      id: "part-1",
+      templateId: "tpl-1",
+      name: "Basmala",
+      color: "#6fcf9a",
+      groupId: "global-group-2",
+      startMs: 120,
+      endMs: 450,
+      learned: true,
+      recitAttempts: [{ date: "2026-12-20T10:00:00.000Z", score: 80 }],
+    });
+    expect(headerSelect.value).toBe("tpl-1");
+    expect(screen.getByTestId("part-template-badge").textContent).toBe("Basmala");
+
+    fireEvent.click(screen.getByTestId("part-header-clear-template"));
+    expect(readSavedState().parts[0]).toMatchObject({
+      id: "part-1",
+      templateId: null,
+      name: "Basmala",
+      color: "#6fcf9a",
+      groupId: "global-group-2",
+      startMs: 120,
+      endMs: 450,
+      learned: true,
+    });
+    expect(headerSelect.value).toBe("");
+    expect(screen.queryByTestId("part-template-badge")).toBeNull();
+    expect(screen.queryByTestId("part-header-clear-template")).toBeNull();
+  });
+
+  it("applique le modèle sélectionné lors de la création d'une partie via l'audio dans ApprentissageMode", () => {
+    function AudioCreationHarness() {
+      const [data, setData] = useState({
+        learned: false,
+        readCount: 0,
+        parts: [],
+        partGroups: [],
+        wordsLearned: {},
+        unknownWords: [],
+        highlight: "",
+      });
+      return (
+        <>
+          <output data-testid="persisted-learning-data">{JSON.stringify(data)}</output>
+          <ApprentissageMode
+            ayat={{ text: "بِسْمِ اللَّهِ", numberInSurah: 1 }}
+            surahNum={1}
+            ld={data}
+            setLData={(_s, _a, updater) => setData(current => updater(current))}
+            timestamps={null}
+            audioUrl="https://example.com/audio.mp3"
+            isSelectingThisAyat={false}
+            partSelectStep={null}
+            onStartPartCreate={() => {}}
+            onStartPartGroupSelection={() => {}}
+            clickMode={null}
+            setClickMode={() => {}}
+            translationLang={null}
+            ayatTranslation={null}
+            wbwWords={null}
+            globalPartGroups={[{ id: "global-group-2", name: "Commun", color: "#6fcf9a" }]}
+            globalPartTemplates={[{ id: "tpl-1", name: "Basmala", color: "#6fcf9a", groupId: "global-group-2" }]}
+          />
+        </>
+      );
+    }
+
+    render(<AudioCreationHarness />);
+    fireEvent.click(screen.getByTestId("toggle-parts"));
+    fireEvent.change(screen.getByTestId("create-part-template-select"), { target: { value: "tpl-1" } });
+    fireEvent.click(screen.getByText("🎵 CRÉER VIA AUDIO"));
+    expect(screen.getByTestId("mock-cpa-template-select").value).toBe("tpl-1");
+
+    fireEvent.click(screen.getByTestId("mock-cpa-create-btn"));
+    expect(readSavedState().parts).toHaveLength(1);
+    expect(readSavedState().parts[0]).toMatchObject({
+      templateId: "tpl-1",
+      name: "Basmala",
+      color: "#6fcf9a",
+      groupId: "global-group-2",
+      wordIndices: [0, 1],
+      text: "بِسْمِ اللَّهِ",
+      startMs: 100,
+      endMs: 500,
+    });
   });
 
   it("permet de replier séparément les deux groupes d'annotations", () => {

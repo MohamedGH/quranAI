@@ -1,3 +1,5 @@
+import { SURAH_INFO } from "./arabicUtils.js";
+
 /**
  * Helpers for selecting existing learning parts into a group.
  * The selection is scoped to the currently targeted Ayat.
@@ -147,6 +149,7 @@ export function applyPartTemplate(part, template) {
 
   return {
     ...part,
+    templateId: template.id ?? part.templateId ?? null,
     name: nextName,
     color: nextColor,
     groupId: nextGroupId,
@@ -677,12 +680,19 @@ export function computeRootHighlightMap(
 
   const counts = new Map();
   const examples = new Map();
+  const formCountsByRoot = new Map();
+  const versesByRoot = new Map();
 
-  for (const ayah of ayatsList) {
+  for (let ayahIdx = 0; ayahIdx < ayatsList.length; ayahIdx += 1) {
+    const ayah = ayatsList[ayahIdx];
     const text = typeof ayah === "string" ? ayah : ayah?.text;
     if (!text) continue;
+    const surahNumber = Number(ayah?.surahNumber ?? ayah?.surah?.number ?? 0) || null;
+    const numberInSurah = Number(ayah?.numberInSurah ?? 0) || null;
+    const verseKey = `${surahNumber || 0}:${numberInSurah || ayahIdx + 1}`;
     const words = String(text).split(/\s+/).filter(Boolean);
-    for (const rawWord of words) {
+    for (let wi = 0; wi < words.length; wi += 1) {
+      const rawWord = words[wi];
       const root = rootFn(rawWord);
       if (!root || root.length < 2) continue;
       if (normalizedFocus && root !== normalizedFocus) continue;
@@ -690,27 +700,124 @@ export function computeRootHighlightMap(
       counts.set(root, (counts.get(root) || 0) + 1);
       if (!examples.has(root)) examples.set(root, new Set());
       const sampleSet = examples.get(root);
-      if (sampleSet.size < 4) sampleSet.add(rawWord);
+      if (sampleSet.size < 6) sampleSet.add(rawWord);
+
+      if (!formCountsByRoot.has(root)) formCountsByRoot.set(root, new Map());
+      const formMap = formCountsByRoot.get(root);
+      formMap.set(rawWord, (formMap.get(rawWord) || 0) + 1);
+
+      if (!versesByRoot.has(root)) versesByRoot.set(root, new Map());
+      const verseMap = versesByRoot.get(root);
+      if (!verseMap.has(verseKey)) {
+        verseMap.set(verseKey, { surahNumber, numberInSurah, count: 0, wordIndices: [] });
+      }
+      const verseEntry = verseMap.get(verseKey);
+      verseEntry.count += 1;
+      verseEntry.wordIndices.push(wi);
     }
   }
 
-  const effectiveMin = normalizedFocus ? 1 : Math.max(2, Number(minCount) || 2);
+  const parsedMin = Number(minCount);
+  const effectiveMin = normalizedFocus ? 1 : Math.max(1, Number.isFinite(parsedMin) ? parsedMin : 2);
   const matchingRoots = [...counts.entries()]
     .filter(([, count]) => count >= effectiveMin)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ar"));
 
   const scopeLabel = getRootHighlightScopeLabel(scope);
   matchingRoots.forEach(([root, count], index) => {
+    const formMap = formCountsByRoot.get(root);
+    const forms = formMap
+      ? [...formMap.entries()]
+          .map(([word, wordCount]) => ({ word, count: wordCount }))
+          .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word, "ar"))
+      : [];
+    const verseMap = versesByRoot.get(root);
+    const verses = verseMap ? [...verseMap.values()] : [];
     result.set(root, {
       root,
       count,
       color: ROOT_HIGHLIGHT_PALETTE[index % ROOT_HIGHLIGHT_PALETTE.length],
       scopeLabel,
       samples: [...(examples.get(root) || [])],
+      forms,
+      verses,
+      letterCount: [...root].length,
     });
   });
 
   return result;
+}
+
+export function buildRootInfoEntries(
+  ayatsList,
+  {
+    getRoot,
+    normalizeWord,
+    getMeaning = null,
+    scope = "ayat",
+    focusRoot = null,
+    ignoreStopRoots = true,
+  } = {}
+) {
+  const safeScope = scope === "none" ? "ayat" : scope;
+  const safeAyats = Array.isArray(ayatsList) ? ayatsList : [];
+  let totalWords = 0;
+  for (const ayah of safeAyats) {
+    const text = typeof ayah === "string" ? ayah : ayah?.text;
+    if (!text) continue;
+    totalWords += String(text).split(/\s+/).filter(Boolean).length;
+  }
+
+  const highlightedMap = computeRootHighlightMap(safeAyats, {
+    getRoot,
+    normalizeWord,
+    minCount: 2,
+    focusRoot,
+    scope: safeScope,
+    ignoreStopRoots,
+  });
+
+  const fullMap = computeRootHighlightMap(safeAyats, {
+    getRoot,
+    normalizeWord,
+    minCount: 1,
+    focusRoot,
+    scope: safeScope,
+    ignoreStopRoots,
+  });
+
+  const enrichEntry = (entry) => {
+    const highlighted = highlightedMap.get(entry.root) || null;
+    const resolvedMeaning = typeof getMeaning === "function"
+      ? (getMeaning(entry.root, entry.forms, entry.verses) || "")
+      : "";
+    return {
+      root: entry.root,
+      count: entry.count,
+      verseCount: Array.isArray(entry.verses) ? entry.verses.length : 0,
+      color: highlighted?.color || null,
+      isHighlighted: Boolean(highlighted),
+      scopeLabel: getRootHighlightScopeLabel(safeScope),
+      samples: entry.samples || [],
+      forms: entry.forms || [],
+      verses: entry.verses || [],
+      letterCount: entry.letterCount || [...entry.root].length,
+      meaning: resolvedMeaning,
+    };
+  };
+
+  const allEntries = [...fullMap.values()].map(enrichEntry);
+  const repeatedEntries = allEntries.filter((entry) => entry.count >= 2);
+
+  return {
+    scope: safeScope,
+    scopeLabel: getRootHighlightScopeLabel(safeScope),
+    totalWords,
+    distinctRootsCount: allEntries.length,
+    repeatedRootsCount: repeatedEntries.length,
+    repeatedEntries,
+    allEntries,
+  };
 }
 
 export function resolveWordRootHighlight({ word, rootMap, getRoot } = {}) {
@@ -721,3 +828,146 @@ export function resolveWordRootHighlight({ word, rootMap, getRoot } = {}) {
   return rootMap.get(root) || null;
 }
 
+const defaultNormalizeSavedWord = (value) => (
+  value
+    ? String(value).replace(/[\u064B-\u065F\u0670]/g, "").replace(/[آأإٱ]/g, "ا").replace(/ى/g, "ي").trim()
+    : ""
+);
+
+/**
+ * Computes exact occurrences (surah + verse numbers and per-verse counts)
+ * for each saved word across all provided surah ayat lists.
+ * Deduplicates verses by `${surahNum}:${ayatNum}` and performs a single pass.
+ */
+export function computeSavedWordOccurrences({
+  words = [],
+  ayatsBySurah = null,
+  surahs = [],
+  normalizeWord = defaultNormalizeSavedWord,
+} = {}) {
+  const byWord = new Map();
+  const scannedSurahSet = new Set();
+
+  const normalize = typeof normalizeWord === "function" ? normalizeWord : defaultNormalizeSavedWord;
+  const rawWords = Array.isArray(words) ? words : [];
+  const normToKeys = new Map();
+
+  for (const rawKey of rawWords) {
+    if (typeof rawKey !== "string" || !rawKey.trim()) continue;
+    const norm = normalize(rawKey);
+    if (!norm) continue;
+    if (!normToKeys.has(norm)) normToKeys.set(norm, []);
+    normToKeys.get(norm).push(rawKey);
+    byWord.set(rawKey, { totalOccurrences: 0, totalVerses: 0, surahs: [] });
+  }
+
+  if (normToKeys.size === 0 || !ayatsBySurah) {
+    return { byWord, scannedSurahNums: [] };
+  }
+
+  const surahMetaMap = new Map();
+  if (Array.isArray(surahs)) {
+    for (const s of surahs) {
+      const n = Number(s?.number ?? s?.n);
+      if (Number.isFinite(n) && n > 0) {
+        surahMetaMap.set(n, {
+          name: s?.englishName || s?.frenchName || s?.en || s?.name || "",
+          nameAr: s?.name || s?.ar || "",
+        });
+      }
+    }
+  }
+
+  const resolveSurahLabel = (surahNum) => {
+    const provided = surahMetaMap.get(surahNum);
+    const info = SURAH_INFO[surahNum - 1];
+    return {
+      surahName: provided?.name || info?.en || `Sourate ${surahNum}`,
+      surahNameAr: provided?.nameAr || info?.ar || "",
+    };
+  };
+
+  const entries = ayatsBySurah instanceof Map
+    ? Array.from(ayatsBySurah.entries())
+    : Object.entries(ayatsBySurah);
+
+  // Deduplicate verses by `${surahNum}:${ayatNum}`
+  const seenVerses = new Set();
+  // rawKey -> Map<surahNum, Map<ayatNum, count>>
+  const nestedMatches = new Map();
+
+  for (const [rawSurahKey, rawAyats] of entries) {
+    const surahNum = Number(rawSurahKey);
+    if (!Number.isFinite(surahNum) || surahNum <= 0 || !Array.isArray(rawAyats) || rawAyats.length === 0) {
+      continue;
+    }
+
+    for (const ayah of rawAyats) {
+      const ayatNum = Number(ayah?.numberInSurah ?? ayah?.num ?? ayah?.ayatNum ?? 0);
+      if (!Number.isFinite(ayatNum) || ayatNum <= 0) continue;
+
+      const verseKey = `${surahNum}:${ayatNum}`;
+      if (seenVerses.has(verseKey)) continue;
+
+      const tokens = Array.isArray(ayah?.words)
+        ? ayah.words
+        : (typeof ayah?.text === "string" ? ayah.text.split(/\s+/).filter(Boolean) : []);
+      if (tokens.length === 0) continue;
+
+      seenVerses.add(verseKey);
+      scannedSurahSet.add(surahNum);
+
+      // Count matching normalized tokens in this verse
+      let verseCounts = null;
+      for (const token of tokens) {
+        const normToken = normalize(token);
+        if (!normToken || !normToKeys.has(normToken)) continue;
+        if (!verseCounts) verseCounts = new Map();
+        verseCounts.set(normToken, (verseCounts.get(normToken) || 0) + 1);
+      }
+      if (!verseCounts) continue;
+
+      for (const [normToken, count] of verseCounts.entries()) {
+        const targetKeys = normToKeys.get(normToken);
+        for (const wordKey of targetKeys) {
+          if (!nestedMatches.has(wordKey)) nestedMatches.set(wordKey, new Map());
+          const surahMap = nestedMatches.get(wordKey);
+          if (!surahMap.has(surahNum)) surahMap.set(surahNum, new Map());
+          surahMap.get(surahNum).set(ayatNum, count);
+        }
+      }
+    }
+  }
+
+  for (const [wordKey, surahMap] of nestedMatches.entries()) {
+    const surahNums = Array.from(surahMap.keys()).sort((a, b) => a - b);
+    let totalOccurrences = 0;
+    let totalVerses = 0;
+    const surahGroups = surahNums.map((surahNum) => {
+      const ayatMap = surahMap.get(surahNum);
+      const ayats = Array.from(ayatMap.entries())
+        .sort(([a], [b]) => a - b)
+        .map(([ayatNum, count]) => {
+          totalOccurrences += count;
+          totalVerses += 1;
+          return { ayatNum, count };
+        });
+      const { surahName, surahNameAr } = resolveSurahLabel(surahNum);
+      return {
+        surahNum,
+        surahName,
+        surahNameAr,
+        ayats,
+      };
+    });
+
+    byWord.set(wordKey, {
+      totalOccurrences,
+      totalVerses,
+      surahs: surahGroups,
+    });
+  }
+
+  const scannedSurahNums = Array.from(scannedSurahSet).sort((a, b) => a - b);
+  return { byWord, scannedSurahNums };
+}

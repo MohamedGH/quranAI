@@ -427,6 +427,15 @@ export function ConcordancePage({ surahs: surahList, onNavigate, collections, on
 
   const totalCount = groups.reduce((a, g) => a + g.count, 0);
 
+  useEffect(() => {
+    const restoreLinks = () => {
+      const saved = safeGetItem("quran_concordLinks", []);
+      setLinkedAyats(Array.isArray(saved) ? saved : []);
+    };
+    window.addEventListener("quran:preferences-restored", restoreLinks);
+    return () => window.removeEventListener("quran:preferences-restored", restoreLinks);
+  }, []);
+
   const toggleLink = (surahNum, surahEn, ayatNum, text) => {
     setLinkedAyats(prev => {
       const key = `${surahNum}:${ayatNum}`;
@@ -435,6 +444,7 @@ export function ConcordancePage({ surahs: surahList, onNavigate, collections, on
         ? prev.filter(l => l.key !== key)
         : [...prev, { key, surahNum, surahEn, ayatNum, text }];
       safeSetItem("quran_concordLinks", next);
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
       return next;
     });
   };
@@ -646,7 +656,8 @@ export function ConcordancePage({ surahs: surahList, onNavigate, collections, on
           <div style={{marginTop:10}}>
             <button className="btn-small" style={{color:"var(--red)",borderColor:"var(--red)"}} onClick={()=>{
               setLinkedAyats([]);
-              try{localStorage.removeItem("quran_concordLinks");}catch{}
+              safeSetItem("quran_concordLinks", []);
+              if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
             }}>EFFACER TOUS LES LIENS</button>
           </div>
         </div>

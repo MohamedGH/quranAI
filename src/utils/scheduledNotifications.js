@@ -96,8 +96,13 @@ export function loadReminders() {
   }
 }
 
+const emitPreferencesUpdated = () => {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
+};
+
 export function saveReminders(reminders) {
   safeSetItem(STORAGE_KEY, reminders || DEFAULT_REMINDERS);
+  emitPreferencesUpdated();
 }
 
 export function loadReminderSettings() {
@@ -112,6 +117,7 @@ export function loadReminderSettings() {
 
 export function saveReminderSettings(settings) {
   safeSetItem(SETTINGS_KEY, settings || DEFAULT_SETTINGS);
+  emitPreferencesUpdated();
 }
 
 // ─── Sound Generator (Web Audio API) ──────────────────────────────────────────
@@ -240,6 +246,7 @@ export function snoozeReminder(reminderId, minutes = 15) {
     const triggerAt = Date.now() + minutes * 60 * 1000;
     snoozes[reminderId] = triggerAt;
     safeSetItem(SNOOZE_KEY, snoozes);
+    emitPreferencesUpdated();
   } catch {}
 }
 
@@ -252,6 +259,7 @@ export function clearSnooze(reminderId) {
     const snoozes = getSnoozes();
     delete snoozes[reminderId];
     safeSetItem(SNOOZE_KEY, snoozes);
+    emitPreferencesUpdated();
   } catch {}
 }
 

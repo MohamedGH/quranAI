@@ -19,6 +19,15 @@
 - **Portée :** projet QuranAI ; règle applicable à toute nouvelle fonctionnalité UI.
 - **État :** active.
 
+### 2026-12-27 — Barres d’en-tête configurables dans la modale des contrôles
+
+- **Demande utilisateur :** toutes les barres d’en-tête (« header bars ») ajoutées à QuranAI doivent disposer de leur propre commande pour les afficher ou les masquer dans la modale « Afficher ou masquer les barres de contrôles ».
+- **Règle d’implémentation :** ne pas ajouter de barre d’en-tête qui échappe à cette modale. Chaque nouvelle barre doit y être répertoriée individuellement et son état visible/masqué doit être appliqué de façon fiable dans l’interface.
+- **Persistance :** si le choix afficher/masquer est enregistré localement, il doit également être synchronisé vers le cloud et restauré sur les autres appareils, conformément aux règles de synchronisation déjà enregistrées.
+- **Tests requis :** vérifier qu’une barre nouvellement ajoutée apparaît dans la modale, que son interrupteur masque puis réaffiche effectivement la barre, et que le choix persiste après rechargement et restauration cloud.
+- **Portée :** projet QuranAI ; toutes les nouvelles barres d’en-tête ajoutées, sans exception.
+- **État :** active.
+
 ### 2026-12-25 — Synchronisation cloud de l’état applicatif
 - **Information enregistrée :** lors de chaque mise à jour cloud de QuranAI, transmettre l’intégralité de l’état de l’application et de ses sous-états concernés, sans omettre de champs pendant la préparation, la sérialisation, l’envoi ou la restauration des données.
 - **Portée :** projet QuranAI ; synchronisation et restauration cloud.

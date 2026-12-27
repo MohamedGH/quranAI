@@ -758,6 +758,14 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
 
     const openPerformance = page.getByRole("button", { name: "Performance Coran" });
     await expect(openPerformance).toBeVisible();
+    await openPerformance.scrollIntoViewIfNeeded();
+    await expect.poll(() => page.locator(".header-actions").evaluate((element) => getComputedStyle(element).overflowX)).toBe("auto");
+    const performanceReceivesPointer = await openPerformance.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      const topmost = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return topmost === element || element.contains(topmost);
+    });
+    expect(performanceReceivesPointer).toBe(true);
     await openPerformance.click();
 
     const dialog = page.getByRole("dialog", { name: "Performance de la page Coran" });
@@ -1214,8 +1222,19 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
   test("opens global colors and common groups modal from the dedicated OUTILS menu without selecting an Ayat", async ({ page }) => {
     const pageErrors = await enterQuranAndWaitForReader(page, { width: 1100, height: 900 });
 
+    // The independently visible bar toggle must not overlap the horizontally scrollable action strip.
+    const toolsButton = page.locator("#header-tools-btn");
+    await toolsButton.scrollIntoViewIfNeeded();
+    await expect.poll(() => page.locator(".header-actions").evaluate((element) => getComputedStyle(element).overflowX)).toBe("auto");
+    const toolsReceivesPointer = await toolsButton.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      const topmost = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return topmost === element || element.contains(topmost);
+    });
+    expect(toolsReceivesPointer).toBe(true);
+
     // Open dedicated header tools menu without selecting any Ayat
-    await page.locator("#header-tools-btn").click();
+    await toolsButton.click();
     await expect(page.getByTestId("tools-open-global-colors-groups")).toBeVisible();
     await expect(page.getByTestId("tools-open-global-groups")).toBeVisible();
 

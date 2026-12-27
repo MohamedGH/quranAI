@@ -127,7 +127,8 @@
   .header-bars-preset-btn.primary{border-color:rgba(201,168,76,.32);color:var(--gold2);background:rgba(201,168,76,.08);}
 
   /* ── RIGHT ACTION BUTTONS & USER MENU ────────────────────────────── */
-  .header-actions{display:flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;max-width:100%;position:relative;}
+  .header-actions{display:flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;max-width:100%;position:relative;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+  .header-actions::-webkit-scrollbar{display:none;}
   .voice-btn{width:34px;height:34px;border-radius:9px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.035);color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;transition:all .2s cubic-bezier(0.4, 0, 0.2, 1);flex-shrink:0;-webkit-tap-highlight-color:transparent;}
   .voice-btn:hover{border-color:rgba(201,168,76,.4);color:var(--gold2);background:rgba(201,168,76,.1);}
   .voice-btn:active{transform:scale(0.94);}

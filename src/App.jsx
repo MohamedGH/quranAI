@@ -1,4 +1,4 @@
-import { isQalqala, getMaddType, isIzhar, isIdgham, getTajweedStyleForChar } from "./utils/tajweedRules.js";
+import { isQalqala, getMaddType, isIzhar, isIdgham, getTajweedStyleForChar, resolveTajweedRenderOptions, buildAyatTajweedContext, getTajweedWordCharEntries } from "./utils/tajweedRules.js";
 import { persistCurrentRoute } from "./utils/startupRoute.js";
 import { createPortal } from "react-dom";
 const normalizeAr = (s) => (s ? s.replace(/[ً-ٰٟ]/g, "").replace(/آ|أ|إ|ٱ/g, "ا").replace(/ى/g, "ي").trim() : "");
@@ -29,6 +29,18 @@ import { firebaseAuth, browserPopupRedirectResolver } from "./firebase.js";
 import { StyleTag } from "./components/common/StyleTag.jsx";
 import { ArabicKeyboard, ArabicKeyboardContext, useArabicKeyboard } from "./components/common/ArabicKeyboard.jsx";
 import { AnimatedPage, AnimatedSubmenu } from "./components/common/AnimatedWrappers.jsx";
+import { InlineWordDiscovery } from "./components/common/InlineWordDiscovery.jsx";
+import {
+  isDiscoveryActive,
+  toggleDiscoveryForAyat,
+  closeDiscoveryForAyat,
+  revealNextDiscoveryWord,
+  hideLastDiscoveryWord,
+  toggleDiscoveryWordIndex,
+  revealAllDiscoveryWords,
+  hideAllDiscoveryWords,
+  getDiscoverySnapshot,
+} from "./utils/inlineWordDiscovery.js";
 import { ArabicHighlightedStatic, PlayingArabicHighlighted } from "./components/common/ArabicHighlighted.jsx";
 import { MasteryBar, MasteryBadge, MasteryDebug, computeMastery, computeDisplayedPartMastery } from "./components/common/Mastery.jsx";
 import { BeginnerGuideBanner } from "./components/common/BeginnerGuideBanner.jsx";
@@ -375,7 +387,7 @@ import {
   fetchOfficialBitrates, markBitrateBad, setReciterBitrate, bitrateOrderFor, quranMemCache, parseTimestampsFile, importAyatTimestampsFile
 } from "./utils/reciterAudio.js";
 import { DATA_KEYS, getDeviceId, mergeLearnData, mergeActivity, mergeCollections } from "./utils/syncUtils.js";
-import { useToRevise } from "./utils/toRevise.js";
+import { useToRevise, toggleWordInRevision } from "./utils/toRevise.js";
 import { getReviseTimeColor, getWordReviseDate } from "./utils/reviseColorGradient.js";
 import { SilenceReviseControl } from "./components/audio/SilenceReviseControl.jsx";
 import { TajweedAudioCoachControl } from "./components/audio/TajweedAudioCoachControl.jsx";
@@ -965,6 +977,7 @@ function AppInner({ currentUser, onSignOut }) {
   const tajweedCustomColors = useSelector(sel.tajweedCustomColors, shallowEqual);
   const showShadda = useSelector(sel.showShadda);
   const tajweedColorsEnabled = useSelector(sel.tajweedColorsEnabled);
+  const tajweedMode = useSelector(sel.tajweedMode);
   const announceNum     = useSelector(sel.announceNum);
   const spellCheck      = useSelector(sel.spellCheck);
   const showParts       = useSelector(sel.showParts);
@@ -1826,6 +1839,8 @@ function AppInner({ currentUser, onSignOut }) {
   const [showArchitectureModal, setShowArchitectureModal] = useState(false);
   const [activeReminderToast, setActiveReminderToast] = useState(null);
   const [aideMemoireClickModes, setAideMemoireClickModes] = useState({});
+  const [inlineDiscoveryByAyat, setInlineDiscoveryByAyat] = useState({});
+  const [inlineReviseModeByAyat, setInlineReviseModeByAyat] = useState({});
 
   // Background Notification Scheduler loop for daily Quran revisions & memorizations
   useEffect(() => {
@@ -4423,10 +4438,10 @@ function AppInner({ currentUser, onSignOut }) {
     inlineGroupCreate, inlineGroupEdit, inlineGroupFeedback, showInlineGroupControls,
     showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab,
     showGhunnah, showTajweedTone, showShadda, tajweedPalette,
-    tajweedCustomColors, tajweedColorsEnabled, enableTimestamps,
+    tajweedCustomColors, tajweedColorsEnabled, tajweedMode, enableTimestamps,
     enableLetterByLetter, showParts, ayatFontSize, translationLang,
     translations, wbwTranslations, globalWordColors, globalWordStyles, globalWordRules, rootHighlightScope, selectedHighlightRoot, rootHighlightScopeCache, revealedGlobalWords, globalPartGroups, globalPhrasePatterns, globalPartTemplates,
-    aideMemoireClickModes, uiElementsVisibility, uiEditMode, showStudyRecency,
+    aideMemoireClickModes, inlineDiscoveryByAyat, inlineReviseModeByAyat, uiElementsVisibility, uiEditMode, showStudyRecency,
     pageMode, hizbMode, quarterHizbMode, juzMode, submenuMode, collections,
     disableAyatAutoScroll, selectedGlobalWordColor, recitatorId, bitrateVersion,
     virtualViewportWidth, playStateVer, loopStateVer,
@@ -6913,7 +6928,7 @@ function AppInner({ currentUser, onSignOut }) {
                       const isPlaying = isOtherSurah
                         ? (crossPlayingAyat?.number === ayat.number && isMainPlaying)
                         : (!crossPlayingAyat && playingAyatNum === ayat.numberInSurah && isMainPlaying);
-                      const isCurrent = !isOtherSurah && !crossPlayingAyat && ayats[mainAyatIdx]?.numberInSurah === ayat.numberInSurah && !isPlaying && !hasOpenAyat;
+                      const isCurrent = !isOtherSurah && !crossPlayingAyat && playingAyatNum != null && playingAyatNum === ayat.numberInSurah && !isPlaying && !hasOpenAyat;
                       const ts        = timestampsMap[tskey(ayatSurahNum, ayat.numberInSurah)];
                       const inLoop    = !isOtherSurah && loopActive && ayat.numberInSurah >= loopStartNum && ayat.numberInSurah <= loopEndNum;
                       const isSelecting = !isOtherSurah && partSelectAyat === ayat.numberInSurah;
@@ -6965,6 +6980,10 @@ function AppInner({ currentUser, onSignOut }) {
                       // Handle word click during inline selection
                       const handleInlineWordClick = (e, wi) => {
                         e.stopPropagation();
+                        if (inlineReviseModeByAyat[ayatCompositeKey]) {
+                          setLData(ayatSurahNum, ayat.numberInSurah, d => toggleWordInRevision(d, wi, ayatWords.length));
+                          return;
+                        }
                         // Aide mémoire click modes
                         const aideMemoireClickMode = aideMemoireClickModes[ayat.numberInSurah]||null;
                         if (aideMemoireClickMode === "wordColor") {
@@ -7095,11 +7114,26 @@ function AppInner({ currentUser, onSignOut }) {
                       // Render the Arabic text — either TS-highlighted, inline-selectable, or plain
                       // _tsForAyat: basmala already stripped at parse time — pass ts directly
                       const renderAyatText = () => {
-                        if (isPlaying && ts && enableLetterByLetter) return <PlayingArabicHighlighted text={ayat.text} timestamps={ts} mode="main" showQalqala={showQalqala} showMadd={showMadd} showIzhar={showIzhar} showIdgham={showIdgham} showIkhfa={showIkhfa} showIqlab={showIqlab} showGhunnah={showGhunnah} showShadda={showShadda} showTajweedTone={showTajweedTone} />;
+                        const effectiveTajweed = resolveTajweedRenderOptions({
+                          tajweedMode,
+                          tajweedColorsEnabled,
+                          showQalqala,
+                          showMadd,
+                          showIzhar,
+                          showIdgham,
+                          showIkhfa,
+                          showIqlab,
+                          showGhunnah,
+                          showShadda,
+                          showTajweedTone,
+                          palette: tajweedPalette,
+                          customColors: tajweedCustomColors,
+                        });
+                        if (isPlaying && ts && enableLetterByLetter) return <PlayingArabicHighlighted text={ayat.text} timestamps={ts} mode="main" showQalqala={effectiveTajweed.showQalqala} showMadd={effectiveTajweed.showMadd} showIzhar={effectiveTajweed.showIzhar} showIdgham={effectiveTajweed.showIdgham} showIkhfa={effectiveTajweed.showIkhfa} showIqlab={effectiveTajweed.showIqlab} showGhunnah={effectiveTajweed.showGhunnah} showShadda={effectiveTajweed.showShadda} showTajweedTone={effectiveTajweed.showTajweedTone} palette={effectiveTajweed.palette} customColors={effectiveTajweed.customColors} colors={effectiveTajweed.colors} />;
                         if (playingPart?.ayatNum === ayat.numberInSurah && ts && enableLetterByLetter)
-                          return <PlayingArabicHighlighted text={ayat.text} timestamps={ts} mode="part" playingPart={playingPart} ld={ld} showQalqala={showQalqala} showMadd={showMadd} showIzhar={showIzhar} showIdgham={showIdgham} showIkhfa={showIkhfa} showIqlab={showIqlab} showGhunnah={showGhunnah} showShadda={showShadda} showTajweedTone={showTajweedTone} />;
+                          return <PlayingArabicHighlighted text={ayat.text} timestamps={ts} mode="part" playingPart={playingPart} ld={ld} showQalqala={effectiveTajweed.showQalqala} showMadd={effectiveTajweed.showMadd} showIzhar={effectiveTajweed.showIzhar} showIdgham={effectiveTajweed.showIdgham} showIkhfa={effectiveTajweed.showIkhfa} showIqlab={effectiveTajweed.showIqlab} showGhunnah={effectiveTajweed.showGhunnah} showShadda={effectiveTajweed.showShadda} showTajweedTone={effectiveTajweed.showTajweedTone} palette={effectiveTajweed.palette} customColors={effectiveTajweed.customColors} colors={effectiveTajweed.colors} />;
                         if (localPlaying?.ayatNum === ayat.numberInSurah && ts && enableLetterByLetter)
-                          return <PlayingArabicHighlighted text={ayat.text} timestamps={ts} mode="local" showQalqala={showQalqala} showMadd={showMadd} showIzhar={showIzhar} showIdgham={showIdgham} showIkhfa={showIkhfa} showIqlab={showIqlab} showGhunnah={showGhunnah} showShadda={showShadda} showTajweedTone={showTajweedTone} />;
+                          return <PlayingArabicHighlighted text={ayat.text} timestamps={ts} mode="local" showQalqala={effectiveTajweed.showQalqala} showMadd={effectiveTajweed.showMadd} showIzhar={effectiveTajweed.showIzhar} showIdgham={effectiveTajweed.showIdgham} showIkhfa={effectiveTajweed.showIkhfa} showIqlab={effectiveTajweed.showIqlab} showGhunnah={effectiveTajweed.showGhunnah} showShadda={effectiveTajweed.showShadda} showTajweedTone={effectiveTajweed.showTajweedTone} palette={effectiveTajweed.palette} customColors={effectiveTajweed.customColors} colors={effectiveTajweed.colors} />;
 
                         // Revise highlighting — declared early to avoid TDZ with showPartColors
                         const _reviseData = ld?.toRevise;
@@ -7107,7 +7141,12 @@ function AppInner({ currentUser, onSignOut }) {
                         const revChars    = _reviseData && typeof _reviseData === 'object' ? (_reviseData.chars || {}) : {};
 
                         const aideMemoireClickMode = aideMemoireClickModes[ayat.numberInSurah]||null;
-                        const showWordButtons = isSelecting || aideMemoireClickMode !== null;
+                        const isDiscoveryActiveHere = isDiscoveryActive(inlineDiscoveryByAyat, ayatCompositeKey);
+                        const isReviseModeHere = Boolean(inlineReviseModeByAyat[ayatCompositeKey]);
+                        const discoverySnap = isDiscoveryActiveHere
+                          ? getDiscoverySnapshot(inlineDiscoveryByAyat, ayatCompositeKey, ayatWords.length)
+                          : null;
+                        const showWordButtons = isSelecting || aideMemoireClickMode !== null || isReviseModeHere;
                         const ayatWbw = wbwTranslations[`${translationLang}:${ayatSurahNum}`]?.[ayat.numberInSurah] || null;
                         const phraseWordMap = !isSelecting && globalPhrasePatterns.length > 0
                           ? buildGlobalPhraseWordMap(ayatWords, globalPhrasePatterns, normalizeAr)
@@ -7136,7 +7175,15 @@ function AppInner({ currentUser, onSignOut }) {
                           })
                         ));
                         const showPartColors  = !isSelecting && ((showParts && Object.keys(wordPartMap).length > 0) || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah)) || ayatWords.some(word => globalWordColors[normalizeAr(word)]) || Boolean(phraseWordMap && phraseWordMap.size > 0) || hasWordRuleMatch || Boolean(rootHighlightMap && rootHighlightMap.size > 0));
-                        const hasAnyTajweed = showQalqala || showMadd || showIzhar || showIdgham || showIkhfa || showIqlab || showGhunnah || showShadda || showTajweedTone;
+                        const hasAnyTajweed = effectiveTajweed.active;
+                        const ayatTajweedCtx = hasAnyTajweed ? buildAyatTajweedContext(ayatWords) : null;
+                        const renderPriorityTajweedWord = (word, wi) => {
+                          const entries = getTajweedWordCharEntries(word, wi, ayatTajweedCtx, effectiveTajweed);
+                          if (!entries) return word;
+                          return entries.map((entry, ci) => (
+                            <span key={ci} style={entry.style || undefined}>{entry.ch}</span>
+                          ));
+                        };
 
                         // Build highlight index set from ld.highlight
                         const hlIndices  = (() => {
@@ -7273,6 +7320,120 @@ function AppInner({ currentUser, onSignOut }) {
                                         }}
                                       >
                                         <span aria-hidden="true">✂</span>
+                                      </button>
+                                    </EditableUiSlot>
+                                    <EditableUiSlot elementId="ayatInlineDiscoveryToggle" inline={true}>
+                                      <button
+                                        type="button"
+                                        className="btn-small"
+                                        data-testid={`inline-discovery-toggle-${ayat.numberInSurah}`}
+                                        aria-label={isDiscoveryActiveHere
+                                          ? "Désactiver la découverte mot à mot sur ce verset"
+                                          : "Activer la découverte mot à mot sur ce verset"}
+                                        aria-pressed={isDiscoveryActiveHere}
+                                        title={isDiscoveryActiveHere
+                                          ? "Quitter le mode découverte mot à mot"
+                                          : "Découvrir ce verset mot à mot"}
+                                        onClick={e => {
+                                          e.stopPropagation();
+                                          if (!isDiscoveryActiveHere) {
+                                            setInlineGroupCreate(null);
+                                            setInlineGroupEdit(null);
+                                            setPartGroupSelectionId(null);
+                                            setPartGroupSelectionAyat(null);
+                                            setPartTemplateAssignTarget(null);
+                                            setPartSelectAyat(null);
+                                            setPartSelectStep(null);
+                                            setPartSelectStart(null);
+                                            setPartSelectGroupId(null);
+                                            if (aideMemoireClickModes[ayat.numberInSurah]) {
+                                              handleSetAideMemoireClickMode(ayat.numberInSurah, null);
+                                            }
+                                          }
+                                          setInlineDiscoveryByAyat(prev => toggleDiscoveryForAyat(prev, ayatCompositeKey));
+                                        }}
+                                        style={{
+                                          fontSize: 12, padding: "2px 8px", minWidth: 28,
+                                          borderColor: isDiscoveryActiveHere ? "rgba(62,184,160,0.65)" : "rgba(255,255,255,0.18)",
+                                          color: isDiscoveryActiveHere ? "var(--teal,#56d4bc)" : "var(--text2)",
+                                          background: isDiscoveryActiveHere ? "rgba(62,184,160,0.14)" : "transparent",
+                                          fontWeight: 700, lineHeight: 1.2,
+                                        }}
+                                      >
+                                        <span aria-hidden="true">👁</span>
+                                      </button>
+                                    </EditableUiSlot>
+                                    <EditableUiSlot elementId="ayatInlineReviseToggle" inline={true}>
+                                      <button
+                                        type="button"
+                                        className="btn-small"
+                                        data-testid={`inline-revise-toggle-${ayat.numberInSurah}`}
+                                        aria-label={isReviseModeHere
+                                          ? "Désactiver le mode mots à réviser sur ce verset"
+                                          : "Activer le mode mots à réviser sur ce verset"}
+                                        aria-pressed={isReviseModeHere}
+                                        title={isReviseModeHere
+                                          ? "Quitter le mode mots à réviser"
+                                          : "Cliquer des mots pour les marquer à réviser (fonctionne avec ou sans découverte)"}
+                                        onClick={e => {
+                                          e.stopPropagation();
+                                          if (!isReviseModeHere) {
+                                            setInlineGroupCreate(null);
+                                            setInlineGroupEdit(null);
+                                            setPartGroupSelectionId(null);
+                                            setPartGroupSelectionAyat(null);
+                                            setPartTemplateAssignTarget(null);
+                                            setPartSelectAyat(null);
+                                            setPartSelectStep(null);
+                                            setPartSelectStart(null);
+                                            setPartSelectGroupId(null);
+                                            if (aideMemoireClickModes[ayat.numberInSurah]) {
+                                              handleSetAideMemoireClickMode(ayat.numberInSurah, null);
+                                            }
+                                          }
+                                          setInlineReviseModeByAyat(prev => ({
+                                            ...prev,
+                                            [ayatCompositeKey]: !prev[ayatCompositeKey],
+                                          }));
+                                        }}
+                                        style={{
+                                          fontSize: 12, padding: "2px 8px", minWidth: 28,
+                                          borderColor: isReviseModeHere ? "rgba(255,159,67,0.75)" : "rgba(255,255,255,0.18)",
+                                          color: isReviseModeHere ? "#ffb366" : "var(--text2)",
+                                          background: isReviseModeHere ? "rgba(255,159,67,0.18)" : "transparent",
+                                          fontWeight: 700, lineHeight: 1.2,
+                                        }}
+                                      >
+                                        <span aria-hidden="true">🔖</span>
+                                      </button>
+                                    </EditableUiSlot>
+                                    <EditableUiSlot elementId="ayatInlineTajweedToggle" inline={true}>
+                                      <button
+                                        type="button"
+                                        className="btn-small"
+                                        data-testid={`inline-tajweed-toggle-${ayat.numberInSurah}`}
+                                        aria-label={tajweedMode
+                                          ? "Désactiver le mode Tajwid prioritaire"
+                                          : "Activer le mode Tajwid prioritaire"}
+                                        aria-pressed={tajweedMode}
+                                        title={tajweedMode
+                                          ? "Quitter le mode Tajwid (prioritaire sur les autres couleurs)"
+                                          : "Activer le mode Tajwid : colore les lettres selon les règles (prioritaire sur les autres couleurs)"}
+                                        onClick={e => {
+                                          e.stopPropagation();
+                                          dispatch(uiActions.toggleTajweedMode());
+                                        }}
+                                        style={{
+                                          fontSize: 13, padding: "1px 8px", minWidth: 28,
+                                          fontFamily: "'Amiri Quran',serif",
+                                          borderColor: tajweedMode ? "rgba(56,189,248,0.8)" : "rgba(255,255,255,0.18)",
+                                          color: tajweedMode ? "#38bdf8" : "var(--text2)",
+                                          background: tajweedMode ? "rgba(56,189,248,0.18)" : "transparent",
+                                          boxShadow: tajweedMode ? "0 0 8px rgba(56,189,248,0.28)" : "none",
+                                          fontWeight: 700, lineHeight: 1.2,
+                                        }}
+                                      >
+                                        <span aria-hidden="true">ت</span>
                                       </button>
                                     </EditableUiSlot>
                                     {selectedHighlightRoot && (
@@ -7432,6 +7593,8 @@ function AppInner({ currentUser, onSignOut }) {
                                         setPartGroupSelectionAyat(null);
                                         setPartTemplateAssignTarget(null);
                                         setPartSelectGroupId(null);
+                                        setInlineDiscoveryByAyat(prev => closeDiscoveryForAyat(prev, ayatCompositeKey));
+                                        setInlineReviseModeByAyat(prev => ({ ...prev, [ayatCompositeKey]: false }));
                                         setPartSelectAyat(ayat.numberInSurah);
                                         setPartSelectStep("start");
                                         setPartSelectStart(null);
@@ -7590,6 +7753,131 @@ function AppInner({ currentUser, onSignOut }) {
                           );
                         };
 
+                        if (isDiscoveryActiveHere && discoverySnap) {
+                          const discoveryWordDecorations = ayatWords.map((w, wi) => {
+                            const isUnk = unkIndices.has(wi);
+                            const isHl = hlIndices.has(wi);
+                            const isRevW = revWordSet === "all" || Boolean(revWordSet && revWordSet.has(wi));
+                            const wRevChars = isRevW ? revChars[wi] : null;
+                            const wRevDate = isRevW ? getWordReviseDate(ld, wi) : null;
+                            const timeColor = isRevW ? getReviseTimeColor(wRevDate) : null;
+                            const globalWordColor = globalWordColors[normalizeAr(w)] || null;
+                            const phraseMatch = phraseWordMap?.get(wi) || null;
+                            const rootHighlight = resolveWordRootHighlight({ word: w, rootMap: rootHighlightMap, getRoot: arabicRoot });
+                            const resolvedStyle = resolveGlobalWordStyle({
+                              word: w,
+                              wbwWord: Array.isArray(ayatWbw) ? ayatWbw[wi] : ayatWbw?.[wi],
+                              globalWordColors,
+                              globalWordStyles,
+                              globalWordRules,
+                              phraseMatch,
+                              rootHighlight,
+                              normalizeWord: normalizeAr,
+                              getRoot: arabicRoot,
+                            });
+                            const visual = buildGlobalWordVisualStyle(resolvedStyle, {
+                              isUnk,
+                              isHl,
+                              isRevW,
+                              hasRevChars: Boolean(wRevChars?.length),
+                              timeColor,
+                              isRevealed: true,
+                            });
+                            const accentColor = resolvedStyle?.color || null;
+                            const tajweedChars = hasAnyTajweed && (effectiveTajweed.priority || (!isUnk && !isHl && !accentColor))
+                              ? getTajweedWordCharEntries(w, wi, ayatTajweedCtx, effectiveTajweed)
+                              : null;
+                            const pi = wordPartMap[wi];
+                            const partObj = pi !== undefined ? (ld.parts || [])[pi] : null;
+                            const groupObj = partObj?.groupId ? partGroupCatalog.get(partObj.groupId) : null;
+                            const tplObj = partObj?.templateId ? partTemplateCatalog.get(partObj.templateId) || null : null;
+                            const effectivePartColor = partObj?.color || groupObj?.color || null;
+                            const partMeta = partObj ? {
+                              index: pi,
+                              id: partObj.id ?? pi,
+                              name: partObj.name || null,
+                              learned: Boolean(partObj.learned),
+                              color: effectivePartColor,
+                              bg: partObj.learned
+                                ? "rgba(76,175,129,.18)"
+                                : (effectivePartColor ? `${effectivePartColor}24` : PART_COLORS[pi % PART_COLORS.length]),
+                              borderColor: partObj.learned
+                                ? "var(--green)"
+                                : (effectivePartColor || PART_BORDERS[pi % PART_BORDERS.length]),
+                              groupName: groupObj?.name || null,
+                              groupColor: groupObj?.color || null,
+                              templateName: uiElementsVisibility.partTemplatePicker !== false ? (tplObj?.name || null) : null,
+                              templateColor: tplObj?.color || null,
+                            } : null;
+                            return {
+                              wbwHint: Array.isArray(ayatWbw) ? ayatWbw[wi] : ayatWbw?.[wi],
+                              isUnk,
+                              isHl,
+                              isRevW,
+                              timeColor,
+                              globalWordColor,
+                              resolvedStyle,
+                              visual,
+                              tajweedChars,
+                              part: partMeta,
+                            };
+                          });
+                          return (
+                            <InlineWordDiscovery
+                              ayatNum={ayat.numberInSurah}
+                              words={ayatWords}
+                              revealedSet={discoverySnap.revealedSet}
+                              wbwWords={ayatWbw}
+                              wordDecorations={discoveryWordDecorations}
+                              showParts={showParts}
+                              reviseMode={isReviseModeHere}
+                              onToggleReviseMode={() =>
+                                setInlineReviseModeByAyat(prev => ({
+                                  ...prev,
+                                  [ayatCompositeKey]: !prev[ayatCompositeKey],
+                                }))
+                              }
+                              onToggleReviseWord={(wi) =>
+                                setLData(ayatSurahNum, ayat.numberInSurah, d =>
+                                  toggleWordInRevision(d, wi, ayatWords.length)
+                                )
+                              }
+                              feedbackBanner={renderInlineGroupFeedbackBanner()}
+                              toolbar={renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}
+                              onToggleWord={(wi) =>
+                                setInlineDiscoveryByAyat(prev =>
+                                  toggleDiscoveryWordIndex(prev, ayatCompositeKey, wi, ayatWords.length)
+                                )
+                              }
+                              onRevealNext={() =>
+                                setInlineDiscoveryByAyat(prev =>
+                                  revealNextDiscoveryWord(prev, ayatCompositeKey, ayatWords.length)
+                                )
+                              }
+                              onHideLast={() =>
+                                setInlineDiscoveryByAyat(prev =>
+                                  hideLastDiscoveryWord(prev, ayatCompositeKey, ayatWords.length)
+                                )
+                              }
+                              onRevealAll={() =>
+                                setInlineDiscoveryByAyat(prev =>
+                                  revealAllDiscoveryWords(prev, ayatCompositeKey, ayatWords.length)
+                                )
+                              }
+                              onHideAll={() =>
+                                setInlineDiscoveryByAyat(prev =>
+                                  hideAllDiscoveryWords(prev, ayatCompositeKey)
+                                )
+                              }
+                              onClose={() =>
+                                setInlineDiscoveryByAyat(prev =>
+                                  closeDiscoveryForAyat(prev, ayatCompositeKey)
+                                )
+                              }
+                            />
+                          );
+                        }
+
                         // When not in word-select/aide-memoire/custom annotation mode: use ArabicHighlighted for full Tajweed coloring
                         if (!showWordButtons && !showPartColors && !hasAnnotations) {
                           if (isOpen || hasFeedbackHere || isCreatingGroupHere) {
@@ -7601,18 +7889,19 @@ function AppInner({ currentUser, onSignOut }) {
                                   text={ayat.text}
                                   timestamps={ts && enableTimestamps ? ts : null}
                                   currentMs={-1}
-                                  showQalqala={showQalqala}
-                                  showMadd={showMadd}
-                                  showIzhar={showIzhar}
-                                  showIdgham={showIdgham}
-                                  showIkhfa={showIkhfa}
-                                  showIqlab={showIqlab}
-                                  showGhunnah={showGhunnah}
-                                  showTajweedTone={showTajweedTone}
-                                  showShadda={showShadda}
-                                  palette={tajweedPalette}
-                                  customColors={tajweedCustomColors}
-                                  tajweedColorsEnabled={tajweedColorsEnabled}
+                                  showQalqala={effectiveTajweed.showQalqala}
+                                  showMadd={effectiveTajweed.showMadd}
+                                  showIzhar={effectiveTajweed.showIzhar}
+                                  showIdgham={effectiveTajweed.showIdgham}
+                                  showIkhfa={effectiveTajweed.showIkhfa}
+                                  showIqlab={effectiveTajweed.showIqlab}
+                                  showGhunnah={effectiveTajweed.showGhunnah}
+                                  showTajweedTone={effectiveTajweed.showTajweedTone}
+                                  showShadda={effectiveTajweed.showShadda}
+                                  palette={effectiveTajweed.palette}
+                                  customColors={effectiveTajweed.customColors}
+                                  colors={effectiveTajweed.colors}
+                                  tajweedColorsEnabled={effectiveTajweed.enabled}
                                   deferTajweedUntilVisible={!isVirtualized}
                                 />
                               </div>
@@ -7623,18 +7912,19 @@ function AppInner({ currentUser, onSignOut }) {
                               text={ayat.text}
                               timestamps={ts && enableTimestamps ? ts : null}
                               currentMs={-1}
-                              showQalqala={showQalqala}
-                              showMadd={showMadd}
-                              showIzhar={showIzhar}
-                              showIdgham={showIdgham}
-                              showIkhfa={showIkhfa}
-                              showIqlab={showIqlab}
-                              showGhunnah={showGhunnah}
-                              showTajweedTone={showTajweedTone}
-                              showShadda={showShadda}
-                              palette={tajweedPalette}
-                              customColors={tajweedCustomColors}
-                              tajweedColorsEnabled={tajweedColorsEnabled}
+                              showQalqala={effectiveTajweed.showQalqala}
+                              showMadd={effectiveTajweed.showMadd}
+                              showIzhar={effectiveTajweed.showIzhar}
+                              showIdgham={effectiveTajweed.showIdgham}
+                              showIkhfa={effectiveTajweed.showIkhfa}
+                              showIqlab={effectiveTajweed.showIqlab}
+                              showGhunnah={effectiveTajweed.showGhunnah}
+                              showTajweedTone={effectiveTajweed.showTajweedTone}
+                              showShadda={effectiveTajweed.showShadda}
+                              palette={effectiveTajweed.palette}
+                              customColors={effectiveTajweed.customColors}
+                              colors={effectiveTajweed.colors}
+                              tajweedColorsEnabled={effectiveTajweed.enabled}
                               deferTajweedUntilVisible={!isVirtualized}
                             />
                           );
@@ -7642,10 +7932,59 @@ function AppInner({ currentUser, onSignOut }) {
 
                         if (showWordButtons) {
                           return (
-                            <div className="ayat-arabic" style={{ cursor: aideMemoireClickMode ? "pointer" : "default" }}>
+                            <div className="ayat-arabic" style={{ cursor: (aideMemoireClickMode || isReviseModeHere) ? "pointer" : "default" }}>
                               {renderInlineGroupFeedbackBanner()}
-                              {aideMemoireClickMode === "wordColor" && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}
+                              {(aideMemoireClickMode === "wordColor" || isReviseModeHere) && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}
                               {ayatWords.map((w, wi) => {
+                                // Inline words-to-revise mode (standalone without discovery)
+                                if (isReviseModeHere) {
+                                  const isRevWordHere = revWordSet === "all" || Boolean(revWordSet && revWordSet.has(wi));
+                                  const wRevDateHere = isRevWordHere ? getWordReviseDate(ld, wi) : null;
+                                  const timeColorHere = isRevWordHere ? getReviseTimeColor(wRevDateHere) : null;
+                                  const gColorHere = globalWordColors[normalizeAr(w)] || null;
+                                  return (
+                                    <span
+                                      key={wi}
+                                      data-testid={`inline-revise-word-${ayat.numberInSurah}-${wi}`}
+                                      data-revise-marked={isRevWordHere ? "true" : "false"}
+                                      role="button"
+                                      tabIndex={0}
+                                      aria-pressed={isRevWordHere}
+                                      title={isRevWordHere
+                                        ? `À réviser depuis : ${timeColorHere?.timeLabel || "maintenant"} — cliquer pour retirer`
+                                        : "Cliquer pour marquer ce mot à réviser"}
+                                      onClick={e => handleInlineWordClick(e, wi)}
+                                      onKeyDown={e => {
+                                        if (e.key === "Enter" || e.key === " ") {
+                                          e.preventDefault();
+                                          handleInlineWordClick(e, wi);
+                                        }
+                                      }}
+                                      style={{
+                                        display: "inline-block",
+                                        cursor: "pointer",
+                                        padding: "2px 6px",
+                                        margin: "2px 2px",
+                                        borderRadius: 6,
+                                        userSelect: "none",
+                                        transition: "all .15s",
+                                        background: isRevWordHere
+                                          ? (timeColorHere?.rgbaBg || "rgba(255,159,67,.18)")
+                                          : (gColorHere ? `${gColorHere}22` : "transparent"),
+                                        border: isRevWordHere
+                                          ? `1.5px solid ${timeColorHere?.rgbaBorder || "rgba(255,159,67,.7)"}`
+                                          : `1px dashed ${gColorHere || "rgba(255,255,255,.2)"}`,
+                                        color: isRevWordHere ? (timeColorHere?.hex || "#ffb366") : (gColorHere || undefined),
+                                        textDecoration: isRevWordHere ? `underline wavy ${timeColorHere?.hex || "#ffb366"}` : "none",
+                                        boxShadow: isRevWordHere ? (timeColorHere?.rgbaGlow || "0 0 6px rgba(255,159,67,.35)") : "none",
+                                      }}
+                                    >
+                                      {effectiveTajweed.priority ? renderPriorityTajweedWord(w, wi) : w}
+                                      {isRevWordHere && <span aria-hidden="true" style={{ fontSize: 10, marginInlineStart: 3 }}>🔖</span>}
+                                      {wi < ayatWords.length - 1 ? " " : ""}
+                                    </span>
+                                  );
+                                }
                                 // Aide mémoire display
                                 const aideMemoireClickMode = aideMemoireClickModes[ayat.numberInSurah]||null;
                                 if (aideMemoireClickMode === "wordColor") {
@@ -7674,7 +8013,7 @@ function AppInner({ currentUser, onSignOut }) {
                                         transition:"all .15s",
                                         fontFamily:"'Amiri Quran',serif",
                                       }}
-                                    >{w}{wi < ayatWords.length-1 ? " " : ""}</span>
+                                    >{effectiveTajweed.priority ? renderPriorityTajweedWord(w, wi) : w}{wi < ayatWords.length-1 ? " " : ""}</span>
                                   );
                                 }
                         if (aideMemoireClickMode === 'highlight') {
@@ -7688,7 +8027,7 @@ function AppInner({ currentUser, onSignOut }) {
                                       border: `1px solid ${isHl ? 'var(--gold)' : 'transparent'}`,
                                       color: isHl ? '#ffd166' : undefined,
                                       textShadow: isHl ? '0 0 8px rgba(255,209,102,.5)' : 'none',
-                                    }}>{w}{wi < ayatWords.length-1 ? ' ' : ''}</span>
+                                    }}>{effectiveTajweed.priority ? renderPriorityTajweedWord(w, wi) : w}{wi < ayatWords.length-1 ? ' ' : ''}</span>
                                   );
                                 }
                                 if (aideMemoireClickMode === 'unknown') {
@@ -7701,7 +8040,7 @@ function AppInner({ currentUser, onSignOut }) {
                                       border: `1px solid ${isUnk ? '#ff7eb3' : 'transparent'}`,
                                       color: isUnk ? '#ff7eb3' : undefined,
                                       textDecoration: isUnk ? 'underline dotted #ff7eb3' : 'none',
-                                    }}>{w}{wi < ayatWords.length-1 ? ' ' : ''}</span>
+                                    }}>{effectiveTajweed.priority ? renderPriorityTajweedWord(w, wi) : w}{wi < ayatWords.length-1 ? ' ' : ''}</span>
                                   );
                                 }
                                 const inExistingPart = wordsInParts.has(wi);
@@ -7784,6 +8123,7 @@ function AppInner({ currentUser, onSignOut }) {
                                 const isTemplateAssignTarget = Boolean(activeAssignTemplateObj);
                                 const isInTargetTemplate = isTemplateAssignTarget && part?.templateId === activeAssignTemplateObj.id;
                                 const isEditingThisPartsGroup = Boolean(part?.groupId && inlineGroupEdit?.ayatKey === ayatCompositeKey && inlineGroupEdit?.groupId === part.groupId);
+                                const showInlineTemplateBadge = Boolean(assignedTemplate && !isEditingThisPartsGroup && part && uiElementsVisibility.partTemplatePicker !== false);
                                 const templateTitleSuffix = assignedTemplate ? ` · Modèle : ${assignedTemplate.name}` : "";
                                 return (
                                   <span key={si}
@@ -7847,7 +8187,10 @@ function AppInner({ currentUser, onSignOut }) {
                                       ? (part ? (isInTargetTemplate ? `Cliquer pour dissocier le modèle « ${activeAssignTemplateObj.name} »` : `Cliquer pour associer le modèle « ${activeAssignTemplateObj.name} »`) : "Aucune partie à sélectionner")
                                       : (isGroupTarget ? (part ? (isInTargetGroup ? "Cliquer pour retirer cette partie du groupe" : "Cliquer pour ajouter cette partie au groupe") : "Aucune partie à sélectionner") : (canPlay ? `${isPlaying ? "Stopper" : "Lire cette partie"}${templateTitleSuffix}` : (assignedTemplate ? `Modèle : ${assignedTemplate.name}` : undefined)))}
                                     style={{
-                                      display:"inline-block",
+                                      display: showInlineTemplateBadge ? "inline-flex" : "inline-block",
+                                      flexDirection: showInlineTemplateBadge ? "column" : undefined,
+                                      alignItems: showInlineTemplateBadge ? "stretch" : undefined,
+                                      verticalAlign: showInlineTemplateBadge ? "top" : undefined,
                                       maxWidth:"100%",
                                       boxSizing:"border-box",
                                       background:isTemplateAssignTarget && part && !isInTargetTemplate
@@ -7860,12 +8203,46 @@ function AppInner({ currentUser, onSignOut }) {
                                         : (isGroupTarget && part && !isInTargetGroup
                                           ? `2px dashed ${activeTargetGroupObj?.color || "var(--gold2)"}`
                                           : (effectivePartColor ? `1.5px solid ${effectivePartColor}` : segBorder)),
-                                      borderRadius:6, padding:"1px 7px", margin:"2px 2px",
+                                      borderRadius:6,
+                                      padding: showInlineTemplateBadge ? "3px 7px 2px" : "1px 7px",
+                                      margin:"2px 2px",
                                       cursor:(isGroupTarget || isTemplateAssignTarget) && part ? "pointer" : (canPlay?"pointer":"default"),
                                       outline:(isInTargetGroup || isInTargetTemplate) ? "2px solid var(--gold2)" : "none",
                                       boxShadow: (isInTargetGroup || isInTargetTemplate) ? "0 0 8px rgba(201,168,76,0.28)" : "none",
                                       transition:"all .15s",
                                     }}>
+                                    {showInlineTemplateBadge && (
+                                      <span
+                                        dir="ltr"
+                                        style={{
+                                          display: "flex",
+                                          justifyContent: "flex-start",
+                                          alignItems: "center",
+                                          width: "100%",
+                                          marginBottom: 1,
+                                        }}
+                                      >
+                                        <span
+                                          data-testid={`inline-part-template-badge-${part.id}`}
+                                          style={{
+                                            fontSize: 9,
+                                            fontWeight: 700,
+                                            letterSpacing: 0.2,
+                                            color: assignedTemplate.color || "#c878ff",
+                                            display: "inline-flex",
+                                            alignItems: "center",
+                                            gap: 4,
+                                            lineHeight: 1.2,
+                                            whiteSpace: "nowrap",
+                                          }}
+                                        >
+                                          <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 2, background: assignedTemplate.color || "#c878ff", flexShrink: 0 }} />
+                                          {isInTargetTemplate && <span aria-hidden="true">✓</span>}
+                                          <span>{assignedTemplate.name}</span>
+                                        </span>
+                                      </span>
+                                    )}
+                                    <span dir="rtl" style={{ display: showInlineTemplateBadge ? "block" : "inline" }}>
                                     {seg.words.map(({w,wi},wii) => {
                                       const isUnk = _unkSet.has(wi);
                                       const isHl  = _hlSet.has(wi);
@@ -7900,8 +8277,8 @@ function AppInner({ currentUser, onSignOut }) {
                                         isRevealed,
                                       });
                                       const renderCh = (ch,ci,arr2) => {
-                                        if(isUnk||isHl||accentColor) return <span key={ci}>{ch}</span>;
-                                        const tajStyle = hasAnyTajweed ? getTajweedStyleForChar(arr2, ci, { showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab, showGhunnah, showShadda, showTajweedTone }) : null;
+                                        if(!effectiveTajweed.priority&&(isUnk||isHl||accentColor)) return <span key={ci}>{ch}</span>;
+                                        const tajStyle = hasAnyTajweed ? getTajweedStyleForChar(ayatTajweedCtx?.fullChars || arr2, (ayatTajweedCtx?.wordOffsets?.[wi] ?? 0) + ci, effectiveTajweed) : null;
                                         return <span key={ci} style={tajStyle || undefined}>{ch}</span>;
                                       };
                                       const wordTitle = isRevW
@@ -7949,28 +8326,6 @@ function AppInner({ currentUser, onSignOut }) {
                                         </span>
                                       );
                                     })}
-                                    {assignedTemplate && !isEditingThisPartsGroup && part && uiElementsVisibility.partTemplatePicker !== false && (
-                                      <span
-                                        data-testid={`inline-part-template-badge-${part.id}`}
-                                        style={{
-                                          marginInlineStart: 6,
-                                          fontSize: 9.5,
-                                          fontWeight: 600,
-                                          color: assignedTemplate.color || "#c878ff",
-                                          verticalAlign: "middle",
-                                          direction: "ltr",
-                                          display: "inline-flex",
-                                          alignItems: "center",
-                                          gap: 4,
-                                          lineHeight: 1.3,
-                                        }}
-                                      >
-                                        <span aria-hidden="true" style={{ color: "var(--text3)", fontWeight: 400 }}>·</span>
-                                        <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 2, background: assignedTemplate.color || "#c878ff", flexShrink: 0 }} />
-                                        {isInTargetTemplate && <span aria-hidden="true">✓</span>}
-                                        <span>{assignedTemplate.name}</span>
-                                      </span>
-                                    )}
                                     {isEditingThisPartsGroup && part && (
                                       <button
                                         type="button"
@@ -7996,6 +8351,7 @@ function AppInner({ currentUser, onSignOut }) {
                                         }}
                                       >✕</button>
                                     )}
+                                    </span>
                                   </span>
                                 );
                             };
@@ -8258,7 +8614,7 @@ return (
                                       textShadow: timeColor.rgbaGlow,
                                       position:'relative',
                                     }}>
-                                      {w}
+                                      {effectiveTajweed.priority ? renderPriorityTajweedWord(w, wi) : w}
                                       <sup style={{ fontSize:'0.4em', color: timeColor.hex, marginRight:1, verticalAlign:'super', fontWeight:700 }}>{wordChars.length}</sup>
                                       {wi < ayatWords.length - 1 ? ' ' : ''}
                                     </span>
@@ -8266,9 +8622,9 @@ return (
                                 }
 
                                 const arr2 = [...w];
-                                const tajContent = (hasAnyTajweed && !hit && !unk && !isRevWord)
+                                const tajContent = (hasAnyTajweed && (effectiveTajweed.priority || (!hit && !unk && !isRevWord)))
                                   ? arr2.map((ch, ci) => {
-                                      const style = getTajweedStyleForChar(arr2, ci, { showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab, showGhunnah, showShadda, showTajweedTone });
+                                      const style = getTajweedStyleForChar(ayatTajweedCtx?.fullChars || arr2, (ayatTajweedCtx?.wordOffsets?.[wi] ?? 0) + ci, effectiveTajweed);
                                       return <span key={ci} style={style || undefined}>{ch}</span>;
                                     })
                                   : w;
@@ -8290,18 +8646,19 @@ return (
                             text={ayat.text}
                             timestamps={null}
                             currentMs={-1}
-                            showQalqala={showQalqala}
-                            showMadd={showMadd}
-                            showIzhar={showIzhar}
-                            showIdgham={showIdgham}
-                            showIkhfa={showIkhfa}
-                            showIqlab={showIqlab}
-                            showGhunnah={showGhunnah}
-                            showTajweedTone={showTajweedTone}
-                            showShadda={showShadda}
-                            palette={tajweedPalette}
-                            customColors={tajweedCustomColors}
-                            tajweedColorsEnabled={tajweedColorsEnabled}
+                            showQalqala={effectiveTajweed.showQalqala}
+                            showMadd={effectiveTajweed.showMadd}
+                            showIzhar={effectiveTajweed.showIzhar}
+                            showIdgham={effectiveTajweed.showIdgham}
+                            showIkhfa={effectiveTajweed.showIkhfa}
+                            showIqlab={effectiveTajweed.showIqlab}
+                            showGhunnah={effectiveTajweed.showGhunnah}
+                            showTajweedTone={effectiveTajweed.showTajweedTone}
+                            showShadda={effectiveTajweed.showShadda}
+                            palette={effectiveTajweed.palette}
+                            customColors={effectiveTajweed.customColors}
+                            colors={effectiveTajweed.colors}
+                            tajweedColorsEnabled={effectiveTajweed.enabled}
                             deferTajweedUntilVisible={!isVirtualized}
                           />
                         );
@@ -8793,8 +9150,8 @@ return (
                             );
                           })()}
 
-                          {isOpen && (
-                          <AnimatedSubmenu isOpen={true}>
+                          <AnimatedSubmenu isOpen={isOpen}>
+                            {isOpen ? (
                             <Submenu
                               ayat={ayat} surahNum={ayatSurahNum}
                               ld={ld} setLData={setLData}
@@ -8839,8 +9196,8 @@ return (
                               onFullScreen={handleEnterAyatFullscreen}
                             
                             />
+                            ) : null}
                           </AnimatedSubmenu>
-                          )}
                           {(isPageEnd || isHizbEnd || isQuarterEnd || isJuzEnd) && (() => {
                             const pageSlice    = isPageEnd    ? (isCrossMode ? visible : ayats).filter(a => a.page === ayat.page) : [];
                             const hizbSlice    = isHizbEnd    ? (hizbMode && currentHizbCrossAyats.length > 0 ? currentHizbCrossAyats : ayats.filter(a => getAyatHizb(a) === ayatHizb)) : [];

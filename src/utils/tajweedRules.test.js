@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { getMaddType, scanAyatTajweed } from './tajweedRules.js';
+import {
+  getMaddType,
+  scanAyatTajweed,
+  resolveTajweedRenderOptions,
+  buildAyatTajweedContext,
+  getTajweedWordCharEntries,
+} from './tajweedRules.js';
 
 describe('getMaddType word boundaries', () => {
   it('does not classify the ya in يُكْفَرُ as Madd Lazim because the previous word ends in kasra', () => {
@@ -19,6 +25,69 @@ describe('getMaddType word boundaries', () => {
     expect(getMaddType(chars, alifIndex)).toBe('madd_lazim');
   });
 });
+
+describe('resolveTajweedRenderOptions & cross-word Tajwid priority helpers', () => {
+  it('activates core Tajwid rules and priority flag when tajweedMode is enabled, even if individual flags are off', () => {
+    const resolved = resolveTajweedRenderOptions({
+      tajweedMode: true,
+      tajweedColorsEnabled: false,
+      showQalqala: false,
+      showMadd: false,
+      showIzhar: false,
+      showIdgham: false,
+      showIkhfa: false,
+      showIqlab: false,
+      showGhunnah: false,
+      showShadda: false,
+      showTajweedTone: false,
+    });
+    expect(resolved.priority).toBe(true);
+    expect(resolved.enabled).toBe(true);
+    expect(resolved.active).toBe(true);
+    expect(resolved.showQalqala).toBe(true);
+    expect(resolved.showMadd).toBe(true);
+    expect(resolved.showIzhar).toBe(true);
+    expect(resolved.showIdgham).toBe(true);
+    expect(resolved.showIkhfa).toBe(true);
+    expect(resolved.showIqlab).toBe(true);
+    expect(resolved.showGhunnah).toBe(true);
+    expect(resolved.showShadda).toBe(true);
+    expect(resolved.showTajweedTone).toBe(false);
+  });
+
+  it('respects individual rule flags and tajweedColorsEnabled when tajweedMode is off', () => {
+    const disabled = resolveTajweedRenderOptions({
+      tajweedMode: false,
+      tajweedColorsEnabled: false,
+      showQalqala: true,
+    });
+    expect(disabled.priority).toBe(false);
+    expect(disabled.active).toBe(false);
+
+    const selective = resolveTajweedRenderOptions({
+      tajweedMode: false,
+      tajweedColorsEnabled: true,
+      showQalqala: true,
+      showMadd: false,
+      showShadda: false,
+    });
+    expect(selective.priority).toBe(false);
+    expect(selective.active).toBe(true);
+    expect(selective.showQalqala).toBe(true);
+    expect(selective.showMadd).toBe(false);
+  });
+
+  it('detects cross-word Iqlab via buildAyatTajweedContext and getTajweedWordCharEntries', () => {
+    const words = ['مِنۢ', 'بَعْدِ'];
+    const ctx = buildAyatTajweedContext(words);
+    const resolved = resolveTajweedRenderOptions({ tajweedMode: true });
+    const entries = getTajweedWordCharEntries(words[0], 0, ctx, resolved);
+    expect(entries).not.toBeNull();
+    const nunEntry = entries.find((entry) => entry.ch === 'ن');
+    expect(nunEntry?.style?.color).toBe('#2dd4bf');
+  });
+});
+
 
 
 describe('Madd classification around Hamzat al-wasl and silent alif', () => {

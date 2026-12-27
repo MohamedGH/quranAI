@@ -104,6 +104,18 @@ export function getWordRevisionHistory(learnEntry = {}, wordCount = 0) {
     String(Number(event.wordIndex)) + "|" + event.action + "|" + event.date
   ));
 
+  const hasRealEventInSession = (wordIndex, action, session) => {
+    const startMs = Date.parse(session.startDate);
+    const endMs = session.endDate ? Date.parse(session.endDate) : Infinity;
+    return events.some((event) => {
+      if (event.legacy) return false;
+      if (Number(event.wordIndex) !== wordIndex || event.action !== action) return false;
+      const eventMs = Date.parse(event.date);
+      if (Number.isNaN(eventMs) || Number.isNaN(startMs)) return false;
+      return eventMs >= startMs && eventMs <= (Number.isNaN(endMs) ? Infinity : endMs);
+    });
+  };
+
   const appendLegacy = (event) => {
     const signature = String(Number(event.wordIndex)) + "|" + event.action + "|" + event.date;
     if (seen.has(signature)) return;
@@ -133,15 +145,17 @@ export function getWordRevisionHistory(learnEntry = {}, wordCount = 0) {
     });
 
     [...selected].sort((a, b) => a - b).forEach((wordIndex) => {
-      appendLegacy({
-        id: "legacy-" + sessionIndex + "-" + wordIndex + "-" + session.startDate + "-added",
-        wordIndex,
-        action: "added",
-        date: session.startDate,
-        cycle: 1,
-        source: "legacy-session",
-      });
-      if (session.endDate) {
+      if (!hasRealEventInSession(wordIndex, "added", session)) {
+        appendLegacy({
+          id: "legacy-" + sessionIndex + "-" + wordIndex + "-" + session.startDate + "-added",
+          wordIndex,
+          action: "added",
+          date: session.startDate,
+          cycle: 1,
+          source: "legacy-session",
+        });
+      }
+      if (session.endDate && !hasRealEventInSession(wordIndex, "removed", session)) {
         appendLegacy({
           id: "legacy-" + sessionIndex + "-" + wordIndex + "-" + session.endDate + "-removed",
           wordIndex,
@@ -476,6 +490,90 @@ export function removeWordFromRevision(
     toRevise: nextRevise,
     reviseHistory: history,
     wordsReviseDates: wordDates,
+    wordRevisionHistory,
+  };
+}
+
+/**
+ * Toggles a single word index inside learnEntry.toRevise while preserving
+ * per-word dates, reviseHistory sessions, and append-only wordRevisionHistory.
+ */
+export function toggleWordInRevision(
+  learnEntry = {},
+  wordIndex,
+  wordCount = 0,
+  now = new Date().toISOString()
+) {
+  const index = Number(wordIndex);
+  const safeWordCount = Math.max(0, Math.floor(Number(wordCount) || 0));
+  if (!Number.isInteger(index) || index < 0 || (safeWordCount > 0 && index >= safeWordCount)) {
+    return learnEntry;
+  }
+
+  const prevRevise = learnEntry?.toRevise;
+  const activeIndices = getRevisionWordIndices(prevRevise, learnEntry, safeWordCount);
+  if (activeIndices.includes(index)) {
+    return removeWordFromRevision(learnEntry, index, safeWordCount, now);
+  }
+
+  const base = prevRevise && typeof prevRevise === "object" ? prevRevise : {};
+  const prevWords = Array.isArray(base.words) ? base.words.map(Number).filter(Number.isInteger) : [];
+  const nextWords = [...new Set([...prevWords, index])].sort((a, b) => a - b);
+  const nextRevise = {
+    ...base,
+    words: nextWords,
+    parts: Array.isArray(base.parts) ? [...base.parts] : [],
+    chars: base.chars && typeof base.chars === "object" ? { ...base.chars } : {},
+  };
+
+  const history = Array.isArray(learnEntry.reviseHistory) ? [...learnEntry.reviseHistory] : [];
+  let openSessionIndex = -1;
+  for (let i = history.length - 1; i >= 0; i -= 1) {
+    if (!history[i]?.endDate) {
+      openSessionIndex = i;
+      break;
+    }
+  }
+  const openSession = openSessionIndex >= 0 ? history[openSessionIndex] : null;
+  if (openSessionIndex >= 0) {
+    history[openSessionIndex] = {
+      ...history[openSessionIndex],
+      words: nextWords,
+      parts: nextRevise.parts,
+      chars: nextRevise.chars,
+    };
+  } else {
+    history.push({
+      startDate: now,
+      endDate: null,
+      words: nextWords,
+      parts: nextRevise.parts,
+      chars: nextRevise.chars,
+    });
+  }
+
+  const nextWordDates = preserveSelectedWordReviseDates({
+    previousRevise: prevRevise,
+    nextRevise,
+    dates: { ...(learnEntry.wordsReviseDates || {}) },
+    sessionStartDate: openSession?.startDate,
+    fallbackDate: learnEntry.lastRevisedAt || learnEntry.firstRevisedAt,
+    now,
+  });
+
+  const wordRevisionHistory = appendWordRevisionEvents({
+    learnEntry,
+    previousRevise: prevRevise,
+    nextRevise,
+    wordCount: safeWordCount,
+    now,
+  });
+
+  return {
+    ...learnEntry,
+    toRevise: nextRevise,
+    reviseHistory: history,
+    wordsReviseDates: nextWordDates,
     wordRevisionHistory,
   };
 }

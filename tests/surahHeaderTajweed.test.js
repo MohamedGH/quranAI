@@ -250,5 +250,34 @@ describe("Font scale 16-72px and Mode Malvoyant controls across header/options U
     expect(surahHeader).not.toContain("allOptionsInitialTab");
     expect(surahAllOptions).not.toContain("VersePresentationPicker");
   });
-});
 
+  it("exposes UI-Editor-wrapped submenu animation toggles in OptionsModal and SurahAllOptionsModal", () => {
+    const surahAllOptions = readFileSync(new URL("../src/components/common/SurahAllOptionsModal.jsx", import.meta.url), "utf8");
+    const optionsModal = readFileSync(new URL("../src/components/sync/OptionsModal.jsx", import.meta.url), "utf8");
+
+    expect(optionsModal).toContain('elementId="submenuAnimationToggle"');
+    expect(optionsModal).toContain("EditableUiSlot");
+    expect(optionsModal).toContain('testId="options-toggle-submenu-animation"');
+
+    expect(surahAllOptions).toContain('elementId="submenuAnimationToggle"');
+    expect(surahAllOptions).toContain("EditableUiSlot");
+    expect(surahAllOptions).toContain('data-testid="surah-options-toggle-submenu-animation"');
+  });
+
+  it("exposes priority Mode Tajwid toggle in SurahHeader, OptionsModal, and AyatFullScreenModal", () => {
+    const surahHeader = readFileSync(new URL("../src/components/common/SurahHeader.jsx", import.meta.url), "utf8");
+    const optionsModal = readFileSync(new URL("../src/components/sync/OptionsModal.jsx", import.meta.url), "utf8");
+    const fullScreen = readFileSync(new URL("../src/components/common/AyatFullScreenModal.jsx", import.meta.url), "utf8");
+
+    expect(surahHeader).toContain('data-testid="surah-header-toggle-tajweed-mode"');
+    expect(surahHeader).toContain("dispatch(uiActions.toggleTajweedMode())");
+
+    expect(optionsModal).toContain('elementId="ayatInlineTajweedToggle"');
+    expect(optionsModal).toContain('testId="options-toggle-tajweed-mode"');
+    expect(optionsModal).toContain("dispatch(uiActions.toggleTajweedMode())");
+
+    expect(fullScreen).toContain('id="btn-fs-tajweed-mode"');
+    expect(fullScreen).toContain('elementId="ayatInlineTajweedToggle"');
+    expect(fullScreen).toContain("resolveTajweedRenderOptions");
+  });
+});

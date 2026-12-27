@@ -5,6 +5,7 @@ import { getActiveTajweedColors } from "../../utils/tajweedRules.js";
 import { detectSheetDismissGesture, detectTabSwipeGesture } from "../../utils/swipeNavigation.js";
 import { UX_MODES } from "../../utils/uxProfileManager.js";
 import { DEFAULT_AYAT_FONT_SIZE, MIN_AYAT_FONT_SIZE, MAX_AYAT_FONT_SIZE } from "../../utils/readingPerformance.js";
+import { EditableUiSlot } from "./EditableUiSlot.jsx";
 
 export function SurahAllOptionsModal({
   isOpen,
@@ -60,6 +61,7 @@ export function SurahAllOptionsModal({
   const [searchAyatText, setSearchAyatText] = useState("");
   const dispatch = useDispatch();
   const showStudyRecency = useSelector(sel.showStudyRecency);
+  const submenuAnimationEnabled = useSelector(sel.submenuAnimationEnabled);
   const touchStartRef = useRef(null);
   const SURAH_MODAL_TABS = ["tajweed", "display", "jump", "filters", "lang"];
 
@@ -650,6 +652,38 @@ export function SurahAllOptionsModal({
                     </button>
                   </div>
                 ))}
+                <EditableUiSlot elementId="submenuAnimationToggle" inline={false}>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      padding: "8px 12px",
+                      borderRadius: 8,
+                      background: "var(--surface2)",
+                      border: "1px solid rgba(255,255,255,0.06)",
+                    }}
+                  >
+                    <span style={{ fontSize: 10, color: "var(--text)" }}>Animation d'ouverture et de fermeture du sous-menu</span>
+                    <button
+                      type="button"
+                      data-testid="surah-options-toggle-submenu-animation"
+                      onClick={() => dispatch(uiActions.toggleSubmenuAnimation())}
+                      style={{
+                        padding: "3px 10px",
+                        borderRadius: 6,
+                        fontSize: 9,
+                        fontWeight: 700,
+                        border: submenuAnimationEnabled ? "1px solid var(--gold)" : "1px solid var(--border2)",
+                        background: submenuAnimationEnabled ? "rgba(201,168,76,0.2)" : "rgba(255,255,255,0.04)",
+                        color: submenuAnimationEnabled ? "var(--gold2)" : "var(--text3)",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {submenuAnimationEnabled ? "ACTIF ✓" : "DÉSACTIVÉ"}
+                    </button>
+                  </div>
+                </EditableUiSlot>
               </div>
 
               {/* Granular UI Elements Visibility Launcher */}

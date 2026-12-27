@@ -145,7 +145,7 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(segmentBlock).toContain("const globalWordColor = globalWordColors[normalizeAr(w)] || null;");
     expect(segmentBlock).toContain("const resolvedStyle = resolveGlobalWordStyle({");
     expect(segmentBlock).toContain("const accentColor = resolvedStyle?.color || null;");
-    expect(segmentBlock).toContain("if(isUnk||isHl||accentColor) return <span key={ci}>{ch}</span>;");
+    expect(segmentBlock).toContain("if(!effectiveTajweed.priority&&(isUnk||isHl||accentColor)) return <span key={ci}>{ch}</span>;");
     expect(segmentBlock).toContain("data-global-word-color={globalWordColor || undefined}");
     expect(segmentBlock).toContain("data-global-phrase-id={resolvedStyle?.phraseId || undefined}");
     expect(segmentBlock).toContain("data-global-rule-id={resolvedStyle?.ruleId || undefined}");
@@ -154,7 +154,7 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(app).toContain('color  = globalWordColor || "var(--text2)"; cursor = "default";');
     expect(fullScreen).toContain("ayatWords.some(word => globalWordColors[normalizeAr(word)])");
     expect(fullScreen).toContain('color = globalWordColor || "var(--text2)";');
-    expect(fullScreen).toContain("anyTajweedActive && !isUnk && !isHl && !accentColor");
+    expect(fullScreen).toContain("anyTajweedActive && (effectiveTajweed.priority || (!isUnk && !isHl && !accentColor))");
     expect(fullScreen).toContain("data-global-word-color={globalWordColor || undefined}");
     expect(fullScreen).toContain("data-global-phrase-id={resolvedStyle?.phraseId || undefined}");
     expect(fullScreen).toContain("data-global-rule-id={resolvedStyle?.ruleId || undefined}");
@@ -202,7 +202,7 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(app).toContain('id="header-nav-global-colors-groups"');
     expect(app).toContain('data-testid="header-nav-global-colors-groups"');
     expect(app).toContain('data-testid={`inline-stop-word-color-mode-${ayat.numberInSurah}`}');
-    expect(app).toContain('{aideMemoireClickMode === "wordColor" && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}');
+    expect(app).toContain('{(aideMemoireClickMode === "wordColor" || isReviseModeHere) && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}');
     expect(app).toContain("<GlobalWordColorsModal");
     expect(app).toContain("onOpenGlobalWordColorsModal={(tab = \"colors\") => setGlobalWordColorsModalTarget({");
     expect(app).toContain("globalPartGroups={globalPartGroups}");
@@ -650,6 +650,18 @@ describe("expressions et modèles de parties communs", () => {
     expect(app).toContain("data-testid={`inline-assign-template-select-${ayat.numberInSurah}`}");
     expect(app).toContain("data-testid={`inline-stop-template-assign-${ayat.numberInSurah}`}");
     expect(app).toContain("data-testid={`inline-part-template-badge-${part.id}`}");
+    expect(app).toContain("const showInlineTemplateBadge = Boolean(assignedTemplate && !isEditingThisPartsGroup && part && uiElementsVisibility.partTemplatePicker !== false);");
+    const partRenderBlock = app.slice(
+      app.indexOf("const renderAyatPartSegment = (seg, si) => {"),
+      app.indexOf("return (\n                            <div className=\"ayat-arabic\">")
+    );
+    const badgeIdx = partRenderBlock.indexOf("inline-part-template-badge-${part.id}");
+    const wordsIdx = partRenderBlock.indexOf("{seg.words.map(");
+    expect(badgeIdx).toBeGreaterThan(-1);
+    expect(wordsIdx).toBeGreaterThan(badgeIdx);
+    expect(partRenderBlock).toContain('flexDirection: showInlineTemplateBadge ? "column" : undefined');
+    expect(partRenderBlock).toContain('dir="ltr"');
+    expect(partRenderBlock).toContain('justifyContent: "flex-start"');
     expect(app).toContain("applyPartTemplate(p, activeAssignTemplateObj)");
     expect(app).toContain("uiElementsVisibility.partTemplatePicker !== false");
   });
@@ -765,9 +777,10 @@ describe("expressions et modèles de parties communs", () => {
     expect(app).toContain('style={{ overflowAnchor: "none", ...versePresentationStyle }}');
     expect(app).toContain("resolvedVersePresentation.lineHeight");
     expect(app).toContain("resolvedVersePresentation.verseGap");
-    // Selection highlight tracks the clicked/open verse and releases verse 1 (.current)
+    // Selection highlight tracks the clicked/open verse and never falls back to verse 1 (mainAyatIdx = 0) on deselect
     expect(app).toContain("const hasOpenAyat = openAyatNum != null || openCrossAyatKey != null;");
-    expect(app).toContain("!isPlaying && !hasOpenAyat;");
+    expect(app).toContain("const isCurrent = !isOtherSurah && !crossPlayingAyat && playingAyatNum != null && playingAyatNum === ayat.numberInSurah && !isPlaying && !hasOpenAyat;");
+    expect(app).not.toContain("ayats[mainAyatIdx]?.numberInSurah === ayat.numberInSurah && !isPlaying && !hasOpenAyat");
     expect(app).toContain('${isOpen ? " active selected" : ""}');
     expect(app).toContain('data-ayat-selected={isOpen ? "true" : "false"}');
     expect(app).toContain("inLoop && !isPlaying && !isSelecting && !isOpen");
@@ -776,5 +789,22 @@ describe("expressions et modèles de parties communs", () => {
     // Interactive features inside ayat rows remain intact
     expect(app).toContain('data-testid={`ayat-group-${group.id}`}');
     expect(app).toContain('data-testid={`inline-create-part-btn-${ayat.numberInSurah}`}');
+    // Submenu stays wrapped in AnimatedSubmenu so closing animation plays cleanly
+    expect(app).toContain("<AnimatedSubmenu isOpen={isOpen}>");
+    expect(app).toContain("{isOpen ? (");
+    // Inline word-by-word discovery toggle sits inside the main ayat toolbar with UI Editor slot
+    expect(app).toContain('elementId="ayatInlineDiscoveryToggle"');
+    expect(app).toContain("data-testid={`inline-discovery-toggle-${ayat.numberInSurah}`}");
+    expect(app).toContain("<InlineWordDiscovery");
+    expect(app).toContain("wordDecorations={discoveryWordDecorations}");
+    expect(app).toContain("showParts={showParts}");
+    expect(app).toContain('elementId="ayatInlineReviseToggle"');
+    expect(app).toContain("data-testid={`inline-revise-toggle-${ayat.numberInSurah}`}");
+    expect(app).toContain('elementId="ayatInlineTajweedToggle"');
+    expect(app).toContain("data-testid={`inline-tajweed-toggle-${ayat.numberInSurah}`}");
+    expect(app).toContain("effectiveTajweed.priority || (!isUnk && !isHl && !accentColor)");
+    expect(app).toContain("effectiveTajweed.priority ? renderPriorityTajweedWord(w, wi) : w");
+    expect(app).toContain("toggleWordInRevision(d, wi, ayatWords.length)");
+    expect(app).toContain("closeDiscoveryForAyat(prev, ayatCompositeKey)");
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { preserveSelectedWordReviseDates, removeWordFromRevision, appendWordRevisionEvents, getWordRevisionHistory } from "../src/utils/toRevise.js";
+import { preserveSelectedWordReviseDates, removeWordFromRevision, toggleWordInRevision, appendWordRevisionEvents, getWordRevisionHistory } from "../src/utils/toRevise.js";
 
 describe("per-word revision timestamps", () => {
   it("keeps the original date of remaining words when one word is removed", () => {
@@ -274,5 +274,50 @@ describe("append-only individual word revision history", () => {
       date: "2026-11-03T08:00:00.000Z",
       cycle: 1,
     });
+  });
+});
+
+describe("toggleWordInRevision", () => {
+  it("adds, keeps per-word dates, toggles off, and closes the session on the last word", () => {
+    const t1 = "2026-12-20T09:00:00.000Z";
+    const t2 = "2026-12-21T09:00:00.000Z";
+    const t3 = "2026-12-22T09:00:00.000Z";
+
+    let entry = { toRevise: false, wordsReviseDates: {}, reviseHistory: [], wordRevisionHistory: [] };
+    entry = toggleWordInRevision(entry, 1, 4, t1);
+    expect(entry.toRevise.words).toEqual([1]);
+    expect(entry.wordsReviseDates[1]).toBe(t1);
+    expect(entry.reviseHistory).toHaveLength(1);
+    expect(entry.reviseHistory[0].endDate).toBeNull();
+
+    entry = toggleWordInRevision(entry, 3, 4, t2);
+    expect(entry.toRevise.words).toEqual([1, 3]);
+    expect(entry.wordsReviseDates[1]).toBe(t1);
+    expect(entry.wordsReviseDates[3]).toBe(t2);
+
+    entry = toggleWordInRevision(entry, 1, 4, t3);
+    expect(entry.toRevise.words).toEqual([3]);
+    expect(entry.wordsReviseDates[3]).toBe(t2);
+    expect(entry.wordsReviseDates[1]).toBeUndefined();
+
+    entry = toggleWordInRevision(entry, 3, 4, t3);
+    expect(entry.toRevise).toBe(false);
+    expect(entry.reviseHistory[0].endDate).toBe(t3);
+    expect(entry.wordRevisionHistory.map((e) => [e.wordIndex, e.action])).toEqual([
+      [1, "added"],
+      [3, "added"],
+      [1, "removed"],
+      [3, "removed"],
+    ]);
+  });
+
+  it("expands toRevise === true when toggling off a single word", () => {
+    const result = toggleWordInRevision(
+      { toRevise: true, wordsReviseDates: { all: "2026-12-01T00:00:00.000Z" } },
+      2,
+      4,
+      "2026-12-22T09:00:00.000Z"
+    );
+    expect(result.toRevise.words).toEqual([0, 1, 3]);
   });
 });

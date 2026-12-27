@@ -66,8 +66,8 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
       UI_CATEGORIES.forEach((c) => expect(Object.isFrozen(c)).toBe(true));
     });
 
-    it("defines 139 modular UI elements across all defined categories", () => {
-      expect(UI_ELEMENTS).toHaveLength(139);
+    it("defines 143 modular UI elements across all defined categories", () => {
+      expect(UI_ELEMENTS).toHaveLength(143);
       expect(Object.isFrozen(UI_ELEMENTS)).toBe(true);
 
       const validCatIds = new Set(UI_CATEGORIES.map((c) => c.id));
@@ -89,6 +89,10 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
       });
       expect(UI_ELEMENTS.find((el) => el.id === "versePresentationPicker")).toMatchObject({
         category: "surahHeader",
+        defaultVisible: true,
+      });
+      expect(UI_ELEMENTS.find((el) => el.id === "submenuAnimationToggle")).toMatchObject({
+        category: "studyHeader",
         defaultVisible: true,
       });
       expect(UI_ELEMENTS.find((el) => el.id === "partTemplatePicker")).toMatchObject({
@@ -230,16 +234,20 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
       expect(headerEls.some((e) => e.id === "headerActions")).toBe(true);
 
       const studyEls = getElementsByCategory("studyHeader");
-      expect(studyEls.length).toBe(18);
+      expect(studyEls.length).toBe(19);
       expect(studyEls.every((e) => e.category === "studyHeader")).toBe(true);
       expect(studyEls.some((e) => e.id === "studyAutoScrollToggle")).toBe(true);
       expect(studyEls.some((e) => e.id === "partTemplatePicker")).toBe(true);
       expect(studyEls.some((e) => e.id === "savedWordOccurrences")).toBe(true);
       expect(studyEls.some((e) => e.id === "verseGroupsPanel")).toBe(true);
+      expect(studyEls.some((e) => e.id === "submenuAnimationToggle")).toBe(true);
 
       const ayatEls = getElementsByCategory("ayat");
-      expect(ayatEls.length).toBe(9);
+      expect(ayatEls.length).toBe(12);
       expect(ayatEls.every((e) => e.category === "ayat")).toBe(true);
+      expect(ayatEls.some((e) => e.id === "ayatInlineDiscoveryToggle")).toBe(true);
+      expect(ayatEls.some((e) => e.id === "ayatInlineReviseToggle")).toBe(true);
+      expect(ayatEls.some((e) => e.id === "ayatInlineTajweedToggle")).toBe(true);
 
       const playerEls = getElementsByCategory("player");
       expect(playerEls.length).toBe(7);

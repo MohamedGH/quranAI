@@ -6,6 +6,7 @@ import { UX_MODES, getAvailableUxProfiles, getUxProfile } from "../../utils/uxPr
 import { DEFAULT_AYAT_FONT_SIZE, MIN_AYAT_FONT_SIZE, MAX_AYAT_FONT_SIZE } from "../../utils/readingPerformance.js";
 import { PlaybackSpeedControl } from "../audio/PlaybackSpeedControl.jsx";
 import { ExportImport } from "./ExportImport.jsx";
+import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 
 export function OptionsModal({ onClose, onOpenReminders }) {
   const [activeTab, setActiveTab] = useState("ux"); // "ux" | "settings"
@@ -15,12 +16,14 @@ export function OptionsModal({ onClose, onOpenReminders }) {
   const enableTimestamps      = useSelector(sel.enableTimestamps);
   const enableLetterByLetter  = useSelector(sel.enableLetterByLetter);
   const enableAnimations      = useSelector(sel.enableAnimations);
+  const submenuAnimationEnabled = useSelector(sel.submenuAnimationEnabled);
   const enableHeavyCompute    = useSelector(sel.enableHeavyCompute);
   const showQalqala           = useSelector(sel.showQalqala);
   const showMadd              = useSelector(sel.showMadd);
   const showIzhar             = useSelector(sel.showIzhar);
   const showIdgham            = useSelector(sel.showIdgham);
   const showShadda            = useSelector(sel.showShadda);
+  const tajweedMode           = useSelector(sel.tajweedMode);
   const showParts             = useSelector(sel.showParts);
   const spellCheck            = useSelector(sel.spellCheck);
   const announceNum           = useSelector(sel.announceNum);
@@ -230,8 +233,14 @@ export function OptionsModal({ onClose, onOpenReminders }) {
               <Row label="TIMESTAMPS" desc="Synchronisation audio — désactiver accélère le chargement" on={enableTimestamps} onToggle={() => dispatch(uiActions.toggleEnableTimestamps())} color="var(--teal2)" />
               <Row label="LETTRE PAR LETTRE" desc="Surlignage animé pendant la lecture audio" on={enableLetterByLetter} onToggle={() => dispatch(uiActions.toggleEnableLetterByLetter())} color="#5bc8f5" />
               <Row label="ANIMATIONS" desc="Transitions entre pages" on={enableAnimations} onToggle={() => dispatch(uiActions.toggleEnableAnimations())} color="var(--gold2)" />
+              <EditableUiSlot elementId="submenuAnimationToggle" inline={false}>
+                <Row label="ANIMATION SOUS-MENU" desc="Ouverture et fermeture animées du sous-menu de verset" on={submenuAnimationEnabled} onToggle={() => dispatch(uiActions.toggleSubmenuAnimation())} color="var(--gold2)" testId="options-toggle-submenu-animation" />
+              </EditableUiSlot>
               <Row label="CALCULS AVANCÉS" desc="Maîtrise par ayat, stats sourates — désactiver accélère le rendu" on={enableHeavyCompute} onToggle={() => dispatch(uiActions.toggleEnableHeavyCompute())} color="#c878ff" />
           <Section title="TAJWEED" />
+          <EditableUiSlot elementId="ayatInlineTajweedToggle" inline={false}>
+            <Row label="MODE TAJWID (PRIORITAIRE)" desc="Colore les lettres selon les règles de Tajwid, prioritaire sur les autres couleurs" on={tajweedMode} onToggle={() => dispatch(uiActions.toggleTajweedMode())} color="#38bdf8" testId="options-toggle-tajweed-mode" />
+          </EditableUiSlot>
           <Row label="QALQALA قلقلة" on={showQalqala} onToggle={() => dispatch(uiActions.toggleQalqala())} color="#5bc8f5" />
           <Row label="MADD مَدّ" on={showMadd} onToggle={() => dispatch(uiActions.toggleMadd())} color="#f09de0" />
           <Row label="IZHAR إظهار" on={showIzhar} onToggle={() => dispatch(uiActions.toggleIzhar())} color="#4caf81" />

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { PersistenceRepository } from "../src/utils/persistenceRepository.js";
-import { DATA_KEYS, CLOUD_SYNC_KEYS, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted, serializeCloudPreferences, mergeLearnData, stripUndefinedDeep } from "../src/utils/syncUtils.js";
+import { DATA_KEYS, CLOUD_SYNC_KEYS, UI_PREFERENCE_STORAGE_KEYS, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted, serializeCloudPreferences, mergeLearnData, stripUndefinedDeep } from "../src/utils/syncUtils.js";
 import { store, uiActions, playerActions, quranActions, learnActions, setLDataThunk } from "../src/store.js";
 
 // Mock localStorage if running in a node environment without window.localStorage
@@ -565,5 +565,37 @@ describe("Unified Persistence Repository", () => {
     for (const [key, expectedValue] of Object.entries(sampleState)) {
       expect(PersistenceRepository.getLocal(key)).toEqual(expectedValue);
     }
+  });
+
+  it("serializes and restores submenuAnimationEnabled via UI_PREFERENCE_STORAGE_KEYS and cloud sync", () => {
+    expect(UI_PREFERENCE_STORAGE_KEYS.submenuAnimationEnabled).toBe("quran_submenuAnimationEnabled");
+
+    const serialized = serializeCloudPreferences({
+      ui: { submenuAnimationEnabled: false },
+      player: {},
+      quran: {},
+    });
+    expect(serialized.ui.submenuAnimationEnabled).toBe(false);
+
+    globalThis.localStorage.clear();
+    const merged = PersistenceRepository.mergeCloudData({ [DATA_KEYS.OPTIONS]: serialized });
+    expect(merged.options.ui.submenuAnimationEnabled).toBe(false);
+    expect(PersistenceRepository.getLocal("quran_submenuAnimationEnabled")).toBe(false);
+  });
+
+  it("serializes and restores tajweedMode via UI_PREFERENCE_STORAGE_KEYS and cloud sync", () => {
+    expect(UI_PREFERENCE_STORAGE_KEYS.tajweedMode).toBe("quran_tajweedMode");
+
+    const serialized = serializeCloudPreferences({
+      ui: { tajweedMode: true },
+      player: {},
+      quran: {},
+    });
+    expect(serialized.ui.tajweedMode).toBe(true);
+
+    globalThis.localStorage.clear();
+    const merged = PersistenceRepository.mergeCloudData({ [DATA_KEYS.OPTIONS]: serialized });
+    expect(merged.options.ui.tajweedMode).toBe(true);
+    expect(PersistenceRepository.getLocal("quran_tajweedMode")).toBe(true);
   });
 });

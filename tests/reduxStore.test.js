@@ -364,6 +364,36 @@ describe("Redux Store & Production Slice Integration", () => {
       const state = store.getState();
       expect(sel.nonExistentKeyXYZ(state)).toBeNull();
     });
+
+    it("manages submenuAnimationEnabled default, toggle, explicit setter, and cloud restore", () => {
+      store.dispatch(uiActions.setSubmenuAnimationEnabled(true));
+      expect(sel.submenuAnimationEnabled(store.getState())).toBe(true);
+
+      store.dispatch(uiActions.toggleSubmenuAnimation());
+      expect(sel.submenuAnimationEnabled(store.getState())).toBe(false);
+
+      store.dispatch(uiActions.restorePersistentPreferencesFromCloud({ submenuAnimationEnabled: true }));
+      expect(sel.submenuAnimationEnabled(store.getState())).toBe(true);
+
+      store.dispatch(uiActions.restorePersistentPreferencesFromCloud({ submenuAnimationEnabled: "invalid" }));
+      expect(sel.submenuAnimationEnabled(store.getState())).toBe(true);
+    });
+
+    it("manages tajweedMode default, toggle, explicit setter, and cloud restore", () => {
+      store.dispatch(uiActions.setTajweedMode(false));
+      expect(sel.tajweedMode(store.getState())).toBe(false);
+
+      store.dispatch(uiActions.toggleTajweedMode());
+      expect(sel.tajweedMode(store.getState())).toBe(true);
+
+      store.dispatch(uiActions.restorePersistentPreferencesFromCloud({ tajweedMode: false }));
+      expect(sel.tajweedMode(store.getState())).toBe(false);
+
+      store.dispatch(uiActions.restorePersistentPreferencesFromCloud({ tajweedMode: true }));
+      expect(sel.tajweedMode(store.getState())).toBe(true);
+
+      store.dispatch(uiActions.restorePersistentPreferencesFromCloud({ tajweedMode: "invalid" }));
+      expect(sel.tajweedMode(store.getState())).toBe(true);
+    });
   });
 });
-

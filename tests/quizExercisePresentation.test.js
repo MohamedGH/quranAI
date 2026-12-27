@@ -89,4 +89,26 @@ describe("Specialized quiz exercise presentation", () => {
     expect(appCss).toContain(".vp-live-chips");
     expect(appCss).toContain(".vp-live-tune-panel");
   });
+
+  it("defines smooth open, close, and reduced-motion submenu animation rules", () => {
+    expect(appCss).toContain(".submenu-anim-wrap.opening{");
+    expect(appCss).toContain(".submenu-anim-wrap.open{");
+    expect(appCss).toContain(".submenu-anim-wrap.closing{");
+    expect(appCss).toContain(".submenu-anim-wrap.no-anim{");
+    expect(appCss).toContain(".submenu-anim-wrap.opening .submenu-anim-inner");
+    expect(appCss).toContain("pointer-events:none");
+  });
+
+  it("defines inline word-by-word discovery styles with reduced-motion fallback", () => {
+    expect(appCss).toContain(".inline-discovery-wrap{");
+    expect(appCss).toContain(".inline-discovery-bar{");
+    expect(appCss).toContain(".inline-discovery-word--hidden{");
+    expect(appCss).toContain(".inline-discovery-word--revealed{");
+    expect(appCss).toContain(".inline-discovery-part-group{");
+    expect(appCss).toContain(".inline-discovery-hint-dot{");
+    expect(appCss).toContain(".inline-discovery-btn--hints.is-active{");
+    expect(appCss).toContain(".inline-discovery-btn--revise.is-active{");
+    expect(appCss).toContain(".inline-discovery-revise-badge{");
+    expect(appCss).toContain(".inline-discovery-word--revealed{animation:none !important;}");
+  });
 });

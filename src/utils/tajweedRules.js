@@ -365,6 +365,74 @@ export function getMaddType(arr, i) {
   return null;
 }
 
+// ─── Unified Tajweed Mode & Priority Option Resolver ────────────────────────
+// When tajweedMode is enabled, all core Tajwid color rules are activated and
+// Tajwid letter colors take priority over word/group/highlight/revise colors.
+export function resolveTajweedRenderOptions(options = {}) {
+  const tajweedMode = Boolean(options.tajweedMode);
+  const colorsEnabled = options.tajweedColorsEnabled !== false;
+  const showQalqala = tajweedMode ? true : Boolean(options.showQalqala);
+  const showMadd = tajweedMode ? true : Boolean(options.showMadd);
+  const showIzhar = tajweedMode ? true : Boolean(options.showIzhar);
+  const showIdgham = tajweedMode ? true : Boolean(options.showIdgham);
+  const showIkhfa = tajweedMode ? true : Boolean(options.showIkhfa);
+  const showIqlab = tajweedMode ? true : Boolean(options.showIqlab);
+  const showGhunnah = tajweedMode ? true : Boolean(options.showGhunnah);
+  const showShadda = tajweedMode ? true : (options.showShadda !== false);
+  const showTajweedTone = Boolean(options.showTajweedTone);
+  const palette = options.palette || 'classic';
+  const customColors = options.customColors || {};
+  const enabled = tajweedMode ? true : colorsEnabled;
+  const hasAnyRule = showQalqala || showMadd || showIzhar || showIdgham || showIkhfa || showIqlab || showGhunnah || showShadda || showTajweedTone;
+  return {
+    tajweedMode,
+    priority: tajweedMode,
+    enabled,
+    active: enabled && hasAnyRule,
+    showQalqala,
+    showMadd,
+    showIzhar,
+    showIdgham,
+    showIkhfa,
+    showIqlab,
+    showGhunnah,
+    showShadda,
+    showTajweedTone,
+    palette,
+    customColors,
+    colors: getActiveTajweedColors(palette, customColors),
+  };
+}
+
+// Precomputes full-ayah character array and word start offsets so word-by-word
+// renderers accurately evaluate cross-word rules (Idgham, Iqlab, Ikhfa, Izhar, Madd Munfasil).
+export function buildAyatTajweedContext(words = []) {
+  const fullChars = [];
+  const wordOffsets = [];
+  const list = Array.isArray(words) ? words : [];
+  for (let wi = 0; wi < list.length; wi += 1) {
+    wordOffsets.push(fullChars.length);
+    const chars = [...String(list[wi] || '')];
+    for (let ci = 0; ci < chars.length; ci += 1) {
+      fullChars.push(chars[ci]);
+    }
+    if (wi < list.length - 1) fullChars.push(' ');
+  }
+  return { fullChars, wordOffsets };
+}
+
+export function getTajweedWordCharEntries(word, wordIndex, ayatContext, resolvedOptions) {
+  const chars = [...String(word || '')];
+  if (!resolvedOptions?.active || chars.length === 0) return null;
+  const fullChars = ayatContext?.fullChars || chars;
+  const startOffset = ayatContext?.wordOffsets?.[wordIndex] ?? 0;
+  return chars.map((ch, ci) => ({
+    ch,
+    style: getTajweedStyleForChar(fullChars, startOffset + ci, resolvedOptions),
+  }));
+}
+
+
 // Backward-compat single-char check
 export function isMaddChar(arr, i) {
   return getMaddType(arr, i) !== null;

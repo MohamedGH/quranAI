@@ -448,6 +448,14 @@ export const UI_ELEMENTS = Object.freeze([
     defaultVisible: true,
   }),
   Object.freeze({
+    id: "submenuAnimationToggle",
+    category: "studyHeader",
+    label: "Interrupteur d'Animation du Sous-Menu",
+    desc: "Commande pour activer ou désactiver l'animation d'ouverture et de fermeture du sous-menu d'un verset",
+    icon: "✨",
+    defaultVisible: true,
+  }),
+  Object.freeze({
     id: "studyModeTabs",
     category: "studyHeader",
     label: "Onglets Modes d'Étude",
@@ -647,6 +655,30 @@ export const UI_ELEMENTS = Object.freeze([
     label: "Bouton Icône Groupes & Parties (✂)",
     desc: "Bouton ✂ permettant d'afficher ou replier les contrôles inline de groupes et parties",
     icon: "✂️",
+    defaultVisible: true,
+  }),
+  Object.freeze({
+    id: "ayatInlineDiscoveryToggle",
+    category: "ayat",
+    label: "Bouton Découverte Mot à Mot (👁)",
+    desc: "Bouton 👁 permettant d'activer la découverte progressive mot à mot directement dans l'ayat principale",
+    icon: "👁️",
+    defaultVisible: true,
+  }),
+  Object.freeze({
+    id: "ayatInlineReviseToggle",
+    category: "ayat",
+    label: "Bouton Mots à Réviser (🔖)",
+    desc: "Bouton 🔖 permettant de marquer des mots à réviser directement dans l'ayat principale (avec ou sans mode découverte)",
+    icon: "🔖",
+    defaultVisible: true,
+  }),
+  Object.freeze({
+    id: "ayatInlineTajweedToggle",
+    category: "ayat",
+    label: "Bouton Mode Tajwid Prioritaire (ت)",
+    desc: "Bouton ت permettant d'activer le mode Tajwid directement dans l'ayat principale (prioritaire sur les autres couleurs de mots)",
+    icon: "ت",
     defaultVisible: true,
   }),
   Object.freeze({
@@ -1518,6 +1550,7 @@ const SHORT_ELEMENT_LABELS = Object.freeze({
   versePresentationPicker: "Style versets",
   // Study Headers
   studyHeaderWrapper: "En-tête Étude",
+  submenuAnimationToggle: "Anim. sous-menu",
   studyModeTabs: "Onglets Étude",
   studyVerseMastery: "Maîtrise",
   studyVersePage: "Page P.x",
@@ -1544,6 +1577,9 @@ const SHORT_ELEMENT_LABELS = Object.freeze({
   ayatDividers: "Démarcations",
   ayatInlineGroupToolbar: "Barre Groupes",
   ayatInlineGroupToggle: "Icône ✂",
+  ayatInlineDiscoveryToggle: "Découverte 👁",
+  ayatInlineReviseToggle: "À réviser 🔖",
+  ayatInlineTajweedToggle: "Mode Tajwid ت",
   ayatInlineGroupFeedback: "Feedback Grp.",
   // Player
   playerSurahTitle: "Infos Lecteur",

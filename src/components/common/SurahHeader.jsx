@@ -133,6 +133,7 @@ export function SurahHeader({
   const activeTjColors = getActiveTajweedColors(tajweedPalette, tajweedCustomColors);
   const isCoachEnabled = useSelector(sel.tajweedCoachEnabled);
   const tajweedColorsEnabled = useSelector(sel.tajweedColorsEnabled) !== false;
+  const tajweedMode = useSelector(sel.tajweedMode);
   const cachedSurahsMap = useSelector(sel.cachedSurahsMap);
   const uxMode = useSelector(sel.uxMode);
   const compactMode = useSelector(sel.compactMode);
@@ -1806,6 +1807,30 @@ export function SurahHeader({
             </div>
             <button className="m-drawer-close" onClick={() => setShowTajweedDrawer(false)}>✕</button>
           </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={tajweedMode}
+            data-testid="surah-header-toggle-tajweed-mode"
+            aria-label="Activer le mode Tajwid prioritaire"
+            onClick={() => dispatch(uiActions.toggleTajweedMode())}
+            className={`m-tajweed-rule-row ${tajweedMode ? 'active' : ''}`}
+            style={{
+              margin: "8px 0 6px",
+              background: tajweedMode ? "rgba(56,189,248,.16)" : "rgba(255,255,255,.03)",
+              borderColor: tajweedMode ? "#38bdf8" : "rgba(255,255,255,.1)",
+            }}
+          >
+            <div className="m-tajweed-rule-left">
+              <span className="m-tajweed-rule-dot" style={{ background: tajweedMode ? "#38bdf8" : "var(--text3)", boxShadow: tajweedMode ? "0 0 8px rgba(56,189,248,.7)" : "none" }} />
+              <span className="m-tajweed-rule-arabic" style={{ color: tajweedMode ? "#38bdf8" : undefined }}>Mode Tajwid (prioritaire)</span>
+              <span className="m-tajweed-rule-sub">{tajweedMode ? "Prioritaire" : "Désactivé"}</span>
+            </div>
+            <div className={`m-toggle-switch ${tajweedMode ? "on" : ""}`} style={{ borderColor: tajweedMode ? "#38bdf8" : undefined }}>
+              <div className="m-toggle-knob" style={{ background: tajweedMode ? "#38bdf8" : undefined }} />
+            </div>
+          </button>
 
           <button
             type="button"

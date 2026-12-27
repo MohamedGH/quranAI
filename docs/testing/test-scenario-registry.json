@@ -660,6 +660,35 @@
         "unit",
         "component"
       ]
+    },
+    {
+      "id": "quran.submenu-animation-toggle",
+      "feature": "Animation d'ouverture et de fermeture du sous-menu de verset, activable/désactivable avec persistance locale, synchronisation cloud et intégration dans l'Éditeur UI",
+      "sourceFiles": [
+        "src/components/common/AnimatedWrappers.jsx"
+      ],
+      "testFiles": [
+        "tests/submenuAnimation.test.jsx"
+      ],
+      "layers": [
+        "unit",
+        "component"
+      ]
+    },
+    {
+      "id": "quran.inline-word-discovery",
+      "feature": "Mode de découverte mot à mot activable directement dans l'ayat principale, avec révélation progressive, masquage individuel, contrôles tout voir / masquer et intégration dans l'Éditeur UI",
+      "sourceFiles": [
+        "src/utils/inlineWordDiscovery.js",
+        "src/components/common/InlineWordDiscovery.jsx"
+      ],
+      "testFiles": [
+        "tests/inlineWordDiscovery.test.jsx"
+      ],
+      "layers": [
+        "unit",
+        "component"
+      ]
     }
   ]
 }

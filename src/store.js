@@ -77,6 +77,7 @@ const uiSlice = createSlice({
     showShadda:    load("quran_showShadda", true) !== false,
     showTajweedTone: load("quran_showTajweedTone", false),
     tajweedColorsEnabled: load("quran_tajweedColorsEnabled", true) !== false,
+    tajweedMode:     load("quran_tajweedMode", false) === true,
     tajweedPalette:  load("quran_tajweedPalette", "classic"), // "classic" | "vibrant" | "pastel" | "gemstone" | "golden"
     tajweedCustomColors: load("quran_tajweedCustomColors", {}), // { [ruleId]: hexColor }
     announceNum:   load("quran_announceNum", false),
@@ -85,6 +86,7 @@ const uiSlice = createSlice({
     enableTimestamps:    load("quran_enableTimestamps", true),
     enableLetterByLetter:load("quran_enableLetterByLetter", true),
     enableAnimations:    load("quran_enableAnimations", true),
+    submenuAnimationEnabled: load("quran_submenuAnimationEnabled", true) !== false,
     enableHeavyCompute:  load("quran_enableHeavyCompute", true),
     fullScreenSelectedAyat: load("quran_fullScreenSelectedAyat", null) !== null
       ? load("quran_fullScreenSelectedAyat", false)
@@ -159,6 +161,8 @@ const uiSlice = createSlice({
     toggleTajweedTone:  (s)  => { s.showTajweedTone = !s.showTajweedTone; save("quran_showTajweedTone", s.showTajweedTone); },
     setShowTajweedTone: (s, a) => { s.showTajweedTone = !!a.payload; save("quran_showTajweedTone", s.showTajweedTone); },
     setTajweedColorsEnabled: (s, a) => { s.tajweedColorsEnabled = !!a.payload; save("quran_tajweedColorsEnabled", s.tajweedColorsEnabled); },
+    toggleTajweedMode:  (s)  => { s.tajweedMode = !s.tajweedMode; save("quran_tajweedMode", s.tajweedMode); },
+    setTajweedMode:     (s, a) => { s.tajweedMode = Boolean(a.payload); save("quran_tajweedMode", s.tajweedMode); },
     setTajweedPalette:  (s, a) => { s.tajweedPalette = a.payload; save("quran_tajweedPalette", s.tajweedPalette); },
     setTajweedCustomColor: (s, a) => {
       // a.payload = { ruleId: string, color: string }
@@ -177,6 +181,8 @@ const uiSlice = createSlice({
     toggleEnableTimestamps:     (s) => { s.enableTimestamps     = !s.enableTimestamps;     save("quran_enableTimestamps",     s.enableTimestamps); },
     toggleEnableLetterByLetter: (s) => { s.enableLetterByLetter = !s.enableLetterByLetter; save("quran_enableLetterByLetter", s.enableLetterByLetter); },
     toggleEnableAnimations:     (s) => { s.enableAnimations     = !s.enableAnimations;     save("quran_enableAnimations",     s.enableAnimations); },
+    toggleSubmenuAnimation:     (s) => { s.submenuAnimationEnabled = s.submenuAnimationEnabled === false; save("quran_submenuAnimationEnabled", s.submenuAnimationEnabled); },
+    setSubmenuAnimationEnabled: (s, a) => { s.submenuAnimationEnabled = Boolean(a.payload); save("quran_submenuAnimationEnabled", s.submenuAnimationEnabled); },
     toggleEnableHeavyCompute:   (s) => { s.enableHeavyCompute   = !s.enableHeavyCompute;   save("quran_enableHeavyCompute",   s.enableHeavyCompute); },
     toggleFullScreenSelectedAyat: (s) => { s.fullScreenSelectedAyat = !s.fullScreenSelectedAyat; save("quran_fullScreenSelectedAyat", s.fullScreenSelectedAyat); },
     setFullScreenSelectedAyat:    (s, a) => { s.fullScreenSelectedAyat = !!a.payload; save("quran_fullScreenSelectedAyat", s.fullScreenSelectedAyat); },
@@ -1703,6 +1709,7 @@ const rawSel = {
   enableTimestamps:    (s) => s.ui.enableTimestamps,
   enableLetterByLetter:(s) => s.ui.enableLetterByLetter,
   enableAnimations:    (s) => s.ui.enableAnimations,
+  submenuAnimationEnabled: (s) => s.ui?.submenuAnimationEnabled !== false,
   enableHeavyCompute:  (s) => s.ui.enableHeavyCompute,
   showLoopBar:     (s) => s.ui.showLoopBar,
   showVoiceHelp:   (s) => s.ui.showVoiceHelp,
@@ -1716,6 +1723,7 @@ const rawSel = {
   showShadda:      (s) => s.ui.showShadda,
   showTajweedTone: (s) => s.ui.showTajweedTone,
   tajweedColorsEnabled: (s) => s.ui.tajweedColorsEnabled !== false,
+  tajweedMode:     (s) => s.ui.tajweedMode === true,
   tajweedPalette:  (s) => s.ui.tajweedPalette || 'classic',
   tajweedCustomColors: (s) => s.ui.tajweedCustomColors || {},
   announceNum:     (s) => s.ui.announceNum,

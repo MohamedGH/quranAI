@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import { useDispatch, useSelector } from "react-redux";
 import { ArabicHighlighted, PlayingArabicHighlighted } from "./ArabicHighlighted.jsx";
 import { Submenu } from "../modes/Submenu.jsx";
-import { isQalqala, getMaddType, isIzhar, isIdgham, isTafkhim, isTarqiq, getTajweedStyleForChar } from "../../utils/tajweedRules.js";
+import { isQalqala, getMaddType, isIzhar, isIdgham, isTafkhim, isTarqiq, getTajweedStyleForChar, resolveTajweedRenderOptions, buildAyatTajweedContext } from "../../utils/tajweedRules.js";
 import { uiActions, sel } from "../../store.js";
 import { arabicRoot } from "../../utils/arabicUtils.js";
 import { segmentAyatTranslation } from "../../utils/translationUtils.js";
@@ -248,6 +248,10 @@ export function AyatFullScreenModal({
   const storeShowIzhar = useSelector(sel.showIzhar);
   const storeShowIdgham = useSelector(sel.showIdgham);
   const storeShowTajweedTone = useSelector(sel.showTajweedTone);
+  const storeTajweedColorsEnabled = useSelector(sel.tajweedColorsEnabled);
+  const storeTajweedMode = useSelector(sel.tajweedMode);
+  const storeTajweedPalette = useSelector(sel.tajweedPalette);
+  const storeTajweedCustomColors = useSelector(sel.tajweedCustomColors);
 
   const tjQalqala = showQalqala !== undefined ? showQalqala : storeShowQalqala;
   const tjMadd = showMadd !== undefined ? showMadd : storeShowMadd;
@@ -269,8 +273,37 @@ export function AyatFullScreenModal({
   const tjToggleShadda = toggleShadda || (() => dispatch(uiActions.toggleShadda()));
   const tjToggleTone = toggleTajweedTone || (() => dispatch(uiActions.toggleTajweedTone()));
 
-  const activeTajweedCount = [tjQalqala, tjMadd, tjIzhar, tjIdgham, tjIkhfa, tjIqlab, tjGhunnah, tjShadda, tjTone].filter(Boolean).length;
-  const anyTajweedActive = activeTajweedCount > 0;
+  const effectiveTajweed = resolveTajweedRenderOptions({
+    tajweedMode: storeTajweedMode,
+    tajweedColorsEnabled: storeTajweedColorsEnabled,
+    showQalqala: tjQalqala,
+    showMadd: tjMadd,
+    showIzhar: tjIzhar,
+    showIdgham: tjIdgham,
+    showIkhfa: tjIkhfa,
+    showIqlab: tjIqlab,
+    showGhunnah: tjGhunnah,
+    showShadda: tjShadda,
+    showTajweedTone: tjTone,
+    palette: storeTajweedPalette,
+    customColors: storeTajweedCustomColors,
+  });
+  const activeTajweedCount = [
+    effectiveTajweed.showQalqala,
+    effectiveTajweed.showMadd,
+    effectiveTajweed.showIzhar,
+    effectiveTajweed.showIdgham,
+    effectiveTajweed.showIkhfa,
+    effectiveTajweed.showIqlab,
+    effectiveTajweed.showGhunnah,
+    effectiveTajweed.showShadda,
+    effectiveTajweed.showTajweedTone,
+  ].filter(Boolean).length;
+  const anyTajweedActive = effectiveTajweed.active;
+  const fsAyatTajweedCtx = useMemo(
+    () => (anyTajweedActive ? buildAyatTajweedContext((ayat?.text || "").split(" ").filter(Boolean)) : null),
+    [anyTajweedActive, ayat?.text]
+  );
 
   // Touch swipe & pinch handling for mobile / tablet
   const touchStartX = useRef(null);
@@ -594,19 +627,11 @@ export function AyatFullScreenModal({
   };
 
   // Tajweed character rendering helper
-  const renderTajweedChar = (ch, ci, arr2) => {
+  const renderTajweedChar = (ch, ci, arr2, wordIndex = null) => {
+    const sourceChars = (wordIndex !== null && fsAyatTajweedCtx) ? fsAyatTajweedCtx.fullChars : arr2;
+    const sourceIdx = (wordIndex !== null && fsAyatTajweedCtx) ? (fsAyatTajweedCtx.wordOffsets[wordIndex] ?? 0) + ci : ci;
     const tajStyle = anyTajweedActive
-      ? getTajweedStyleForChar(arr2, ci, {
-          showQalqala: tjQalqala,
-          showMadd: tjMadd,
-          showIzhar: tjIzhar,
-          showIdgham: tjIdgham,
-          showIkhfa: tjIkhfa,
-          showIqlab: tjIqlab,
-          showGhunnah: tjGhunnah,
-          showShadda: tjShadda,
-          showTajweedTone: tjTone,
-        })
+      ? getTajweedStyleForChar(sourceChars, sourceIdx, effectiveTajweed)
       : null;
     return <span key={ci} style={tajStyle || undefined}>{ch}</span>;
   };
@@ -619,15 +644,18 @@ export function AyatFullScreenModal({
           text={ayat.text}
           timestamps={timestamps}
           mode="main"
-          showQalqala={tjQalqala}
-          showMadd={tjMadd}
-          showIzhar={tjIzhar}
-          showIdgham={tjIdgham}
-          showIkhfa={tjIkhfa}
-          showIqlab={tjIqlab}
-          showGhunnah={tjGhunnah}
-          showShadda={tjShadda}
-          showTajweedTone={tjTone}
+          showQalqala={effectiveTajweed.showQalqala}
+          showMadd={effectiveTajweed.showMadd}
+          showIzhar={effectiveTajweed.showIzhar}
+          showIdgham={effectiveTajweed.showIdgham}
+          showIkhfa={effectiveTajweed.showIkhfa}
+          showIqlab={effectiveTajweed.showIqlab}
+          showGhunnah={effectiveTajweed.showGhunnah}
+          showShadda={effectiveTajweed.showShadda}
+          showTajweedTone={effectiveTajweed.showTajweedTone}
+          palette={effectiveTajweed.palette}
+          customColors={effectiveTajweed.customColors}
+          colors={effectiveTajweed.colors}
         />
       );
     }
@@ -640,15 +668,18 @@ export function AyatFullScreenModal({
           mode="part"
           playingPart={playingPart}
           ld={ld}
-          showQalqala={tjQalqala}
-          showMadd={tjMadd}
-          showIzhar={tjIzhar}
-          showIdgham={tjIdgham}
-          showIkhfa={tjIkhfa}
-          showIqlab={tjIqlab}
-          showGhunnah={tjGhunnah}
-          showShadda={tjShadda}
-          showTajweedTone={tjTone}
+          showQalqala={effectiveTajweed.showQalqala}
+          showMadd={effectiveTajweed.showMadd}
+          showIzhar={effectiveTajweed.showIzhar}
+          showIdgham={effectiveTajweed.showIdgham}
+          showIkhfa={effectiveTajweed.showIkhfa}
+          showIqlab={effectiveTajweed.showIqlab}
+          showGhunnah={effectiveTajweed.showGhunnah}
+          showShadda={effectiveTajweed.showShadda}
+          showTajweedTone={effectiveTajweed.showTajweedTone}
+          palette={effectiveTajweed.palette}
+          customColors={effectiveTajweed.customColors}
+          colors={effectiveTajweed.colors}
         />
       );
     }
@@ -917,8 +948,8 @@ export function AyatFullScreenModal({
                       {!isUnk && !isHl && resolvedStyle?.icon ? `${resolvedStyle.icon} ` : ""}
                       {visual.isMasked
                         ? "•••"
-                        : (anyTajweedActive && !isUnk && !isHl && !accentColor
-                          ? (() => { const arr2 = [...w]; return arr2.map((ch, ci) => renderTajweedChar(ch, ci, arr2)); })()
+                        : (anyTajweedActive && (effectiveTajweed.priority || (!isUnk && !isHl && !accentColor))
+                          ? (() => { const arr2 = [...w]; return arr2.map((ch, ci) => renderTajweedChar(ch, ci, arr2, wi)); })()
                           : w)}
                       {wii < seg.words.length - 1 ? " " : ""}
                     </span>
@@ -982,8 +1013,8 @@ export function AyatFullScreenModal({
 
             return (
               <span key={wi} style={baseStyle}>
-                {anyTajweedActive && !hit && !unk
-                  ? (() => { const arr2 = [...w]; return arr2.map((ch, ci) => renderTajweedChar(ch, ci, arr2)); })()
+                {anyTajweedActive && (effectiveTajweed.priority || (!hit && !unk))
+                  ? (() => { const arr2 = [...w]; return arr2.map((ch, ci) => renderTajweedChar(ch, ci, arr2, wi)); })()
                   : w}
                 {wi < ayatWords.length - 1 ? ' ' : ''}
               </span>
@@ -999,15 +1030,19 @@ export function AyatFullScreenModal({
           text={ayat.text}
           timestamps={timestamps}
           currentMs={-1}
-          showQalqala={tjQalqala}
-          showMadd={tjMadd}
-          showIzhar={tjIzhar}
-          showIdgham={tjIdgham}
-          showIkhfa={tjIkhfa}
-          showIqlab={tjIqlab}
-          showGhunnah={tjGhunnah}
-          showShadda={tjShadda}
-          showTajweedTone={tjTone}
+          showQalqala={effectiveTajweed.showQalqala}
+          showMadd={effectiveTajweed.showMadd}
+          showIzhar={effectiveTajweed.showIzhar}
+          showIdgham={effectiveTajweed.showIdgham}
+          showIkhfa={effectiveTajweed.showIkhfa}
+          showIqlab={effectiveTajweed.showIqlab}
+          showGhunnah={effectiveTajweed.showGhunnah}
+          showShadda={effectiveTajweed.showShadda}
+          showTajweedTone={effectiveTajweed.showTajweedTone}
+          palette={effectiveTajweed.palette}
+          customColors={effectiveTajweed.customColors}
+          colors={effectiveTajweed.colors}
+          tajweedColorsEnabled={effectiveTajweed.enabled}
         />
       );
     }
@@ -1997,6 +2032,34 @@ export function AyatFullScreenModal({
             <span style={{ fontSize: 10, fontFamily: "'Cinzel',serif", fontWeight: 700, color: "var(--gold2)", letterSpacing: 0.8, marginRight: 2 }}>
               TAJWEED :
             </span>
+
+            <EditableUiSlot elementId="ayatInlineTajweedToggle" inline={true}>
+              <button
+                id="btn-fs-tajweed-mode"
+                type="button"
+                aria-pressed={effectiveTajweed.tajweedMode}
+                onClick={() => dispatch(uiActions.toggleTajweedMode())}
+                title="Mode Tajwid prioritaire : colore les lettres selon les règles (prioritaire sur les autres couleurs)"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                  padding: "4px 9px",
+                  borderRadius: 6,
+                  border: `1px solid ${effectiveTajweed.tajweedMode ? "#38bdf8" : "rgba(255,255,255,0.16)"}`,
+                  background: effectiveTajweed.tajweedMode ? "rgba(56,189,248,0.22)" : "rgba(255,255,255,0.04)",
+                  color: effectiveTajweed.tajweedMode ? "#7dd3fc" : "var(--text2)",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  transition: "all .15s",
+                }}
+              >
+                <span aria-hidden="true" style={{ fontFamily: "'Amiri Quran',serif", fontSize: 13 }}>ت</span>
+                <span>Prioritaire</span>
+                {effectiveTajweed.tajweedMode && <span style={{ fontSize: 10 }}>✓</span>}
+              </button>
+            </EditableUiSlot>
 
             {/* Graves & Aiguës (Tafkhim / Tarqiq) */}
             <button

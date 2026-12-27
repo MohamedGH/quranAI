@@ -76,6 +76,8 @@ describe("Unified Persistence Repository", () => {
         schemaVersion: 1,
         ui: {
           ayatFontSize: 34,
+          versePresentationMode: "cards",
+          versePresentationOverrides: { fontId: "noto-naskh", verseGap: 16 },
           hizbMode: true,
           activeHizbCoran: 19,
           autoPageFollow: false,
@@ -89,7 +91,15 @@ describe("Unified Persistence Repository", () => {
       },
     });
 
-    expect(merged.options.ui).toMatchObject({ ayatFontSize: 34, pageMode: true, hizbMode: true, activeHizbCoran: 19, autoPageFollow: false });
+    expect(merged.options.ui).toMatchObject({
+      ayatFontSize: 34,
+      versePresentationMode: "cards",
+      versePresentationOverrides: { fontId: "noto-naskh", verseGap: 16 },
+      pageMode: true,
+      hizbMode: true,
+      activeHizbCoran: 19,
+      autoPageFollow: false,
+    });
     expect(merged.options.player.silenceMode).toBe("skip");
     expect(merged.options.ui.uiElementPositions["/quran|#local-card"].x).toBe(14);
     expect(merged.options.ui.uiElementPositions["/quran|#remote-card"].x).toBe(24);

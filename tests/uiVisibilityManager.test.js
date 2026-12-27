@@ -66,8 +66,8 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
       UI_CATEGORIES.forEach((c) => expect(Object.isFrozen(c)).toBe(true));
     });
 
-    it("defines 136 modular UI elements across all defined categories", () => {
-      expect(UI_ELEMENTS).toHaveLength(136);
+    it("defines 139 modular UI elements across all defined categories", () => {
+      expect(UI_ELEMENTS).toHaveLength(139);
       expect(Object.isFrozen(UI_ELEMENTS)).toBe(true);
 
       const validCatIds = new Set(UI_CATEGORIES.map((c) => c.id));
@@ -87,6 +87,10 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
         category: "surahHeader",
         defaultVisible: true,
       });
+      expect(UI_ELEMENTS.find((el) => el.id === "versePresentationPicker")).toMatchObject({
+        category: "surahHeader",
+        defaultVisible: true,
+      });
       expect(UI_ELEMENTS.find((el) => el.id === "partTemplatePicker")).toMatchObject({
         category: "studyHeader",
         defaultVisible: true,
@@ -97,6 +101,14 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
       });
       expect(UI_ELEMENTS.find((el) => el.id === "verseGroupsPanel")).toMatchObject({
         category: "studyHeader",
+        defaultVisible: true,
+      });
+      expect(UI_ELEMENTS.find((el) => el.id === "headerBarsToggle")).toMatchObject({
+        category: "header",
+        defaultVisible: true,
+      });
+      expect(UI_ELEMENTS.find((el) => el.id === "headerActions")).toMatchObject({
+        category: "header",
         defaultVisible: true,
       });
     });
@@ -150,6 +162,8 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
       expect(updated.headerUxBadge).toBe(false);
       expect(updated.headerToolsBtn).toBe(false);
       expect(updated.headerAccount).toBe(false);
+      expect(updated.headerBarsToggle).toBe(false);
+      expect(updated.headerActions).toBe(false);
 
       expect(updated.surahTitle).toBe(true);
       expect(updated.ayatNumber).toBe(true);
@@ -207,11 +221,13 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
 
     it("getElementsByCategory returns only elements belonging to that category", () => {
       const headerEls = getElementsByCategory("header");
-      expect(headerEls.length).toBe(15);
+      expect(headerEls.length).toBe(17);
       expect(headerEls.every((e) => e.category === "header")).toBe(true);
       expect(headerEls.some((e) => e.id === "headerQuranPerformance")).toBe(true);
       expect(headerEls.some((e) => e.id === "headerNavGlobalColorsGroups")).toBe(true);
       expect(headerEls.some((e) => e.id === "headerNavHistory")).toBe(true);
+      expect(headerEls.some((e) => e.id === "headerBarsToggle")).toBe(true);
+      expect(headerEls.some((e) => e.id === "headerActions")).toBe(true);
 
       const studyEls = getElementsByCategory("studyHeader");
       expect(studyEls.length).toBe(18);
@@ -265,6 +281,34 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
       store.dispatch(uiActions.toggleUiElementVisibility("headerLogo"));
       state = store.getState();
       expect(sel.isUiElementVisible(state, "headerLogo")).toBe(true);
+    });
+
+    it("toggles the four header control bars (headerActions, surahHeaderCard, surahActionsBar, studyRecencyBar) independently and persists them", () => {
+      store.dispatch(uiActions.toggleUiElementVisibility("headerActions"));
+      expect(sel.isUiElementVisible(store.getState(), "headerActions")).toBe(false);
+      expect(sel.isUiElementVisible(store.getState(), "headerBarsToggle")).toBe(true);
+      expect(sel.isUiElementVisible(store.getState(), "surahHeaderCard")).toBe(true);
+      expect(sel.isUiElementVisible(store.getState(), "surahActionsBar")).toBe(true);
+      expect(sel.isUiElementVisible(store.getState(), "studyRecencyBar")).toBe(true);
+
+      store.dispatch(uiActions.toggleUiElementVisibility("surahHeaderCard"));
+      store.dispatch(uiActions.toggleUiElementVisibility("surahActionsBar"));
+      store.dispatch(uiActions.toggleUiElementVisibility("studyRecencyBar"));
+      const stored = JSON.parse(localStorage.getItem("quran_uiElementsVisibility") || "{}");
+      expect(stored.headerActions).toBe(false);
+      expect(stored.surahHeaderCard).toBe(false);
+      expect(stored.surahActionsBar).toBe(false);
+      expect(stored.studyRecencyBar).toBe(false);
+      expect(stored.headerBarsToggle).toBe(true);
+
+      store.dispatch(uiActions.toggleUiElementVisibility("headerActions"));
+      store.dispatch(uiActions.toggleUiElementVisibility("surahHeaderCard"));
+      store.dispatch(uiActions.toggleUiElementVisibility("surahActionsBar"));
+      store.dispatch(uiActions.toggleUiElementVisibility("studyRecencyBar"));
+      expect(sel.isUiElementVisible(store.getState(), "headerActions")).toBe(true);
+      expect(sel.isUiElementVisible(store.getState(), "surahHeaderCard")).toBe(true);
+      expect(sel.isUiElementVisible(store.getState(), "surahActionsBar")).toBe(true);
+      expect(sel.isUiElementVisible(store.getState(), "studyRecencyBar")).toBe(true);
     });
 
     it("dispatches setCategoryUiVisibility for bulk updates", () => {

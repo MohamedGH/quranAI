@@ -6,7 +6,6 @@ const normalizeAr = (s) => (s ? s.replace(/[ً-ٰٟ]/g, "").replace(/آ|أ|إ|ٱ
 import { masteryColor } from "./components/common/Mastery.jsx";
 import { stopQuranAudioForFullscreen } from "./utils/fullScreenAudio.js";
 import {
-  ROOT_HIGHLIGHT_SCOPES,
   applyPartTemplate,
   assignPartToGroup,
   buildGlobalPhraseWordMap,
@@ -53,9 +52,11 @@ import { OfflineIndicator } from "./components/common/OfflineIndicator.jsx";
 import { getPlayableAudioUrl, getStorageUsage, getAllSurahsOfflineStatus } from "./utils/offlineManager.js";
 const ArchitecturePdfModal = lazy(() => import("./components/common/ArchitecturePdfModal.jsx").then(m => ({ default: m.ArchitecturePdfModal })));
 import { SurahHeader } from "./components/common/SurahHeader.jsx";
+import { VersePresentationPicker } from "./components/common/VersePresentationPicker.jsx";
 import { EditableUiSlot, FastUiSlot } from "./components/common/EditableUiSlot.jsx";
 import { UiElementPositionRestorer } from "./components/common/UiElementPositionRestorer.jsx";
 import { isElementVisible } from "./utils/uiVisibilityManager.js";
+import { buildVersePresentationStyle, resolveVersePresentation } from "./utils/versePresentationModes.js";
 import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
 import { safeGetItem, safeSetItem, safeRemoveItem } from "./utils/safeStorage.js";
 import {
@@ -867,6 +868,8 @@ function AppInner({ currentUser, onSignOut }) {
   const [headerToolsInitialTab, setHeaderToolsInitialTab] = useState('tools');
   const [showUserMenu, setShowUserMenu]         = useState(false);
   const userMenuRef                             = useRef(null);
+  const [showHeaderBarsMenu, setShowHeaderBarsMenu] = useState(false);
+  const headerBarsMenuRef                       = useRef(null);
 
   // Close user menu on outside click or page change
   useEffect(() => {
@@ -885,8 +888,30 @@ function AppInner({ currentUser, onSignOut }) {
     };
   }, [showUserMenu]);
 
+  // Close header bars popover on outside click or Escape
+  useEffect(() => {
+    if (!showHeaderBarsMenu) return undefined;
+    const handleOutside = (e) => {
+      if (headerBarsMenuRef.current && !headerBarsMenuRef.current.contains(e.target)) {
+        setShowHeaderBarsMenu(false);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === "Escape") setShowHeaderBarsMenu(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [showHeaderBarsMenu]);
+
   useEffect(() => {
     setShowUserMenu(false);
+    setShowHeaderBarsMenu(false);
   }, [activePage]);
 
   const loopActiveRef   = useRef(false);
@@ -944,6 +969,16 @@ function AppInner({ currentUser, onSignOut }) {
   const spellCheck      = useSelector(sel.spellCheck);
   const showParts       = useSelector(sel.showParts);
   const ayatFontSize    = useSelector(sel.ayatFontSize) || DEFAULT_AYAT_FONT_SIZE;
+  const versePresentationMode = useSelector(sel.versePresentationMode);
+  const versePresentationOverrides = useSelector(sel.versePresentationOverrides);
+  const resolvedVersePresentation = useMemo(
+    () => resolveVersePresentation(versePresentationMode, versePresentationOverrides),
+    [versePresentationMode, versePresentationOverrides]
+  );
+  const versePresentationStyle = useMemo(
+    () => buildVersePresentationStyle(resolvedVersePresentation),
+    [resolvedVersePresentation]
+  );
   const [explicitFullScreen, setExplicitFullScreen] = useState(false);
   const showVoiceInput  = useSelector(sel.showVoiceInput);
   const voiceInputText  = useSelector(sel.voiceInputText);
@@ -1534,7 +1569,16 @@ function AppInner({ currentUser, onSignOut }) {
     virtualListOffsetMeasuredRef.current = false;
     setVirtualMetricsVersion(version => version + 1);
     setVirtualWindow({ startIndex: 0, endIndex: 18 });
-  }, [selectedSurah?.number, ayatFontSize]);
+  }, [
+    selectedSurah?.number,
+    ayatFontSize,
+    resolvedVersePresentation.id,
+    resolvedVersePresentation.fontId,
+    resolvedVersePresentation.lineHeight,
+    resolvedVersePresentation.verseGap,
+    resolvedVersePresentation.numberSize,
+    resolvedVersePresentation.borderStyle,
+  ]);
 
   // Reconcile estimates with the actual row height; preserve the visible anchor
   // if a measured row above the viewport changes its height.
@@ -4569,6 +4613,7 @@ function AppInner({ currentUser, onSignOut }) {
           </EditableUiSlot>
 
           {/* Right Action buttons & Compact Modal Hub */}
+          <EditableUiSlot elementId="headerActions" inline={true} showPlaceholder={true}>
           <div className="header-actions">
             <EditableUiSlot elementId="headerNavHistory" inline={true}>
               <NavigationHistory key={currentUser?.uid || "guest"} storageScope={currentUser?.uid || "guest"} />
@@ -4758,6 +4803,170 @@ function AppInner({ currentUser, onSignOut }) {
               )}
             </EditableUiSlot>
           </div>
+          </EditableUiSlot>
+
+          {/* Anchored right-edge popover to toggle control bars (stays visible even when all bars are hidden) */}
+          <EditableUiSlot elementId="headerBarsToggle" inline={true}>
+            {(() => {
+              const barItems = [
+                {
+                  id: "headerActions",
+                  testId: "header-bar-toggle-actions",
+                  icon: "🧰",
+                  label: "Outils Header",
+                  desc: "Compact, micro, couleurs, Coran 3D, outils, perf, compte",
+                  visible: isElementVisible(uiElementsVisibility, "headerActions"),
+                  onToggle: () => dispatch(uiActions.toggleUiElementVisibility("headerActions")),
+                },
+                ...(activePage === "quran"
+                  ? [
+                      {
+                        id: "surahHeaderCard",
+                        testId: "header-bar-toggle-surah",
+                        icon: "🪪",
+                        label: "Infos sourate",
+                        desc: "Titre, métadonnées, maîtrise, navigation, Basmala",
+                        visible: isElementVisible(uiElementsVisibility, "surahHeaderCard"),
+                        onToggle: () => dispatch(uiActions.toggleUiElementVisibility("surahHeaderCard")),
+                      },
+                      {
+                        id: "surahActionsBar",
+                        testId: "header-bar-toggle-controls",
+                        icon: "⚙️",
+                        label: "Actions lecture",
+                        desc: "Verset, tajwid, traduction, affichage, filtrer, racine",
+                        visible: isElementVisible(uiElementsVisibility, "surahActionsBar"),
+                        onToggle: () => dispatch(uiActions.toggleUiElementVisibility("surahActionsBar")),
+                      },
+                      {
+                        id: "studyRecencyBar",
+                        testId: "header-bar-toggle-recency",
+                        icon: "🕒",
+                        label: "Ancienneté d'étude",
+                        desc: "Légende et filtres par délai depuis révision",
+                        visible: isElementVisible(uiElementsVisibility, "studyRecencyBar") && showStudyRecency,
+                        onToggle: () => {
+                          const currentlyVisible = isElementVisible(uiElementsVisibility, "studyRecencyBar") && showStudyRecency;
+                          dispatch(uiActions.setUiElementVisibility({ id: "studyRecencyBar", visible: !currentlyVisible }));
+                          if (!currentlyVisible && !showStudyRecency) {
+                            dispatch(uiActions.setShowStudyRecency(true));
+                          }
+                        },
+                      },
+                      {
+                        id: "versePresentationPicker",
+                        testId: "header-bar-toggle-presentation",
+                        icon: "🖋️",
+                        label: "Style des versets",
+                        desc: "Barre en direct : calligraphie, taille, interligne, espacement, bordure et sélection",
+                        visible: isElementVisible(uiElementsVisibility, "versePresentationPicker"),
+                        onToggle: () => dispatch(uiActions.toggleUiElementVisibility("versePresentationPicker")),
+                      },
+                    ]
+                  : []),
+              ];
+              const visibleCount = barItems.filter((item) => item.visible).length;
+              const totalCount = barItems.length;
+              const hasHidden = visibleCount < totalCount;
+
+              return (
+                <div
+                  className="header-bars-menu-wrap"
+                  ref={headerBarsMenuRef}
+                  data-testid="header-bars-toggle"
+                >
+                  <button
+                    type="button"
+                    className={`header-bars-trigger${showHeaderBarsMenu ? " open" : ""}${hasHidden ? " has-hidden" : ""}`}
+                    data-testid="header-bars-menu-btn"
+                    aria-haspopup="menu"
+                    aria-expanded={showHeaderBarsMenu}
+                    aria-controls="header-bars-menu-panel"
+                    onClick={() => setShowHeaderBarsMenu((v) => !v)}
+                    title={`Afficher ou masquer les barres de contrôles (${visibleCount}/${totalCount} visibles)`}
+                    aria-label={`Barres de contrôles (${visibleCount} sur ${totalCount} visibles)`}
+                  >
+                    <span aria-hidden="true">🎛️</span>
+                    <span className="bar-toggle-label desktop-only">Barres</span>
+                    <span className="header-bars-count" aria-hidden="true">{visibleCount}/{totalCount}</span>
+                  </button>
+
+                  {showHeaderBarsMenu && (
+                    <div
+                      id="header-bars-menu-panel"
+                      className="header-bars-popover"
+                      data-testid="header-bars-menu"
+                      role="menu"
+                      aria-label="Visibilité des barres de contrôles"
+                    >
+                      <div className="header-bars-popover-head">
+                        <span className="header-bars-popover-title">BARRES DE CONTRÔLES ({visibleCount}/{totalCount})</span>
+                        <button
+                          type="button"
+                          className="header-bars-popover-close"
+                          onClick={() => setShowHeaderBarsMenu(false)}
+                          aria-label="Fermer le menu des barres"
+                        >
+                          ✕
+                        </button>
+                      </div>
+
+                      {barItems.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="switch"
+                          aria-checked={item.visible}
+                          data-testid={item.testId}
+                          className={`header-bars-row${item.visible ? " is-on" : ""}`}
+                          onClick={item.onToggle}
+                        >
+                          <div className="header-bars-row-info">
+                            <span className="header-bars-row-icon" aria-hidden="true">{item.icon}</span>
+                            <div className="header-bars-row-text">
+                              <span className="header-bars-row-label">{item.label}</span>
+                              <span className="header-bars-row-desc">{item.desc}</span>
+                            </div>
+                          </div>
+                          <span className="header-bars-switch" aria-hidden="true" />
+                        </button>
+                      ))}
+
+                      <div className="header-bars-popover-foot">
+                        <button
+                          type="button"
+                          className="header-bars-preset-btn primary"
+                          data-testid="header-bars-show-all"
+                          onClick={() => {
+                            barItems.forEach((item) => {
+                              dispatch(uiActions.setUiElementVisibility({ id: item.id, visible: true }));
+                            });
+                            if (activePage === "quran" && !showStudyRecency) {
+                              dispatch(uiActions.setShowStudyRecency(true));
+                            }
+                          }}
+                        >
+                          Tout afficher
+                        </button>
+                        <button
+                          type="button"
+                          className="header-bars-preset-btn"
+                          data-testid="header-bars-hide-all"
+                          onClick={() => {
+                            barItems.forEach((item) => {
+                              dispatch(uiActions.setUiElementVisibility({ id: item.id, visible: false }));
+                            });
+                          }}
+                        >
+                          Lecture épurée
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+          </EditableUiSlot>
           </header>
         </EditableUiSlot>
 
@@ -6469,10 +6678,19 @@ function AppInner({ currentUser, onSignOut }) {
                   );
                 })()}
 
+                {/* ── Inline Live Verse Presentation Bar (updates real verses immediately) ── */}
+                {selectedSurah && ayats && ayats.length > 0 && !loadingAyats && (
+                  <VersePresentationPicker />
+                )}
+
                 <div
                   ref={ayatScrollRef}
                   className={`ayat-scroll${!pageMode && !hizbMode && !quarterHizbMode && !juzMode && !masteryFilterActive && !ayatFilterActive && studyRecencyFilter === "all" ? " is-virtualized" : ""}`}
-                  style={{ overflowAnchor: "none" }}
+                  data-verse-presentation={resolvedVersePresentation.id}
+                  data-vp-border={resolvedVersePresentation.borderStyle}
+                  data-vp-num-shape={resolvedVersePresentation.numberShape}
+                  data-vp-selection={resolvedVersePresentation.selectionThemeId}
+                  style={{ overflowAnchor: "none", ...versePresentationStyle }}
                   onTouchStart={handleAyatTouchStart}
                   onTouchMove={handleAyatTouchMove}
                   onTouchEnd={handleAyatTouchEnd}
@@ -6688,13 +6906,14 @@ function AppInner({ currentUser, onSignOut }) {
                       const showCrossSurahBanner = isCrossMode && (ayat.isCrossSurahHizb || ayat.isCrossSurahQuarterHizb || isOtherSurah) && (visIdx === 0 || prevVisibleSurahNum !== ayatSurahNum);
                       const ld        = getLData(ayatSurahNum, ayat.numberInSurah);
                       const studyRecency = showStudyRecency ? getStudyRecencyInfo(ld, studyNow) : null;
+                      const hasOpenAyat = openAyatNum != null || openCrossAyatKey != null;
                       const isOpen    = isOtherSurah
                         ? openCrossAyatKey === ayatCompositeKey
                         : openAyatNum === ayat.numberInSurah;
                       const isPlaying = isOtherSurah
                         ? (crossPlayingAyat?.number === ayat.number && isMainPlaying)
                         : (!crossPlayingAyat && playingAyatNum === ayat.numberInSurah && isMainPlaying);
-                      const isCurrent = !isOtherSurah && !crossPlayingAyat && ayats[mainAyatIdx]?.numberInSurah === ayat.numberInSurah && !isPlaying;
+                      const isCurrent = !isOtherSurah && !crossPlayingAyat && ayats[mainAyatIdx]?.numberInSurah === ayat.numberInSurah && !isPlaying && !hasOpenAyat;
                       const ts        = timestampsMap[tskey(ayatSurahNum, ayat.numberInSurah)];
                       const inLoop    = !isOtherSurah && loopActive && ayat.numberInSurah >= loopStartNum && ayat.numberInSurah <= loopEndNum;
                       const isSelecting = !isOtherSurah && partSelectAyat === ayat.numberInSurah;
@@ -6999,7 +7218,6 @@ function AppInner({ currentUser, onSignOut }) {
                             ? partTemplateCatalog.get(partTemplateAssignTarget.templateId) || null
                             : null;
                           const hasActiveTemplateAssignHere = Boolean(activeAssignTemplate);
-                          const ayatsGroupIds = new Set((ld.parts || []).map(p => p?.groupId).filter(Boolean));
                           const catalogEntries = [...partGroupCatalog.values()];
                           const controlsExpanded = showInlineGroupControls || isCreatingGroupHere || hasActiveSelectionHere || hasActiveTemplateAssignHere || aideMemoireClickModes[ayat.numberInSurah] === "wordColor";
                           return (
@@ -7057,35 +7275,6 @@ function AppInner({ currentUser, onSignOut }) {
                                         <span aria-hidden="true">✂</span>
                                       </button>
                                     </EditableUiSlot>
-                                    <span aria-hidden="true">·</span>
-                                    <span>{ayatsGroupIds.size} sur l’ayat</span>
-                                    <span aria-hidden="true">·</span>
-                                    <label style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 9, color: rootHighlightScope !== "none" ? "#5bc8f5" : "var(--text3)" }}>
-                                      <span>Racines :</span>
-                                      <select
-                                        data-testid={`inline-root-highlight-scope-${ayat.numberInSurah}`}
-                                        aria-label="Mettre en avant les mots ayant la même racine"
-                                        value={rootHighlightScope}
-                                        onChange={(e) => {
-                                          e.stopPropagation();
-                                          setRootHighlightScope(e.target.value);
-                                          if (e.target.value === "none") setSelectedHighlightRoot(null);
-                                        }}
-                                        style={{
-                                          background: "var(--surface)",
-                                          color: rootHighlightScope !== "none" ? "#5bc8f5" : "var(--text2)",
-                                          border: rootHighlightScope !== "none" ? "1px solid rgba(91,200,245,0.45)" : "1px solid rgba(255,255,255,0.16)",
-                                          borderRadius: 5,
-                                          padding: "1px 5px",
-                                          fontSize: 9,
-                                          fontFamily: "inherit",
-                                        }}
-                                      >
-                                        {ROOT_HIGHLIGHT_SCOPES.map((opt) => (
-                                          <option key={opt.id} value={opt.id}>{opt.label}</option>
-                                        ))}
-                                      </select>
-                                    </label>
                                     {selectedHighlightRoot && (
                                       <button
                                         type="button"
@@ -8197,17 +8386,18 @@ return (
                             );
                           })()}
                           <div
-                            className={`ayat-row${isPlaying ? " playing" : ""}${isCurrent ? " current" : ""}${ld.learned ? " learned" : ""}${isSelecting ? " selecting" : ""}${isOtherSurah ? " cross-surah-ayat" : ""}${Number(ayat.page) % 2 === 0 ? " page-even" : Number(ayat.page) % 2 === 1 ? " page-odd" : ""}${Number(ayat.numberInSurah) % 2 === 0 ? " verse-even" : " verse-odd"}${Number(ayat.numberInSurah) % 5 === 0 ? " verse-multiple-five" : ""}${rawPageStart ? " page-first-verse" : ""}${rawPageEnd ? " page-last-verse" : ""}${Number(ayat.numberInSurah) % 10 === 0 ? " verse-multiple-ten" : ""}${isPageStart ? " page-start" : ""}${isPageEnd ? " page-end" : ""}${isHizbStart ? " hizb-start" : ""}${isHizbEnd ? " hizb-end" : ""}${isQuarterStart ? " quarter-start" : ""}${isQuarterEnd ? " quarter-end" : ""}${isJuzStart ? " juz-start" : ""}${isJuzEnd ? " juz-end" : ""}`}
+                            className={`ayat-row${isOpen ? " active selected" : ""}${isPlaying ? " playing" : ""}${isCurrent ? " current" : ""}${ld.learned ? " learned" : ""}${isSelecting ? " selecting" : ""}${isOtherSurah ? " cross-surah-ayat" : ""}${Number(ayat.page) % 2 === 0 ? " page-even" : Number(ayat.page) % 2 === 1 ? " page-odd" : ""}${Number(ayat.numberInSurah) % 2 === 0 ? " verse-even" : " verse-odd"}${Number(ayat.numberInSurah) % 5 === 0 ? " verse-multiple-five" : ""}${rawPageStart ? " page-first-verse" : ""}${rawPageEnd ? " page-last-verse" : ""}${Number(ayat.numberInSurah) % 10 === 0 ? " verse-multiple-ten" : ""}${isPageStart ? " page-start" : ""}${isPageEnd ? " page-end" : ""}${isHizbStart ? " hizb-start" : ""}${isHizbEnd ? " hizb-end" : ""}${isQuarterStart ? " quarter-start" : ""}${isQuarterEnd ? " quarter-end" : ""}${isJuzStart ? " juz-start" : ""}${isJuzEnd ? " juz-end" : ""}`}
                             data-ayat-key={ayatCompositeKey}
                             data-ayat-index={globalIdx}
                             data-surah={ayatSurahNum}
                             data-ayat={ayat.numberInSurah}
+                            data-ayat-selected={isOpen ? "true" : "false"}
                             data-page={ayat.page ?? ""}
                             data-hizb={ayatHizb ?? ""}
                             data-quarter-hizb={ayatQuarter ?? ""}
                             data-juz={ayatJuz ?? ""}
                             style={{
-                              ...(inLoop && !isPlaying && !isSelecting
+                              ...(inLoop && !isPlaying && !isSelecting && !isOpen
                                 ? { borderLeft: "2px solid var(--teal)", background: "rgba(62,184,160,0.04)" }
                                 : isSelecting
                                   ? { borderLeft: "2px solid var(--gold)", background: "rgba(201,168,76,0.04)" }
@@ -8350,8 +8540,10 @@ return (
                               if (isSelecting) return; // don't open/close while selecting
                               if (isOtherSurah) {
                                 setOpenCrossAyatKey(isOpen ? null : ayatCompositeKey);
+                                if (!isOpen) setOpenAyatNum(null);
                               } else {
                                 setOpenAyatNum(isOpen ? null : ayat.numberInSurah);
+                                if (!isOpen) setOpenCrossAyatKey(null);
                               }
                               if (isOpen) {
                                 setAideMemoireClickModes(prev => { const n={...prev}; delete n[ayat.numberInSurah]; return n; });

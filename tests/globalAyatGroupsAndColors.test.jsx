@@ -520,7 +520,8 @@ describe("expressions et modèles de parties communs", () => {
     expect(app).toContain('safeGetItem("quran_root_highlight_scope", "none")');
     expect(app).toContain('safeSetItem("quran_root_highlight_scope", rootHighlightScope)');
     expect(app).toContain("const rootHighlightScopeCache = useMemo(");
-    expect(app).toContain("data-testid={`inline-root-highlight-scope-${ayat.numberInSurah}`}");
+    expect(app).not.toContain("data-testid={`inline-root-highlight-scope-${ayat.numberInSurah}`}");
+    expect(app).not.toContain("sur l’ayat</span>");
     expect(app).toContain("data-shared-root={resolvedStyle?.sharedRoot || undefined}");
     expect(fullScreen).toContain('data-testid="fullscreen-root-highlight-scope"');
     expect(fullScreen).toContain("data-shared-root={resolvedStyle?.sharedRoot || undefined}");
@@ -700,5 +701,80 @@ describe("expressions et modèles de parties communs", () => {
     expect(app).toContain("collectionsActions.updateCollection({ id, ...changes })");
     expect(modal).toContain("computeSavedWordOccurrences");
     expect(modal).toContain('data-testid="modal-verse-groups-section"');
+  });
+
+  it("rend les 5 barres de contrôles (dont Ancienneté et Style des versets) toggleables depuis un menu compact ancré à droite", () => {
+    const app = source("../src/App.jsx");
+    const surahHeader = source("../src/components/common/SurahHeader.jsx");
+    const css = source("../src/components/common/app.css");
+
+    const actionsSlotIdx = app.indexOf('elementId="headerActions"');
+    const actionsDivIdx = app.indexOf('<div className="header-actions">');
+    const toggleSlotIdx = app.indexOf('elementId="headerBarsToggle"');
+    const toggleIdx = app.indexOf('data-testid="header-bars-toggle"');
+    const headerCloseIdx = app.indexOf('</header>', actionsDivIdx);
+
+    expect(actionsSlotIdx).toBeGreaterThan(-1);
+    expect(actionsDivIdx).toBeGreaterThan(actionsSlotIdx);
+    // Anchored at the far right edge of <header>, outside .header-actions so its position stays stable
+    expect(toggleSlotIdx).toBeGreaterThan(actionsDivIdx);
+    expect(toggleIdx).toBeGreaterThan(toggleSlotIdx);
+    expect(headerCloseIdx).toBeGreaterThan(toggleIdx);
+
+    expect(app).toContain('data-testid="header-bars-menu-btn"');
+    expect(app).toContain('data-testid="header-bars-menu"');
+    expect(app).toContain('data-testid="header-bars-show-all"');
+    expect(app).toContain('data-testid="header-bars-hide-all"');
+    expect(app).toContain('testId: "header-bar-toggle-actions"');
+    expect(app).toContain('testId: "header-bar-toggle-surah"');
+    expect(app).toContain('testId: "header-bar-toggle-controls"');
+    expect(app).toContain('testId: "header-bar-toggle-recency"');
+    expect(app).toContain('testId: "header-bar-toggle-presentation"');
+    expect(app).toContain('uiActions.toggleUiElementVisibility("headerActions")');
+    expect(app).toContain('uiActions.toggleUiElementVisibility("surahHeaderCard")');
+    expect(app).toContain('uiActions.toggleUiElementVisibility("surahActionsBar")');
+    expect(app).toContain('uiActions.toggleUiElementVisibility("versePresentationPicker")');
+    expect(app).toContain('isElementVisible(uiElementsVisibility, "studyRecencyBar") && showStudyRecency');
+    expect(app).toContain('dispatch(uiActions.setShowStudyRecency(true))');
+    expect(app).toContain('if (e.key === "Escape") setShowHeaderBarsMenu(false);');
+    expect(app).toContain('activePage === "quran"');
+
+    expect(surahHeader).toContain('elementId="surahHeaderCard"');
+    expect(surahHeader).toContain('elementId="surahActionsBar"');
+    expect(app).toContain('elementId="studyRecencyBar"');
+    expect(css).toContain(".header-bars-trigger{");
+    expect(css).toContain(".header-bars-popover{");
+    expect(css).toContain(".header-bars-switch{");
+    expect(css).toContain(".app.is-ui-edit-mode .header-actions");
+  });
+
+  it("applique les modes de présentation sur .ayat-scroll avec barre en direct juste au-dessus sans casser les fonctionnalités des versets", () => {
+    const app = source("../src/App.jsx");
+    expect(app).toContain('import { VersePresentationPicker } from "./components/common/VersePresentationPicker.jsx";');
+    const pickerIdx = app.indexOf("<VersePresentationPicker />");
+    const ayatScrollIdx = app.indexOf("ref={ayatScrollRef}", pickerIdx);
+    expect(pickerIdx).toBeGreaterThan(-1);
+    expect(ayatScrollIdx).toBeGreaterThan(pickerIdx);
+    expect(ayatScrollIdx - pickerIdx).toBeLessThan(260);
+    expect(app).toContain("resolveVersePresentation(versePresentationMode, versePresentationOverrides)");
+    expect(app).toContain("buildVersePresentationStyle(resolvedVersePresentation)");
+    expect(app).toContain("data-verse-presentation={resolvedVersePresentation.id}");
+    expect(app).toContain("data-vp-border={resolvedVersePresentation.borderStyle}");
+    expect(app).toContain("data-vp-num-shape={resolvedVersePresentation.numberShape}");
+    expect(app).toContain("data-vp-selection={resolvedVersePresentation.selectionThemeId}");
+    expect(app).toContain('style={{ overflowAnchor: "none", ...versePresentationStyle }}');
+    expect(app).toContain("resolvedVersePresentation.lineHeight");
+    expect(app).toContain("resolvedVersePresentation.verseGap");
+    // Selection highlight tracks the clicked/open verse and releases verse 1 (.current)
+    expect(app).toContain("const hasOpenAyat = openAyatNum != null || openCrossAyatKey != null;");
+    expect(app).toContain("!isPlaying && !hasOpenAyat;");
+    expect(app).toContain('${isOpen ? " active selected" : ""}');
+    expect(app).toContain('data-ayat-selected={isOpen ? "true" : "false"}');
+    expect(app).toContain("inLoop && !isPlaying && !isSelecting && !isOpen");
+    expect(app).toContain("if (!isOpen) setOpenAyatNum(null);");
+    expect(app).toContain("if (!isOpen) setOpenCrossAyatKey(null);");
+    // Interactive features inside ayat rows remain intact
+    expect(app).toContain('data-testid={`ayat-group-${group.id}`}');
+    expect(app).toContain('data-testid={`inline-create-part-btn-${ayat.numberInSurah}`}');
   });
 });

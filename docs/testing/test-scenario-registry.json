@@ -645,6 +645,21 @@
       "layers": [
         "unit"
       ]
+    },
+    {
+      "id": "quran.verse-presentation-modes",
+      "feature": "Modes de présentation de la liste des versets (calligraphie, taille, numéro, interligne, espacement, bordures, couleur de sélection) avec prévisualisation et réglages persistés",
+      "sourceFiles": [
+        "src/utils/versePresentationModes.js",
+        "src/components/common/VersePresentationPicker.jsx"
+      ],
+      "testFiles": [
+        "tests/versePresentationModes.test.jsx"
+      ],
+      "layers": [
+        "unit",
+        "component"
+      ]
     }
   ]
 }

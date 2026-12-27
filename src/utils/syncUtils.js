@@ -60,6 +60,7 @@ export const UI_PREFERENCE_STORAGE_KEYS = Object.freeze({
   voiceCompressionPreset: "quran_voiceCompressionPreset", similarLettersFilter: "quran_similarLettersFilter",
   childQuestBannerState: "quran_childQuestBannerState", compactMode: "quran_compactMode",
   uiElementsVisibility: "quran_uiElementsVisibility", uiElementPositions: "quran_uiElementPositions", glowIntensity: "quran_glowIntensity",
+  versePresentationMode: "quran_verse_presentation_mode", versePresentationOverrides: "quran_verse_presentation_overrides",
 });
 export const PLAYER_PREFERENCE_STORAGE_KEYS = Object.freeze({
   silenceWordsToRevise: "quran_silenceWordsToRevise", silenceMode: "quran_silenceMode",

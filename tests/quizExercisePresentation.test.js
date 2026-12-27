@@ -64,4 +64,29 @@ describe("Specialized quiz exercise presentation", () => {
     expect(appCss).toContain(".ui-edit-header-nav-slot{flex:1 1 auto;min-width:0;max-width:100%;}");
     expect(appCss).toContain("@media (max-width:1360px) and (min-width:1081px)");
   });
+
+  it("styles the right-edge header bars menu trigger and popover compactly across desktop and mobile", () => {
+    const triggerRule = appCss.match(/\.header-bars-trigger\{([^}]*)\}/)?.[1] || "";
+    expect(triggerRule).toContain("inline-flex");
+    expect(triggerRule).toContain("flex-shrink:0");
+    expect(appCss).toContain(".header-bars-popover{");
+    expect(appCss).toContain(".header-bars-switch{");
+    expect(appCss).toContain(".header-bars-trigger .bar-toggle-label{ display:none; }");
+    expect(appCss).toContain(".app.is-ui-edit-mode .header-actions");
+  });
+
+  it("defines CSS custom-property rules for verse list presentation modes and picker", () => {
+    expect(appCss).toContain(".ayat-scroll[data-verse-presentation] .ayat-arabic");
+    expect(appCss).toContain('.ayat-scroll[data-vp-border="card"] .ayat-row');
+    expect(appCss).toContain('.ayat-scroll[data-vp-border="double"] .ayat-row');
+    expect(appCss).toContain('.ayat-scroll[data-vp-border="accent"] .ayat-row');
+    expect(appCss).toContain('.ayat-scroll[data-vp-border="none"] .ayat-row');
+    expect(appCss).toContain('.ayat-scroll[data-vp-num-shape="diamond"] .ayat-row.selected .ayat-number-badge::before');
+    expect(appCss).toContain(".ayat-scroll[data-verse-presentation] .ayat-row.selected");
+    expect(appCss).toContain("background-image: none;");
+    expect(appCss).toContain('.ayat-scroll[data-verse-presentation="classic"][data-vp-border="classic"][data-vp-selection="gold"] .ayat-row.current:not(.playing):not(.selected):not(.learned)');
+    expect(appCss).toContain(".vp-live-bar");
+    expect(appCss).toContain(".vp-live-chips");
+    expect(appCss).toContain(".vp-live-tune-panel");
+  });
 });

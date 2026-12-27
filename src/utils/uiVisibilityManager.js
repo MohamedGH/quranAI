@@ -187,6 +187,22 @@ export const UI_ELEMENTS = Object.freeze([
     icon: "👤",
     defaultVisible: true,
   }),
+  Object.freeze({
+    id: "headerBarsToggle",
+    category: "header",
+    label: "Menu d'affichage des Barres Header",
+    desc: "Bouton compact en haut à droite ouvrant le menu pour afficher ou masquer Outils, Infos sourate, Actions lecture et Ancienneté d'étude",
+    icon: "🎛️",
+    defaultVisible: true,
+  }),
+  Object.freeze({
+    id: "headerActions",
+    category: "header",
+    label: "Barre d'outils Header (Compact, Micro, Outils...)",
+    desc: "Barre d'actions supérieure droite regroupant historique, UI ±, couleurs, Coran 3D, micro, compact, profil UX, outils, perf et compte",
+    icon: "🧰",
+    defaultVisible: true,
+  }),
 
   // ── SURAH HEADER ──
   Object.freeze({
@@ -411,6 +427,14 @@ export const UI_ELEMENTS = Object.freeze([
     label: "Indicateur de Chargement des Timestamps",
     desc: "État des timestamps chargés pour la sourate et le récitateur sélectionné",
     icon: "⏱️",
+    defaultVisible: true,
+  }),
+  Object.freeze({
+    id: "versePresentationPicker",
+    category: "surahHeader",
+    label: "Styles de Présentation des Versets",
+    desc: "Sélecteur de modes visuels de la liste des versets (calligraphie, taille, interligne, espacement, bordures, couleur de sélection)",
+    icon: "🖋️",
     defaultVisible: true,
   }),
 
@@ -1460,6 +1484,8 @@ const SHORT_ELEMENT_LABELS = Object.freeze({
   headerToolsBtn: "Outils",
   headerQuranPerformance: "Perf Coran",
   headerAccount: "Compte",
+  headerBarsToggle: "Barres",
+  headerActions: "Outils Header",
   // Surah Header & Navigator
   surahHeaderCard: "Carte Sourate",
   surahNavigation: "Nav. Sourate",
@@ -1489,6 +1515,7 @@ const SHORT_ELEMENT_LABELS = Object.freeze({
   hizbJourneyProgress: "Progression HIZB",
   studyRecencyBar: "Ancienneté",
   surahTimestampsIndicator: "Timestamps",
+  versePresentationPicker: "Style versets",
   // Study Headers
   studyHeaderWrapper: "En-tête Étude",
   studyModeTabs: "Onglets Étude",

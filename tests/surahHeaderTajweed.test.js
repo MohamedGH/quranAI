@@ -241,5 +241,14 @@ describe("Font scale 16-72px and Mode Malvoyant controls across header/options U
     expect(surahHeader).toContain('data-testid="surah-header-clear-focused-root"');
     expect(surahHeader).toContain("onRootHighlightScopeChange?.(scope.id)");
   });
+
+  it("keeps VersePresentationPicker out of the blocking SurahHeader drawer and SurahAllOptionsModal", () => {
+    const surahHeader = readFileSync(new URL("../src/components/common/SurahHeader.jsx", import.meta.url), "utf8");
+    const surahAllOptions = readFileSync(new URL("../src/components/common/SurahAllOptionsModal.jsx", import.meta.url), "utf8");
+
+    expect(surahHeader).not.toContain("VersePresentationPicker");
+    expect(surahHeader).not.toContain("allOptionsInitialTab");
+    expect(surahAllOptions).not.toContain("VersePresentationPicker");
+  });
 });
 

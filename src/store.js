@@ -2,6 +2,11 @@ import { configureStore, createSlice } from "@reduxjs/toolkit";
 import { safeJsonParse, safeGetItem, safeSetItem } from "./utils/safeStorage.js";
 import { UI_PREFERENCE_STORAGE_KEYS, PLAYER_PREFERENCE_STORAGE_KEYS, stripUndefinedDeep } from "./utils/syncUtils.js";
 import {
+  DEFAULT_VERSE_PRESENTATION_MODE,
+  normalizeVersePresentationOverrides,
+  resolveVersePresentationModeId,
+} from "./utils/versePresentationModes.js";
+import {
   getDefaultUiVisibility,
   isElementVisible,
   setCategoryVisibility,
@@ -33,6 +38,7 @@ import {
 const load = (key, fallback) => safeGetItem(key, fallback);
 const save = (key, value) => safeSetItem(key, value);
 const QUIZ_MISTAKES_STORAGE_KEY = "quran_quiz_saved_mistakes_v1";
+const EMPTY_VERSE_OVERRIDES = Object.freeze({});
 const storedQuizMistakes = load(QUIZ_MISTAKES_STORAGE_KEY, []);
 
 const initUxMode = load("quran_uxMode", "standard");
@@ -84,6 +90,8 @@ const uiSlice = createSlice({
       ? load("quran_fullScreenSelectedAyat", false)
       : (load("quran_uxMode", "standard") === "beginner" || load("quran_uxMode", "standard") === "child"),
     ayatFontSize:        clampAyatFontSize(load("quran_ayatFontSize", DEFAULT_AYAT_FONT_SIZE), DEFAULT_AYAT_FONT_SIZE),
+    versePresentationMode: resolveVersePresentationModeId(load("quran_verse_presentation_mode", DEFAULT_VERSE_PRESENTATION_MODE)),
+    versePresentationOverrides: normalizeVersePresentationOverrides(load("quran_verse_presentation_overrides", {})),
     pageMode:            load("quran_page_mode", false) ?? false,
     hizbMode:            load("quran_hizb_mode", false) ?? false,
     quarterHizbMode:     load("quran_quarter_hizb_mode", false) ?? false,
@@ -191,6 +199,38 @@ const uiSlice = createSlice({
       const profileDefault = getUxProfile(s.uxMode)?.defaultSettings?.ayatFontSize || DEFAULT_AYAT_FONT_SIZE;
       s.ayatFontSize = profileDefault;
       save("quran_ayatFontSize", profileDefault);
+    },
+    setVersePresentationMode: (s, a) => {
+      const modeId = resolveVersePresentationModeId(a.payload);
+      s.versePresentationMode = modeId;
+      s.versePresentationOverrides = {};
+      save("quran_verse_presentation_mode", modeId);
+      save("quran_verse_presentation_overrides", {});
+    },
+    setVersePresentationOverride: (s, a) => {
+      const { key, value } = a.payload || {};
+      if (!key) return;
+      const base = s.versePresentationOverrides && typeof s.versePresentationOverrides === "object"
+        ? { ...s.versePresentationOverrides }
+        : {};
+      if (value === null || value === undefined || value === "") {
+        delete base[key];
+      } else {
+        base[key] = value;
+      }
+      const clean = normalizeVersePresentationOverrides(base);
+      s.versePresentationOverrides = clean;
+      save("quran_verse_presentation_overrides", clean);
+    },
+    resetVersePresentationOverrides: (s) => {
+      s.versePresentationOverrides = {};
+      save("quran_verse_presentation_overrides", {});
+    },
+    resetVersePresentation: (s) => {
+      s.versePresentationMode = DEFAULT_VERSE_PRESENTATION_MODE;
+      s.versePresentationOverrides = {};
+      save("quran_verse_presentation_mode", DEFAULT_VERSE_PRESENTATION_MODE);
+      save("quran_verse_presentation_overrides", {});
     },
     setPageMode: (s, a) => {
       const next = !!a.payload;
@@ -333,6 +373,18 @@ const uiSlice = createSlice({
         if (field === "activeHizbCoran" && value != null && (!Number.isInteger(Number(value)) || Number(value) < 1 || Number(value) > 60)) continue;
         if (field === "activeQuarterHizbCoran" && value != null && (!Number.isInteger(Number(value)) || Number(value) < 1 || Number(value) > 240)) continue;
         if (field === "activeJuzCoran" && value != null && (!Number.isInteger(Number(value)) || Number(value) < 1 || Number(value) > 30)) continue;
+        if (field === "versePresentationMode") {
+          const safeMode = resolveVersePresentationModeId(value);
+          s[field] = safeMode;
+          save(storageKey, safeMode);
+          continue;
+        }
+        if (field === "versePresentationOverrides") {
+          const cleanOverrides = normalizeVersePresentationOverrides(value);
+          s[field] = cleanOverrides;
+          save(storageKey, cleanOverrides);
+          continue;
+        }
         s[field] = value;
         save(storageKey, value);
       }
@@ -1671,6 +1723,8 @@ const rawSel = {
   showParts:       (s) => s.ui.showParts,
   fullScreenSelectedAyat: (s) => s.ui.fullScreenSelectedAyat,
   ayatFontSize:    (s) => s.ui.ayatFontSize || DEFAULT_AYAT_FONT_SIZE,
+  versePresentationMode: (s) => resolveVersePresentationModeId(s.ui?.versePresentationMode),
+  versePresentationOverrides: (s) => s.ui?.versePresentationOverrides || EMPTY_VERSE_OVERRIDES,
   pageMode:              (s) => !!s.ui.pageMode,
   hizbMode:              (s) => !!s.ui.hizbMode,
   quarterHizbMode:       (s) => !!s.ui.quarterHizbMode,

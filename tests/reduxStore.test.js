@@ -78,6 +78,40 @@ describe("Redux Store & Production Slice Integration", () => {
       store.dispatch(uiActions.resetAyatFontSize());
       expect(sel.ayatFontSize(store.getState())).toBe(32);
     });
+
+    it("manages verse list presentation mode, custom overrides, and cloud restore validation", () => {
+      store.dispatch(uiActions.resetVersePresentation());
+      expect(sel.versePresentationMode(store.getState())).toBe("classic");
+      expect(sel.versePresentationOverrides(store.getState())).toEqual({});
+
+      store.dispatch(uiActions.setVersePresentationMode("mushaf"));
+      expect(sel.versePresentationMode(store.getState())).toBe("mushaf");
+
+      store.dispatch(uiActions.setVersePresentationOverride({ key: "lineHeight", value: 2.8 }));
+      store.dispatch(uiActions.setVersePresentationOverride({ key: "borderStyle", value: "card" }));
+      expect(sel.versePresentationOverrides(store.getState())).toEqual({
+        lineHeight: 2.8,
+        borderStyle: "card",
+      });
+
+      store.dispatch(uiActions.setVersePresentationMode("unknown"));
+      expect(sel.versePresentationMode(store.getState())).toBe("classic");
+      expect(sel.versePresentationOverrides(store.getState())).toEqual({});
+
+      store.dispatch(uiActions.restorePersistentPreferencesFromCloud({
+        versePresentationMode: "manuscript",
+        versePresentationOverrides: { fontId: "lateef", numberSize: 80, invalidKey: true },
+      }));
+      expect(sel.versePresentationMode(store.getState())).toBe("manuscript");
+      expect(sel.versePresentationOverrides(store.getState())).toEqual({
+        fontId: "lateef",
+        numberSize: 48,
+      });
+
+      store.dispatch(uiActions.resetVersePresentation());
+      expect(sel.versePresentationMode(store.getState())).toBe("classic");
+      expect(sel.versePresentationOverrides(store.getState())).toEqual({});
+    });
   });
 
   describe("Quran Slice & Navigation", () => {

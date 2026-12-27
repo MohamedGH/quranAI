@@ -19,6 +19,15 @@
 - **Portée :** projet QuranAI ; règle applicable à toute nouvelle fonctionnalité UI.
 - **État :** active.
 
+### 2026-12-27 — Parité fonctionnelle du mode plein écran
+
+- **Demande utilisateur :** toutes les fonctionnalités implémentées dans le parcours « Coran → Sourate → Ayat » doivent être accessibles en mode plein écran.
+- **Règle d’implémentation :** le mode plein écran ne doit pas supprimer, masquer sans alternative, désactiver ni rendre inutilisable une fonctionnalité disponible dans le parcours normal. Les actions doivent rester accessibles et produire un comportement fonctionnel équivalent en plein écran.
+- **Exigence UX :** prévoir dans le mode plein écran les commandes et points d’accès nécessaires pour retrouver les fonctionnalités du mode normal, sans obliger l’utilisateur à quitter le plein écran pour les utiliser.
+- **Tests requis :** couvrir la parité entre mode normal et plein écran pour les fonctionnalités et interactions du parcours Coran → Sourate → Ayat ; vérifier notamment que les commandes restent accessibles, que les actions fonctionnent et que les changements d’état sont conservés.
+- **Portée :** projet QuranAI ; toutes les fonctionnalités présentes et futures du parcours « Coran → Sourate → Ayat ».
+- **État :** active.
+
 ### 2026-12-27 — Barres d’en-tête configurables dans la modale des contrôles
 
 - **Demande utilisateur :** toutes les barres d’en-tête (« header bars ») ajoutées à QuranAI doivent disposer de leur propre commande pour les afficher ou les masquer dans la modale « Afficher ou masquer les barres de contrôles ».

@@ -126,4 +126,51 @@ describe("local persistence must have cloud coverage", () => {
     expect(extractUnverifiablePersistenceCalls(unrelatedFileDiff, syncUtils)).toHaveLength(1);
   });
 
+
+  it("allows only exact, marked account-scope metadata, namespace copies, and cloud-backed tombstone writes", () => {
+    const approved = [
+      "diff --git a/src/utils/accountStorageIsolation.js b/src/utils/accountStorageIsolation.js",
+      "+++ b/src/utils/accountStorageIsolation.js",
+      "+ safeSetItem(LEGACY_MIGRATION_STATE_KEY, next); // LOCAL_ONLY_ACCOUNT_SCOPE_METADATA",
+      "+ safeSetItem(LEGACY_ARCHIVE_KEY, snapshot); // LOCAL_ONLY_ACCOUNT_SCOPE_METADATA",
+      "+ storage.setItem(ACTIVE_STORAGE_UID_KEY, targetUid); // LOCAL_ONLY_ACCOUNT_SCOPE_METADATA",
+      "+ storage.setItem(nsKey, raw); // CLOUD_SYNCED_ACCOUNT_NAMESPACE",
+      "+ storage.setItem(key, raw); // CLOUD_SYNCED_ACCOUNT_NAMESPACE",
+      "diff --git a/src/utils/syncTombstones.js b/src/utils/syncTombstones.js",
+      "+++ b/src/utils/syncTombstones.js",
+      "+ safeSetItem(TOMBSTONE_STORAGE_KEY, merged); // CLOUD_SYNCED_TOMBSTONES",
+      "diff --git a/src/utils/trainingEngine.js b/src/utils/trainingEngine.js",
+      "+++ b/src/utils/trainingEngine.js",
+      "+ safeSetItem(TRAINING_LEGACY_ARCHIVE_KEY, value); // LOCAL_ONLY_TRAINING_MIGRATION_METADATA",
+      "+ safeSetItem(TRAINING_LEGACY_MIGRATION_KEY, value); // LOCAL_ONLY_TRAINING_MIGRATION_METADATA",
+    ].join("\n");
+    expect(extractUnverifiablePersistenceCalls(approved, syncUtils)).toEqual([]);
+
+    const wrongFile = [
+      "diff --git a/src/utils/unrelated.js b/src/utils/unrelated.js",
+      "+++ b/src/utils/unrelated.js",
+      "+ safeSetItem(LEGACY_ARCHIVE_KEY, value); // LOCAL_ONLY_ACCOUNT_SCOPE_METADATA",
+    ].join("\n");
+    expect(extractUnverifiablePersistenceCalls(wrongFile, syncUtils)).toHaveLength(1);
+
+    const wrongExpression = [
+      "diff --git a/src/utils/accountStorageIsolation.js b/src/utils/accountStorageIsolation.js",
+      "+++ b/src/utils/accountStorageIsolation.js",
+      "+ storage.setItem(arbitraryKey, value); // CLOUD_SYNCED_ACCOUNT_NAMESPACE",
+    ].join("\n");
+    expect(extractUnverifiablePersistenceCalls(wrongExpression, syncUtils)).toHaveLength(1);
+  });
+
+  it("keeps UID namespaces derived from cloud-managed keys and sends tombstones in Firestore envelopes", () => {
+    const isolation = readFileSync("src/utils/accountStorageIsolation.js", "utf8");
+    const manager = readFileSync("src/components/sync/CloudSyncManager.jsx", "utf8");
+    const domainSync = readFileSync("src/utils/cloudDomainSync.js", "utf8");
+    expect(isolation).toContain("...CLOUD_SYNC_KEYS");
+    expect(isolation).toContain("...Object.values(UI_PREFERENCE_STORAGE_KEYS)");
+    expect(isolation).toContain("TOMBSTONE_STORAGE_KEY");
+    expect(manager).toContain("const localTombstones = readLocalTombstones()");
+    expect(manager).toContain("tombstones: localTombstones");
+    expect(domainSync).toContain("tombstones: resolved.tombstones");
+  });
+
 });

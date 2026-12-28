@@ -276,6 +276,7 @@ describe("CloudSyncManager v2 reliability & concurrency", () => {
         glossaryRecent: ["term-remote"],
       },
     };
+    const initialEnableTimestamps = store.getState().ui.enableTimestamps;
     mockReadCloudDomains.mockResolvedValue({
       exists: true,
       isLegacy: false,
@@ -302,6 +303,7 @@ describe("CloudSyncManager v2 reliability & concurrency", () => {
       expect(store.getState().quiz.mistakes[0]?.qId).toBe("remote-q");
       expect(store.getState().glossary.category).toBe("roots");
       expect(store.getState().glossary.recentTermIds).toEqual(["term-remote"]);
+      expect(store.getState().ui.enableTimestamps).toBe(initialEnableTimestamps);
     });
     expect(mockWriteDomainToCloud).not.toHaveBeenCalled();
 

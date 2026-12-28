@@ -16,6 +16,7 @@ import {
 } from "../src/utils/cloudSchema.js";
 import {
   enqueueSyncOperation,
+  getSyncQueueStorageKey,
   readSyncQueue,
   getNextDueSyncOperation,
   getPendingDomains,
@@ -278,6 +279,12 @@ describe("persistent offline sync queue", () => {
       now: 1000,
     });
 
+    const userAQueueKey = getSyncQueueStorageKey("user-a");
+    const userBQueueKey = getSyncQueueStorageKey("user-b");
+    expect(userAQueueKey).toBe("quran_sync_queue_v1:user-a");
+    expect(userBQueueKey).toBe("quran_sync_queue_v1:user-b");
+    expect(JSON.parse(localStorage.getItem(userAQueueKey))).toHaveLength(1);
+    expect(JSON.parse(localStorage.getItem(userBQueueKey))).toHaveLength(1);
     expect(readSyncQueue("user-a")).toHaveLength(1);
     expect(readSyncQueue("user-b")).toHaveLength(1);
     expect(getPendingDomains("user-a").has("learning")).toBe(true);

@@ -2,6 +2,13 @@
 import { describe, it, expect, vi } from "vitest";
 import { restoreMissingCloudRecordings } from "../src/utils/recordingsCloudSync.js";
 
+vi.mock("../src/firebase.js", () => ({
+  firebaseAuth: { currentUser: { uid: "owner-1" } },
+  firebaseDb: null,
+  firebaseStorage: null,
+  isFirebaseConfigured: false,
+}));
+
 describe("automatic first-device recording restore", () => {
   it("downloads cloud recordings missing locally and skips existing ones", async () => {
     const restoreRecording = vi.fn(async () => ({ ok: true }));
@@ -63,4 +70,40 @@ describe("automatic first-device recording restore", () => {
     expect(result.cancelled).toBe(true);
     expect(restoreRecording).not.toHaveBeenCalled();
   });
+
+
+  it("skips cloud recording metadata belonging to another authenticated account", async () => {
+    const restoreRecording = vi.fn(async () => ({ ok: true }));
+    const result = await restoreMissingCloudRecordings({
+      fetchMetadata: async () => ({
+        ok: true,
+        items: [
+          { id: "owned", uid: "owner-1", cloudUrl: "https://storage.example/owned.webm" },
+          { id: "foreign", uid: "owner-2", cloudUrl: "https://storage.example/foreign.webm" },
+          { id: "legacy", cloudUrl: "https://storage.example/legacy.webm" },
+        ],
+      }),
+      getLocalRecordings: async () => [],
+      restoreRecording,
+    });
+
+    expect(restoreRecording).toHaveBeenCalledTimes(2);
+    expect(restoreRecording).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "owned", uid: "owner-1" })
+    );
+    expect(restoreRecording).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "legacy" })
+    );
+    expect(restoreRecording).not.toHaveBeenCalledWith(
+      expect.objectContaining({ id: "foreign" })
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      remoteCount: 3,
+      downloadedCount: 2,
+      skippedCount: 1,
+      failedCount: 0,
+    });
+  });
+
 });

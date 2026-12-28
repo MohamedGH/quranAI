@@ -637,4 +637,64 @@ describe("Unified Persistence Repository", () => {
     expect(restored.learnData["2:256"].tajweedMode).toBeUndefined();
     expect(PersistenceRepository.getLocal(DATA_KEYS.LEARN, {})["2:255"].tajweedMode).toBe(true);
   });
+
+
+  it("preserves local goals and preferences while applying non-conflicting remote domains with pending sync operations", () => {
+    PersistenceRepository.setLocal(DATA_KEYS.GOALS, 15);
+    PersistenceRepository.setLocal(DATA_KEYS.OPTIONS, {
+      schemaVersion: 1,
+      ui: { ayatFontSize: 40, uiElementPositions: {} },
+      player: {},
+      quran: {},
+    });
+
+    const merged = PersistenceRepository.mergeCloudData({
+      [DATA_KEYS.GOALS]: 3,
+      [DATA_KEYS.OPTIONS]: {
+        schemaVersion: 1,
+        ui: { ayatFontSize: 20 },
+        player: { silenceMode: "skip" },
+        quran: {},
+      },
+      [DATA_KEYS.ACTIVITY]: {
+        "2026-12-28": { ayatsRead: 6, partsLearned: 2, ayatsLearned: 1 },
+      },
+    }, {
+      pendingDomains: new Set(["goals", "preferences"]),
+    });
+
+    expect(PersistenceRepository.getLocal(DATA_KEYS.GOALS)).toBe(15);
+    expect(PersistenceRepository.getLocal(DATA_KEYS.OPTIONS).ui.ayatFontSize).toBe(40);
+    expect(PersistenceRepository.getLocal(DATA_KEYS.OPTIONS).player.silenceMode).toBeUndefined();
+    expect(merged.activity["2026-12-28"].ayatsRead).toBe(6);
+  });
+
+  it("unions part groups from concurrent devices and keeps the newest rename for matching groups", () => {
+    const merged = mergeLearnData(
+      {
+        "2:255": {
+          updatedAt: "2026-12-28T08:00:00.000Z",
+          partGroups: [
+            { id: "local-group", name: "Groupe local", updatedAt: "2026-12-28T08:00:00.000Z" },
+            { id: "shared-group", name: "Ancien nom", updatedAt: "2026-12-27T08:00:00.000Z" },
+          ],
+        },
+      },
+      {
+        "2:255": {
+          updatedAt: "2026-12-28T09:00:00.000Z",
+          partGroups: [
+            { id: "remote-group", name: "Groupe distant", updatedAt: "2026-12-28T09:00:00.000Z" },
+            { id: "shared-group", name: "Nom renommé", updatedAt: "2026-12-28T09:00:00.000Z" },
+          ],
+        },
+      }
+    );
+
+    expect(merged["2:255"].partGroups.map(group => group.id).sort())
+      .toEqual(["local-group", "remote-group", "shared-group"]);
+    expect(merged["2:255"].partGroups.find(group => group.id === "shared-group").name)
+      .toBe("Nom renommé");
+  });
+
 });

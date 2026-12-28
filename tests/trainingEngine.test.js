@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   TRAINING_STORAGE_KEY,
+  mergeCloudTrainingState,
   getTrainingOverview,
   getTrainingProfileConfig,
   getTrainingTypeStats,
@@ -53,4 +54,64 @@ describe("autonomous training engine", () => {
     recordTrainingAttempt({ type: "reconstruct", correct: "yes" });
     expect(Object.keys(readTrainingState().attempts)).toHaveLength(0);
   });
+
+
+  it("restores remote training state without emitting a cloud-write event during hydration", () => {
+    const onUpdated = vi.fn();
+    window.addEventListener("quran:training-updated", onUpdated);
+
+    try {
+      const restored = mergeCloudTrainingState({
+        version: 2,
+        attempts: {
+          reconstruct: [{
+            id: "remote-attempt",
+            type: "reconstruct",
+            correct: true,
+            at: "2026-12-28T08:00:00.000Z",
+            durationMs: 1200,
+          }],
+        },
+        schedules: {},
+        ayatReviews: {},
+        reviewHistory: [],
+        plans: {},
+      }, { emitEvent: false });
+
+      expect(restored.attempts.reconstruct).toHaveLength(1);
+      expect(readTrainingState().attempts.reconstruct[0].id).toBe("remote-attempt");
+      expect(onUpdated).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener("quran:training-updated", onUpdated);
+    }
+  });
+
+  it("emits the training update event for local edits when event emission is enabled", () => {
+    const onUpdated = vi.fn();
+    window.addEventListener("quran:training-updated", onUpdated);
+
+    try {
+      mergeCloudTrainingState({
+        version: 2,
+        attempts: {
+          reconstruct: [{
+            id: "local-change",
+            type: "reconstruct",
+            correct: false,
+            at: "2026-12-28T09:00:00.000Z",
+            durationMs: 900,
+          }],
+        },
+        schedules: {},
+        ayatReviews: {},
+        reviewHistory: [],
+        plans: {},
+      }, { emitEvent: true });
+
+      expect(onUpdated).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener("quran:training-updated", onUpdated);
+    }
+  });
+
 });

@@ -62,31 +62,31 @@ export function extractUnverifiablePersistenceCalls(diffText, syncUtilsSource = 
     // Permit its dynamic UID-scoped key only in this module and with this explicit marker.
     const isDeclaredLocalSyncQueue =
       currentFile === "src/utils/syncQueue.js" &&
-      /safeSetItem\\(key,/.test(source) &&
+      /safeSetItem\(key,/.test(source) &&
       /LOCAL_ONLY_SYNC_QUEUE/.test(source);
     // Account namespace copies are allowed only for the two exact copy directions
     // over USER_SCOPED_STORAGE_KEYS; that list is derived from cloud keys and
     // explicit preference maps in accountStorageIsolation.js.
     const isDeclaredAccountNamespaceCopy =
       currentFile === "src/utils/accountStorageIsolation.js" &&
-      /storage\\.setItem\\((?:nsKey|key),/.test(source) &&
+      /storage\.setItem\((?:nsKey|key),/.test(source) &&
       /CLOUD_SYNCED_ACCOUNT_NAMESPACE/.test(source);
     // These are local-only migration/ownership metadata, never app-domain data.
     // The marker is accepted only beside the exact known metadata key expression.
     const isDeclaredAccountScopeMetadata =
       currentFile === "src/utils/accountStorageIsolation.js" &&
-      /(?:safeSetItem\\((?:LEGACY_MIGRATION_STATE_KEY|LEGACY_ARCHIVE_KEY),|storage\\.setItem\\(ACTIVE_STORAGE_UID_KEY,)/.test(source) &&
+      /(?:safeSetItem\((?:LEGACY_MIGRATION_STATE_KEY|LEGACY_ARCHIVE_KEY),|storage\.setItem\(ACTIVE_STORAGE_UID_KEY,)/.test(source) &&
       /LOCAL_ONLY_ACCOUNT_SCOPE_METADATA/.test(source);
     // Tombstones are stored locally for offline operation and copied into the
     // corresponding Firestore domain envelopes by CloudSyncManager.
     const isDeclaredCloudSyncedTombstones =
       currentFile === "src/utils/syncTombstones.js" &&
-      /safeSetItem\\(TOMBSTONE_STORAGE_KEY,/.test(source) &&
+      /safeSetItem\(TOMBSTONE_STORAGE_KEY,/.test(source) &&
       /CLOUD_SYNCED_TOMBSTONES/.test(source);
     // The training legacy archive/migration markers are recovery metadata only.
     const isDeclaredTrainingMigrationMetadata =
       currentFile === "src/utils/trainingEngine.js" &&
-      /safeSetItem\\(TRAINING_LEGACY_(?:ARCHIVE|MIGRATION)_KEY,/.test(source) &&
+      /safeSetItem\(TRAINING_LEGACY_(?:ARCHIVE|MIGRATION)_KEY,/.test(source) &&
       /LOCAL_ONLY_TRAINING_MIGRATION_METADATA/.test(source);
     const isExplicitlyClassifiedPersistence =
       isDeclaredLocalSyncQueue ||

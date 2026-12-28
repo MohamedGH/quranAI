@@ -717,4 +717,75 @@ describe("sections repliables indépendamment dans le mode Apprentissage", () =>
     expect(tombstones.learnParts["1:1:part-a"]).toBeDefined();
     expect(tombstones.learnParts["1:1:part-b"]).toBeDefined();
   });
+
+  it("ouvre automatiquement PARTIES & GROUPES lorsque les parties arrivent après le montage (hydratation cloud) sans forcer la réouverture après repli manuel", () => {
+    const baseProps = {
+      ayat: { text: "بِسْمِ اللَّهِ", numberInSurah: 1 },
+      surahNum: 1,
+      setLData: () => {},
+      timestamps: null,
+      audioUrl: null,
+      isSelectingThisAyat: false,
+      partSelectStep: null,
+      onStartPartCreate: () => {},
+      onStartPartGroupSelection: () => {},
+      clickMode: null,
+      setClickMode: () => {},
+      translationLang: null,
+      ayatTranslation: null,
+      wbwWords: null,
+    };
+    const emptyLd = { learned: false, readCount: 0, parts: [], partGroups: [], wordsLearned: {}, unknownWords: [], highlight: "" };
+    const { rerender } = render(<ApprentissageMode {...baseProps} ld={emptyLd} />);
+
+    // Avant hydratation : aucune partie, section repliée
+    expect(screen.queryByTestId("parts-content")).toBeNull();
+
+    // Hydratation asynchrone : les parties arrivent du cloud
+    const hydratedLd = {
+      ...emptyLd,
+      parts: [{ ...initialPart, id: "part-cloud-1", name: "Partie cloud" }],
+    };
+    rerender(<ApprentissageMode {...baseProps} ld={hydratedLd} />);
+
+    expect(screen.getByTestId("parts-content")).toBeTruthy();
+    expect(screen.getByText(/Partie cloud/)).toBeTruthy();
+
+    // L'utilisateur replie manuellement la section : une mise à jour ultérieure ne doit pas la rouvrir
+    fireEvent.click(screen.getByTestId("toggle-parts"));
+    expect(screen.queryByTestId("parts-content")).toBeNull();
+
+    rerender(
+      <ApprentissageMode
+        {...baseProps}
+        ld={{
+          ...hydratedLd,
+          parts: [
+            ...hydratedLd.parts,
+            { ...initialPart, id: "part-cloud-2", name: "Partie cloud 2" },
+          ],
+        }}
+      />
+    );
+    expect(screen.queryByTestId("parts-content")).toBeNull();
+  });
+
+  it("enregistre une clé de tombstone valide (surahNum:ayatNum:partId) lors de la suppression d'une partie dans un bloc", () => {
+    localStorage.removeItem("quran_sync_tombstones");
+    const groupedPart = { ...initialPart, id: "part-grouped-1", groupId: "group-1", name: "Partie groupée" };
+    render(<GroupRenameHarness parts={[groupedPart]} />);
+
+    fireEvent.click(screen.getByTestId("delete-learning-part"));
+
+    const saved = readSavedState();
+    expect(saved.parts).toEqual([]);
+    expect(saved.partTombstones["part-grouped-1"]).toMatchObject({ id: "part-grouped-1", version: 1 });
+    const tombstones = JSON.parse(localStorage.getItem("quran_sync_tombstones"));
+    expect(tombstones.learnParts["1:1:part-grouped-1"]).toMatchObject({
+      id: "1:1:part-grouped-1",
+      version: 1,
+    });
+    expect(tombstones.learnParts["undefined:undefined:part-grouped-1"]).toBeUndefined();
+  });
 });
+

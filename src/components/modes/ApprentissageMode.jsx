@@ -48,9 +48,25 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
 
   const [showCreateAudio, setShowCreateAudio] = useState(false);
   const [partsOpen, setPartsOpen] = useState(() => (ld?.parts?.length || 0) > 0);
+  const userToggledPartsRef = useRef(false);
+  const prevAyatKeyRef = useRef(`${surahNum}:${ayat?.numberInSurah}`);
+  const hasParts = (ld?.parts?.length || 0) > 0;
   useEffect(() => {
-    if (isSelectingThisAyat) setPartsOpen(true);
-  }, [isSelectingThisAyat]);
+    const nextAyatKey = `${surahNum}:${ayat?.numberInSurah}`;
+    if (prevAyatKeyRef.current !== nextAyatKey) {
+      prevAyatKeyRef.current = nextAyatKey;
+      userToggledPartsRef.current = false;
+      setPartsOpen(hasParts || isSelectingThisAyat);
+      return;
+    }
+    if (isSelectingThisAyat) {
+      setPartsOpen(true);
+      return;
+    }
+    if (hasParts && !userToggledPartsRef.current) {
+      setPartsOpen(true);
+    }
+  }, [surahNum, ayat?.numberInSurah, isSelectingThisAyat, hasParts]);
   const [annotationsOpen, setAnnotationsOpen] = useState(false);
   const [highlightOpen, setHighlightOpen] = useState(true);
   const [unknownWordsOpen, setUnknownWordsOpen] = useState(true);
@@ -91,7 +107,9 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
 
   const partGroups = useMemo(() => {
     const groupsById = new Map();
-    [...(Array.isArray(ld.partGroups) ? ld.partGroups : []), ...(Array.isArray(globalPartGroups) ? globalPartGroups : [])].forEach(group => groupsById.set(group.id, group));
+    [...(Array.isArray(ld.partGroups) ? ld.partGroups : []), ...(Array.isArray(globalPartGroups) ? globalPartGroups : [])]
+      .filter(group => group && group.id)
+      .forEach(group => groupsById.set(group.id, group));
     return [...groupsById.values()];
   }, [ld.partGroups, globalPartGroups]);
 
@@ -100,6 +118,7 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
   const allSectionsExpanded = partsOpen && annotationsOpen && highlightOpen && unknownWordsOpen && mainAyatOpen && allGroupsExpanded;
   const allSectionsCollapsed = !partsOpen && !annotationsOpen && !highlightOpen && !unknownWordsOpen && !mainAyatOpen && allGroupsCollapsed;
   const expandAllSections = () => {
+    userToggledPartsRef.current = true;
     setPartsOpen(true);
     setAnnotationsOpen(true);
     setHighlightOpen(true);
@@ -108,6 +127,7 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
     setOpenPartGroups({});
   };
   const collapseAllSections = () => {
+    userToggledPartsRef.current = true;
     setPartsOpen(false);
     setAnnotationsOpen(false);
     setHighlightOpen(false);
@@ -285,7 +305,10 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
           <button type="button" data-testid="toggle-parts"
             aria-expanded={partsOpen}
             aria-controls={`study-parts-${ayat.numberInSurah}`}
-            onClick={() => setPartsOpen(v => !v)} style={{
+            onClick={() => {
+              userToggledPartsRef.current = true;
+              setPartsOpen(v => !v);
+            }} style={{
             width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between",
             padding:"8px 12px", background:"var(--surface2)", border:"none", cursor:"pointer",
             fontFamily:"'Cinzel',serif"
@@ -793,7 +816,7 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
                       <div id={"study-part-group-content-" + group.id} data-testid={"part-group-content-" + group.id}>
                       {groupedParts.map(part => {
                         const pi = (ld.parts || []).findIndex(p => p.id === part.id);
-                        return <PartItem key={part.id} part={part} pi={pi} allParts={ld.parts || []} words={words}
+                        return <PartItem key={part.id} part={part} surahNum={surahNum} ayatNum={ayat.numberInSurah} pi={pi} allParts={ld.parts || []} words={words}
                           timestamps={timestamps} audioUrl={audioUrl} update={update} translationLang={translationLang}
                           ayatTranslation={ayatTranslation} wbwWords={wbwWords} onOpenDebug={() => setShowDebugModal(true)}
                           chainMode={chainMode} onSetChainMode={handleSetChainMode} groups={partGroups} partTemplates={globalPartTemplates} />;

@@ -33,6 +33,9 @@ export function AideMemoireMode({ ayat, surahNum, ld, setLData, clickMode, setCl
   const highlight= ld?.highlight     ?? '';
   const [editSubject,   setEditSubject]   = useState(false);
   const [subjectVal,   setSubjectVal]   = useState(ld?.subject||'');
+  useEffect(() => {
+    if (!editSubject) setSubjectVal(ld?.subject || '');
+  }, [surahNum, ayat?.numberInSurah, ld?.subject, editSubject]);
 
   const save = (key, val) => setLData(surahNum, ayat.numberInSurah, d => ({ ...d, [key]: val }));
 

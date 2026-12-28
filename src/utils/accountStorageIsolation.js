@@ -105,7 +105,7 @@ export function getLegacyMigrationState() {
 function saveLegacyMigrationState(patch = {}) {
   const current = getLegacyMigrationState();
   const next = { ...current, ...patch };
-  safeSetItem(LEGACY_MIGRATION_STATE_KEY, next);
+  safeSetItem(LEGACY_MIGRATION_STATE_KEY, next); // LOCAL_ONLY_ACCOUNT_SCOPE_METADATA
   return next;
 }
 
@@ -136,7 +136,7 @@ function archiveLegacySnapshot(snapshot, reason = "isolated") {
     // Keep the original archive untouched; never overwrite an earlier backup.
     return false;
   }
-  safeSetItem(LEGACY_ARCHIVE_KEY, {
+  safeSetItem(LEGACY_ARCHIVE_KEY, { // LOCAL_ONLY_ACCOUNT_SCOPE_METADATA
     archivedAt: new Date().toISOString(),
     reason,
     entries: snapshot,
@@ -161,7 +161,7 @@ export function snapshotActiveKeysToNamespace(uid) {
     if (raw === null) {
       storage.removeItem(nsKey);
     } else {
-      storage.setItem(nsKey, raw);
+      storage.setItem(nsKey, raw); // CLOUD_SYNCED_ACCOUNT_NAMESPACE
     }
   }
   return true;
@@ -196,7 +196,7 @@ export function restoreNamespaceToActiveKeys(uid) {
     if (!nsKey) continue;
     const raw = storage.getItem(nsKey);
     if (raw !== null) {
-      storage.setItem(key, raw);
+      storage.setItem(key, raw); // CLOUD_SYNCED_ACCOUNT_NAMESPACE
     }
   }
   return true;
@@ -239,7 +239,7 @@ export function activateAccountStorageScope(
     clearActiveWorkingKeys();
     if (targetUid) {
       restoreNamespaceToActiveKeys(targetUid);
-      storage.setItem(ACTIVE_STORAGE_UID_KEY, targetUid);
+      storage.setItem(ACTIVE_STORAGE_UID_KEY, targetUid); // LOCAL_ONLY_ACCOUNT_SCOPE_METADATA
       saveLegacyMigrationState({ lastSignedInUid: targetUid });
     } else {
       storage.removeItem(ACTIVE_STORAGE_UID_KEY);
@@ -285,12 +285,12 @@ export function activateAccountStorageScope(
       const existingRaw = nsKey ? storage.getItem(nsKey) : null;
       const legacyRaw = storage.getItem(key);
       if (nsKey && existingRaw === null && legacyRaw !== null) {
-        storage.setItem(nsKey, legacyRaw);
+        storage.setItem(nsKey, legacyRaw); // CLOUD_SYNCED_ACCOUNT_NAMESPACE
       }
     }
     // Load the unified namespace into active working keys so no legacy key leaks raw.
     restoreNamespaceToActiveKeys(targetUid);
-    storage.setItem(ACTIVE_STORAGE_UID_KEY, targetUid);
+    storage.setItem(ACTIVE_STORAGE_UID_KEY, targetUid); // LOCAL_ONLY_ACCOUNT_SCOPE_METADATA
     saveLegacyMigrationState({
       completed: true,
       migratedToUid: targetUid,
@@ -326,7 +326,7 @@ export function activateAccountStorageScope(
   }
 
   restoreNamespaceToActiveKeys(targetUid);
-  storage.setItem(ACTIVE_STORAGE_UID_KEY, targetUid);
+  storage.setItem(ACTIVE_STORAGE_UID_KEY, targetUid); // LOCAL_ONLY_ACCOUNT_SCOPE_METADATA
   saveLegacyMigrationState({ lastSignedInUid: targetUid });
 
   return {

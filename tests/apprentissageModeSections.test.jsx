@@ -133,25 +133,27 @@ function PartRenameHarness({ partTemplates = [] } = {}) {
   return (
     <>
       <output data-testid="persisted-learning-data">{JSON.stringify(data)}</output>
-      <PartItem
-        part={data.parts[0]}
-        surahNum={1}
-        ayatNum={1}
-        pi={0}
-        allParts={data.parts}
-        words={["بِسْمِ", "اللَّهِ"]}
-        timestamps={null}
-        audioUrl={null}
-        update={updater => setData(current => updater(current))}
-        translationLang={null}
-        ayatTranslation={null}
-        wbwWords={null}
-        onOpenDebug={() => {}}
-        chainMode="none"
-        onSetChainMode={() => {}}
-        groups={[{ id: "group-1", name: "Bloc initial" }, { id: "global-group-2", name: "Commun" }]}
-        partTemplates={partTemplates}
-      />
+      {data.parts[0] && (
+        <PartItem
+          part={data.parts[0]}
+          surahNum={1}
+          ayatNum={1}
+          pi={0}
+          allParts={data.parts}
+          words={["بِسْمِ", "اللَّهِ"]}
+          timestamps={null}
+          audioUrl={null}
+          update={updater => setData(current => updater(current))}
+          translationLang={null}
+          ayatTranslation={null}
+          wbwWords={null}
+          onOpenDebug={() => {}}
+          chainMode="none"
+          onSetChainMode={() => {}}
+          groups={[{ id: "group-1", name: "Bloc initial" }, { id: "global-group-2", name: "Commun" }]}
+          partTemplates={partTemplates}
+        />
+      )}
     </>
   );
 }

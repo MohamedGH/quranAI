@@ -259,7 +259,7 @@ export function recordLocalTombstone(
   if (!ts) return null;
 
   scopeMap[cleanId] = ts;
-  safeSetItem(TOMBSTONE_STORAGE_KEY, { ...all, [cleanScope]: scopeMap });
+  safeSetItem(TOMBSTONE_STORAGE_KEY, { ...all, [cleanScope]: scopeMap }); // CLOUD_SYNCED_TOMBSTONES
   return ts;
 }
 
@@ -268,7 +268,7 @@ export function recordLocalTombstone(
  */
 export function mergeLocalTombstones(incoming = {}) {
   const merged = mergeDomainTombstones(readLocalTombstones(), incoming);
-  safeSetItem(TOMBSTONE_STORAGE_KEY, merged);
+  safeSetItem(TOMBSTONE_STORAGE_KEY, merged); // CLOUD_SYNCED_TOMBSTONES
   return merged;
 }
 

@@ -777,6 +777,9 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
       "ANIMATIONS DE TRANSITION",
       "CALCULS AVANCÉS",
     ];
+    // Account preferences persist across offline sessions; establish a deterministic
+    // full-quality precondition through the UI instead of assuming default storage values.
+    await dialog.getByRole("button", { name: "RÉTABLIR LA QUALITÉ COMPLÈTE" }).click();
     for (const label of switchLabels) {
       await expect(dialog.getByRole("switch", { name: label })).toHaveAttribute("aria-checked", "true");
     }

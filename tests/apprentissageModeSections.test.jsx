@@ -77,11 +77,11 @@ const readSource = () => readFileSync(resolve(process.cwd(), "src/components/mod
 
 afterEach(() => cleanup());
 
-function GroupRenameHarness({ groups = [{ id: "group-1", name: "Bloc initial", color: "#5bc8f5" }] } = {}) {
+function GroupRenameHarness({ groups = [{ id: "group-1", name: "Bloc initial", color: "#5bc8f5" }], parts = [] } = {}) {
   const [data, setData] = useState({
     learned: false,
     readCount: 0,
-    parts: [],
+    parts,
     partGroups: groups,
     wordsLearned: {},
     unknownWords: [],
@@ -135,6 +135,8 @@ function PartRenameHarness({ partTemplates = [] } = {}) {
       <output data-testid="persisted-learning-data">{JSON.stringify(data)}</output>
       <PartItem
         part={data.parts[0]}
+        surahNum={1}
+        ayatNum={1}
         pi={0}
         allParts={data.parts}
         words={["بِسْمِ", "اللَّهِ"]}
@@ -678,5 +680,39 @@ describe("sections repliables indépendamment dans le mode Apprentissage", () =>
     expect(screen.getByTestId("parts-content")).toBeTruthy();
     expect(screen.getByTestId("part-group-group-1")).toBeTruthy();
     expect(screen.getByText(/Ancien nom/)).toBeTruthy();
+  });
+  it("synchronise la suppression individuelle d'une partie avec un tombstone versionné", () => {
+    localStorage.removeItem("quran_sync_tombstones");
+    render(<PartRenameHarness />);
+
+    fireEvent.click(screen.getByTestId("delete-learning-part"));
+
+    const saved = readSavedState();
+    expect(saved.parts).toEqual([]);
+    expect(saved.partTombstones["part-1"]).toMatchObject({ id: "part-1", version: 1 });
+    const tombstones = JSON.parse(localStorage.getItem("quran_sync_tombstones"));
+    expect(tombstones.learnParts["1:1:part-1"]).toMatchObject({
+      id: "1:1:part-1",
+      version: 1,
+    });
+  });
+
+  it("synchronise VIDER LES PARTIES pour chaque partie supprimée", () => {
+    localStorage.removeItem("quran_sync_tombstones");
+    const parts = [
+      { ...initialPart, id: "part-a" },
+      { ...initialPart, id: "part-b" },
+    ];
+    render(<GroupRenameHarness parts={parts} />);
+
+    fireEvent.click(screen.getByTestId("clear-learning-parts"));
+
+    const saved = readSavedState();
+    expect(saved.parts).toEqual([]);
+    expect(saved.partTombstones["part-a"]).toMatchObject({ id: "part-a" });
+    expect(saved.partTombstones["part-b"]).toMatchObject({ id: "part-b" });
+    const tombstones = JSON.parse(localStorage.getItem("quran_sync_tombstones"));
+    expect(tombstones.learnParts["1:1:part-a"]).toBeDefined();
+    expect(tombstones.learnParts["1:1:part-b"]).toBeDefined();
   });
 });

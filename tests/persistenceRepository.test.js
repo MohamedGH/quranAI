@@ -120,6 +120,29 @@ describe("Unified Persistence Repository", () => {
     expect(store.getState().player.customSilencedWordsMap["2:255"]).toEqual([1, 3]);
   });
 
+  it("preserves route-owned reading mode and page when merging cloud preferences on an active Quran URL", () => {
+    PersistenceRepository.setLocal("quran_page_mode", true);
+    PersistenceRepository.setLocal("quran_activePageCoran", 294);
+    PersistenceRepository.setLocal("quran_options", {
+      ui: { pageMode: true, activePageCoran: 294, ayatFontSize: 28 },
+    });
+
+    const merged = PersistenceRepository.mergeCloudData(
+      {
+        quran_options: {
+          ui: { pageMode: true, activePageCoran: 42, hizbMode: false, ayatFontSize: 36 },
+        },
+      },
+      { preserveRouteOwnedUi: true }
+    );
+
+    expect(merged.options.ui.ayatFontSize).toBe(36);
+    expect(merged.options.ui.pageMode).toBe(true);
+    expect(merged.options.ui.activePageCoran).toBe(294);
+    expect(PersistenceRepository.getLocal("quran_activePageCoran")).toBe(294);
+    expect(PersistenceRepository.getLocal("quran_ayatFontSize")).toBe(36);
+  });
+
   it("serializes only durable Redux preferences, not transient audio playback state", () => {
     const serialized = serializeCloudPreferences({
       ui: {

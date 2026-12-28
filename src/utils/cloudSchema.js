@@ -1,7 +1,7 @@
-// ─── Versioned Cloud Domain Schema (v2) & Conflict Resolution ───────────────
+// ─── Versioned Cloud Domain Schema (v2), Tombstones & Size-Bounded Sharding ──
 // Splits the monolithic `users/{uid}` document into bounded, domain-scoped
 // documents under `users/{uid}/domains/{domainId}` while remaining 100%
-// backward-compatible with legacy v1 root documents.
+// backward-compatible with legacy v1 root documents and single-doc v2 domains.
 
 import {
   DATA_KEYS,
@@ -15,6 +15,14 @@ import {
   mergeCollections,
   stripUndefinedDeep,
 } from "./syncUtils.js";
+import {
+  TOMBSTONE_SCOPES,
+  mergeDomainTombstones,
+  extractDomainTombstones,
+  isDeletedByTombstone,
+  filterArrayWithTombstones,
+  filterMapWithTombstones,
+} from "./syncTombstones.js";
 import { mergeTrainingStates, TRAINING_CLOUD_FIELD } from "./trainingEngine.js";
 
 export const SYNC_SCHEMA_VERSION = 2;
@@ -22,6 +30,7 @@ export const LEGACY_SCHEMA_VERSION = 1;
 export const DOMAINS_SUBCOLLECTION = "domains";
 export const LEARNING_SHARD_PREFIX = "learning_s_";
 export const LEARNING_SHARD_UNKNOWN = "learning_s_other";
+export const PART_SHARD_MARKER = "_p_";
 export const MAX_LEGACY_ROOT_BYTES = 700 * 1024; // Safety margin under Firestore's 1 MiB limit.
 export const MAX_DOMAIN_DOC_BYTES = 850 * 1024;
 
@@ -34,6 +43,10 @@ export const SYNC_DOMAINS = Object.freeze([
   "revision",
   "training",
 ]);
+
+const SYNC_DOMAIN_SET = new Set(SYNC_DOMAINS);
+const LEARNING_SHARD_REGEX = /^learning_s_(?:00[1-9]|0[1-9]\d|10\d|11[0-4]|other)$/;
+const PART_SHARD_REGEX = /^(preferences|learning|collections|goals|activity|revision|training|learning_s_(?:00[1-9]|0[1-9]\d|10\d|11[0-4]|other))_p_\d{3}$/;
 
 export const DOMAIN_DATA_KEYS = Object.freeze({
   preferences: [
@@ -117,7 +130,31 @@ export function getLearningShardIdForKey(ayatKey) {
 }
 
 export function isLearningShardId(domainId) {
-  return typeof domainId === "string" && domainId.startsWith(LEARNING_SHARD_PREFIX);
+  return typeof domainId === "string" && (
+    LEARNING_SHARD_REGEX.test(domainId) ||
+    (domainId.startsWith(LEARNING_SHARD_PREFIX) && PART_SHARD_REGEX.test(domainId))
+  );
+}
+
+export function isDomainPartShardId(domainId) {
+  return typeof domainId === "string" && PART_SHARD_REGEX.test(domainId);
+}
+
+export function getBaseDocId(domainId) {
+  const str = String(domainId || "");
+  const idx = str.indexOf(PART_SHARD_MARKER);
+  return idx >= 0 ? str.slice(0, idx) : str;
+}
+
+export function getBaseDomainForDocId(domainId) {
+  const base = getBaseDocId(domainId);
+  if (LEARNING_SHARD_REGEX.test(base) || base === "learning") return "learning";
+  return SYNC_DOMAIN_SET.has(base) ? base : null;
+}
+
+export function isValidDomainDocId(domainId) {
+  if (typeof domainId !== "string") return false;
+  return SYNC_DOMAIN_SET.has(domainId) || LEARNING_SHARD_REGEX.test(domainId) || PART_SHARD_REGEX.test(domainId);
 }
 
 /**
@@ -136,12 +173,12 @@ export function splitLearnDataByShard(learnData = {}) {
 /**
  * Reassembles learnData from an iterable of shard documents (each `{ data: { ... } }` or raw map).
  */
-export function mergeLearningShards(shardMaps = []) {
+export function mergeLearningShards(shardMaps = [], options = {}) {
   let merged = {};
   for (const shard of shardMaps) {
     if (!shard) continue;
     const entries = isRecord(shard.data) ? shard.data : (isRecord(shard) ? shard : {});
-    merged = mergeLearnData(merged, entries);
+    merged = mergeLearnData(merged, entries, options);
   }
   return merged;
 }
@@ -149,9 +186,7 @@ export function mergeLearningShards(shardMaps = []) {
 export function hasRecognizedCloudSchemaData(rootData = {}, domainDocs = {}) {
   const rootHas = Object.keys(asRecord(rootData)).some((k) => ALL_RECOGNIZED_CLOUD_KEYS.has(k));
   const manifestV2 = Number(rootData?.syncSchemaVersion) >= SYNC_SCHEMA_VERSION;
-  const domainsHave = Object.keys(asRecord(domainDocs)).some(
-    (id) => SYNC_DOMAINS.includes(id) || isLearningShardId(id)
-  );
+  const domainsHave = Object.keys(asRecord(domainDocs)).some((id) => isValidDomainDocId(id));
   return rootHas || manifestV2 || domainsHave;
 }
 
@@ -252,23 +287,302 @@ export function buildDomainEnvelope({
   uid,
   domain,
   data,
+  tombstones = null,
   version = 1,
   updatedAt = new Date().toISOString(),
   deviceId = "unknown",
   shardId = null,
+  shardIndex = null,
+  shardCount = null,
 }) {
+  const cleanTombstones = isRecord(tombstones) && Object.keys(tombstones).length > 0
+    ? mergeDomainTombstones(tombstones, {})
+    : null;
+  const hashInput = cleanTombstones ? { data, tombstones: cleanTombstones } : data;
   return stripUndefinedDeep({
     ownerUid: uid || null,
     schemaVersion: SYNC_SCHEMA_VERSION,
     domain,
     ...(shardId ? { shardId } : {}),
+    ...(shardIndex != null ? { shardIndex: Number(shardIndex) } : {}),
+    ...(shardCount != null ? { shardCount: Number(shardCount) } : {}),
     version: Math.max(1, Number(version) || 1),
     updatedAt,
     deviceId,
     itemCount: countDomainItems(domain, data),
-    hash: hashSyncValue(data),
+    hash: hashSyncValue(hashInput),
     data,
+    ...(cleanTombstones ? { tombstones: cleanTombstones } : {}),
   });
+}
+
+function makePayloadTooLargeError(domainId, itemBytes, maxBytes) {
+  const err = new Error(
+    `Domain "${domainId}" contains an atomic payload (${itemBytes} bytes) that exceeds MAX_DOMAIN_DOC_BYTES (${maxBytes} bytes).`
+  );
+  err.code = "payload-too-large";
+  err.domain = domainId;
+  err.itemBytes = itemBytes;
+  err.maxBytes = maxBytes;
+  return err;
+}
+
+function formatPartShardId(baseDocId, index) {
+  return `${baseDocId}${PART_SHARD_MARKER}${String(index).padStart(3, "0")}`;
+}
+
+function splitMapEntriesIntoChunks(mapObj, makeCandidateEnvelope, domainId, maxBytes) {
+  const entries = Object.entries(asRecord(mapObj)).sort(([a], [b]) => a.localeCompare(b));
+  if (entries.length === 0) return [{}];
+  const chunks = [];
+  let current = {};
+  for (const [key, value] of entries) {
+    const candidate = { ...current, [key]: value };
+    if (estimateByteSize(makeCandidateEnvelope(candidate)) <= maxBytes) {
+      current = candidate;
+      continue;
+    }
+    if (Object.keys(current).length > 0) {
+      chunks.push(current);
+      current = {};
+    }
+    const single = { [key]: value };
+    const singleBytes = estimateByteSize(makeCandidateEnvelope(single));
+    if (singleBytes > maxBytes) {
+      throw makePayloadTooLargeError(domainId, singleBytes, maxBytes);
+    }
+    current = single;
+  }
+  if (Object.keys(current).length > 0) chunks.push(current);
+  return chunks;
+}
+
+function splitArrayItemsIntoChunks(list, makeCandidateEnvelope, domainId, maxBytes) {
+  if (!Array.isArray(list) || list.length === 0) return [[]];
+  const chunks = [];
+  let current = [];
+  for (const item of list) {
+    const candidate = [...current, item];
+    if (estimateByteSize(makeCandidateEnvelope(candidate)) <= maxBytes) {
+      current = candidate;
+      continue;
+    }
+    if (current.length > 0) {
+      chunks.push(current);
+      current = [];
+    }
+    const single = [item];
+    const singleBytes = estimateByteSize(makeCandidateEnvelope(single));
+    if (singleBytes > maxBytes) {
+      throw makePayloadTooLargeError(domainId, singleBytes, maxBytes);
+    }
+    current = single;
+  }
+  if (current.length > 0) chunks.push(current);
+  return chunks;
+}
+
+function splitTrainingStateIntoChunks(trainingData, makeCandidateEnvelope, maxBytes) {
+  const src = asRecord(trainingData);
+  const emptyChunk = () => ({
+    version: Number(src.version) || 2,
+    ...(src.format ? { format: src.format } : {}),
+    attempts: {},
+    schedules: {},
+    ayatReviews: {},
+    reviewHistory: [],
+    plans: {},
+    ...(src.updatedAt ? { updatedAt: src.updatedAt } : {}),
+  });
+
+  const chunks = [];
+  let current = emptyChunk();
+
+  const tryCommit = (nextChunk, atomicLabel) => {
+    const candidateBytes = estimateByteSize(makeCandidateEnvelope(nextChunk));
+    if (candidateBytes <= maxBytes) {
+      current = nextChunk;
+      return;
+    }
+    const currentHasData =
+      Object.keys(current.plans).length > 0 ||
+      Object.keys(current.schedules).length > 0 ||
+      Object.keys(current.ayatReviews).length > 0 ||
+      Object.keys(current.attempts).length > 0 ||
+      current.reviewHistory.length > 0 ||
+      Object.keys(current.planTombstones || {}).length > 0;
+
+    if (!currentHasData) {
+      throw makePayloadTooLargeError(`training:${atomicLabel}`, candidateBytes, maxBytes);
+    }
+    chunks.push(current);
+    current = emptyChunk();
+    return false;
+  };
+
+  const addItem = (mutator, label) => {
+    const candidate = mutator(current);
+    if (tryCommit(candidate, label) === false) {
+      const fresh = mutator(current);
+      const freshBytes = estimateByteSize(makeCandidateEnvelope(fresh));
+      if (freshBytes > maxBytes) {
+        throw makePayloadTooLargeError(`training:${label}`, freshBytes, maxBytes);
+      }
+      current = fresh;
+    }
+  };
+
+  // 1. Plans
+  for (const [planId, plan] of Object.entries(asRecord(src.plans)).sort(([a], [b]) => a.localeCompare(b))) {
+    addItem((chunk) => ({ ...chunk, plans: { ...chunk.plans, [planId]: plan } }), `plan:${planId}`);
+  }
+  // 2. Plan tombstones
+  for (const [planId, ts] of Object.entries(asRecord(src.planTombstones)).sort(([a], [b]) => a.localeCompare(b))) {
+    addItem((chunk) => ({
+      ...chunk,
+      planTombstones: { ...(chunk.planTombstones || {}), [planId]: ts },
+    }), `planTombstone:${planId}`);
+  }
+  // 3. Schedules
+  for (const [type, schedule] of Object.entries(asRecord(src.schedules)).sort(([a], [b]) => a.localeCompare(b))) {
+    addItem((chunk) => ({ ...chunk, schedules: { ...chunk.schedules, [type]: schedule } }), `schedule:${type}`);
+  }
+  // 4. Ayat reviews (batched in groups when large for speed)
+  const reviewEntries = Object.entries(asRecord(src.ayatReviews)).sort(([a], [b]) => a.localeCompare(b));
+  for (let i = 0; i < reviewEntries.length; i += 100) {
+    const batch = reviewEntries.slice(i, i + 100);
+    const batchCandidate = { ...current, ayatReviews: { ...current.ayatReviews, ...Object.fromEntries(batch) } };
+    if (estimateByteSize(makeCandidateEnvelope(batchCandidate)) <= maxBytes) {
+      current = batchCandidate;
+    } else {
+      for (const [key, review] of batch) {
+        addItem((chunk) => ({ ...chunk, ayatReviews: { ...chunk.ayatReviews, [key]: review } }), `ayatReview:${key}`);
+      }
+    }
+  }
+  // 5. Attempts (batched per type for speed, falls back to item-by-item near limit)
+  for (const [type, list] of Object.entries(asRecord(src.attempts)).sort(([a], [b]) => a.localeCompare(b))) {
+    if (!Array.isArray(list)) continue;
+    for (let i = 0; i < list.length; i += 100) {
+      const batch = list.slice(i, i + 100);
+      const batchCandidate = {
+        ...current,
+        attempts: { ...current.attempts, [type]: [...(current.attempts[type] || []), ...batch] },
+      };
+      if (estimateByteSize(makeCandidateEnvelope(batchCandidate)) <= maxBytes) {
+        current = batchCandidate;
+      } else {
+        for (const attempt of batch) {
+          addItem((chunk) => ({
+            ...chunk,
+            attempts: { ...chunk.attempts, [type]: [...(chunk.attempts[type] || []), attempt] },
+          }), `attempt:${type}`);
+        }
+      }
+    }
+  }
+  // 6. Review history (batched for speed)
+  const history = Array.isArray(src.reviewHistory) ? src.reviewHistory : [];
+  for (let i = 0; i < history.length; i += 150) {
+    const batch = history.slice(i, i + 150);
+    const batchCandidate = { ...current, reviewHistory: [...current.reviewHistory, ...batch] };
+    if (estimateByteSize(makeCandidateEnvelope(batchCandidate)) <= maxBytes) {
+      current = batchCandidate;
+    } else {
+      for (const event of batch) {
+        addItem((chunk) => ({ ...chunk, reviewHistory: [...chunk.reviewHistory, event] }), "reviewHistory");
+      }
+    }
+  }
+
+  chunks.push(current);
+  return chunks;
+}
+
+/**
+ * Splits a domain payload into 1..N Firestore envelopes strictly bounded by `maxBytes`.
+ * Throws an error with `code: "payload-too-large"` if a single atomic item cannot fit.
+ */
+export function splitDomainPayloadIntoShards({
+  uid,
+  domainId,
+  baseDocId = domainId,
+  data,
+  tombstones = null,
+  version = 1,
+  updatedAt = new Date().toISOString(),
+  deviceId = "unknown",
+  maxBytes = MAX_DOMAIN_DOC_BYTES,
+}) {
+  const cleanTombstones = isRecord(tombstones) && Object.keys(tombstones).length > 0
+    ? mergeDomainTombstones(tombstones, {})
+    : null;
+
+  const singleEnvelope = buildDomainEnvelope({
+    uid,
+    domain: domainId,
+    shardId: baseDocId !== domainId ? baseDocId : null,
+    data,
+    tombstones: cleanTombstones,
+    version,
+    updatedAt,
+    deviceId,
+  });
+
+  if (estimateByteSize(singleEnvelope) <= maxBytes) {
+    return [{ docId: baseDocId, envelope: singleEnvelope }];
+  }
+
+  // Reserve metadata overhead with maximum expected shardId/shardIndex/shardCount.
+  const makeProbe = (candidateData) => buildDomainEnvelope({
+    uid,
+    domain: domainId,
+    shardId: formatPartShardId(baseDocId, 999),
+    shardIndex: 999,
+    shardCount: 999,
+    data: candidateData,
+    tombstones: null,
+    version,
+    updatedAt,
+    deviceId,
+  });
+
+  let dataChunks;
+  if (domainId === "training") {
+    dataChunks = splitTrainingStateIntoChunks(data, makeProbe, maxBytes);
+  } else if (domainId === "collections") {
+    dataChunks = splitArrayItemsIntoChunks(Array.isArray(data) ? data : [], makeProbe, domainId, maxBytes);
+  } else if (domainId === "learning" || domainId === "activity" || domainId === "revision") {
+    dataChunks = splitMapEntriesIntoChunks(asRecord(data), makeProbe, domainId, maxBytes);
+  } else if (domainId === "preferences" || domainId === "goals") {
+    dataChunks = splitMapEntriesIntoChunks(asRecord(data), makeProbe, domainId, maxBytes);
+  } else {
+    throw makePayloadTooLargeError(domainId, estimateByteSize(singleEnvelope), maxBytes);
+  }
+
+  const total = dataChunks.length;
+  const results = [];
+  for (let i = 0; i < total; i += 1) {
+    const shardId = formatPartShardId(baseDocId, i + 1);
+    const envelope = buildDomainEnvelope({
+      uid,
+      domain: domainId,
+      shardId,
+      shardIndex: i,
+      shardCount: total,
+      data: dataChunks[i],
+      tombstones: i === 0 ? cleanTombstones : null,
+      version,
+      updatedAt,
+      deviceId,
+    });
+    const finalBytes = estimateByteSize(envelope);
+    if (finalBytes > maxBytes) {
+      throw makePayloadTooLargeError(domainId, finalBytes, maxBytes);
+    }
+    results.push({ docId: shardId, envelope });
+  }
+  return results;
 }
 
 function compareRecency(a, b) {
@@ -284,7 +598,7 @@ function compareRecency(a, b) {
   return 0;
 }
 
-function mergeArrayByIdOrKey(baseList = [], incomingList = [], keySelector) {
+function mergeArrayByIdOrKey(baseList = [], incomingList = [], keySelector, tombstones = null) {
   const map = new Map();
   const order = [];
   const ingest = (list, preferIncoming) => {
@@ -313,7 +627,8 @@ function mergeArrayByIdOrKey(baseList = [], incomingList = [], keySelector) {
   };
   ingest(baseList, false);
   ingest(incomingList, true);
-  return order.map((entry) => (typeof entry === "string" || typeof entry === "number" ? (map.get(entry) ?? entry) : entry));
+  const merged = order.map((entry) => (typeof entry === "string" || typeof entry === "number" ? (map.get(entry) ?? entry) : entry));
+  return tombstones ? filterArrayWithTombstones(merged, tombstones, keySelector) : merged;
 }
 
 function mergeUiPositions(localPos, remotePos) {
@@ -336,8 +651,9 @@ function mergeUiPositions(localPos, remotePos) {
  * Conflict-aware merge for revision mastery:
  * - Preserves newer metadata (`updatedAt`, ease, dueAt, status)
  * - Keeps monotonic counters (`correct`, `total`) from regressing on concurrent offline reviews
+ * - Respects versioned tombstones for reset/deleted entries
  */
-export function mergeRevisionMasteryV2(local = {}, remote = {}) {
+export function mergeRevisionMasteryV2(local = {}, remote = {}, options = {}) {
   const merged = { ...asRecord(local) };
   for (const [key, remoteVal] of Object.entries(asRecord(remote))) {
     const localVal = merged[key];
@@ -355,18 +671,28 @@ export function mergeRevisionMasteryV2(local = {}, remote = {}) {
       total: Math.max(Number(localVal.total) || 0, Number(remoteVal.total) || 0),
     };
   }
-  return merged;
+  const revTs = options?.tombstones?.[TOMBSTONE_SCOPES.REVISION];
+  if (!isRecord(revTs)) return merged;
+  const filtered = {};
+  for (const [key, value] of Object.entries(merged)) {
+    const surahPrefix = String(key).split(":")[0];
+    const ts = revTs[key] || revTs[`surah:${surahPrefix}`];
+    if (ts && isDeletedByTombstone(value, ts)) continue;
+    filtered[key] = value;
+  }
+  return filtered;
 }
 
 /**
  * Conflict-aware merge for the preferences domain (options + loops + lastAyatBySurah).
- * Preserves local edits when `preferLocal` is true (e.g. unsynced pending local changes).
+ * Preserves local edits when `preferLocal` is true and respects versioned tombstones.
  */
-export function mergePreferencesDomain(localData = {}, remoteData = {}, { preferLocal = false } = {}) {
+export function mergePreferencesDomain(localData = {}, remoteData = {}, { preferLocal = false, tombstones = null } = {}) {
   const local = asRecord(localData);
   const remote = asRecord(remoteData);
   const localOpts = asRecord(local[DATA_KEYS.OPTIONS]);
   const remoteOpts = asRecord(remote[DATA_KEYS.OPTIONS]);
+  const ts = isRecord(tombstones) ? tombstones : {};
 
   const baseUi = preferLocal ? asRecord(remoteOpts.ui) : asRecord(localOpts.ui);
   const winUi = preferLocal ? asRecord(localOpts.ui) : asRecord(remoteOpts.ui);
@@ -389,51 +715,66 @@ export function mergePreferencesDomain(localData = {}, remoteData = {}, { prefer
     }
   }
 
-  // Merge additive global learning collections/maps so concurrent additions on
-  // two devices are never silently dropped.
   const idKey = (item) => (isRecord(item) && item.id != null ? String(item.id) : null);
   const linkKey = (item) => (isRecord(item) && item.key != null ? String(item.key) : null);
   mergedQuran.globalPartGroups = mergeArrayByIdOrKey(
     localQuran.globalPartGroups,
     remoteQuran.globalPartGroups,
-    idKey
+    idKey,
+    ts[TOMBSTONE_SCOPES.GLOBAL_PART_GROUPS]
   );
   mergedQuran.globalWordRules = mergeArrayByIdOrKey(
     localQuran.globalWordRules,
     remoteQuran.globalWordRules,
-    idKey
+    idKey,
+    ts[TOMBSTONE_SCOPES.GLOBAL_WORD_RULES]
   );
   mergedQuran.globalPhrasePatterns = mergeArrayByIdOrKey(
     localQuran.globalPhrasePatterns,
     remoteQuran.globalPhrasePatterns,
-    idKey
+    idKey,
+    ts[TOMBSTONE_SCOPES.GLOBAL_PHRASE_PATTERNS]
   );
   mergedQuran.globalPartTemplates = mergeArrayByIdOrKey(
     localQuran.globalPartTemplates,
     remoteQuran.globalPartTemplates,
-    idKey
+    idKey,
+    ts[TOMBSTONE_SCOPES.GLOBAL_PART_TEMPLATES]
   );
   mergedQuran.concordanceLinks = mergeArrayByIdOrKey(
     localQuran.concordanceLinks,
     remoteQuran.concordanceLinks,
-    linkKey
+    linkKey,
+    ts[TOMBSTONE_SCOPES.CONCORDANCE_LINKS]
   );
   if (Array.isArray(localQuran.scheduledReminders) || Array.isArray(remoteQuran.scheduledReminders)) {
     mergedQuran.scheduledReminders = mergeArrayByIdOrKey(
       localQuran.scheduledReminders,
       remoteQuran.scheduledReminders,
-      idKey
+      idKey,
+      ts[TOMBSTONE_SCOPES.SCHEDULED_REMINDERS]
     );
   }
-  mergedQuran.globalWordColors = preferLocal
+  const mergedWordColors = preferLocal
     ? { ...asRecord(remoteQuran.globalWordColors), ...asRecord(localQuran.globalWordColors) }
     : { ...asRecord(localQuran.globalWordColors), ...asRecord(remoteQuran.globalWordColors) };
-  mergedQuran.globalWordStyles = preferLocal
+  mergedQuran.globalWordColors = ts[TOMBSTONE_SCOPES.GLOBAL_WORD_COLORS]
+    ? filterMapWithTombstones(mergedWordColors, ts[TOMBSTONE_SCOPES.GLOBAL_WORD_COLORS])
+    : mergedWordColors;
+
+  const mergedWordStyles = preferLocal
     ? { ...asRecord(remoteQuran.globalWordStyles), ...asRecord(localQuran.globalWordStyles) }
     : { ...asRecord(localQuran.globalWordStyles), ...asRecord(remoteQuran.globalWordStyles) };
-  mergedQuran.remindersSnooze = preferLocal
+  mergedQuran.globalWordStyles = ts[TOMBSTONE_SCOPES.GLOBAL_WORD_STYLES]
+    ? filterMapWithTombstones(mergedWordStyles, ts[TOMBSTONE_SCOPES.GLOBAL_WORD_STYLES])
+    : mergedWordStyles;
+
+  const mergedSnooze = preferLocal
     ? { ...asRecord(remoteQuran.remindersSnooze), ...asRecord(localQuran.remindersSnooze) }
     : { ...asRecord(localQuran.remindersSnooze), ...asRecord(remoteQuran.remindersSnooze) };
+  mergedQuran.remindersSnooze = ts[TOMBSTONE_SCOPES.REMINDERS_SNOOZE]
+    ? filterMapWithTombstones(mergedSnooze, ts[TOMBSTONE_SCOPES.REMINDERS_SNOOZE])
+    : mergedSnooze;
 
   const mergedOptions = {
     ...localOpts,
@@ -487,6 +828,11 @@ export function resolveDomainConflict(domainId, localEnvelope = {}, remoteEnvelo
     ? remoteEnvelope.data
     : remoteEnvelope;
 
+  const mergedTombstones = mergeDomainTombstones(
+    extractDomainTombstones(domainId, localEnvelope?.tombstones),
+    extractDomainTombstones(domainId, remoteEnvelope?.tombstones)
+  );
+
   const remoteIsNewer = compareRecency(remoteEnvelope, localEnvelope) > 0;
   const preferLocal = Boolean(localPending || !remoteIsNewer);
   const nextVersion = Math.max(Number(localEnvelope?.version) || 0, Number(remoteEnvelope?.version) || 0) + 1;
@@ -498,22 +844,23 @@ export function resolveDomainConflict(domainId, localEnvelope = {}, remoteEnvelo
   let data;
   switch (domainId) {
     case "learning":
-      data = mergeLearnData(asRecord(remoteData), asRecord(localData));
+      data = mergeLearnData(asRecord(remoteData), asRecord(localData), { tombstones: mergedTombstones });
       break;
     case "collections":
       data = mergeCollections(
         Array.isArray(remoteData) ? remoteData : [],
-        Array.isArray(localData) ? localData : []
+        Array.isArray(localData) ? localData : [],
+        { tombstones: mergedTombstones }
       );
       break;
     case "activity":
       data = mergeActivity(asRecord(remoteData), asRecord(localData));
       break;
     case "revision":
-      data = mergeRevisionMasteryV2(asRecord(localData), asRecord(remoteData));
+      data = mergeRevisionMasteryV2(asRecord(localData), asRecord(remoteData), { tombstones: mergedTombstones });
       break;
     case "training":
-      data = mergeTrainingStates(asRecord(localData), asRecord(remoteData));
+      data = mergeTrainingStates(asRecord(localData), asRecord(remoteData), { tombstones: mergedTombstones });
       break;
     case "goals": {
       const winner = preferLocal ? asRecord(localData) : asRecord(remoteData);
@@ -534,7 +881,7 @@ export function resolveDomainConflict(domainId, localEnvelope = {}, remoteEnvelo
       break;
     }
     case "preferences":
-      data = mergePreferencesDomain(localData, remoteData, { preferLocal });
+      data = mergePreferencesDomain(localData, remoteData, { preferLocal, tombstones: mergedTombstones });
       break;
     default:
       data = preferLocal ? localData : remoteData;
@@ -542,6 +889,7 @@ export function resolveDomainConflict(domainId, localEnvelope = {}, remoteEnvelo
 
   return {
     data: stripUndefinedDeep(data),
+    tombstones: mergedTombstones,
     version: nextVersion,
     updatedAt: nextUpdatedAt,
     conflictWinner: preferLocal ? "local-merged" : "remote-merged",
@@ -550,8 +898,8 @@ export function resolveDomainConflict(domainId, localEnvelope = {}, remoteEnvelo
 
 /**
  * Reassembles a legacy-compatible flat user-data object from `users/{uid}` root
- * fields (v1) AND `users/{uid}/domains/*` documents (v2).
- * Never drops data present in either v1 or v2.
+ * fields (v1) AND `users/{uid}/domains/*` documents (v2), including `_p_NNN` shards.
+ * Merges versioned tombstones across every document and shard so deletions win cleanly.
  */
 export function assembleLegacyCompatibleData({ rootData = {}, domainDocs = {} } = {}) {
   const root = asRecord(rootData);
@@ -559,89 +907,131 @@ export function assembleLegacyCompatibleData({ rootData = {}, domainDocs = {} } 
   const legacyDomains = extractDomainsFromFlatPayload(root);
   const assembled = {};
   const domainVersions = {};
+  let mergedTombstones = mergeDomainTombstones({}, root.tombstones);
 
-  // Learning: combine legacy root learnData + all v2 learning shards (and optional monolithic `learning` domain doc).
+  // First pass: collect tombstones from every domain doc & part shard so all merges honor them.
+  const docsByDomain = Object.fromEntries(SYNC_DOMAINS.map((d) => [d, []]));
+  for (const [docId, docData] of Object.entries(docs)) {
+    if (!isRecord(docData)) continue;
+    if (isRecord(docData.tombstones)) {
+      mergedTombstones = mergeDomainTombstones(mergedTombstones, docData.tombstones);
+    }
+    const baseDomain = getBaseDomainForDocId(docId);
+    if (baseDomain && docsByDomain[baseDomain]) {
+      docsByDomain[baseDomain].push([docId, docData]);
+      domainVersions[baseDomain] = Math.max(
+        domainVersions[baseDomain] || 0,
+        Number(docData.version) || 1
+      );
+    }
+  }
+  for (const d of SYNC_DOMAINS) {
+    docsByDomain[d].sort(([a], [b]) => a.localeCompare(b));
+  }
+
+  // Learning: combine legacy root learnData + monolithic `learning` + `learning_s_*` + `_p_NNN` shards.
   const learningSources = [];
   if (isRecord(legacyDomains.learning)) learningSources.push(legacyDomains.learning);
-  if (isRecord(docs.learning?.data)) {
-    learningSources.push(docs.learning.data);
-    domainVersions.learning = Math.max(domainVersions.learning || 0, Number(docs.learning.version) || 1);
-  }
-  const shardEntries = Object.entries(docs)
-    .filter(([id, doc]) => isLearningShardId(id) && isRecord(doc?.data))
-    .sort(([a], [b]) => a.localeCompare(b));
-  for (const [, shardDoc] of shardEntries) {
-    learningSources.push(shardDoc.data);
-    domainVersions.learning = Math.max(domainVersions.learning || 0, Number(shardDoc.version) || 1);
+  for (const [, shardDoc] of docsByDomain.learning) {
+    if (isRecord(shardDoc?.data)) learningSources.push(shardDoc.data);
   }
   if (learningSources.length > 0) {
-    assembled[DATA_KEYS.LEARN] = mergeLearningShards(learningSources);
+    assembled[DATA_KEYS.LEARN] = mergeLearningShards(learningSources, { tombstones: mergedTombstones });
   }
 
-  // Collections
-  if (docs.collections?.data || legacyDomains.collections) {
-    assembled[DATA_KEYS.COLLECTIONS] = mergeCollections(
-      Array.isArray(legacyDomains.collections) ? legacyDomains.collections : [],
-      Array.isArray(docs.collections?.data) ? docs.collections.data : []
-    );
-    if (docs.collections) domainVersions.collections = Number(docs.collections.version) || 1;
+  // Collections (monolithic + `_p_NNN` shards)
+  const collectionSources = [];
+  if (Array.isArray(legacyDomains.collections)) collectionSources.push(legacyDomains.collections);
+  for (const [, colDoc] of docsByDomain.collections) {
+    if (Array.isArray(colDoc?.data)) collectionSources.push(colDoc.data);
   }
-
-  // Activity
-  if (docs.activity?.data || legacyDomains.activity) {
-    assembled[DATA_KEYS.ACTIVITY] = mergeActivity(
-      asRecord(legacyDomains.activity),
-      asRecord(docs.activity?.data)
-    );
-    if (docs.activity) domainVersions.activity = Number(docs.activity.version) || 1;
-  }
-
-  // Revision
-  if (docs.revision?.data || legacyDomains.revision) {
-    assembled[DATA_KEYS.REVISION] = mergeRevisionMasteryV2(
-      asRecord(legacyDomains.revision),
-      asRecord(docs.revision?.data)
-    );
-    if (docs.revision) domainVersions.revision = Number(docs.revision.version) || 1;
-  }
-
-  // Training
-  if (docs.training?.data || legacyDomains.training) {
-    if (docs.training?.data && legacyDomains.training) {
-      assembled[TRAINING_CLOUD_FIELD] = mergeTrainingStates(
-        legacyDomains.training,
-        docs.training.data
-      );
-    } else {
-      assembled[TRAINING_CLOUD_FIELD] = docs.training?.data || legacyDomains.training;
+  if (collectionSources.length > 0) {
+    let mergedCol = [];
+    for (const srcList of collectionSources) {
+      mergedCol = mergeCollections(mergedCol, srcList, { tombstones: mergedTombstones });
     }
-    if (docs.training) domainVersions.training = Number(docs.training.version) || 1;
+    assembled[DATA_KEYS.COLLECTIONS] = mergedCol;
   }
 
-  // Goals
-  if (docs.goals?.data || legacyDomains.goals) {
-    const mergedGoals = {
-      ...asRecord(legacyDomains.goals),
-      ...asRecord(docs.goals?.data),
-    };
+  // Activity (monolithic + `_p_NNN` shards)
+  const activitySources = [];
+  if (isRecord(legacyDomains.activity)) activitySources.push(legacyDomains.activity);
+  for (const [, actDoc] of docsByDomain.activity) {
+    if (isRecord(actDoc?.data)) activitySources.push(actDoc.data);
+  }
+  if (activitySources.length > 0) {
+    let mergedAct = {};
+    for (const srcMap of activitySources) {
+      mergedAct = mergeActivity(mergedAct, srcMap);
+    }
+    assembled[DATA_KEYS.ACTIVITY] = mergedAct;
+  }
+
+  // Revision (monolithic + `_p_NNN` shards)
+  const revisionSources = [];
+  if (isRecord(legacyDomains.revision)) revisionSources.push(legacyDomains.revision);
+  for (const [, revDoc] of docsByDomain.revision) {
+    if (isRecord(revDoc?.data)) revisionSources.push(revDoc.data);
+  }
+  if (revisionSources.length > 0) {
+    let mergedRev = {};
+    for (const srcMap of revisionSources) {
+      mergedRev = mergeRevisionMasteryV2(mergedRev, srcMap, { tombstones: mergedTombstones });
+    }
+    assembled[DATA_KEYS.REVISION] = mergedRev;
+  }
+
+  // Training (monolithic + `_p_NNN` shards)
+  const trainingSources = [];
+  if (isRecord(legacyDomains.training)) trainingSources.push(legacyDomains.training);
+  for (const [, trDoc] of docsByDomain.training) {
+    if (isRecord(trDoc?.data)) trainingSources.push(trDoc.data);
+  }
+  if (trainingSources.length > 0) {
+    let mergedTraining = trainingSources[0];
+    for (let i = 1; i < trainingSources.length; i += 1) {
+      mergedTraining = mergeTrainingStates(mergedTraining, trainingSources[i], { tombstones: mergedTombstones });
+    }
+    assembled[TRAINING_CLOUD_FIELD] = trainingSources.length === 1 && Object.keys(mergedTombstones).length === 0
+      ? mergedTraining
+      : mergeTrainingStates({ version: 2 }, mergedTraining, { tombstones: mergedTombstones });
+  }
+
+  // Goals (monolithic + `_p_NNN` shards)
+  const goalSources = [];
+  if (isRecord(legacyDomains.goals)) goalSources.push(legacyDomains.goals);
+  for (const [, goalDoc] of docsByDomain.goals) {
+    if (isRecord(goalDoc?.data)) goalSources.push(goalDoc.data);
+  }
+  if (goalSources.length > 0) {
+    let mergedGoals = {};
+    for (const gSrc of goalSources) {
+      mergedGoals = { ...mergedGoals, ...gSrc };
+    }
     for (const [k, v] of Object.entries(mergedGoals)) {
       assembled[k] = v;
     }
-    if (docs.goals) domainVersions.goals = Number(docs.goals.version) || 1;
   }
 
-  // Preferences
-  if (docs.preferences?.data || legacyDomains.preferences) {
-    const v2Exists = Boolean(docs.preferences?.data);
-    const mergedPrefs = mergePreferencesDomain(
-      asRecord(legacyDomains.preferences),
-      asRecord(docs.preferences?.data),
-      { preferLocal: !v2Exists }
-    );
+  // Preferences (monolithic + `_p_NNN` shards)
+  const prefSources = [];
+  if (isRecord(legacyDomains.preferences)) prefSources.push(legacyDomains.preferences);
+  for (const [, prefDoc] of docsByDomain.preferences) {
+    if (isRecord(prefDoc?.data)) prefSources.push(prefDoc.data);
+  }
+  if (prefSources.length > 0) {
+    let mergedPrefs = {};
+    const v2Exists = docsByDomain.preferences.length > 0;
+    for (let i = 0; i < prefSources.length; i += 1) {
+      mergedPrefs = mergePreferencesDomain(
+        mergedPrefs,
+        prefSources[i],
+        { preferLocal: !v2Exists && i === 0, tombstones: mergedTombstones }
+      );
+    }
     for (const [k, v] of Object.entries(mergedPrefs)) {
       assembled[k] = v;
     }
-    if (docs.preferences) domainVersions.preferences = Number(docs.preferences.version) || 1;
   }
 
   // Preserve manifest metadata for diagnostics/comparisons.
@@ -652,6 +1042,7 @@ export function assembleLegacyCompatibleData({ rootData = {}, domainDocs = {} } 
   return {
     assembled: stripUndefinedDeep(assembled),
     domainVersions: { ...asRecord(root.domainVersions), ...domainVersions },
+    tombstones: mergedTombstones,
   };
 }
 

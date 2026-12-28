@@ -6,25 +6,93 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == userId;
     }
 
-    // One private profile document stores the user's QuranAI progress and preferences.
+    function isValidDomainDocId(domainId) {
+      return domainId.matches('^(preferences|learning|collections|goals|activity|revision|training|learning_s_(00[1-9]|0[1-9][0-9]|10[0-9]|11[0-4]|other))(_p_[0-9]{3})?$');
+    }
+
+    function isValidDomainName(name) {
+      return name in ['preferences', 'learning', 'collections', 'goals', 'activity', 'revision', 'training'];
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalInt(data, field, minVal) {
+      return !(field in data) || (data[field] is int && data[field] >= minVal);
+    }
+
+    function isValidDomainEnvelope(data, userId) {
+      return data.keys().hasOnly([
+          'ownerUid',
+          'schemaVersion',
+          'domain',
+          'shardId',
+          'shardIndex',
+          'shardCount',
+          'version',
+          'updatedAt',
+          'deviceId',
+          'itemCount',
+          'hash',
+          'data',
+          'tombstones'
+        ])
+        && data.keys().hasAll(['ownerUid', 'schemaVersion', 'domain', 'version'])
+        && data.ownerUid == userId
+        && data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 10
+        && data.domain is string && isValidDomainName(data.domain)
+        && data.version is int && data.version >= 1
+        && isValidOptionalString(data, 'shardId', 64)
+        && isValidOptionalInt(data, 'shardIndex', 0)
+        && isValidOptionalInt(data, 'shardCount', 1)
+        && isValidOptionalString(data, 'updatedAt', 64)
+        && isValidOptionalString(data, 'deviceId', 128)
+        && isValidOptionalInt(data, 'itemCount', 0)
+        && isValidOptionalString(data, 'hash', 64)
+        && (!('data' in data) || data.data is map || data.data is list)
+        && (!('tombstones' in data) || data.tombstones is map);
+    }
+
+    function isValidRecording(data, userId) {
+      return data.uid == userId
+        && isValidOptionalString(data, 'id', 160)
+        && isValidOptionalString(data, 'ayatKey', 32)
+        && isValidOptionalString(data, 'mimeType', 64)
+        && isValidOptionalString(data, 'storagePath', 512)
+        && isValidOptionalString(data, 'createdAt', 64)
+        && isValidOptionalString(data, 'updatedAt', 64);
+    }
+
+    // One private profile document stores the user's QuranAI manifest and legacy v1 fields.
     match /users/{userId} {
       allow get, create, update: if isSignedInOwner(userId);
       // Do not allow listing or deleting account documents from the client.
+      allow list, delete: if false;
 
       // Voice recordings are stored as metadata documents under the owning account.
       match /recordings/{recordingId} {
         allow read: if isSignedInOwner(userId);
-        allow create, update: if isSignedInOwner(userId)
-          && request.resource.data.uid == userId;
+        allow create: if isSignedInOwner(userId)
+          && isValidRecording(request.resource.data, userId);
+        allow update: if isSignedInOwner(userId)
+          && isValidRecording(request.resource.data, userId)
+          && resource.data.uid == userId
+          && request.resource.data.uid == resource.data.uid;
         allow delete: if isSignedInOwner(userId);
       }
 
-      // Versioned v2 sync domain documents (preferences, learning_s_XXX, collections,
-      // goals, activity, revision, training). Clients cannot delete domains directly.
+      // Versioned v2 sync domain documents and size-bounded shards (`_p_001`, ...).
+      // Only allowlisted IDs and validated envelopes are accepted; ownerUid is immutable.
       match /domains/{domainId} {
         allow read: if isSignedInOwner(userId);
-        allow create, update: if isSignedInOwner(userId)
-          && request.resource.data.get('ownerUid', userId) == userId;
+        allow create: if isSignedInOwner(userId)
+          && isValidDomainDocId(domainId)
+          && isValidDomainEnvelope(request.resource.data, userId);
+        allow update: if isSignedInOwner(userId)
+          && isValidDomainDocId(domainId)
+          && isValidDomainEnvelope(request.resource.data, userId)
+          && (!('ownerUid' in resource.data) || request.resource.data.ownerUid == resource.data.ownerUid);
         allow delete: if false;
       }
     }

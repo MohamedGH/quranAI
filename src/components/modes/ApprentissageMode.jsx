@@ -106,7 +106,23 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
     onStartPartGroupSelection?.(groupId);
   };
   const deletePartGroup = groupId => {
-    update(d => ({ ...d, partGroups: (d.partGroups || []).filter(g => g.id !== groupId), parts: (d.parts || []).map(p => p.groupId === groupId ? { ...p, groupId: null } : p) }));
+    const deletedAt = new Date().toISOString();
+    const deletedBy = typeof window !== "undefined" ? (window.localStorage?.getItem("quran_device_id") || "local") : "local";
+    update(d => {
+      const prevTs = d.groupTombstones || {};
+      const existingTs = prevTs[String(groupId)];
+      const version = existingTs ? (Number(existingTs.version) || 1) + 1 : 1;
+      const nextGroupTombstones = {
+        ...prevTs,
+        [String(groupId)]: { id: String(groupId), deletedAt, deletedBy, version },
+      };
+      return {
+        ...d,
+        partGroups: (d.partGroups || []).filter(g => g.id !== groupId),
+        groupTombstones: nextGroupTombstones,
+        parts: (d.parts || []).map(p => p.groupId === groupId ? { ...p, groupId: null } : p),
+      };
+    });
     if (isGlobalPartGroup(groupId)) {
       onDeleteGlobalPartGroup?.(groupId);
     }

@@ -4,7 +4,9 @@
  * layout responsiveness calculations, and transitioning back to normal reading mode.
  */
 
-import { buildQuranRoute } from "./routeManager.js";
+import { buildQuranRoute, parseQuranRoute } from "./routeManager.js";
+import { getHizbsForSurah } from "./hizbUtils.js";
+import { QUARTER_HIZB_START_REFS, getQuarterHizbsForSurah } from "./quarterHizbUtils.js";
 import { isPriority3DProfile, QURAN_READING_TIERS } from "./uxProfileManager.js";
 
 /**
@@ -365,6 +367,153 @@ export function isQuranReadingStateAligned({
 }
 
 /**
+ * Computes conservative canonical Mushaf page bounds [minPage, maxPage] for a
+ * Surah (1..114) using the verified Rub' al-Hizb table.
+ */
+export function getPageBoundsForSurah(surahNum) {
+  const sn = clampRouteNumber(surahNum, 1, 114);
+  if (sn == null) return null;
+  let minPage = 1;
+  let maxPage = 604;
+  for (const ref of QUARTER_HIZB_START_REFS) {
+    if (ref.surah < sn) {
+      minPage = ref.startPage;
+    } else if (ref.surah > sn) {
+      maxPage = ref.startPage;
+      break;
+    }
+  }
+  return Object.freeze({ minPage, maxPage });
+}
+
+/**
+ * Computes conservative canonical Juz bounds [minJuz, maxJuz] for a Surah (1..114).
+ */
+export function getJuzBoundsForSurah(surahNum) {
+  const sn = clampRouteNumber(surahNum, 1, 114);
+  if (sn == null) return null;
+  let minJuz = 1;
+  let maxJuz = 30;
+  for (const ref of QUARTER_HIZB_START_REFS) {
+    if (ref.surah < sn) {
+      minJuz = ref.juz;
+    } else if (ref.surah > sn) {
+      maxJuz = ref.juz;
+      break;
+    }
+  }
+  return Object.freeze({ minJuz, maxJuz });
+}
+
+const getAyatHizbNumber = (ayat) => {
+  if (!ayat) return null;
+  if (ayat.hizb != null) return clampRouteNumber(ayat.hizb, 1, 60);
+  if (ayat.hizbQuarter != null) return clampRouteNumber(Math.ceil(Number(ayat.hizbQuarter) / 4), 1, 60);
+  return null;
+};
+
+const getAyatQuarterNumber = (ayat) => (
+  ayat?.hizbQuarter != null ? clampRouteNumber(ayat.hizbQuarter, 1, 240) : null
+);
+
+const getAyatJuzNumber = (ayat) => (
+  ayat?.juz != null ? clampRouteNumber(ayat.juz, 1, 30) : null
+);
+
+const getAyatPageNumber = (ayat) => (
+  ayat?.page != null ? clampRouteNumber(ayat.page, 1, 604) : null
+);
+
+/**
+ * Checks whether a reading mode position (page, hizb, quarter, juz) is
+ * consistent with the given Surah (and exact loaded verse when available).
+ */
+export function isModePositionConsistentWithSurah({
+  mode = null,
+  surahNum = null,
+  page = null,
+  hizb = null,
+  quarter = null,
+  juz = null,
+  ayats = null,
+  ayatsSurahNum = null,
+  ayatNum = null,
+} = {}) {
+  const sn = clampRouteNumber(surahNum, 1, 114);
+  if (sn == null || !mode || !["page", "hizb", "quarter", "juz"].includes(mode)) return true;
+
+  const hasMatchingAyats = Array.isArray(ayats) && ayats.length > 0 && Number(ayatsSurahNum) === sn;
+  const targetAyatObj = hasMatchingAyats && ayatNum != null
+    ? ayats.find((item) => Number(item?.numberInSurah) === Number(ayatNum)) || null
+    : null;
+
+  if (mode === "page") {
+    const p = clampRouteNumber(page, 1, 604);
+    if (p == null) return true;
+    if (hasMatchingAyats) {
+      if (targetAyatObj) {
+        const expectedPage = getAyatPageNumber(targetAyatObj);
+        return expectedPage == null || expectedPage === p;
+      }
+      return ayats.some((item) => getAyatPageNumber(item) === p);
+    }
+    const bounds = getPageBoundsForSurah(sn);
+    return !bounds || (p >= bounds.minPage && p <= bounds.maxPage);
+  }
+
+  if (mode === "hizb") {
+    const h = clampRouteNumber(hizb, 1, 60);
+    if (h == null) return true;
+    if (targetAyatObj) {
+      const expectedHizb = getAyatHizbNumber(targetAyatObj);
+      if (expectedHizb != null) return expectedHizb === h;
+    }
+    return getHizbsForSurah(sn).includes(h);
+  }
+
+  if (mode === "quarter") {
+    const q = clampRouteNumber(quarter, 1, 240);
+    if (q == null) return true;
+    if (targetAyatObj) {
+      const expectedQuarter = getAyatQuarterNumber(targetAyatObj);
+      if (expectedQuarter != null) return expectedQuarter === q;
+    }
+    return getQuarterHizbsForSurah(sn).includes(q);
+  }
+
+  if (mode === "juz") {
+    const j = clampRouteNumber(juz, 1, 30);
+    if (j == null) return true;
+    if (targetAyatObj) {
+      const expectedJuz = getAyatJuzNumber(targetAyatObj);
+      if (expectedJuz != null) return expectedJuz === j;
+    }
+    const bounds = getJuzBoundsForSurah(sn);
+    return !bounds || (j >= bounds.minJuz && j <= bounds.maxJuz);
+  }
+
+  return true;
+}
+
+/**
+ * Returns false only for /quran routes whose explicit Surah and mode position
+ * are known to contradict canonical Mushaf bounds (so startup persistence skips them).
+ */
+export function isQuranRouteConsistent(pathname = "", search = "") {
+  const parsed = parseQuranRoute(pathname, search);
+  if (parsed.activePage !== "quran" || parsed.isBook3D || parsed.isBook2D) return true;
+  if (parsed.surahNum == null || !parsed.mode) return true;
+  return isModePositionConsistentWithSurah({
+    mode: parsed.mode,
+    surahNum: parsed.surahNum,
+    page: parsed.page,
+    hizb: parsed.hizb,
+    quarter: parsed.quarter,
+    juz: parsed.juz,
+  });
+}
+
+/**
  * Computes the canonical Quran URL from the selected Surah/verse and reading
  * mode. Full pathname + query comparison prevents mode-only changes from being lost.
  */
@@ -390,6 +539,8 @@ export function resolveReduxToUrlSync({
   activeHizbCoran = null,
   activeQuarterHizbCoran = null,
   activeJuzCoran = null,
+  ayats = null,
+  ayatsSurahNum = null,
   pendingNavTarget = null,
   now = Date.now(),
 } = {}) {
@@ -407,7 +558,13 @@ export function resolveReduxToUrlSync({
   const maxAyat = Number(selectedSurah.numberOfAyahs) || 286;
   const requestedAyat = clampRouteNumber(openAyatNum, 1, maxAyat);
   const routeAyat = clampRouteNumber(urlAyatNum, 1, maxAyat);
-  const ayatNum = requestedAyat ?? (Number(urlSurahNum) === surahNum ? routeAyat : null);
+  const sameRouteSurah = Number(currentRouteParams?.surahNum ?? urlSurahNum) === surahNum;
+  const ayatNum = requestedAyat ?? (sameRouteSurah ? routeAyat : null);
+
+  const hasMatchingAyats = Array.isArray(ayats) && ayats.length > 0 && Number(ayatsSurahNum) === surahNum;
+  const targetAyatObj = hasMatchingAyats && ayatNum != null
+    ? ayats.find((item) => Number(item?.numberInSurah) === ayatNum) || null
+    : null;
 
   const modeWasProvided =
     typeof pageMode === "boolean" ||
@@ -420,10 +577,44 @@ export function resolveReduxToUrlSync({
         ? currentRouteParams.mode
         : null);
 
-  const page = mode === "page" ? clampRouteNumber(activePageCoran ?? currentRouteParams?.page, 1, 604) : null;
-  const hizb = mode === "hizb" ? clampRouteNumber(activeHizbCoran ?? currentRouteParams?.hizb, 1, 60) : null;
-  const quarter = mode === "quarter" ? clampRouteNumber(activeQuarterHizbCoran ?? currentRouteParams?.quarter, 1, 240) : null;
-  const juz = mode === "juz" ? clampRouteNumber(activeJuzCoran ?? currentRouteParams?.juz, 1, 30) : null;
+  const resolveModePos = (modeKey, reduxValue, routeValue, min, max, fromAyatFn) => {
+    if (mode !== modeKey) return { valid: true, value: null };
+    const candidate = clampRouteNumber(
+      reduxValue ?? (sameRouteSurah ? routeValue : null),
+      min,
+      max
+    );
+    if (candidate == null) {
+      return { valid: true, value: targetAyatObj ? fromAyatFn(targetAyatObj) : null };
+    }
+    const consistent = isModePositionConsistentWithSurah({
+      mode: modeKey,
+      surahNum,
+      [modeKey]: candidate,
+      ayats: hasMatchingAyats ? ayats : null,
+      ayatsSurahNum,
+      ayatNum,
+    });
+    if (consistent) return { valid: true, value: candidate };
+    if (targetAyatObj) {
+      const derived = fromAyatFn(targetAyatObj);
+      if (derived != null) return { valid: true, value: derived };
+    }
+    return { valid: false, value: null };
+  };
+
+  const pageRes = resolveModePos("page", activePageCoran, currentRouteParams?.page, 1, 604, getAyatPageNumber);
+  const hizbRes = resolveModePos("hizb", activeHizbCoran, currentRouteParams?.hizb, 1, 60, getAyatHizbNumber);
+  const quarterRes = resolveModePos("quarter", activeQuarterHizbCoran, currentRouteParams?.quarter, 1, 240, getAyatQuarterNumber);
+  const juzRes = resolveModePos("juz", activeJuzCoran, currentRouteParams?.juz, 1, 30, getAyatJuzNumber);
+
+  // Never emit a URL whose mode position contradicts the selected Surah or verse.
+  if (!pageRes.valid || !hizbRes.valid || !quarterRes.valid || !juzRes.valid) return null;
+
+  const page = pageRes.value;
+  const hizb = hizbRes.value;
+  const quarter = quarterRes.value;
+  const juz = juzRes.value;
 
   let view = currentRouteParams?.view || null;
   if (quranReadingTier === QURAN_READING_TIERS.FULLSCREEN) {

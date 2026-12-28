@@ -143,19 +143,22 @@ describe("ayat-level spaced repetition and memorization journeys", () => {
     expect(Object.keys(merged.plans).sort()).toEqual(["local", "remote"]);
   });
 
-  it("does not copy one Firebase account's private cache into another account", () => {
+  it("does not copy one Firebase account's private cache or already-migrated legacy data into another account", () => {
     createMemorizationPlan({ id: "anonymous", surahNum: 1, startAyat: 1, endAyat: 1, at: "2026-06-01T00:00:00.000Z" });
     activateTrainingStorageScope("account-a");
+    const accountA = readTrainingState();
     createMemorizationPlan({ id: "account-a-only", surahNum: 2, startAyat: 1, endAyat: 1, at: "2026-06-02T00:00:00.000Z" });
     deactivateTrainingStorageScope("account-a");
 
     activateTrainingStorageScope("account-b");
     const accountB = readTrainingState();
 
-    expect(accountB.plans.anonymous).toBeDefined();
+    expect(accountA.plans.anonymous).toBeDefined();
+    expect(accountB.plans.anonymous).toBeUndefined();
     expect(accountB.plans["account-a-only"]).toBeUndefined();
+    expect(localStorage.getItem(TRAINING_STORAGE_KEY)).toBeNull();
     expect(localStorage.getItem(TRAINING_STORAGE_KEY + ":user:account-a")).not.toBeNull();
-    expect(localStorage.getItem(TRAINING_STORAGE_KEY + ":user:account-b")).not.toBeNull();
+    expect(localStorage.getItem(TRAINING_STORAGE_KEY + ":user:account-b")).toBeNull();
   });
 
   it("adapts review volume to the four established UX profiles", () => {

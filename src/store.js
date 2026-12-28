@@ -1,6 +1,7 @@
-import { configureStore, createSlice } from "@reduxjs/toolkit";
+import { combineReducers, configureStore, createSlice } from "@reduxjs/toolkit";
 import { safeJsonParse, safeGetItem, safeSetItem } from "./utils/safeStorage.js";
 import { UI_PREFERENCE_STORAGE_KEYS, PLAYER_PREFERENCE_STORAGE_KEYS, stripUndefinedDeep } from "./utils/syncUtils.js";
+import { TOMBSTONE_SCOPES, recordLocalTombstone } from "./utils/syncTombstones.js";
 import {
   DEFAULT_VERSE_PRESENTATION_MODE,
   normalizeVersePresentationOverrides,
@@ -1270,21 +1271,39 @@ const collectionsSlice = createSlice({
     },
     deleteCollection: (s, a) => {
       // a.payload = id
-      s.list = s.list.filter(c => c.id !== a.payload);
+      const targetId = a.payload;
+      s.list = s.list.filter(c => c.id !== targetId);
       save("quran_collections", s.list);
+      recordLocalTombstone(TOMBSTONE_SCOPES.COLLECTIONS, String(targetId));
     },
     toggleAyatInCollection: (s, a) => {
       // a.payload = { collId, ayatEntry }
       const { collId, ayatEntry } = a.payload;
       const key = `${ayatEntry.surahNum}:${ayatEntry.ayatNum}`;
       const now = new Date().toISOString();
+      const deviceId = typeof window !== "undefined" ? (window.localStorage?.getItem("quran_device_id") || "local") : "local";
       s.list = s.list.map(c => {
         if (c.id !== collId) return c;
         const exists = c.ayats.some(item => `${item.surahNum}:${item.ayatNum}` === key);
+        if (exists) {
+          const prevTs = c.ayatTombstones || {};
+          const existingTs = prevTs[key];
+          const version = existingTs ? (Number(existingTs.version) || 1) + 1 : 1;
+          recordLocalTombstone(TOMBSTONE_SCOPES.COLLECTION_AYATS, `${collId}:${key}`, { deletedAt: now });
+          return {
+            ...c,
+            updatedAt: now,
+            ayats: c.ayats.filter(item => `${item.surahNum}:${item.ayatNum}` !== key),
+            ayatTombstones: {
+              ...prevTs,
+              [key]: { id: key, deletedAt: now, deletedBy: deviceId, version },
+            },
+          };
+        }
         return {
           ...c,
           updatedAt: now,
-          ayats: exists ? c.ayats.filter(item => `${item.surahNum}:${item.ayatNum}` !== key) : [...c.ayats, ayatEntry],
+          ayats: [...c.ayats, { ...ayatEntry, updatedAt: ayatEntry.updatedAt || now }],
         };
       });
       save("quran_collections", s.list);
@@ -1400,9 +1419,12 @@ const revisionSlice = createSlice({
     },
     resetSurahMastery: (state, action) => {
       const surahNum = action.payload;
+      const now = new Date().toISOString();
+      recordLocalTombstone(TOMBSTONE_SCOPES.REVISION, `surah:${surahNum}`, { deletedAt: now });
       Object.keys(state.mastery).forEach(key => {
         if (key.startsWith(`${surahNum}:`)) {
           delete state.mastery[key];
+          recordLocalTombstone(TOMBSTONE_SCOPES.REVISION, key, { deletedAt: now });
         }
       });
       save("quran_revision_mastery", state.mastery);
@@ -1665,21 +1687,120 @@ const glossarySlice = createSlice({
 });
 export const glossaryActions = glossarySlice.actions;
 
+export const REHYDRATE_ACCOUNT_STATE = "app/rehydrateAccountState";
+export const rehydrateAccountState = () => ({ type: REHYDRATE_ACCOUNT_STATE });
+
+const buildRehydratedAccountState = (prevState) => {
+  const freshUi = { ...uiSlice.getInitialState() };
+  for (const [field, storageKey] of Object.entries(UI_PREFERENCE_STORAGE_KEYS)) {
+    const raw = load(storageKey, undefined);
+    if (raw !== undefined) {
+      freshUi[field] = raw;
+    } else if (field === "uiElementsVisibility") {
+      freshUi[field] = { ...getDefaultUiVisibility() };
+    } else if (field === "ayatFontSize") {
+      freshUi[field] = DEFAULT_AYAT_FONT_SIZE;
+    } else if (field === "versePresentationMode") {
+      freshUi[field] = DEFAULT_VERSE_PRESENTATION_MODE;
+    } else if (field === "versePresentationOverrides") {
+      freshUi[field] = {};
+    } else if (field === "uiElementPositions" || field === "tajweedCustomColors" || field === "dashboardRevisionCollapsedGroups") {
+      freshUi[field] = {};
+    } else if (field === "validatedLetters") {
+      freshUi[field] = [];
+    } else if (field === "masteryFilterRange") {
+      freshUi[field] = [0, 100];
+    } else if (field === "masteryFilterActive" || field === "tajweedMode" || field === "compactMode" || field === "pageMode" || field === "hizbMode" || field === "quarterHizbMode" || field === "juzMode") {
+      freshUi[field] = false;
+    } else if (field === "showShadda" || field === "tajweedColorsEnabled" || field === "showParts" || field === "spellCheck" || field === "enableTimestamps" || field === "enableLetterByLetter" || field === "enableAnimations" || field === "submenuAnimationEnabled" || field === "enableHeavyCompute" || field === "autoPageFollow" || field === "showStudyRecency" || field === "showBeginnerGuides") {
+      freshUi[field] = true;
+    } else if (field === "uxMode") {
+      freshUi[field] = "standard";
+    } else if (field === "tajweedPalette") {
+      freshUi[field] = "classic";
+    } else if (field === "glowIntensity") {
+      freshUi[field] = 1.0;
+    } else if (field === "activePageCoran" || field === "activeHizbCoran" || field === "activeQuarterHizbCoran" || field === "activeJuzCoran") {
+      freshUi[field] = null;
+    }
+  }
+  const freshPlayer = { ...playerSlice.getInitialState(), loopBySurah: load("quran_loopBySurah", {}) };
+  for (const [field, storageKey] of Object.entries(PLAYER_PREFERENCE_STORAGE_KEYS)) {
+    const raw = load(storageKey, undefined);
+    if (raw !== undefined) freshPlayer[field] = raw;
+  }
+  const freshQuizMistakes = load(QUIZ_MISTAKES_STORAGE_KEY, []);
+  return {
+    ...prevState,
+    revision: { mastery: load("quran_revision_mastery", {}) },
+    ui: freshUi,
+    quran: {
+      ...(prevState?.quran || quranSlice.getInitialState()),
+      lastSelectedSurah: load("quran_lastSelectedSurah", null),
+      lastAyatBySurah: load("quran_lastAyatBySurah", {}),
+    },
+    player: freshPlayer,
+    learn: {
+      ...(prevState?.learn || learnSlice.getInitialState()),
+      data: load("quran_learnData", {}),
+      partSelectAyat: null,
+      partSelectStep: null,
+      partSelectStart: null,
+    },
+    collections: {
+      list: load("quran_collections", []),
+      collModal: null,
+    },
+    goals: {
+      dailyAyats: load("quran_goal_dailyAyats", 3),
+      dailyParts: load("quran_goal_dailyParts", 1),
+      weeklyAyats: load("quran_goal_weeklyAyats", 20),
+      targetSurah: load("quran_goal_targetSurah", null),
+      targetDate: load("quran_goal_targetDate", null),
+      activity: load("quran_activity", {}),
+    },
+    quiz: {
+      ...(prevState?.quiz || quizSlice.getInitialState()),
+      mistakes: Array.isArray(freshQuizMistakes)
+        ? freshQuizMistakes.filter(entry => entry && typeof entry === "object")
+        : [],
+      answerMode: load("quran_quiz_answerMode", "choice"),
+      hapticFeedback: load("quran_quiz_haptic", true),
+      arabicFontSize: load("quran_quiz_arabicFontSize", "md"),
+      showTajweedInQuiz: load("quran_quiz_showTajweed", true),
+    },
+    glossary: {
+      ...(prevState?.glossary || glossarySlice.getInitialState()),
+      category: load("quran_glossary_category", "all"),
+      recentTermIds: load("quran_glossary_recent", []),
+    },
+  };
+};
+
+const appReducer = combineReducers({
+  revision:    revisionSlice.reducer,
+  ui:          uiSlice.reducer,
+  quran:       quranSlice.reducer,
+  player:      playerSlice.reducer,
+  learn:       learnSlice.reducer,
+  collections: collectionsSlice.reducer,
+  voice:       voiceSlice.reducer,
+  goals:       goalsSlice.reducer,
+  errors:      errorsSlice.reducer,
+  offline:     offlineSlice.reducer,
+  quiz:        quizSlice.reducer,
+  glossary:    glossarySlice.reducer,
+});
+
+const rootReducer = (state, action) => {
+  if (action?.type === REHYDRATE_ACCOUNT_STATE) {
+    return buildRehydratedAccountState(state);
+  }
+  return appReducer(state, action);
+};
+
 export const store = configureStore({
-  reducer: {
-    revision:    revisionSlice.reducer,
-    ui:          uiSlice.reducer,
-    quran:       quranSlice.reducer,
-    player:      playerSlice.reducer,
-    learn:       learnSlice.reducer,
-    collections: collectionsSlice.reducer,
-    voice:       voiceSlice.reducer,
-    goals:       goalsSlice.reducer,
-    errors:      errorsSlice.reducer,
-    offline:     offlineSlice.reducer,
-    quiz:        quizSlice.reducer,
-    glossary:    glossarySlice.reducer,
-  },
+  reducer: rootReducer,
   // Les timestamps et learnData peuvent être grands — désactiver le check de sérialisation sur ces champs
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
@@ -1951,4 +2072,5 @@ export const act = {
   ...quizActions,
   ...glossaryActions,
   setLDataThunk,
+  rehydrateAccountState,
 };

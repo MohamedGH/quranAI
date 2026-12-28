@@ -40,6 +40,9 @@ const PERMANENT_ERROR_CODES = new Set([
   "out-of-range",
   "unimplemented",
   "data-loss",
+  "payload-too-large",
+  "document-too-large",
+  "entity-too-large",
 ]);
 
 export function getSyncQueueStorageKey(uid) {
@@ -51,6 +54,7 @@ export function getSyncQueueStorageKey(uid) {
 /**
  * Classifies a Firebase/network error to determine retry policy.
  * Auth/permission errors pause retries WITHOUT dropping pending operations.
+ * Oversized payload errors are permanent so they never retry infinitely.
  */
 export function classifySyncError(error) {
   const rawCode = String(error?.code || "").toLowerCase();
@@ -59,8 +63,19 @@ export function classifySyncError(error) {
   if (AUTH_ERROR_CODES.has(rawCode) || rawCode.includes("permission-denied") || rawCode.includes("unauthenticated")) {
     return { kind: "auth-paused", retryable: false, permanent: false, code: rawCode || "permission-denied" };
   }
-  if (PERMANENT_ERROR_CODES.has(rawCode)) {
-    return { kind: "permanent", retryable: false, permanent: true, code: rawCode };
+  if (
+    PERMANENT_ERROR_CODES.has(rawCode) ||
+    message.includes("exceeds the maximum allowed size") ||
+    message.includes("maximum document size") ||
+    message.includes("payload-too-large") ||
+    message.includes("document-too-large")
+  ) {
+    return {
+      kind: "permanent",
+      retryable: false,
+      permanent: true,
+      code: PERMANENT_ERROR_CODES.has(rawCode) ? rawCode : "payload-too-large",
+    };
   }
   if (
     TRANSIENT_ERROR_CODES.has(rawCode) ||

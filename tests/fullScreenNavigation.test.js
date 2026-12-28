@@ -7,6 +7,10 @@ import {
   canNavigateFullScreenAyat,
   resolveQuranReadingStateFromRoute,
   isQuranReadingStateAligned,
+  getPageBoundsForSurah,
+  getJuzBoundsForSurah,
+  isModePositionConsistentWithSurah,
+  isQuranRouteConsistent,
   resolveReduxToUrlSync,
 } from "../src/utils/fullScreenNavigation.js";
 
@@ -184,13 +188,13 @@ describe("Browser history Quran route restoration", () => {
       urlAyatNum: 255,
       pageMode: false,
       hizbMode: true,
-      activeHizbCoran: 17,
+      activeHizbCoran: 5,
       quranReadingTier: "fullscreen",
       currentPathname: "/quran/2/255",
       currentSearch: "?mode=page&page=42&view=fullscreen",
       currentRouteParams: { mode: "page", page: 42, view: "fullscreen" },
     });
-    expect(result.targetRoute).toBe("/quran/2/260?mode=hizb&hizb=17&view=fullscreen");
+    expect(result.targetRoute).toBe("/quran/2/260?mode=hizb&hizb=5&view=fullscreen");
   });
 
   it("does not navigate when pathname, verse, mode and position already match", () => {
@@ -236,5 +240,109 @@ describe("Quran view tier route synchronization", () => {
   it("keeps the explicit list marker for Child / Beginner when stepping down", () => {
     const result = resolveReduxToUrlSync({ ...base, uxMode: "child", quranReadingTier: "list" });
     expect(result.targetRoute).toBe("/quran/2/255?view=list");
+  });
+});
+
+describe("Surah and reading-mode URL consistency guards", () => {
+  it("computes conservative canonical Mushaf page and Juz bounds for any Surah", () => {
+    const baqaraPages = getPageBoundsForSurah(2);
+    expect(baqaraPages.minPage).toBeLessThanOrEqual(2);
+    expect(baqaraPages.maxPage).toBeGreaterThanOrEqual(49);
+
+    const kahfPages = getPageBoundsForSurah(18);
+    expect(kahfPages.minPage).toBeLessThanOrEqual(293);
+    expect(kahfPages.maxPage).toBeGreaterThanOrEqual(304);
+    expect(kahfPages.minPage).toBeGreaterThan(42);
+
+    const kahfJuz = getJuzBoundsForSurah(18);
+    expect(kahfJuz.minJuz).toBeLessThanOrEqual(15);
+    expect(kahfJuz.maxJuz).toBeGreaterThanOrEqual(16);
+  });
+
+  it("refuses to emit a URL with a stale page belonging to another Surah", () => {
+    const result = resolveReduxToUrlSync({
+      activePage: "quran",
+      selectedSurah: { number: 18, numberOfAyahs: 110 },
+      openAyatNum: 10,
+      urlSurahNum: 18,
+      urlAyatNum: 10,
+      pageMode: true,
+      activePageCoran: 42,
+      currentPathname: "/quran/18/10",
+      currentSearch: "",
+      currentRouteParams: { surahNum: 18, ayatNum: 10 },
+    });
+    expect(result).toBeNull();
+  });
+
+  it("does not inherit currentRouteParams.page from the previous Surah during transition", () => {
+    const result = resolveReduxToUrlSync({
+      activePage: "quran",
+      selectedSurah: { number: 18, numberOfAyahs: 110 },
+      openAyatNum: 1,
+      urlSurahNum: 2,
+      urlAyatNum: 255,
+      pageMode: true,
+      activePageCoran: null,
+      currentPathname: "/quran/2/255",
+      currentSearch: "?mode=page&page=42",
+      currentRouteParams: { surahNum: 2, ayatNum: 255, mode: "page", page: 42 },
+    });
+    expect(result.targetRoute).toBe("/quran/18/1?mode=page");
+  });
+
+  it("ignores stale ayats from a previous Surah and derives the exact page once settled", () => {
+    const staleBaqaraAyats = [{ numberInSurah: 10, page: 3, hizb: 1, hizbQuarter: 1, juz: 1 }];
+    expect(resolveReduxToUrlSync({
+      activePage: "quran",
+      selectedSurah: { number: 18, numberOfAyahs: 110 },
+      openAyatNum: 10,
+      urlSurahNum: 18,
+      urlAyatNum: 10,
+      pageMode: true,
+      activePageCoran: 3,
+      ayats: staleBaqaraAyats,
+      ayatsSurahNum: 2,
+      currentPathname: "/quran/18/10",
+      currentSearch: "",
+      currentRouteParams: { surahNum: 18, ayatNum: 10 },
+    })).toBeNull();
+
+    const settledKahfAyats = [
+      { numberInSurah: 1, page: 293, hizb: 30, hizbQuarter: 117, juz: 15 },
+      { numberInSurah: 10, page: 294, hizb: 30, hizbQuarter: 117, juz: 15 },
+    ];
+    const corrected = resolveReduxToUrlSync({
+      activePage: "quran",
+      selectedSurah: { number: 18, numberOfAyahs: 110 },
+      openAyatNum: 10,
+      urlSurahNum: 18,
+      urlAyatNum: 10,
+      pageMode: true,
+      activePageCoran: 1,
+      ayats: settledKahfAyats,
+      ayatsSurahNum: 18,
+      currentPathname: "/quran/18/10",
+      currentSearch: "?mode=page&page=1",
+      currentRouteParams: { surahNum: 18, ayatNum: 10, mode: "page", page: 1 },
+    });
+    expect(corrected.targetRoute).toBe("/quran/18/10?mode=page&page=294");
+  });
+
+  it("refuses inconsistent hizb, quarter, and juz positions for a Surah", () => {
+    expect(isModePositionConsistentWithSurah({ mode: "hizb", surahNum: 18, hizb: 5 })).toBe(false);
+    expect(isModePositionConsistentWithSurah({ mode: "hizb", surahNum: 18, hizb: 30 })).toBe(true);
+    expect(isModePositionConsistentWithSurah({ mode: "quarter", surahNum: 18, quarter: 1 })).toBe(false);
+    expect(isModePositionConsistentWithSurah({ mode: "quarter", surahNum: 18, quarter: 118 })).toBe(true);
+    expect(isModePositionConsistentWithSurah({ mode: "juz", surahNum: 18, juz: 1 })).toBe(false);
+    expect(isModePositionConsistentWithSurah({ mode: "juz", surahNum: 18, juz: 15 })).toBe(true);
+  });
+
+  it("flags inconsistent Quran URLs so startup persistence never saves them", () => {
+    expect(isQuranRouteConsistent("/quran/18/10", "?mode=page&page=42")).toBe(false);
+    expect(isQuranRouteConsistent("/quran/18/10", "?mode=page&page=294")).toBe(true);
+    expect(isQuranRouteConsistent("/quran/2/255", "?mode=page&page=42")).toBe(true);
+    expect(isQuranRouteConsistent("/quran/18/10", "")).toBe(true);
+    expect(isQuranRouteConsistent("/dashboard", "")).toBe(true);
   });
 });

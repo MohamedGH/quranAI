@@ -183,4 +183,82 @@ describe("CloudSyncManager v2 reliability & concurrency", () => {
     unmount();
     expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
   });
+
+  it("subscribes before initial read resolves, buffers updates arriving during init, and merges idempotently without echo writes", async () => {
+    const callOrder = [];
+    let resolveInitialRead;
+    mockReadCloudDomains.mockImplementation(() => {
+      callOrder.push("readStart");
+      return new Promise((resolve) => {
+        resolveInitialRead = resolve;
+      });
+    });
+    mockSubscribeToCloudDomains.mockImplementation(() => {
+      callOrder.push("subscribe");
+    });
+
+    const { unmount } = render(
+      <Provider store={store}>
+        <CloudSyncManager uid="test-user-123456" />
+      </Provider>
+    );
+
+    await waitFor(() => {
+      expect(capturedRemoteCallback).toBeTypeOf("function");
+      expect(mockReadCloudDomains).toHaveBeenCalledTimes(1);
+    });
+
+    // Listener must be attached BEFORE the initial read resolves.
+    expect(callOrder[0]).toBe("subscribe");
+    expect(callOrder[1]).toBe("readStart");
+
+    // Simulate a remote update arriving WHILE readCloudDomains is still in flight.
+    await act(async () => {
+      capturedRemoteCallback([
+        {
+          docId: "goals",
+          domain: "goals",
+          envelope: { version: 3, deviceId: "other-device", data: { [DATA_KEYS.GOALS]: 31 } },
+        },
+      ]);
+    });
+
+    // Now resolve the initial read with older version 1.
+    await act(async () => {
+      resolveInitialRead({
+        exists: true,
+        isLegacy: false,
+        schemaVersion: 2,
+        rootData: { syncSchemaVersion: 2 },
+        domainDocs: { goals: { version: 1, data: { [DATA_KEYS.GOALS]: 4 } } },
+        assembledData: { [DATA_KEYS.GOALS]: 4 },
+        domainVersions: { goals: 1 },
+        hasUnrecognized: false,
+        estimatedLegacyBytes: 50,
+      });
+      await new Promise((r) => setTimeout(r, 80));
+    });
+
+    // Buffered newer remote update (31, v3) must win over stale initial read (4, v1).
+    expect(store.getState().goals.dailyAyats).toBe(31);
+    expect(mockWriteDomainToCloud).not.toHaveBeenCalled();
+
+    // Replaying the exact same snapshot must be idempotent with zero echo writes.
+    await act(async () => {
+      capturedRemoteCallback([
+        {
+          docId: "goals",
+          domain: "goals",
+          envelope: { version: 3, deviceId: "other-device", data: { [DATA_KEYS.GOALS]: 31 } },
+        },
+      ]);
+      await new Promise((r) => setTimeout(r, 50));
+    });
+
+    expect(store.getState().goals.dailyAyats).toBe(31);
+    expect(mockWriteDomainToCloud).not.toHaveBeenCalled();
+
+    unmount();
+    expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
+  });
 });

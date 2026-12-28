@@ -1,5 +1,12 @@
 // ─── Sync & Storage Merge Utilities ─────────────────────────────────────────
 import { safeGetItem, safeSetItem } from "./safeStorage.js";
+import {
+  TOMBSTONE_STORAGE_KEY,
+  TOMBSTONE_SCOPES,
+  mergeTombstones,
+  isDeletedByTombstone,
+} from "./syncTombstones.js";
+export { TOMBSTONE_STORAGE_KEY };
 
 export const DATA_KEYS = [
   "quran_learnData",
@@ -64,6 +71,12 @@ export const UI_PREFERENCE_STORAGE_KEYS = Object.freeze({
   submenuAnimationEnabled: "quran_submenuAnimationEnabled",
   tajweedMode: "quran_tajweedMode",
 });
+// Reading mode and position are driven by the active /quran URL and must not
+// be overwritten by stale cloud preference snapshots while reading.
+export const ROUTE_OWNED_UI_FIELDS = Object.freeze([
+  "pageMode", "hizbMode", "quarterHizbMode", "juzMode",
+  "activePageCoran", "activeHizbCoran", "activeQuarterHizbCoran", "activeJuzCoran",
+]);
 export const PLAYER_PREFERENCE_STORAGE_KEYS = Object.freeze({
   silenceWordsToRevise: "quran_silenceWordsToRevise", silenceMode: "quran_silenceMode",
   customSilencedWordsMap: "quran_customSilencedWordsMap",
@@ -280,28 +293,64 @@ const mergeWordRevisionHistory = (local = [], remote = []) => {
   );
 };
 
-// Deep merge two learnData objects using updatedAt timestamps for conflict resolution
-export function mergeLearnData(base, incoming) {
+// Deep merge two learnData objects using updatedAt timestamps and versioned tombstones
+export function mergeLearnData(base, incoming, options = {}) {
   // Legacy/local/cloud records may contain explicit undefined values.
   // Normalize both sides before merging so missing timestamps stay missing.
   const cleanBase = stripUndefinedDeep(base || {});
   const cleanIncoming = stripUndefinedDeep(incoming || {});
-  const out = { ...cleanBase };
-  for (const [key, val] of Object.entries(cleanIncoming)) {
-    if (!out[key]) {
-      out[key] = val;
+  const globalPartTombstones = options?.tombstones?.[TOMBSTONE_SCOPES.LEARN_PARTS] || {};
+  const globalGroupTombstones = options?.tombstones?.[TOMBSTONE_SCOPES.LEARN_PART_GROUPS] || {};
+  const out = {};
+
+  const allKeys = new Set([...Object.keys(cleanBase), ...Object.keys(cleanIncoming)]);
+  for (const key of allKeys) {
+    const b = cleanBase[key];
+    const val = cleanIncoming[key];
+    if (!b || !val) {
+      const single = val || b;
+      const partTs = mergeTombstones(single.partTombstones, globalPartTombstones);
+      const groupTs = mergeTombstones(single.groupTombstones, globalGroupTombstones);
+      const next = { ...single };
+      if (Array.isArray(single.parts)) {
+        next.parts = single.parts.filter((p) => {
+          if (!p) return false;
+          const ts = partTs[String(p.id)] || partTs[`${key}:${p.id}`];
+          return !ts || !isDeletedByTombstone(p, ts);
+        });
+      }
+      if (Array.isArray(single.partGroups)) {
+        next.partGroups = single.partGroups.filter((g) => {
+          if (!g || !g.id) return false;
+          const ts = groupTs[String(g.id)] || groupTs[`${key}:${g.id}`];
+          return !ts || !isDeletedByTombstone(g, ts);
+        });
+      }
+      if (Object.keys(single.partTombstones || {}).length > 0) {
+        next.partTombstones = mergeTombstones(single.partTombstones, {});
+      }
+      if (Object.keys(single.groupTombstones || {}).length > 0) {
+        next.groupTombstones = mergeTombstones(single.groupTombstones, {});
+      }
+      out[key] = next;
       continue;
     }
-    const b = out[key];
+
     // Newer updatedAt wins for scalar fields
     const bNewer = (b.updatedAt || "") >= (val.updatedAt || "");
     const winner = bNewer ? b : val;
     const loser = bNewer ? val : b;
 
-    // Merge parts: ALWAYS union of both sides — never drop a part from either device
+    const mergedPartTombstones = mergeTombstones(b.partTombstones, val.partTombstones);
+    const effectivePartTombstones = mergeTombstones(mergedPartTombstones, globalPartTombstones);
+    const mergedGroupTombstones = mergeTombstones(b.groupTombstones, val.groupTombstones);
+    const effectiveGroupTombstones = mergeTombstones(mergedGroupTombstones, globalGroupTombstones);
+
+    // Merge parts: union of both sides respecting tombstones — never drop a live part
     // For each id: newer createdAt/updatedAt wins for data, learned=true always wins
     const partsMap = {};
     for (const p of [...(b.parts || []), ...(val.parts || [])]) {
+      if (!p) continue;
       if (!partsMap[p.id]) {
         partsMap[p.id] = p;
       } else {
@@ -311,8 +360,12 @@ export function mergeLearnData(base, incoming) {
         partsMap[p.id] = { ...existing, ...pw, learned: !!(p.learned || existing.learned) };
       }
     }
+    const filteredParts = Object.values(partsMap).filter((p) => {
+      const ts = effectivePartTombstones[String(p.id)] || effectivePartTombstones[`${key}:${p.id}`];
+      return !ts || !isDeletedByTombstone(p, ts);
+    });
 
-    // Merge partGroups: ALWAYS union by id so groups created on another device are never dropped.
+    // Merge partGroups: union by id respecting groupTombstones
     const hasPartGroups = Array.isArray(b.partGroups) || Array.isArray(val.partGroups);
     const groupsMap = {};
     if (hasPartGroups) {
@@ -328,6 +381,10 @@ export function mergeLearnData(base, incoming) {
         }
       }
     }
+    const filteredGroups = Object.values(groupsMap).filter((g) => {
+      const ts = effectiveGroupTombstones[String(g.id)] || effectiveGroupTombstones[`${key}:${g.id}`];
+      return !ts || !isDeletedByTombstone(g, ts);
+    });
 
     // Merge recitAttempts: concat + dedupe by date
     const attemptsMap = {};
@@ -372,8 +429,10 @@ export function mergeLearnData(base, incoming) {
       lastWordLearnedAt: b.lastWordLearnedAt && val.lastWordLearnedAt ? (b.lastWordLearnedAt > val.lastWordLearnedAt ? b.lastWordLearnedAt : val.lastWordLearnedAt) : (b.lastWordLearnedAt || val.lastWordLearnedAt),
       firstRevisedAt: b.firstRevisedAt && val.firstRevisedAt ? (b.firstRevisedAt < val.firstRevisedAt ? b.firstRevisedAt : val.firstRevisedAt) : (b.firstRevisedAt || val.firstRevisedAt),
       lastRevisedAt: b.lastRevisedAt && val.lastRevisedAt ? (b.lastRevisedAt > val.lastRevisedAt ? b.lastRevisedAt : val.lastRevisedAt) : (b.lastRevisedAt || val.lastRevisedAt),
-      ...(hasPartGroups ? { partGroups: Object.values(groupsMap) } : {}),
-      parts: Object.values(partsMap),
+      ...(hasPartGroups ? { partGroups: filteredGroups } : {}),
+      ...(Object.keys(mergedPartTombstones).length > 0 ? { partTombstones: mergedPartTombstones } : {}),
+      ...(Object.keys(mergedGroupTombstones).length > 0 ? { groupTombstones: mergedGroupTombstones } : {}),
+      parts: filteredParts,
       recitAttempts: Object.values(attemptsMap)
         .sort((a, z) => (a.date < z.date ? -1 : 1))
         .slice(-50),
@@ -402,39 +461,80 @@ export function mergeActivity(base, incoming) {
   return out;
 }
 
-export function mergeCollections(base, incoming) {
+export function mergeCollections(base, incoming, options = {}) {
   const safeBase = Array.isArray(base) ? base : [];
   const safeIncoming = Array.isArray(incoming) ? incoming : [];
-  const out = safeBase.map(c => ({
-    ...c,
-    ayats: Array.isArray(c.ayats) ? [...c.ayats] : [],
-  }));
-  for (const col of safeIncoming) {
-    if (!col || typeof col !== "object") continue;
-    const incomingAyats = Array.isArray(col.ayats) ? col.ayats : [];
-    const existing = out.find(c => c.id === col.id);
-    if (!existing) {
-      out.push({ ...col, ayats: [...incomingAyats] });
-      continue;
-    }
-    const existingNewer = (existing.updatedAt || "") >= (col.updatedAt || "");
-    const winner = existingNewer ? existing : col;
-    const loser = existingNewer ? col : existing;
-    existing.name = winner.name ?? loser.name;
-    const nextColor = winner.color || loser.color;
-    if (nextColor) existing.color = nextColor;
-    if (winner.updatedAt || loser.updatedAt) {
-      existing.updatedAt = winner.updatedAt || loser.updatedAt;
-    }
-    // Merge ayats: dedupe by surahNum:ayatNum
-    const ayatKeys = new Set(existing.ayats.map(a => `${a.surahNum}:${a.ayatNum}`));
-    for (const a of incomingAyats) {
-      const k = `${a.surahNum}:${a.ayatNum}`;
-      if (!ayatKeys.has(k)) {
-        existing.ayats.push(a);
-        ayatKeys.add(k);
+  const collectionTombstones = options?.tombstones?.[TOMBSTONE_SCOPES.COLLECTIONS] || {};
+  const globalAyatTombstones = options?.tombstones?.[TOMBSTONE_SCOPES.COLLECTION_AYATS] || {};
+
+  const byId = new Map();
+  const order = [];
+  const ingest = (list) => {
+    for (const col of list) {
+      if (!col || typeof col !== "object") continue;
+      const cid = String(col.id);
+      const incomingAyats = Array.isArray(col.ayats) ? col.ayats : [];
+      if (!byId.has(cid)) {
+        const clone = {
+          ...col,
+          ayats: [...incomingAyats],
+          ...(col.ayatTombstones ? { ayatTombstones: mergeTombstones(col.ayatTombstones, {}) } : {}),
+        };
+        byId.set(cid, clone);
+        order.push(cid);
+        continue;
       }
+      const existing = byId.get(cid);
+      const existingNewer = (existing.updatedAt || "") >= (col.updatedAt || "");
+      const winner = existingNewer ? existing : col;
+      const loser = existingNewer ? col : existing;
+      const mergedAyatTs = mergeTombstones(existing.ayatTombstones, col.ayatTombstones);
+      const ayatMap = new Map();
+      for (const a of [...(existing.ayats || []), ...incomingAyats]) {
+        if (!a || typeof a !== "object") continue;
+        const k = `${a.surahNum}:${a.ayatNum}`;
+        const prevA = ayatMap.get(k);
+        if (!prevA || (a.updatedAt || a.addedAt || "") >= (prevA.updatedAt || prevA.addedAt || "")) {
+          ayatMap.set(k, a);
+        }
+      }
+      const next = {
+        ...existing,
+        name: winner.name ?? loser.name,
+        ayats: [...ayatMap.values()],
+      };
+      const nextColor = winner.color || loser.color;
+      if (nextColor) next.color = nextColor;
+      if (winner.updatedAt || loser.updatedAt) {
+        next.updatedAt = winner.updatedAt || loser.updatedAt;
+      }
+      if (Object.keys(mergedAyatTs).length > 0) {
+        next.ayatTombstones = mergedAyatTs;
+      }
+      byId.set(cid, next);
     }
+  };
+  ingest(safeBase);
+  ingest(safeIncoming);
+
+  const out = [];
+  for (const cid of order) {
+    const col = byId.get(cid);
+    if (!col) continue;
+    const colTs = collectionTombstones[cid];
+    if (colTs && isDeletedByTombstone(col, colTs)) continue;
+    const effectiveAyatTs = mergeTombstones(col.ayatTombstones, globalAyatTombstones);
+    const filteredAyats = col.ayats.filter((a) => {
+      if (!a || typeof a !== "object") return false;
+      const k = `${a.surahNum}:${a.ayatNum}`;
+      const ts = effectiveAyatTs[`${cid}:${k}`] || effectiveAyatTs[k];
+      return !ts || !isDeletedByTombstone(a, ts);
+    });
+    const finalCol = { ...col, ayats: filteredAyats };
+    if (col.ayatTombstones && Object.keys(col.ayatTombstones).length > 0) {
+      finalCol.ayatTombstones = col.ayatTombstones;
+    }
+    out.push(finalCol);
   }
   return out;
 }

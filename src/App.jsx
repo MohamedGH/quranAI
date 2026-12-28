@@ -24,7 +24,9 @@ import { Provider, useSelector, useDispatch, shallowEqual } from "react-redux";
 import { HashRouter, Routes, Route, Navigate, useNavigate, useLocation, useNavigationType } from "react-router-dom";
 import { getRedirectResult, onAuthStateChanged, signOut } from "firebase/auth";
 
-import { store, sel, act, uiActions, quranActions, playerActions, learnActions, collectionsActions, voiceActions, goalsActions, revisionActions, errorActions, offlineActions, setLDataThunk } from "./store.js";
+import { store, sel, act, uiActions, quranActions, playerActions, learnActions, collectionsActions, voiceActions, goalsActions, revisionActions, errorActions, offlineActions, setLDataThunk, rehydrateAccountState } from "./store.js";
+import { TOMBSTONE_SCOPES, recordLocalTombstone } from "./utils/syncTombstones.js";
+import { activateAccountStorageScope, deactivateAccountStorageScope } from "./utils/accountStorageIsolation.js";
 import { firebaseAuth, browserPopupRedirectResolver } from "./firebase.js";
 import { StyleTag } from "./components/common/StyleTag.jsx";
 import { ArabicKeyboard, ArabicKeyboardContext, useArabicKeyboard } from "./components/common/ArabicKeyboard.jsx";
@@ -347,6 +349,8 @@ import {
   resolveReduxToUrlSync,
   resolveQuranReadingStateFromRoute,
   isQuranReadingStateAligned,
+  isModePositionConsistentWithSurah,
+  isQuranRouteConsistent,
 } from "./utils/fullScreenNavigation.js";
 import {
   clampHizbNumber,
@@ -713,9 +717,10 @@ function AppInner({ currentUser, onSignOut }) {
   const urlSegs         = location.pathname.replace(/^\//, '').split('/');
   const activePage      = parsedRoute.activePage || urlSegs[0] || 'quran';
 
-  // Persist the authenticated destination before the next browser startup.
+  // Persist the authenticated destination before the next browser startup,
+  // skipping transient Quran URLs whose mode position contradicts the Surah.
   useEffect(() => {
-    if (location.pathname !== "/") {
+    if (location.pathname !== "/" && isQuranRouteConsistent(location.pathname, location.search)) {
       persistCurrentRoute(location.pathname, location.search, window.localStorage);
     }
   }, [location.pathname, location.search]);
@@ -824,11 +829,18 @@ function AppInner({ currentUser, onSignOut }) {
     const currentState = store.getState();
     const currentSurah = sel.selectedSurah(currentState);
     const currentAyat = sel.openAyatNum(currentState);
+    const hasExplicitModePosition =
+      (parsedRoute.mode === "page" && parsedRoute.page != null) ||
+      (parsedRoute.mode === "hizb" && parsedRoute.hizb != null) ||
+      (parsedRoute.mode === "quarter" && parsedRoute.quarter != null) ||
+      (parsedRoute.mode === "juz" && parsedRoute.juz != null);
     const targetAyat = Number.isFinite(Number(urlAyatNum))
       ? Number(urlAyatNum)
       : parsedRoute.view === QURAN_READING_TIERS.LIST
         ? null
-        : (lastAyatBySurah[urlSurahNum] ?? (fullScreenSelectedAyat ? 1 : null));
+        : hasExplicitModePosition
+          ? null
+          : (lastAyatBySurah[urlSurahNum] ?? (fullScreenSelectedAyat ? 1 : null));
 
     if (surah.number !== currentSurah?.number) {
       pendingExplicitAyatRef.current = targetAyat == null
@@ -1321,8 +1333,10 @@ function AppInner({ currentUser, onSignOut }) {
   // Current verse under the reader viewport; independent from the audio/selected verse.
   const [scrollCurrentHizbAyatKey, setScrollCurrentHizbAyatKey] = useState(null);
   const [hizbNavigatorUnit, setHizbNavigatorUnit] = useState("page");
+  const preservePageRef = useRef(null);
   const preserveHizbRef = useRef(null);
   const preserveQuarterHizbRef = useRef(null);
+  const preserveJuzRef = useRef(null);
   const prevMainAyatIdxRef = useRef(0);
   const pageMode               = useSelector(sel.pageMode);
   const hizbMode               = useSelector(sel.hizbMode);
@@ -1723,8 +1737,10 @@ function AppInner({ currentUser, onSignOut }) {
     dispatch(uiActions.setActiveHizbCoran(routeState.activeHizbCoran));
     dispatch(uiActions.setActiveQuarterHizbCoran(routeState.activeQuarterHizbCoran));
     dispatch(uiActions.setActiveJuzCoran(routeState.activeJuzCoran));
+    preservePageRef.current = routeState.activePageCoran;
     preserveHizbRef.current = routeState.activeHizbCoran;
     preserveQuarterHizbRef.current = routeState.activeQuarterHizbCoran;
+    preserveJuzRef.current = routeState.activeJuzCoran;
   }, [activePage, isBookRoute, location.key, location.pathname, location.search, parsedRoute, dispatch]);
 
   // Keep the full Quran route synchronized with the selected verse and reading position.
@@ -1756,6 +1772,12 @@ function AppInner({ currentUser, onSignOut }) {
       return;
     }
 
+    const ayatsBelongToSurah =
+      Boolean(selectedSurah) &&
+      settledSurahNum === selectedSurah.number &&
+      Array.isArray(ayats) &&
+      ayats.length > 0;
+    const settledMainAyat = ayatsBelongToSurah ? ayats[mainAyatIdx] : null;
     const syncTarget = resolveReduxToUrlSync({
       activePage,
       isBookRoute,
@@ -1775,22 +1797,25 @@ function AppInner({ currentUser, onSignOut }) {
       hizbMode,
       quarterHizbMode,
       juzMode,
-      activePageCoran: activePageCoran ?? ayats?.[mainAyatIdx]?.page ?? null,
-      activeHizbCoran: activeHizbCoran ?? getAyatHizb(ayats?.[mainAyatIdx]),
-      activeQuarterHizbCoran: activeQuarterHizbCoran ?? getAyatQuarterHizb(ayats?.[mainAyatIdx]),
-      activeJuzCoran: activeJuzCoran ?? getAyatJuz(ayats?.[mainAyatIdx]),
+      activePageCoran: activePageCoran ?? settledMainAyat?.page ?? null,
+      activeHizbCoran: activeHizbCoran ?? getAyatHizb(settledMainAyat),
+      activeQuarterHizbCoran: activeQuarterHizbCoran ?? getAyatQuarterHizb(settledMainAyat),
+      activeJuzCoran: activeJuzCoran ?? getAyatJuz(settledMainAyat),
+      ayats: ayatsBelongToSurah ? ayats : null,
+      ayatsSurahNum: ayatsBelongToSurah ? selectedSurah.number : null,
     });
     if (!syncTarget) {
       routeNavigationIntentRef.current = "push";
       return;
     }
 
-    const replace = routeNavigationIntentRef.current === "replace";
+    const currentRouteInconsistent = !isQuranRouteConsistent(location.pathname, location.search);
+    const replace = routeNavigationIntentRef.current === "replace" || currentRouteInconsistent;
     routeNavigationIntentRef.current = "push";
     pendingNavTargetRef.current = { path: syncTarget.targetPath, expiresAt: Date.now() + 1000 };
     navigate(syncTarget.targetRoute, { replace });
   }, [
-    activePage, isBookRoute, selectedSurah?.number, openAyatNum,
+    activePage, isBookRoute, selectedSurah?.number, settledSurahNum, openAyatNum,
     uxMode, quranReadingTier, isQuranUnlocked, allow3D, urlSurahNum, urlAyatNum,
     currentUser?.uid, parsedRoute, location.key, location.pathname, location.search, navigate,
     pageMode, hizbMode, quarterHizbMode, juzMode,
@@ -1917,7 +1942,9 @@ function AppInner({ currentUser, onSignOut }) {
     });
   }, []);
   const deleteGlobalPartGroup = useCallback((groupId) => {
+    recordLocalTombstone(TOMBSTONE_SCOPES.GLOBAL_PART_GROUPS, String(groupId));
     setGlobalPartGroups(current => current.filter(group => group.id !== groupId));
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
     setGlobalPhrasePatterns(current => (Array.isArray(current) ? current : []).map(item => item.groupId === groupId ? { ...item, groupId: null } : item));
     setGlobalPartTemplates(current => (Array.isArray(current) ? current : []).map(item => item.groupId === groupId ? { ...item, groupId: null } : item));
     setGlobalWordRules(current => (Array.isArray(current) ? current : []).map(item => item.groupId === groupId ? { ...item, groupId: null } : item));
@@ -1963,7 +1990,9 @@ function AppInner({ currentUser, onSignOut }) {
     });
   }, []);
   const deleteGlobalPhrasePattern = useCallback((patternId) => {
+    recordLocalTombstone(TOMBSTONE_SCOPES.GLOBAL_PHRASE_PATTERNS, String(patternId));
     setGlobalPhrasePatterns(current => (Array.isArray(current) ? current : []).filter(item => item.id !== patternId));
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
   }, []);
   const createGlobalPartTemplate = useCallback(({ name, color = "#5bc8f5", groupId = null }) => {
     const cleanName = String(name || "").trim();
@@ -1985,7 +2014,9 @@ function AppInner({ currentUser, onSignOut }) {
     });
   }, []);
   const deleteGlobalPartTemplate = useCallback((templateId) => {
+    recordLocalTombstone(TOMBSTONE_SCOPES.GLOBAL_PART_TEMPLATES, String(templateId));
     setGlobalPartTemplates(current => (Array.isArray(current) ? current : []).filter(item => item.id !== templateId));
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
   }, []);
   const handleCreateInlineGroup = useCallback((surahNum, ayatNum, ayatKey, { name, color, hasParts, existingCount = 0 }) => {
     const finalColor = color || "#5bc8f5";
@@ -2140,7 +2171,9 @@ function AppInner({ currentUser, onSignOut }) {
     });
   }, []);
   const deleteGlobalWordRule = useCallback((ruleId) => {
+    recordLocalTombstone(TOMBSTONE_SCOPES.GLOBAL_WORD_RULES, String(ruleId));
     setGlobalWordRules(current => (Array.isArray(current) ? current : []).filter(item => item.id !== ruleId));
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
   }, []);
   const handleOpenCollectionModal = useCallback((entry) => {
     dispatch(collectionsActions.setCollModal(entry));
@@ -2561,9 +2594,11 @@ function AppInner({ currentUser, onSignOut }) {
 
         if (isVirtualizedScroll && virtualLayoutRef.current?.itemCount) {
           // Debounce non-critical page/hizb Redux indicator sync so fast scrolling doesn't trigger Redux updates on every page crossed.
+          const scrollSurahNum = selSurah_ref.current?.number ?? null;
           if (scrollIndicatorTimerRef.current) clearTimeout(scrollIndicatorTimerRef.current);
           scrollIndicatorTimerRef.current = setTimeout(() => {
             scrollIndicatorTimerRef.current = 0;
+            if (scrollSurahNum != null && selSurah_ref.current?.number !== scrollSurahNum) return;
             const layout = virtualLayoutRef.current;
             if (!layout?.itemCount || !container) return;
             const anchorOffset = Math.max(
@@ -2578,7 +2613,7 @@ function AppInner({ currentUser, onSignOut }) {
               ? Number(anchorAyat.hizb)
               : (anchorAyat.hizbQuarter != null ? Math.ceil(Number(anchorAyat.hizbQuarter) / 4) : null);
             const liveUi = store.getState().ui;
-            if (Number.isFinite(nextPage) && nextPage > 0) {
+            if (liveUi.pageMode && Number.isFinite(nextPage) && nextPage > 0) {
               if (programmaticPageTargetRef.current != null) {
                 if (nextPage === programmaticPageTargetRef.current) programmaticPageTargetRef.current = null;
               } else if (nextPage !== Number(liveUi.activePageCoran)) {
@@ -2587,7 +2622,7 @@ function AppInner({ currentUser, onSignOut }) {
                 dispatch(uiActions.setActivePageCoran(nextPage));
               }
             }
-            if (Number.isFinite(nextHizb) && nextHizb > 0) {
+            if (liveUi.hizbMode && Number.isFinite(nextHizb) && nextHizb > 0) {
               if (programmaticHizbTargetRef.current != null) {
                 if (nextHizb === programmaticHizbTargetRef.current) programmaticHizbTargetRef.current = null;
               } else if (nextHizb !== Number(liveUi.activeHizbCoran)) {
@@ -2610,7 +2645,7 @@ function AppInner({ currentUser, onSignOut }) {
           visibleHizb = row.dataset.hizb ? Number(row.dataset.hizb) : null;
         }
 
-        if (Number.isFinite(visiblePage) && visiblePage > 0) {
+        if (pageMode && Number.isFinite(visiblePage) && visiblePage > 0) {
           if (programmaticPageTargetRef.current != null) {
             if (visiblePage === programmaticPageTargetRef.current) programmaticPageTargetRef.current = null;
           } else if (visiblePage !== Number(activePageCoran)) {
@@ -2620,7 +2655,7 @@ function AppInner({ currentUser, onSignOut }) {
           }
         }
 
-        if (Number.isFinite(visibleHizb) && visibleHizb > 0) {
+        if (hizbMode && Number.isFinite(visibleHizb) && visibleHizb > 0) {
           if (programmaticHizbTargetRef.current != null) {
             if (visibleHizb === programmaticHizbTargetRef.current) programmaticHizbTargetRef.current = null;
           } else if (visibleHizb !== Number(activeHizbCoran)) {
@@ -3177,18 +3212,30 @@ function AppInner({ currentUser, onSignOut }) {
     if (!selectedSurah) return;
     let cancelled = false;
     const targetSurahNum = selectedSurah.number;
-    const targetPreservedHizb = preserveHizbRef.current ?? store.getState().ui.activeHizbCoran;
-    const keepHizb = store.getState().ui.hizbMode && targetPreservedHizb != null &&
+    const initialUiState = store.getState().ui;
+    const targetPreservedPage = preservePageRef.current ?? initialUiState.activePageCoran;
+    const keepPage = initialUiState.pageMode && targetPreservedPage != null &&
+      isModePositionConsistentWithSurah({ mode: "page", surahNum: targetSurahNum, page: targetPreservedPage });
+    const targetPreservedHizb = preserveHizbRef.current ?? initialUiState.activeHizbCoran;
+    const keepHizb = initialUiState.hizbMode && targetPreservedHizb != null &&
       getHizbsForSurah(targetSurahNum).includes(targetPreservedHizb);
-    const targetPreservedQuarter = preserveQuarterHizbRef.current ?? store.getState().ui.activeQuarterHizbCoran;
-    const keepQuarter = store.getState().ui.quarterHizbMode && targetPreservedQuarter != null &&
+    const targetPreservedQuarter = preserveQuarterHizbRef.current ?? initialUiState.activeQuarterHizbCoran;
+    const keepQuarter = initialUiState.quarterHizbMode && targetPreservedQuarter != null &&
       getQuarterHizbsForSurah(targetSurahNum).includes(targetPreservedQuarter);
+    const targetPreservedJuz = preserveJuzRef.current ?? initialUiState.activeJuzCoran;
+    const keepJuz = initialUiState.juzMode && targetPreservedJuz != null &&
+      isModePositionConsistentWithSurah({ mode: "juz", surahNum: targetSurahNum, juz: targetPreservedJuz });
     const hasPendingForThisSurah = pendingExplicitAyatRef.current?.surahNum === targetSurahNum;
     if (!hasPendingForThisSurah) {
       setOpenAyatNum(null);
     }
     setPlayingAyatNum(null); setCrossPlayingAyat(null);
-    setactivePageCoran(null);
+    if (keepPage && preservePageRef.current != null) {
+      setactivePageCoran(preservePageRef.current);
+    } else if (!keepPage) {
+      setactivePageCoran(null);
+    }
+    preservePageRef.current = null;
     if (keepHizb && preserveHizbRef.current != null) {
       setActiveHizbCoran(preserveHizbRef.current);
     } else if (!keepHizb) {
@@ -3201,7 +3248,12 @@ function AppInner({ currentUser, onSignOut }) {
       setActiveQuarterHizbCoran(null);
     }
     preserveQuarterHizbRef.current = null;
-    setActiveJuzCoran(null);
+    if (keepJuz && preserveJuzRef.current != null) {
+      setActiveJuzCoran(preserveJuzRef.current);
+    } else if (!keepJuz) {
+      setActiveJuzCoran(null);
+    }
+    preserveJuzRef.current = null;
     setIsMainPlaying(false); setMainCurrentMs(0);
     setLoopActive(false); setLoopCount(0);
     // Only show spinner if data isn't already in memory cache
@@ -3217,6 +3269,7 @@ function AppInner({ currentUser, onSignOut }) {
       });
       dispatch(quranActions.setCrossSurahAyats({ surahNum: targetSurahNum, ayahs: ayahList }));
       const liveState = store.getState();
+      const liveUi = liveState.ui;
       const liveOpenAyat = sel.openAyatNum(liveState);
       const pendingTarget = pendingExplicitAyatRef.current?.surahNum === targetSurahNum
         ? pendingExplicitAyatRef.current.ayatNum
@@ -3225,11 +3278,26 @@ function AppInner({ currentUser, onSignOut }) {
       const liveOpenValid = liveOpenAyat != null && liveOpenAyat >= 1 && liveOpenAyat <= ayahList.length
         ? liveOpenAyat
         : null;
-      const savedAyatNum = pendingSwipeScrollRef.current
-        ?? liveOpenValid
-        ?? pendingTarget
-        ?? lastAyatBySurah[targetSurahNum]
-        ?? null;
+      const explicitTarget = pendingSwipeScrollRef.current ?? liveOpenValid ?? pendingTarget;
+      const preservedPageInSurah = liveUi.pageMode && keepPage && targetPreservedPage != null
+        ? ayahList.find((a) => Number(a.page) === Number(targetPreservedPage))
+        : null;
+      const preservedHizbInSurah = liveUi.hizbMode && keepHizb && targetPreservedHizb != null
+        ? ayahList.find((a) => Number(getAyatHizb(a)) === Number(targetPreservedHizb))
+        : null;
+      const preservedQuarterInSurah = liveUi.quarterHizbMode && keepQuarter && targetPreservedQuarter != null
+        ? ayahList.find((a) => Number(getAyatQuarterHizb(a)) === Number(targetPreservedQuarter))
+        : null;
+      const preservedJuzInSurah = liveUi.juzMode && keepJuz && targetPreservedJuz != null
+        ? ayahList.find((a) => Number(getAyatJuz(a)) === Number(targetPreservedJuz))
+        : null;
+      const modeMatchedAyatNum =
+        preservedPageInSurah?.numberInSurah ??
+        preservedHizbInSurah?.numberInSurah ??
+        preservedQuarterInSurah?.numberInSurah ??
+        preservedJuzInSurah?.numberInSurah ??
+        null;
+      const savedAyatNum = explicitTarget ?? modeMatchedAyatNum ?? lastAyatBySurah[targetSurahNum] ?? null;
       const restoredIdx = savedAyatNum != null
         ? Math.max(0, ayahList.findIndex(a => a.numberInSurah === savedAyatNum))
         : 0;
@@ -3246,19 +3314,44 @@ function AppInner({ currentUser, onSignOut }) {
       setAyats(ayahList); setLoadingAyats(false); setSettledSurahNum(targetSurahNum);
       setMainAyatIdx(restoredIdx);
       prevMainAyatIdxRef.current = restoredIdx;
-      setactivePageCoran(null); // reset; will be derived from mainAyatIdx
-      if (!keepHizb) setActiveHizbCoran(null);
-      if (!keepQuarter) setActiveQuarterHizbCoran(null);
-      setActiveJuzCoran(null);
-      if (savedAyatNum != null) {
-        if (liveOpenAyat !== savedAyatNum) {
-          setOpenAyatNum(savedAyatNum);
+      const activeAyatObj = savedAyatNum != null
+        ? ayahList.find(a => a.numberInSurah === savedAyatNum)
+        : null;
+      if (liveUi.pageMode) {
+        const nextPage = activeAyatObj?.page != null
+          ? Number(activeAyatObj.page)
+          : (preservedPageInSurah?.page != null ? Number(preservedPageInSurah.page) : null);
+        if (nextPage != null && Number(liveUi.activePageCoran) !== nextPage) {
+          setactivePageCoran(nextPage);
+        } else if (nextPage == null && !preservedPageInSurah) {
+          setactivePageCoran(null);
         }
-        const activeAyatObj = ayahList.find(a => a.numberInSurah === savedAyatNum);
-        if (pageMode && activeAyatObj?.page != null) setactivePageCoran(activeAyatObj.page);
-        if (hizbMode && activeAyatObj && getAyatHizb(activeAyatObj) != null) setActiveHizbCoran(getAyatHizb(activeAyatObj));
-        if (quarterHizbMode && activeAyatObj && getAyatQuarterHizb(activeAyatObj) != null) setActiveQuarterHizbCoran(getAyatQuarterHizb(activeAyatObj));
-        if (juzMode && activeAyatObj && getAyatJuz(activeAyatObj) != null) setActiveJuzCoran(getAyatJuz(activeAyatObj));
+      } else if (!keepPage) {
+        setactivePageCoran(null);
+      }
+      if (liveUi.hizbMode) {
+        const nextHizb = activeAyatObj ? getAyatHizb(activeAyatObj) : (preservedHizbInSurah ? getAyatHizb(preservedHizbInSurah) : null);
+        if (nextHizb != null && Number(liveUi.activeHizbCoran) !== Number(nextHizb)) setActiveHizbCoran(nextHizb);
+        else if (nextHizb == null && !keepHizb) setActiveHizbCoran(null);
+      } else if (!keepHizb) {
+        setActiveHizbCoran(null);
+      }
+      if (liveUi.quarterHizbMode) {
+        const nextQuarter = activeAyatObj ? getAyatQuarterHizb(activeAyatObj) : (preservedQuarterInSurah ? getAyatQuarterHizb(preservedQuarterInSurah) : null);
+        if (nextQuarter != null && Number(liveUi.activeQuarterHizbCoran) !== Number(nextQuarter)) setActiveQuarterHizbCoran(nextQuarter);
+        else if (nextQuarter == null && !keepQuarter) setActiveQuarterHizbCoran(null);
+      } else if (!keepQuarter) {
+        setActiveQuarterHizbCoran(null);
+      }
+      if (liveUi.juzMode) {
+        const nextJuz = activeAyatObj ? getAyatJuz(activeAyatObj) : (preservedJuzInSurah ? getAyatJuz(preservedJuzInSurah) : null);
+        if (nextJuz != null && Number(liveUi.activeJuzCoran) !== Number(nextJuz)) setActiveJuzCoran(nextJuz);
+        else if (nextJuz == null && !keepJuz) setActiveJuzCoran(null);
+      } else if (!keepJuz) {
+        setActiveJuzCoran(null);
+      }
+      if (savedAyatNum != null && liveOpenAyat !== savedAyatNum) {
+        setOpenAyatNum(savedAyatNum);
       }
       // Restore loop
       const savedLoop = loopBySurah[targetSurahNum];
@@ -10479,6 +10572,13 @@ export default function App() {
           hasUid: Boolean(firebaseUser?.uid),
           providerIds: (firebaseUser?.providerData || []).map((provider) => provider.providerId),
         });
+        const savedSession = getSavedSessionUser();
+        const verifiedLegacyOwner = Boolean(savedSession?.uid && savedSession.uid === firebaseUser?.uid);
+        activateAccountStorageScope(firebaseUser?.uid, {
+          allowLegacyMigration: verifiedLegacyOwner,
+          legacyVerified: verifiedLegacyOwner,
+        });
+        store.dispatch(rehydrateAccountState());
         setUser(firebaseUser);
         saveSessionUser(firebaseUser);
         // Restore the HashRouter destination saved before the full-page
@@ -10519,12 +10619,24 @@ export default function App() {
   }, []);
 
   const handleLoggedIn = useCallback((u) => {
-    if (u) saveSessionUser(u);
+    if (u?.uid) {
+      const savedSession = getSavedSessionUser();
+      const verifiedLegacyOwner = Boolean(savedSession?.uid && savedSession.uid === u.uid);
+      activateAccountStorageScope(u.uid, {
+        allowLegacyMigration: verifiedLegacyOwner,
+        legacyVerified: verifiedLegacyOwner,
+      });
+      store.dispatch(rehydrateAccountState());
+      saveSessionUser(u);
+    }
     setUser(u);
   }, []);
 
   const handleSignOut = () => {
+    const previousUid = user?.uid || null;
     clearSessionUser();
+    deactivateAccountStorageScope(previousUid);
+    store.dispatch(rehydrateAccountState());
     setUser(null); // immédiat : ne dépend pas du résultat réseau des déconnexions
     signOut(firebaseAuth).catch(() => {});
     nativeSignOut();

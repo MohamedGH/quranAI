@@ -16,6 +16,7 @@ import {
   DATA_KEYS,
   CLOUD_SYNC_KEYS,
   GOAL_STORAGE_TO_STATE,
+  ROUTE_OWNED_UI_FIELDS,
   serializeCloudPreferences,
   getDeviceId,
   hasCompletedInitialCloudRestore,
@@ -41,7 +42,17 @@ import {
   hashSyncValue,
   assembleLegacyCompatibleData,
   isLearningShardId,
+  getBaseDomainForDocId,
 } from "../../utils/cloudSchema.js";
+import {
+  readLocalTombstones,
+  mergeLocalTombstones,
+} from "../../utils/syncTombstones.js";
+import {
+  activateAccountStorageScope,
+  assertStorageOwnerMatches,
+  getActiveStorageUid,
+} from "../../utils/accountStorageIsolation.js";
 import {
   enqueueSyncOperation,
   getNextDueSyncOperation,
@@ -118,6 +129,10 @@ export function CloudSyncManager({ uid }) {
   const retryTimerRef = useRef(null);
   const lastSyncedFingerprintsRef = useRef(null);
   const domainVersionsRef = useRef({});
+  const knownDocVersionsRef = useRef({});
+  const knownDocHashesRef = useRef({});
+  const isInitializingRef = useRef(false);
+  const bufferedRealtimeUpdatesRef = useRef([]);
   const unsubSnapshotRef = useRef(null);
   const goalsRef = useRef(goals);
 
@@ -145,10 +160,19 @@ export function CloudSyncManager({ uid }) {
 
   // Apply cloud snapshot to persistent storage and hydrate Redux WITHOUT
   // triggering a write feedback loop back to Firestore.
-  const applyCloudData = useCallback((cloudData, { pendingDomains = new Set(), isRealtime = false } = {}) => {
+  const applyCloudData = useCallback((cloudData, { pendingDomains = new Set(), tombstones = null, isRealtime = false } = {}) => {
     isApplyingRemoteRef.current = true;
     try {
-      const mergedState = PersistenceRepository.mergeCloudData(cloudData, { pendingDomains });
+      const hashRoute = typeof window !== "undefined" ? String(window.location?.hash || "").replace(/^#/, "") : "";
+      const routePath = hashRoute.split("?")[0] || "/";
+      const isQuranReaderRoute =
+        /^\/quran(?:\/|$)/.test(routePath) &&
+        !/^\/quran\/book(?:3d)?(?:\/|$)/.test(routePath);
+      const mergedState = PersistenceRepository.mergeCloudData(cloudData, {
+        pendingDomains,
+        tombstones,
+        preserveRouteOwnedUi: isQuranReaderRoute,
+      });
       if (!mergedState) {
         throw new Error("Firestore returned an invalid user-data document.");
       }
@@ -177,7 +201,16 @@ export function CloudSyncManager({ uid }) {
         hydrated.push("revision");
       }
       if (mergedState.options?.ui) {
-        dispatch(uiActions.restorePersistentPreferencesFromCloud(mergedState.options.ui));
+        const uiPayload = isQuranReaderRoute
+          ? Object.fromEntries(
+              Object.entries(mergedState.options.ui).filter(
+                ([field]) => !ROUTE_OWNED_UI_FIELDS.includes(field)
+              )
+            )
+          : mergedState.options.ui;
+        if (Object.keys(uiPayload).length > 0) {
+          dispatch(uiActions.restorePersistentPreferencesFromCloud(uiPayload));
+        }
         hydrated.push("uiPreferences");
       }
       if (mergedState.options?.player) {
@@ -211,7 +244,10 @@ export function CloudSyncManager({ uid }) {
       }
       if (cloudData[TRAINING_CLOUD_FIELD] && !pendingDomains.has("training")) {
         // Suppress `quran:training-updated` so hydration does not echo back to Firestore.
-        mergeCloudTrainingState(cloudData[TRAINING_CLOUD_FIELD], { emitEvent: false });
+        mergeCloudTrainingState(cloudData[TRAINING_CLOUD_FIELD], {
+          emitEvent: false,
+          tombstones,
+        });
         hydrated.push("training");
       }
 
@@ -239,6 +275,13 @@ export function CloudSyncManager({ uid }) {
     if (!uid || !firebaseDb || !isFirebaseConfigured || !cloudReadyRef.current) {
       return false;
     }
+    if (getActiveStorageUid() && !assertStorageOwnerMatches(uid)) {
+      logSyncDiagnostic("warn", "sync-blocked-storage-owner-mismatch", {
+        uid,
+        activeStorageUid: getActiveStorageUid(),
+      });
+      return false;
+    }
     if (isSyncingRef.current) {
       syncPendingRef.current = true;
       logSyncDiagnostic("info", "sync-queued-while-inflight", {
@@ -262,6 +305,7 @@ export function CloudSyncManager({ uid }) {
         const startedAt = new Date().toISOString();
         const deviceId = getDeviceId();
         const localPayload = buildLocalFlatPayload();
+        const localTombstones = readLocalTombstones();
         const domains = extractDomainsFromFlatPayload(localPayload);
         const currentFingerprints = computeDomainFingerprints(localPayload);
 
@@ -271,6 +315,7 @@ export function CloudSyncManager({ uid }) {
               db: firebaseDb,
               uid,
               flatPayload: localPayload,
+              tombstones: localTombstones,
               deviceId,
               updatedAt: startedAt,
               writeLegacyMirror: false,
@@ -309,6 +354,7 @@ export function CloudSyncManager({ uid }) {
             uid,
             domainId: nextOp.domain,
             data: domainData,
+            tombstones: localTombstones,
             shardIds: nextOp.shardIds || [],
             deviceId,
             localVersion: nextOp.localVersion,
@@ -316,6 +362,9 @@ export function CloudSyncManager({ uid }) {
             writeLegacyMirror: false,
           });
           if (generation !== syncGenerationRef.current) break;
+          if (writeRes?.tombstones && Object.keys(writeRes.tombstones).length > 0) {
+            mergeLocalTombstones(writeRes.tombstones);
+          }
 
           // Keep local learning data aligned if another device contributed concurrent
           // word revision events or parts inside the merged shard transaction.
@@ -438,10 +487,15 @@ export function CloudSyncManager({ uid }) {
   const enqueueChangedDomains = useCallback((reason = "local-change", { forceFull = false } = {}) => {
     if (!uid || !isFirebaseConfigured) return;
     if (isApplyingRemoteRef.current && !forceFull) return;
+    if (getActiveStorageUid() && !assertStorageOwnerMatches(uid)) return;
 
     const payload = buildLocalFlatPayload();
     const domains = extractDomainsFromFlatPayload(payload);
+    const tombstones = readLocalTombstones();
     const currentFingerprints = computeDomainFingerprints(payload);
+    if (Object.keys(tombstones).length > 0) {
+      currentFingerprints.tombstonesHash = hashSyncValue(tombstones);
+    }
 
     if (forceFull || !lastSyncedFingerprintsRef.current) {
       enqueueSyncOperation(uid, {
@@ -495,6 +549,10 @@ export function CloudSyncManager({ uid }) {
     syncPendingRef.current = false;
     lastSyncedFingerprintsRef.current = null;
     domainVersionsRef.current = {};
+    knownDocVersionsRef.current = {};
+    knownDocHashesRef.current = {};
+    isInitializingRef.current = false;
+    bufferedRealtimeUpdatesRef.current = [];
     const generation = ++syncGenerationRef.current;
 
     logSyncDiagnostic("info", "session-start", {
@@ -503,6 +561,11 @@ export function CloudSyncManager({ uid }) {
       configured: isFirebaseConfigured,
       pendingQueue: getSyncQueueSummary(uid),
     });
+    // Guard against cross-account localStorage leakage if CloudSyncManager mounts directly
+    // (e.g. in tests or edge auth transitions). If another account was active, isolate cleanly.
+    if (getActiveStorageUid() && getActiveStorageUid() !== uid) {
+      activateAccountStorageScope(uid, { allowLegacyMigration: false, legacyVerified: false });
+    }
     activateTrainingStorageScope(uid);
     resumeAuthPausedOperations(uid);
 
@@ -538,6 +601,76 @@ export function CloudSyncManager({ uid }) {
     let cancelled = false;
     const generation = syncGenerationRef.current;
 
+    const applyRemoteDomainUpdates = (remoteUpdates) => {
+      if (!Array.isArray(remoteUpdates) || remoteUpdates.length === 0) return;
+      const domainDocs = {};
+      const freshUpdates = [];
+      for (const update of remoteUpdates) {
+        if (!update?.docId || !update?.envelope) continue;
+        const docId = update.docId;
+        const env = update.envelope;
+        const rVer = Number(env.version) || 0;
+        const rHash = typeof env.hash === "string" ? env.hash : null;
+        const prevVer = Number(knownDocVersionsRef.current[docId]) || 0;
+        const prevHash = knownDocHashesRef.current[docId] || null;
+        // Skip duplicate or older updates idempotently.
+        if (rVer > 0 && prevVer > 0 && rVer < prevVer) continue;
+        if (rVer === prevVer && rHash && prevHash && rHash === prevHash) continue;
+
+        domainDocs[docId] = env;
+        freshUpdates.push(update);
+        knownDocVersionsRef.current[docId] = Math.max(prevVer, rVer || 1);
+        if (rHash) knownDocHashesRef.current[docId] = rHash;
+        const dId = getBaseDomainForDocId(docId) || (isLearningShardId(docId) ? "learning" : docId);
+        domainVersionsRef.current[dId] = Math.max(
+          domainVersionsRef.current[dId] || 0,
+          Number(env.version) || 1
+        );
+      }
+      if (freshUpdates.length === 0) return;
+
+      const { assembled, tombstones } = assembleLegacyCompatibleData({ rootData: {}, domainDocs });
+      const pendingDomains = getPendingDomains(uid);
+      applyCloudData(assembled, { pendingDomains, tombstones, isRealtime: true });
+      // Refresh synced fingerprints for non-pending domains only so remote updates
+      // do not trigger a write echo back to Firestore.
+      const afterLocal = buildLocalFlatPayload();
+      const afterFp = computeDomainFingerprints(afterLocal);
+      if (!lastSyncedFingerprintsRef.current) {
+        lastSyncedFingerprintsRef.current = afterFp;
+      } else {
+        const nextDomains = { ...(lastSyncedFingerprintsRef.current.domains || {}) };
+        for (const [dId, hash] of Object.entries(afterFp.domains || {})) {
+          if (!pendingDomains.has(dId)) nextDomains[dId] = hash;
+        }
+        const nextShards = { ...(lastSyncedFingerprintsRef.current.learningShards || {}) };
+        if (!pendingDomains.has("learning")) {
+          Object.assign(nextShards, afterFp.learningShards || {});
+        }
+        lastSyncedFingerprintsRef.current = { domains: nextDomains, learningShards: nextShards };
+      }
+    };
+
+    const recordKnownDocs = (domainDocs = {}) => {
+      for (const [docId, docData] of Object.entries(domainDocs || {})) {
+        if (!docData || typeof docData !== "object") continue;
+        knownDocVersionsRef.current[docId] = Math.max(
+          Number(knownDocVersionsRef.current[docId]) || 0,
+          Number(docData.version) || 1
+        );
+        if (typeof docData.hash === "string") {
+          knownDocHashesRef.current[docId] = docData.hash;
+        }
+      }
+    };
+
+    const flushBufferedRealtimeUpdates = () => {
+      if (bufferedRealtimeUpdatesRef.current.length === 0) return;
+      const queued = bufferedRealtimeUpdatesRef.current;
+      bufferedRealtimeUpdatesRef.current = [];
+      applyRemoteDomainUpdates(queued);
+    };
+
     const attachRealtimeListener = () => {
       if (typeof unsubSnapshotRef.current === "function") {
         unsubSnapshotRef.current();
@@ -548,37 +681,18 @@ export function CloudSyncManager({ uid }) {
         db: firebaseDb,
         uid,
         deviceId,
+        getKnownDocState: () => ({
+          versions: knownDocVersionsRef.current,
+          hashes: knownDocHashesRef.current,
+        }),
         onRemoteDomainChange: (remoteUpdates) => {
           if (cancelled || generation !== syncGenerationRef.current) return;
-          const domainDocs = {};
-          for (const update of remoteUpdates) {
-            domainDocs[update.docId] = update.envelope;
-            const dId = isLearningShardId(update.docId) ? "learning" : update.docId;
-            domainVersionsRef.current[dId] = Math.max(
-              domainVersionsRef.current[dId] || 0,
-              Number(update.envelope?.version) || 1
-            );
+          if (isInitializingRef.current) {
+            // Buffer remote updates arriving during initial read/migration so nothing is lost.
+            bufferedRealtimeUpdatesRef.current.push(...remoteUpdates);
+            return;
           }
-          const { assembled } = assembleLegacyCompatibleData({ rootData: {}, domainDocs });
-          const pendingDomains = getPendingDomains(uid);
-          applyCloudData(assembled, { pendingDomains, isRealtime: true });
-          // Refresh synced fingerprints for non-pending domains only so remote updates
-          // do not trigger a write echo back to Firestore.
-          const afterLocal = buildLocalFlatPayload();
-          const afterFp = computeDomainFingerprints(afterLocal);
-          if (!lastSyncedFingerprintsRef.current) {
-            lastSyncedFingerprintsRef.current = afterFp;
-          } else {
-            const nextDomains = { ...(lastSyncedFingerprintsRef.current.domains || {}) };
-            for (const [dId, hash] of Object.entries(afterFp.domains || {})) {
-              if (!pendingDomains.has(dId)) nextDomains[dId] = hash;
-            }
-            const nextShards = { ...(lastSyncedFingerprintsRef.current.learningShards || {}) };
-            if (!pendingDomains.has("learning")) {
-              Object.assign(nextShards, afterFp.learningShards || {});
-            }
-            lastSyncedFingerprintsRef.current = { domains: nextDomains, learningShards: nextShards };
-          }
+          applyRemoteDomainUpdates(remoteUpdates);
         },
         onError: (error) => {
           if (cancelled || generation !== syncGenerationRef.current) return;
@@ -633,6 +747,12 @@ export function CloudSyncManager({ uid }) {
         markInitialCloudRestoreCompleted(uid, deviceId);
       };
 
+      // Attach real-time listener BEFORE the initial cloud read so any remote update
+      // arriving in the gap between readCloudDomains() and init completion is buffered.
+      isInitializingRef.current = true;
+      bufferedRealtimeUpdatesRef.current = [];
+      attachRealtimeListener();
+
       try {
         const cloudState = await readCloudDomains({ db: firebaseDb, uid });
         if (cancelled || generation !== syncGenerationRef.current) return;
@@ -643,9 +763,10 @@ export function CloudSyncManager({ uid }) {
             projectId: firebaseConfig.projectId,
             action: "initialize-v2-domains-from-local-data",
           });
+          isInitializingRef.current = false;
           cloudReadyRef.current = true;
+          flushBufferedRealtimeUpdates();
           enqueueChangedDomains("first-cloud-init", { forceFull: true });
-          attachRealtimeListener();
           if (!cancelled && generation === syncGenerationRef.current) {
             await restoreFirstDeviceRecordings();
           }
@@ -653,6 +774,7 @@ export function CloudSyncManager({ uid }) {
         }
 
         if (cloudState.hasUnrecognized) {
+          isInitializingRef.current = false;
           logSyncDiagnostic("error", "cloud-document-unrecognized", {
             uid,
             fields: Object.keys(cloudState.rootData || {}),
@@ -671,14 +793,17 @@ export function CloudSyncManager({ uid }) {
         });
 
         domainVersionsRef.current = { ...(cloudState.domainVersions || {}) };
+        recordKnownDocs(cloudState.domainDocs);
         const pendingBeforePull = getPendingDomains(uid);
 
-        applyCloudData(cloudState.assembledData, { pendingDomains: pendingBeforePull });
+        applyCloudData(cloudState.assembledData, {
+          pendingDomains: pendingBeforePull,
+          tombstones: cloudState.tombstones || {},
+        });
         if (cancelled || generation !== syncGenerationRef.current) return;
 
         // Baseline fingerprints after applying cloud data so unmodified local defaults
         // do not trigger spurious write-backs on every login/reload.
-        // Any real offline edit saved before restart is already tracked in the durable queue.
         const cloudBaselineFp = computeDomainFingerprints(cloudState.assembledData);
         const postHydrationLocalFp = computeDomainFingerprints(buildLocalFlatPayload());
         lastSyncedFingerprintsRef.current = postHydrationLocalFp;
@@ -715,7 +840,10 @@ export function CloudSyncManager({ uid }) {
           if (changedDomains.length > 0) enqueueChangedDomains("post-pull-reconcile");
         }
 
-        attachRealtimeListener();
+        // Flush any real-time updates that arrived during initialization (idempotently).
+        isInitializingRef.current = false;
+        flushBufferedRealtimeUpdates();
+
         logSyncDiagnostic("info", "initial-sync-ready", {
           uid,
           schemaVersion: SYNC_SCHEMA_VERSION,
@@ -727,6 +855,7 @@ export function CloudSyncManager({ uid }) {
         }
       } catch (error) {
         if (cancelled || generation !== syncGenerationRef.current) return;
+        isInitializingRef.current = false;
         cloudReadyRef.current = false;
         logSyncDiagnostic("error", "cloud-read-failed-write-blocked", {
           errorCode: error?.code || "unknown",

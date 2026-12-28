@@ -1,15 +1,20 @@
-import { safeGetItem, safeSetItem } from "./safeStorage.js";
+import { safeGetItem, safeSetItem, safeRemoveItem } from "./safeStorage.js";
 import { QUESTION_TYPES } from "./questionTypes.js";
+import {
+  createTombstone,
+  mergeTombstones,
+  isDeletedByTombstone,
+} from "./syncTombstones.js";
 
 export const TRAINING_STORAGE_KEY = "quran_training_engine_v2";
 export const TRAINING_LEGACY_STORAGE_KEY = "quran_training_engine_v1";
+export const TRAINING_LEGACY_MIGRATION_KEY = "quran_training_legacy_migrated_v1";
+export const TRAINING_LEGACY_ARCHIVE_KEY = "quran_training_legacy_archive_v1";
 export const TRAINING_CLOUD_FIELD = "trainingEngine";
 export const TRAINING_HISTORY_LIMIT = 1000;
 export const MAX_MEMORIZATION_PLAN_AYATS = 286;
 export const MAX_ACTIVE_MEMORIZATION_PLANS = 12;
-const MAX_CLOUD_AYAT_REVIEWS = 3600;
 export const TRAINING_REVIEW_HISTORY_LIMIT = 5000;
-const MAX_CLOUD_REVIEW_HISTORY = 2000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const VALID_TYPES = new Set(QUESTION_TYPES.map((type) => type.id));
 const VALID_PROFILES = new Set(["beginner", "standard", "expert", "child"]);
@@ -22,6 +27,7 @@ const emptyState = () => ({
   ayatReviews: {},
   reviewHistory: [],
   plans: {},
+  planTombstones: {},
   updatedAt: null,
 });
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -52,8 +58,7 @@ function normalizeTrainingState(raw) {
         type,
         at: toIso(entry.at) || new Date(0).toISOString(),
         durationMs: clamp(Number(entry.durationMs) || 0, 0, 60 * 60 * 1000),
-      }))
-      .slice(-TRAINING_HISTORY_LIMIT);
+      }));
   });
 
   const schedules = {};
@@ -117,8 +122,7 @@ function normalizeTrainingState(raw) {
     reviewHistoryById.set(id, { id, surahNum, ayatNum, quality, at, source });
   });
   const reviewHistory = [...reviewHistoryById.values()]
-    .sort((a, b) => a.at.localeCompare(b.at))
-    .slice(-TRAINING_REVIEW_HISTORY_LIMIT);
+    .sort((a, b) => a.at.localeCompare(b.at));
 
   const plans = {};
   Object.entries(raw.plans || {}).forEach(([id, plan]) => {
@@ -143,6 +147,8 @@ function normalizeTrainingState(raw) {
     };
   });
 
+  const planTombstones = mergeTombstones(raw.planTombstones, {});
+
   return {
     version: 2,
     attempts,
@@ -150,6 +156,7 @@ function normalizeTrainingState(raw) {
     ayatReviews,
     reviewHistory,
     plans,
+    planTombstones,
     updatedAt: toIso(raw.updatedAt),
   };
 }
@@ -182,26 +189,68 @@ export function getTrainingStorageKey() {
 }
 
 /**
- * Each Firebase account gets an isolated local cache. The old anonymous cache
- * is merged only on first account activation, never copied between accounts.
+ * Each Firebase account gets an isolated local cache. Any legacy anonymous cache
+ * is migrated AT MOST ONCE (to the first activated account, before any other
+ * account has signed in on this browser), archived, and cleared from the raw
+ * anonymous key so a subsequent account B can never inherit it.
  */
 export function activateTrainingStorageScope(uid) {
   if (!uid || typeof uid !== "string") return readTrainingState();
   const nextKey = TRAINING_STORAGE_KEY + ":user:" + encodeURIComponent(uid);
   if (activeStorageKey === nextKey) return readTrainingState();
 
+  const migration = safeGetItem(TRAINING_LEGACY_MIGRATION_KEY, null) || {};
   const anonymousRaw =
     safeGetItem(TRAINING_STORAGE_KEY, null) ||
     safeGetItem(TRAINING_LEGACY_STORAGE_KEY, null);
   const accountRaw = safeGetItem(nextKey, null);
+  const canMigrateAnonymous =
+    Boolean(anonymousRaw) &&
+    !migration.completed &&
+    (!migration.lastUid || migration.lastUid === uid);
+
   activeStorageKey = nextKey;
-  if (!anonymousRaw && accountRaw) {
+
+  if (canMigrateAnonymous) {
+    safeSetItem(TRAINING_LEGACY_ARCHIVE_KEY, {
+      archivedAt: new Date().toISOString(),
+      migratedToUid: uid,
+      data: anonymousRaw,
+    });
+    safeRemoveItem(TRAINING_STORAGE_KEY);
+    safeRemoveItem(TRAINING_LEGACY_STORAGE_KEY);
+    safeSetItem(TRAINING_LEGACY_MIGRATION_KEY, {
+      completed: true,
+      migratedToUid: uid,
+      migratedAt: new Date().toISOString(),
+      lastUid: uid,
+    });
+    return persistTrainingState(
+      mergeTrainingStates(normalizeTrainingState(anonymousRaw), normalizeTrainingState(accountRaw)),
+      { emitEvent: true }
+    );
+  }
+
+  // Never import leftover anonymous data into a second account; archive and drop raw key.
+  if (anonymousRaw && !migration.completed && migration.lastUid && migration.lastUid !== uid) {
+    safeSetItem(TRAINING_LEGACY_ARCHIVE_KEY, {
+      archivedAt: new Date().toISOString(),
+      isolatedFromUid: uid,
+      data: anonymousRaw,
+    });
+    safeRemoveItem(TRAINING_STORAGE_KEY);
+    safeRemoveItem(TRAINING_LEGACY_STORAGE_KEY);
+  }
+
+  safeSetItem(TRAINING_LEGACY_MIGRATION_KEY, {
+    ...migration,
+    lastUid: uid,
+  });
+
+  if (accountRaw) {
     return normalizeTrainingState(accountRaw);
   }
-  return persistTrainingState(
-    mergeTrainingStates(normalizeTrainingState(anonymousRaw), normalizeTrainingState(accountRaw)),
-    { emitEvent: Boolean(anonymousRaw) }
-  );
+  return emptyState();
 }
 
 export function deactivateTrainingStorageScope(uid) {
@@ -273,7 +322,7 @@ function applyAyatQuality(state, { surahNum, ayatNum, quality, at, source = "man
   return {
     ...state,
     ayatReviews: { ...state.ayatReviews, [key]: nextReview },
-    reviewHistory: [...(state.reviewHistory || []), reviewEvent].slice(-TRAINING_REVIEW_HISTORY_LIMIT),
+    reviewHistory: [...(state.reviewHistory || []), reviewEvent],
   };
 }
 
@@ -316,7 +365,7 @@ export function recordTrainingAttempt({
     durationMs: clamp(Number(durationMs) || 0, 0, 60 * 60 * 1000),
     at: safeTimestamp,
   };
-  const history = [...(state.attempts[type] || []), attempt].slice(-TRAINING_HISTORY_LIMIT);
+  const history = [...(state.attempts[type] || []), attempt];
 
   let next = {
     ...state,
@@ -431,6 +480,35 @@ export function updateMemorizationPlan(planId, changes = {}) {
   return updated;
 }
 
+export function deleteMemorizationPlan(planId, { deletedBy = "local", deletedAt = new Date().toISOString() } = {}) {
+  const state = readTrainingState();
+  const cleanId = String(planId || "").trim();
+  if (!cleanId) return null;
+  const previousTombstone = state.planTombstones?.[cleanId];
+  const version = previousTombstone ? previousTombstone.version + 1 : 1;
+  const prevMs = previousTombstone ? new Date(previousTombstone.deletedAt).getTime() : null;
+  const candMs = new Date(deletedAt).getTime();
+  const effectiveIso =
+    prevMs !== null && Number.isFinite(candMs) && candMs <= prevMs
+      ? new Date(prevMs + 1).toISOString()
+      : toIso(deletedAt) || new Date().toISOString();
+  const tombstone = createTombstone({
+    id: cleanId,
+    deletedBy,
+    version,
+    deletedAt: effectiveIso,
+  });
+  const nextPlans = { ...(state.plans || {}) };
+  delete nextPlans[cleanId];
+  const nextTombstones = { ...(state.planTombstones || {}), [cleanId]: tombstone };
+  persistTrainingState({
+    ...state,
+    plans: nextPlans,
+    planTombstones: nextTombstones,
+  });
+  return tombstone;
+}
+
 export function getMemorizationPlans(state = readTrainingState()) {
   return Object.values(state.plans || {})
     .filter((plan) => plan.status !== "archived")
@@ -484,7 +562,7 @@ export function getMemorizationPlanStats(planOrId, state = readTrainingState(), 
   };
 }
 
-export function mergeTrainingStates(localState, remoteState) {
+export function mergeTrainingStates(localState, remoteState, options = {}) {
   const local = normalizeTrainingState(localState);
   const remote = normalizeTrainingState(remoteState);
   const attempts = {};
@@ -495,7 +573,7 @@ export function mergeTrainingStates(localState, remoteState) {
       byId.set(attempt.id, attempt);
     });
     const merged = [...byId.values()].sort((a, b) => String(a.at).localeCompare(String(b.at)));
-    if (merged.length) attempts[type] = merged.slice(-TRAINING_HISTORY_LIMIT);
+    if (merged.length) attempts[type] = merged;
   }
 
   const schedules = { ...local.schedules };
@@ -521,10 +599,21 @@ export function mergeTrainingStates(localState, remoteState) {
     };
   });
 
-  const plans = { ...local.plans };
+  const planTombstones = mergeTombstones(
+    mergeTombstones(local.planTombstones, remote.planTombstones),
+    options?.tombstones?.trainingPlans
+  );
+
+  const plans = {};
+  const rawPlans = { ...local.plans };
   Object.entries(remote.plans).forEach(([id, plan]) => {
-    const current = plans[id];
-    if (!current || String(plan.updatedAt || "") >= String(current.updatedAt || "")) plans[id] = plan;
+    const current = rawPlans[id];
+    if (!current || String(plan.updatedAt || "") >= String(current.updatedAt || "")) rawPlans[id] = plan;
+  });
+  Object.entries(rawPlans).forEach(([id, plan]) => {
+    if (!isDeletedByTombstone(plan, planTombstones[id])) {
+      plans[id] = plan;
+    }
   });
 
   const reviewEventsById = new Map();
@@ -532,8 +621,7 @@ export function mergeTrainingStates(localState, remoteState) {
     reviewEventsById.set(event.id || [event.surahNum, event.ayatNum, event.at, event.source].join(":"), event);
   });
   const reviewHistory = [...reviewEventsById.values()]
-    .sort((a, b) => String(a.at).localeCompare(String(b.at)))
-    .slice(-TRAINING_REVIEW_HISTORY_LIMIT);
+    .sort((a, b) => String(a.at).localeCompare(String(b.at)));
 
   return {
     version: 2,
@@ -542,16 +630,22 @@ export function mergeTrainingStates(localState, remoteState) {
     ayatReviews,
     reviewHistory,
     plans,
+    ...(Object.keys(planTombstones).length > 0 ? { planTombstones } : {}),
     updatedAt: [local.updatedAt, remote.updatedAt].filter(Boolean).sort().at(-1) || null,
   };
 }
 
-export function mergeCloudTrainingState(remoteState, { emitEvent = true } = {}) {
-  return persistTrainingState(mergeTrainingStates(readTrainingState(), remoteState), { emitEvent });
+export function mergeCloudTrainingState(remoteState, { emitEvent = true, tombstones = null } = {}) {
+  return persistTrainingState(mergeTrainingStates(readTrainingState(), remoteState, { tombstones }), { emitEvent });
 }
 
-export function serializeTrainingStateForCloud() {
-  const state = readTrainingState();
+/**
+ * Losslessly serializes the ENTIRE training state into compact-v1 tuples.
+ * No silent history truncation is performed; oversized cloud documents are
+ * automatically split into bounded shards (`training_p_001`, ...) by cloudDomainSync.
+ */
+export function serializeTrainingStateForCloud(sourceState = null) {
+  const state = sourceState ? normalizeTrainingState(sourceState) : readTrainingState();
   const plannedKeys = new Set();
   Object.values(state.plans).filter((plan) => plan.status === "active").forEach((plan) => {
     for (let ayatNum = plan.startAyat; ayatNum <= plan.endAyat; ayatNum++) {
@@ -559,15 +653,12 @@ export function serializeTrainingStateForCloud() {
     }
   });
 
-  // Compact tuples keep the existing single-user Firestore document comfortably
-  // below its 1 MiB ceiling while preserving the newest activity and active plans.
   const ayatReviews = Object.entries(state.ayatReviews)
     .sort((a, b) => {
       const aPlanned = plannedKeys.has(a[0]) ? 1 : 0;
       const bPlanned = plannedKeys.has(b[0]) ? 1 : 0;
       return bPlanned - aPlanned || String(b[1].updatedAt || "").localeCompare(String(a[1].updatedAt || ""));
     })
-    .slice(0, MAX_CLOUD_AYAT_REVIEWS)
     .map(([key, review]) => [key, [
       review.repetition,
       review.intervalDays,
@@ -583,7 +674,7 @@ export function serializeTrainingStateForCloud() {
   const attempts = Object.fromEntries(
     Object.entries(state.attempts).map(([type, history]) => [
       type,
-      history.slice(-60).map((attempt) => [
+      history.map((attempt) => [
         attempt.id,
         attempt.correct,
         attempt.surahNum,
@@ -607,7 +698,7 @@ export function serializeTrainingStateForCloud() {
     attempts,
     schedules,
     ayatReviews: Object.fromEntries(ayatReviews),
-    reviewHistory: (state.reviewHistory || []).slice(-MAX_CLOUD_REVIEW_HISTORY).map((event) => [
+    reviewHistory: (state.reviewHistory || []).map((event) => [
       event.id,
       event.surahNum,
       event.ayatNum,
@@ -616,6 +707,7 @@ export function serializeTrainingStateForCloud() {
       event.source,
     ]),
     plans: state.plans,
+    ...(Object.keys(state.planTombstones || {}).length > 0 ? { planTombstones: state.planTombstones } : {}),
     updatedAt: state.updatedAt,
   };
 }

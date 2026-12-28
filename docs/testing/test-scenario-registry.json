@@ -609,7 +609,7 @@
     },
     {
       "id": "learning.part-group-cloud-persistence",
-      "feature": "Persistance et synchronisation Firebase v2 par domaines (schéma versionné, file persistante hors ligne, différentiel, fusion sans perte, temps réel et diagnostics)",
+      "feature": "Persistance et synchronisation Firebase v2 par domaines (schéma versionné, file persistante hors ligne, différentiel, fusion sans perte, tombstones, isolation par compte, sharding taille Firestore, temps réel et diagnostics)",
       "sourceFiles": [
         "src/components/sync/CloudSyncManager.jsx",
         "src/components/sync/ExportImport.jsx",
@@ -618,12 +618,18 @@
         "src/utils/cloudSchema.js",
         "src/utils/cloudDomainSync.js",
         "src/utils/syncQueue.js",
-        "src/utils/syncDiagnostics.js"
+        "src/utils/syncDiagnostics.js",
+        "src/utils/syncTombstones.js",
+        "src/utils/accountStorageIsolation.js"
       ],
       "testFiles": [
         "firebase-tests/learningNamesCloud.rules.test.js",
         "tests/cloudSchemaAndQueue.test.js",
-        "tests/cloudSyncManagerReliability.test.jsx"
+        "tests/cloudSyncManagerReliability.test.jsx",
+        "tests/accountIsolation.test.js",
+        "tests/syncTombstones.test.js",
+        "tests/trainingHistorySync.test.js",
+        "tests/cloudSizeLimits.test.js"
       ],
       "layers": [
         "unit",

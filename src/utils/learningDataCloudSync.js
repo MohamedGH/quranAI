@@ -4,14 +4,16 @@ import {
   SYNC_SCHEMA_VERSION,
   DOMAINS_SUBCOLLECTION,
   MAX_LEGACY_ROOT_BYTES,
-  buildDomainEnvelope,
+  MAX_DOMAIN_DOC_BYTES,
   splitLearnDataByShard,
+  splitDomainPayloadIntoShards,
   estimateByteSize,
 } from "./cloudSchema.js";
 
 /**
  * Persist the local learning snapshot transactionally across the versioned v2
  * per-surah domain shards (`users/{uid}/domains/learning_s_XXX`).
+ * Enforces MAX_DOMAIN_DOC_BYTES via `_p_NNN` part sharding when needed.
  * Existing cloud-only parts and groups are retained atomically.
  *
  * For backward compatibility with older app versions (and existing emulator tests),
@@ -25,6 +27,7 @@ export async function syncLearningDataToCloud({
   payload,
   writeLegacyMirror = true,
   shardIds = null,
+  maxBytes = MAX_DOMAIN_DOC_BYTES,
 }) {
   if (!db) throw new Error("Firestore database is required to sync learning data.");
   if (!uid) throw new Error("Authenticated user id is required to sync learning data.");
@@ -52,31 +55,34 @@ export async function syncLearningDataToCloud({
     const existingShardList = new Set(Array.isArray(remoteData.learningShards) ? remoteData.learningShards : []);
     let maxVersion = Number(remoteData?.domainVersions?.learning) || 1;
 
-    targetShardIds.forEach((shardId, idx) => {
+    targetShardIds.forEach((baseShardId, idx) => {
       const existingShardDoc = shardSnaps[idx].exists() ? shardSnaps[idx].data() || {} : {};
       const existingShardData = existingShardDoc.data || {};
-      const mergedShardData = mergeLearnData(existingShardData, localShards[shardId] || {});
+      const mergedShardData = mergeLearnData(existingShardData, localShards[baseShardId] || {});
       const nextVersion = Math.max(Number(existingShardDoc.version) || 0, 0) + 1;
       maxVersion = Math.max(maxVersion, nextVersion);
-      existingShardList.add(shardId);
 
       // Keep localLearnData merged view in sync with shard-only entries from other devices.
       Object.assign(mergedLearnData, mergeLearnData(mergedLearnData, mergedShardData));
 
-      const envelope = buildDomainEnvelope({
+      const boundedShards = splitDomainPayloadIntoShards({
         uid,
-        domain: "learning",
-        shardId,
+        domainId: "learning",
+        baseDocId: baseShardId,
         data: mergedShardData,
         version: nextVersion,
         updatedAt,
         deviceId,
+        maxBytes,
       });
-      transaction.set(
-        doc(db, "users", uid, DOMAINS_SUBCOLLECTION, shardId),
-        envelope,
-        { merge: true }
-      );
+      for (const { docId, envelope } of boundedShards) {
+        existingShardList.add(docId);
+        transaction.set(
+          doc(db, "users", uid, DOMAINS_SUBCOLLECTION, docId),
+          envelope,
+          { merge: true }
+        );
+      }
     });
 
     const manifestPayload = {

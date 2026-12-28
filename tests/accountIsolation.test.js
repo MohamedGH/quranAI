@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   activateAccountStorageScope,
   deactivateAccountStorageScope,
@@ -170,7 +171,7 @@ describe("account isolation — per-UID local storage and one-time legacy migrat
 
 describe("App authentication lifecycle — account storage integration", () => {
   it("activates the authenticated UID before Redux hydration and deactivates it on explicit sign-out", () => {
-    const appSource = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+    const appSource = readFileSync(resolve(process.cwd(), "src/App.jsx"), "utf8");
     const authenticatedHandler = appSource.slice(
       appSource.indexOf("onAuthenticated:"),
       appSource.indexOf("onSignedOut:")

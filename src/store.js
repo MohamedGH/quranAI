@@ -1647,6 +1647,16 @@ const quizSlice = createSlice({
       state.mistakes = [];
       save(QUIZ_MISTAKES_STORAGE_KEY, state.mistakes);
     },
+    restorePersistentPreferencesFromCloud: (state, action) => {
+      const payload = action.payload || {};
+      if (payload.answerMode === "choice" || payload.answerMode === "free") state.answerMode = payload.answerMode;
+      if (typeof payload.hapticFeedback === "boolean") state.hapticFeedback = payload.hapticFeedback;
+      if (["sm", "md", "lg", "xl"].includes(payload.arabicFontSize)) state.arabicFontSize = payload.arabicFontSize;
+      if (typeof payload.showTajweedInQuiz === "boolean") state.showTajweedInQuiz = payload.showTajweedInQuiz;
+      if (Array.isArray(payload.mistakes)) {
+        state.mistakes = payload.mistakes.filter((entry) => entry && typeof entry === "object" && !Array.isArray(entry));
+      }
+    },
   },
 });
 export const quizActions = quizSlice.actions;
@@ -1682,6 +1692,13 @@ const glossarySlice = createSlice({
       state.searchQuery = "";
       state.category = "all";
       save("quran_glossary_category", "all");
+    },
+    restorePersistentPreferencesFromCloud: (state, action) => {
+      const payload = action.payload || {};
+      if (typeof payload.category === "string" && payload.category.trim()) state.category = payload.category.trim();
+      if (Array.isArray(payload.recentTermIds)) {
+        state.recentTermIds = payload.recentTermIds.filter((id) => typeof id === "string").slice(0, 8);
+      }
     },
   },
 });

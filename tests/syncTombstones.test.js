@@ -84,6 +84,31 @@ describe("synchronized deletions via versioned tombstones", () => {
     expect(mergedAgain["2:255"].partTombstones["del-part"]).toBeDefined();
   });
 
+  it("applies account-wide part tombstones to stale copies using the ayat-qualified key", () => {
+    const stale = {
+      "2:255": {
+        updatedAt: "2026-12-19T00:00:00.000Z",
+        parts: [{ id: "deleted-part", text: "ancienne partie", createdAt: "2026-12-01T00:00:00.000Z" }],
+      },
+    };
+    const tombstones = {
+      [TOMBSTONE_SCOPES.LEARN_PARTS]: {
+        "2:255:deleted-part": createTombstone({
+          id: "2:255:deleted-part",
+          deletedBy: "device-a",
+          version: 1,
+          deletedAt: "2026-12-20T00:00:00.000Z",
+        }),
+      },
+    };
+
+    const merged = mergeLearnData(stale, stale, { tombstones });
+    expect(merged["2:255"].parts).toEqual([]);
+
+    const mergedAgain = mergeLearnData(merged, stale, { tombstones });
+    expect(mergedAgain["2:255"].parts).toEqual([]);
+  });
+
   it("handles edit-vs-delete conflicts deterministically (newer timestamp wins)", () => {
     const tombstone = createTombstone({
       id: "item-1",

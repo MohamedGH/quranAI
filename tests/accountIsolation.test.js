@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   activateAccountStorageScope,
   deactivateAccountStorageScope,
@@ -163,5 +164,31 @@ describe("account isolation — per-UID local storage and one-time legacy migrat
     expect(res.archivedLegacy).toBe(true);
     expect(store.getState().learn.data).toEqual({});
     expect(getArchivedLegacyData()?.entries?.[DATA_KEYS.LEARN]).toContain("36:1");
+  });
+});
+
+
+describe("App authentication lifecycle — account storage integration", () => {
+  it("activates the authenticated UID before Redux hydration and deactivates it on explicit sign-out", () => {
+    const appSource = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+    const authenticatedHandler = appSource.slice(
+      appSource.indexOf("onAuthenticated:"),
+      appSource.indexOf("onSignedOut:")
+    );
+    expect(authenticatedHandler).toContain("activateAccountStorageScope(firebaseUser?.uid");
+    expect(authenticatedHandler).toContain("store.dispatch(rehydrateAccountState())");
+    expect(authenticatedHandler.indexOf("activateAccountStorageScope")).toBeLessThan(
+      authenticatedHandler.indexOf("store.dispatch(rehydrateAccountState())")
+    );
+
+    const signOutHandler = appSource.slice(
+      appSource.indexOf("const handleSignOut"),
+      appSource.indexOf("if (!authReady")
+    );
+    expect(signOutHandler).toContain("deactivateAccountStorageScope(previousUid)");
+    expect(signOutHandler).toContain("store.dispatch(rehydrateAccountState())");
+    expect(signOutHandler.indexOf("deactivateAccountStorageScope")).toBeLessThan(
+      signOutHandler.indexOf("store.dispatch(rehydrateAccountState())")
+    );
   });
 });

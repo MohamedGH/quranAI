@@ -212,14 +212,14 @@ export function activateTrainingStorageScope(uid) {
   activeStorageKey = nextKey;
 
   if (canMigrateAnonymous) {
-    safeSetItem(TRAINING_LEGACY_ARCHIVE_KEY, {
+    safeSetItem(TRAINING_LEGACY_ARCHIVE_KEY, { // LOCAL_ONLY_TRAINING_MIGRATION_METADATA
       archivedAt: new Date().toISOString(),
       migratedToUid: uid,
       data: anonymousRaw,
     });
     safeRemoveItem(TRAINING_STORAGE_KEY);
     safeRemoveItem(TRAINING_LEGACY_STORAGE_KEY);
-    safeSetItem(TRAINING_LEGACY_MIGRATION_KEY, {
+    safeSetItem(TRAINING_LEGACY_MIGRATION_KEY, { // LOCAL_ONLY_TRAINING_MIGRATION_METADATA
       completed: true,
       migratedToUid: uid,
       migratedAt: new Date().toISOString(),
@@ -233,7 +233,7 @@ export function activateTrainingStorageScope(uid) {
 
   // Never import leftover anonymous data into a second account; archive and drop raw key.
   if (anonymousRaw && !migration.completed && migration.lastUid && migration.lastUid !== uid) {
-    safeSetItem(TRAINING_LEGACY_ARCHIVE_KEY, {
+    safeSetItem(TRAINING_LEGACY_ARCHIVE_KEY, { // LOCAL_ONLY_TRAINING_MIGRATION_METADATA
       archivedAt: new Date().toISOString(),
       isolatedFromUid: uid,
       data: anonymousRaw,
@@ -242,7 +242,7 @@ export function activateTrainingStorageScope(uid) {
     safeRemoveItem(TRAINING_LEGACY_STORAGE_KEY);
   }
 
-  safeSetItem(TRAINING_LEGACY_MIGRATION_KEY, {
+  safeSetItem(TRAINING_LEGACY_MIGRATION_KEY, { // LOCAL_ONLY_TRAINING_MIGRATION_METADATA
     ...migration,
     lastUid: uid,
   });

@@ -608,15 +608,18 @@
     },
     {
       "id": "learning.part-group-cloud-persistence",
-      "feature": "Persistance et synchronisation Firebase des noms des groupes et des parties d'apprentissage",
+      "feature": "Synchronisation Firebase des données utilisateur, file d'écriture cloud et persistance des groupes et parties d'apprentissage",
       "sourceFiles": [
         "src/components/sync/CloudSyncManager.jsx",
-        "src/utils/learningDataCloudSync.js"
+        "src/utils/learningDataCloudSync.js",
+        "src/utils/cloudSyncQueue.js"
       ],
       "testFiles": [
+        "tests/cloudSyncQueue.test.js",
         "firebase-tests/learningNamesCloud.rules.test.js"
       ],
       "layers": [
+        "unit",
         "firebase-emulator"
       ]
     },

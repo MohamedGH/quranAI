@@ -9,6 +9,7 @@ import { PersistenceRepository } from "../../utils/persistenceRepository.js";
 import { restoreMissingCloudRecordings } from "../../utils/recordingsCloudSync.js";
 import { activateTrainingStorageScope, deactivateTrainingStorageScope, mergeCloudTrainingState, serializeTrainingStateForCloud, TRAINING_CLOUD_FIELD } from "../../utils/trainingEngine.js";
 import { syncLearningDataToCloud } from "../../utils/learningDataCloudSync.js";
+import { createCloudSyncQueue } from "../../utils/cloudSyncQueue.js";
 
 const SYNC_PREFIX = "[QuranAI][SYNC]";
 const logSync = (level, event, details = {}) => {
@@ -43,7 +44,7 @@ export function CloudSyncManager({ uid }) {
   const playerPreferences = useSelector(sel.playerPreferences, shallowEqual);
   const selectedSurah = useSelector(sel.selectedSurah);
 
-  const isSyncingRef = useRef(false);
+  const pushQueueRef = useRef(null);
   const saveTimerRef = useRef(null);
   const cloudReadyRef = useRef(false);
   const syncGenerationRef = useRef(0);
@@ -53,23 +54,7 @@ export function CloudSyncManager({ uid }) {
     goalsRef.current = goals;
   }, [goals]);
 
-  useEffect(() => {
-    cloudReadyRef.current = false;
-    const generation = ++syncGenerationRef.current;
-    logSync("info", "session-start", {
-      projectId: firebaseConfig.projectId,
-      uidSuffix: String(uid || "").slice(-6),
-      configured: isFirebaseConfigured,
-    });
-    activateTrainingStorageScope(uid);
-    return () => {
-      if (syncGenerationRef.current === generation) syncGenerationRef.current += 1;
-      cloudReadyRef.current = false;
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-      deactivateTrainingStorageScope(uid);
-      logSync("info", "session-cleanup", { uidSuffix: String(uid || "").slice(-6) });
-    };
-  }, [uid]);
+
 
   // Apply the cloud snapshot to persistent storage and then hydrate Redux.
   const applyCloudData = useCallback((cloudData) => {
@@ -147,11 +132,10 @@ export function CloudSyncManager({ uid }) {
     return hydrated;
   }, [dispatch]);
 
-  const pushToCloud = useCallback(async () => {
-    if (!uid || !firebaseDb || !isFirebaseConfigured || !cloudReadyRef.current || isSyncingRef.current) {
+  const performCloudPush = useCallback(async () => {
+    if (!uid || !firebaseDb || !isFirebaseConfigured || !cloudReadyRef.current) {
       return false;
     }
-    isSyncingRef.current = true;
     try {
       const get = (key) => safeGetItem(key, null);
       const currentState = store.getState();
@@ -216,10 +200,45 @@ export function CloudSyncManager({ uid }) {
         projectId: firebaseConfig.projectId,
       });
       return false;
-    } finally {
-      isSyncingRef.current = false;
     }
-  }, [uid]);
+  }, [uid, dispatch]);
+
+  // One queue per authenticated account session. Concurrent change notifications
+  // are coalesced into a follow-up write instead of being silently dropped.
+  useEffect(() => {
+    cloudReadyRef.current = false;
+    const generation = ++syncGenerationRef.current;
+    const queue = createCloudSyncQueue({
+      sync: () => generation === syncGenerationRef.current ? performCloudPush() : false,
+      isActive: () => generation === syncGenerationRef.current,
+    });
+    pushQueueRef.current = queue;
+
+    logSync("info", "session-start", {
+      projectId: firebaseConfig.projectId,
+      uidSuffix: String(uid || "").slice(-6),
+      configured: isFirebaseConfigured,
+    });
+    activateTrainingStorageScope(uid);
+
+    return () => {
+      queue.dispose();
+      if (pushQueueRef.current === queue) pushQueueRef.current = null;
+      if (syncGenerationRef.current === generation) syncGenerationRef.current += 1;
+      cloudReadyRef.current = false;
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      deactivateTrainingStorageScope(uid);
+      logSync("info", "session-cleanup", { uidSuffix: String(uid || "").slice(-6) });
+    };
+  }, [uid, performCloudPush]);
+
+  const pushToCloud = useCallback(() => {
+    const queue = pushQueueRef.current;
+    return queue ? queue.request() : Promise.resolve(false);
+  }, []);
 
   // Never push local state until the initial Firestore read has succeeded.
   // Otherwise a transient permission/network failure can overwrite remote data.

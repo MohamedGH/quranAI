@@ -707,6 +707,19 @@
         "unit",
         "component"
       ]
+    },
+    {
+      "id": "learning.aide-memoire-subject-editor",
+      "feature": "Édition du sujet d'un Ayat dans le mode Aide-mémoire, avec préservation du brouillon local pendant l'hydratation cloud et actualisation lors d'un changement d'Ayat.",
+      "sourceFiles": [
+        "src/components/modes/AideMemoireMode.jsx"
+      ],
+      "testFiles": [
+        "tests/aideMemoireMode.test.jsx"
+      ],
+      "layers": [
+        "component"
+      ]
     }
   ]
 }

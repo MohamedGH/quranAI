@@ -23,15 +23,9 @@ const TRAINING_UNSCOPED_KEYS = Object.freeze([
   "quran_training_engine_v1",
 ]);
 
+// Tombstones are a local offline cache whose contents are included in cloud domain envelopes.
 const EXTRA_USER_SCOPED_KEYS = Object.freeze([
   TOMBSTONE_STORAGE_KEY,
-  "quran_quiz_saved_mistakes_v1",
-  "quran_quiz_answerMode",
-  "quran_quiz_haptic",
-  "quran_quiz_arabicFontSize",
-  "quran_quiz_showTajweed",
-  "quran_glossary_category",
-  "quran_glossary_recent",
 ]);
 
 export const USER_SCOPED_STORAGE_KEYS = Object.freeze([

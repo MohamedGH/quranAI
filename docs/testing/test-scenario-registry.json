@@ -608,15 +608,25 @@
     },
     {
       "id": "learning.part-group-cloud-persistence",
-      "feature": "Persistance et synchronisation Firebase des noms des groupes et des parties d'apprentissage",
+      "feature": "Persistance et synchronisation Firebase v2 par domaines (schéma versionné, file persistante hors ligne, différentiel, fusion sans perte, temps réel et diagnostics)",
       "sourceFiles": [
         "src/components/sync/CloudSyncManager.jsx",
-        "src/utils/learningDataCloudSync.js"
+        "src/components/sync/ExportImport.jsx",
+        "src/components/sync/SyncConsole.jsx",
+        "src/utils/learningDataCloudSync.js",
+        "src/utils/cloudSchema.js",
+        "src/utils/cloudDomainSync.js",
+        "src/utils/syncQueue.js",
+        "src/utils/syncDiagnostics.js"
       ],
       "testFiles": [
-        "firebase-tests/learningNamesCloud.rules.test.js"
+        "firebase-tests/learningNamesCloud.rules.test.js",
+        "tests/cloudSchemaAndQueue.test.js",
+        "tests/cloudSyncManagerReliability.test.jsx"
       ],
       "layers": [
+        "unit",
+        "component",
         "firebase-emulator"
       ]
     },

@@ -238,6 +238,11 @@ export async function restoreMissingCloudRecordings({
       }
 
       const id = meta?.id == null ? null : String(meta.id);
+      const currentUid = firebaseAuth?.currentUser?.uid || null;
+      if (meta?.uid && currentUid && String(meta.uid) !== String(currentUid)) {
+        skippedCount++;
+        continue;
+      }
       if (!id || !meta?.cloudUrl || localIds.has(id)) {
         skippedCount++;
         continue;

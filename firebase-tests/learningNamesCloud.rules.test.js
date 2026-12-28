@@ -95,5 +95,16 @@ describe("CloudSyncManager — persistance Firebase des noms de groupes et parti
     });
     expect(restored.parts.find(part => part.id === "remote-only-part").name)
       .toBe("Partie présente uniquement dans le cloud");
+
+    // Verify v2 per-surah domain shard and root manifest were written atomically.
+    const shardSnap = await getDoc(doc(secondDeviceDb, "users", uid, "domains", "learning_s_002"));
+    expect(shardSnap.exists()).toBe(true);
+    expect(shardSnap.data().schemaVersion).toBe(2);
+    expect(shardSnap.data().domain).toBe("learning");
+    expect(shardSnap.data().data["2:255"].partGroups).toEqual([
+      { id: "group-1", name: "Bloc de révision", color: "#5bc8f5" },
+    ]);
+    expect(restoredSnapshot.data().syncSchemaVersion).toBe(2);
+    expect(restoredSnapshot.data().learningShards).toContain("learning_s_002");
   });
 });

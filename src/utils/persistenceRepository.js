@@ -43,9 +43,14 @@ const mergeRevisionMastery = (local, remote) => {
       merged[key] = remoteValue;
       continue;
     }
+    const localTime = String(localValue.updatedAt || "");
+    const remoteTime = String(remoteValue.updatedAt || "");
+    const remoteNewer = remoteTime >= localTime;
+    const winner = remoteNewer ? remoteValue : localValue;
+    const loser = remoteNewer ? localValue : remoteValue;
     merged[key] = {
-      ...localValue,
-      ...remoteValue,
+      ...loser,
+      ...winner,
       correct: Math.max(Number(localValue.correct) || 0, Number(remoteValue.correct) || 0),
       total: Math.max(Number(localValue.total) || 0, Number(remoteValue.total) || 0),
     };
@@ -94,9 +99,14 @@ export const PersistenceRepository = {
   },
 
   // Merge the Firestore snapshot with this device before Redux hydration.
-  // Map data is unioned; remote preferences/goal values override this device's defaults.
-  mergeCloudData(cloudData) {
+  // Respects `mergeOptions.pendingDomains` so unsynced local changes are never overwritten.
+  mergeCloudData(cloudData, mergeOptions = {}) {
     if (!cloudData || typeof cloudData !== "object" || Array.isArray(cloudData)) return null;
+
+    const pendingDomains = mergeOptions?.pendingDomains instanceof Set
+      ? mergeOptions.pendingDomains
+      : new Set(Array.isArray(mergeOptions?.pendingDomains) ? mergeOptions.pendingDomains : []);
+    const isPending = (domain) => pendingDomains.has(domain);
 
     const mergedState = {};
     const hasCloudField = (key) => Object.prototype.hasOwnProperty.call(cloudData, key);
@@ -133,6 +143,29 @@ export const PersistenceRepository = {
       const local = readLocal(key, null);
       const goalStateKey = GOAL_STORAGE_TO_STATE[key];
       let merged;
+
+      // Never let a remote snapshot overwrite pending unsynced local goals/preferences.
+      if (goalStateKey && isPending("goals")) continue;
+      if (
+        (key === DATA_KEYS.OPTIONS || key === DATA_KEYS.LOOP_BY_SURAH || key === DATA_KEYS.LAST_AYAT_BY_SURAH) &&
+        isPending("preferences")
+      ) {
+        if (key === DATA_KEYS.OPTIONS && isRecord(incoming) && isRecord(local)) {
+          // Still merge non-conflicting remote UI element positions if any.
+          const mergedPositions = mergeUiElementPositions(
+            mergeUiElementPositions(local.ui?.uiElementPositions, safeGetItem("quran_uiElementPositions", {})),
+            incoming.ui?.uiElementPositions
+          );
+          const preserved = {
+            ...local,
+            ui: { ...asRecord(local.ui), uiElementPositions: mergedPositions },
+          };
+          safeSetItem(DATA_KEYS.OPTIONS, preserved);
+          safeSetItem("quran_uiElementPositions", mergedPositions);
+          mergedState.options = preserved;
+        }
+        continue;
+      }
 
       // In legacy documents, missing numeric goals may have been serialized as
       // null. Keep the current device defaults rather than turning them into null.

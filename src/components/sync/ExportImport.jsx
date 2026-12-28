@@ -18,6 +18,7 @@ import {
   mergeSyncOperationHistory, readSyncOperationHistory, saveSyncOperationHistory,
   filterSyncOperationHistory, getSyncOperationDeviceKey,
 } from "../../utils/syncOperationHistory.js";
+import { readCloudDomains, writeAllDomainsToCloud } from "../../utils/cloudDomainSync.js";
 import React, { useState } from "react";
 
 export function ExportImport({ embedded = false }) {
@@ -197,14 +198,16 @@ export function ExportImport({ embedded = false }) {
     setCompareError(null);
     try {
       const localData = getLocalCloudData();
-      const snapshot = await getDoc(doc(firebaseDb, "users", uid));
-      const cloudExists = snapshot.exists();
-      const cloudData = cloudExists ? (snapshot.data() || {}) : {};
+      const cloudState = await readCloudDomains({ db: firebaseDb, uid });
+      const cloudExists = cloudState.exists;
+      const cloudData = cloudExists ? (cloudState.assembledData || {}) : {};
       const rows = buildCloudComparisonRows(localData, cloudData);
       setComparison({
         localData,
         cloudData,
         cloudExists,
+        schemaVersion: cloudState.schemaVersion,
+        isLegacy: cloudState.isLegacy,
         rows,
         summary: summarizeCloudComparison(rows),
         comparedAt: new Date().toISOString(),
@@ -343,19 +346,15 @@ export function ExportImport({ embedded = false }) {
     setCloudStatus(null);
     try {
       const localData = getLocalCloudData();
-      const userRef = doc(firebaseDb, "users", uid);
-      await runTransaction(firebaseDb, async (transaction) => {
-        const snapshot = await transaction.get(userRef);
-        const remoteData = snapshot.exists() ? snapshot.data() || {} : {};
-        const mergedLearnData = mergeLearnData(remoteData[DATA_KEYS.LEARN] || {}, localData[DATA_KEYS.LEARN] || {});
-        transaction.set(userRef, stripUndefinedDeep({
-          ...localData,
-          [DATA_KEYS.LEARN]: mergedLearnData,
-          updatedAt: new Date().toISOString(),
-          deviceId: getDeviceId(),
-        }), { merge: true });
+      await writeAllDomainsToCloud({
+        db: firebaseDb,
+        uid,
+        flatPayload: localData,
+        deviceId: getDeviceId(),
+        updatedAt: new Date().toISOString(),
+        writeLegacyMirror: false,
       });
-      setCloudStatus({ type:"ok", msg:"Données locales sauvegardées sur le document de synchronisation QuranAI ✓" });
+      setCloudStatus({ type:"ok", msg:"Données locales sauvegardées dans le cloud QuranAI (schéma v2 par domaines) ✓" });
       await handleCloudCompare();
     } catch(err) {
       setCloudStatus({ type:"err", msg:"Erreur cloud : " + err.message });

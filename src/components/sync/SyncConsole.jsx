@@ -35,7 +35,7 @@ export function SyncConsole() {
           {logs.length === 0 && <div style={{color:"#475569", fontSize:9}}>Aucune activité</div>}
           {logs.map((l, i) => (
             <div key={i} style={{ display:"flex", gap:6, padding:"3px 0", borderBottom:"1px solid #1e293b" }}>
-              <span style={{ color:"#475569", minWidth:24 }}>{l.time}</span>
+              <span style={{ color:"#475569", minWidth:48 }}>{l.time || l.date}</span>
               <span style={{ color: colors[l.type] || "#fff", minWidth:14 }}>
                 {l.type==="save"?"↑":l.type==="restore"?"↓":l.type==="error"?"✕":l.type==="skip"?"—":"·"}
               </span>

@@ -18,6 +18,15 @@ service cloud.firestore {
           && request.resource.data.uid == userId;
         allow delete: if isSignedInOwner(userId);
       }
+
+      // Versioned v2 sync domain documents (preferences, learning_s_XXX, collections,
+      // goals, activity, revision, training). Clients cannot delete domains directly.
+      match /domains/{domainId} {
+        allow read: if isSignedInOwner(userId);
+        allow create, update: if isSignedInOwner(userId)
+          && request.resource.data.get('ownerUid', userId) == userId;
+        allow delete: if false;
+      }
     }
   }
 }

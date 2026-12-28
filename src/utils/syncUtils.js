@@ -312,6 +312,23 @@ export function mergeLearnData(base, incoming) {
       }
     }
 
+    // Merge partGroups: ALWAYS union by id so groups created on another device are never dropped.
+    const hasPartGroups = Array.isArray(b.partGroups) || Array.isArray(val.partGroups);
+    const groupsMap = {};
+    if (hasPartGroups) {
+      // Iterate loser first, winner second so winner's rename/color wins on equal/newer updatedAt.
+      for (const g of [...(loser.partGroups || []), ...(winner.partGroups || [])]) {
+        if (!g || !g.id) continue;
+        if (!groupsMap[g.id]) {
+          groupsMap[g.id] = g;
+        } else {
+          const existing = groupsMap[g.id];
+          const gNewer = (g.updatedAt || "") >= (existing.updatedAt || "");
+          groupsMap[g.id] = gNewer ? { ...existing, ...g } : { ...g, ...existing };
+        }
+      }
+    }
+
     // Merge recitAttempts: concat + dedupe by date
     const attemptsMap = {};
     for (const a of [...(b.recitAttempts || []), ...(val.recitAttempts || [])]) {
@@ -355,6 +372,7 @@ export function mergeLearnData(base, incoming) {
       lastWordLearnedAt: b.lastWordLearnedAt && val.lastWordLearnedAt ? (b.lastWordLearnedAt > val.lastWordLearnedAt ? b.lastWordLearnedAt : val.lastWordLearnedAt) : (b.lastWordLearnedAt || val.lastWordLearnedAt),
       firstRevisedAt: b.firstRevisedAt && val.firstRevisedAt ? (b.firstRevisedAt < val.firstRevisedAt ? b.firstRevisedAt : val.firstRevisedAt) : (b.firstRevisedAt || val.firstRevisedAt),
       lastRevisedAt: b.lastRevisedAt && val.lastRevisedAt ? (b.lastRevisedAt > val.lastRevisedAt ? b.lastRevisedAt : val.lastRevisedAt) : (b.lastRevisedAt || val.lastRevisedAt),
+      ...(hasPartGroups ? { partGroups: Object.values(groupsMap) } : {}),
       parts: Object.values(partsMap),
       recitAttempts: Object.values(attemptsMap)
         .sort((a, z) => (a.date < z.date ? -1 : 1))
@@ -425,7 +443,8 @@ export function mergeCollections(base, incoming) {
 export const syncLogEntries = [];
 
 export function addSyncLog(type, msg) {
-  const entry = { date: new Date().toLocaleTimeString(), type, msg };
+  const time = new Date().toLocaleTimeString();
+  const entry = { date: time, time, type, msg };
   syncLogEntries.unshift(entry);
   if (syncLogEntries.length > 50) syncLogEntries.length = 50;
   window.__syncLogListeners?.forEach(fn => fn([...syncLogEntries]));

@@ -160,11 +160,11 @@ function emitTrainingUpdated() {
   }
 }
 
-export function persistTrainingState(state) {
+export function persistTrainingState(state, { emitEvent = true } = {}) {
   const normalized = normalizeTrainingState({ ...state, version: 2 });
   normalized.updatedAt = new Date().toISOString();
   safeSetItem(currentStorageKey(), normalized);
-  emitTrainingUpdated();
+  if (emitEvent) emitTrainingUpdated();
   return normalized;
 }
 
@@ -195,8 +195,12 @@ export function activateTrainingStorageScope(uid) {
     safeGetItem(TRAINING_LEGACY_STORAGE_KEY, null);
   const accountRaw = safeGetItem(nextKey, null);
   activeStorageKey = nextKey;
+  if (!anonymousRaw && accountRaw) {
+    return normalizeTrainingState(accountRaw);
+  }
   return persistTrainingState(
-    mergeTrainingStates(normalizeTrainingState(anonymousRaw), normalizeTrainingState(accountRaw))
+    mergeTrainingStates(normalizeTrainingState(anonymousRaw), normalizeTrainingState(accountRaw)),
+    { emitEvent: Boolean(anonymousRaw) }
   );
 }
 
@@ -542,8 +546,8 @@ export function mergeTrainingStates(localState, remoteState) {
   };
 }
 
-export function mergeCloudTrainingState(remoteState) {
-  return persistTrainingState(mergeTrainingStates(readTrainingState(), remoteState));
+export function mergeCloudTrainingState(remoteState, { emitEvent = true } = {}) {
+  return persistTrainingState(mergeTrainingStates(readTrainingState(), remoteState), { emitEvent });
 }
 
 export function serializeTrainingStateForCloud() {

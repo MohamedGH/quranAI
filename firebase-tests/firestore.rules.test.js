@@ -74,4 +74,26 @@ describe("Firestore security rules — user data isolation", () => {
     ));
     await assertFails(getDoc(doc(bobDb, "users", "alice", "recordings", "rec-1")));
   });
+
+  it("isolates v2 sync domain documents per owner and forbids client deletion or ownerUid spoofing", async () => {
+    const aliceDb = testEnv.authenticatedContext("alice").firestore();
+    const bobDb = testEnv.authenticatedContext("bob").firestore();
+    const alicePrefs = doc(aliceDb, "users", "alice", "domains", "preferences");
+
+    await assertSucceeds(setDoc(alicePrefs, {
+      ownerUid: "alice",
+      schemaVersion: 2,
+      domain: "preferences",
+      version: 1,
+      data: { ui: { ayatFontSize: 28 } },
+    }));
+    await assertSucceeds(getDoc(alicePrefs));
+    await assertSucceeds(updateDoc(alicePrefs, { version: 2 }));
+    await assertFails(getDoc(doc(bobDb, "users", "alice", "domains", "preferences")));
+    await assertFails(setDoc(
+      doc(aliceDb, "users", "alice", "domains", "spoofed"),
+      { ownerUid: "bob", schemaVersion: 2, domain: "goals" }
+    ));
+    await assertFails(deleteDoc(alicePrefs));
+  });
 });

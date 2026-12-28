@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { PersistenceRepository } from "../src/utils/persistenceRepository.js";
 import { DATA_KEYS, CLOUD_SYNC_KEYS, UI_PREFERENCE_STORAGE_KEYS, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted, serializeCloudPreferences, mergeLearnData, stripUndefinedDeep } from "../src/utils/syncUtils.js";
-import { store, uiActions, playerActions, quranActions, learnActions, setLDataThunk } from "../src/store.js";
+import { store, uiActions, playerActions, quranActions, learnActions, setLDataThunk, rehydrateAccountState } from "../src/store.js";
 
 // Mock localStorage if running in a node environment without window.localStorage
 class MockStorage {
@@ -718,6 +718,60 @@ describe("Unified Persistence Repository", () => {
       .toEqual(["local-group", "remote-group", "shared-group"]);
     expect(merged["2:255"].partGroups.find(group => group.id === "shared-group").name)
       .toBe("Nom renommé");
+  });
+
+  it("round-trips quiz review state and glossary preferences through cloud options and Redux hydration", () => {
+    const localMistakes = [{ sn: 1, ayatNum: 1, qId: "local", timestamp: "2026-12-20T10:00:00.000Z" }];
+    PersistenceRepository.setLocal("quran_quiz_saved_mistakes_v1", localMistakes);
+    PersistenceRepository.setLocal("quran_quiz_answerMode", "free");
+    PersistenceRepository.setLocal("quran_quiz_haptic", false);
+    PersistenceRepository.setLocal("quran_quiz_arabicFontSize", "lg");
+    PersistenceRepository.setLocal("quran_quiz_showTajweed", false);
+    PersistenceRepository.setLocal("quran_glossary_category", "roots");
+    PersistenceRepository.setLocal("quran_glossary_recent", ["term-local"]);
+
+    const serialized = serializeCloudPreferences();
+    expect(serialized.quran).toMatchObject({
+      quizSavedMistakes: localMistakes,
+      quizAnswerMode: "free",
+      quizHaptic: false,
+      quizArabicFontSize: "lg",
+      quizShowTajweed: false,
+      glossaryCategory: "roots",
+      glossaryRecent: ["term-local"],
+    });
+
+    const remoteMistakes = [{ sn: 2, ayatNum: 255, qId: "remote", timestamp: "2026-12-21T10:00:00.000Z" }];
+    PersistenceRepository.mergeCloudData({
+      [DATA_KEYS.OPTIONS]: {
+        schemaVersion: 1,
+        ui: {},
+        player: {},
+        quran: {
+          quizSavedMistakes: remoteMistakes,
+          quizAnswerMode: "choice",
+          quizHaptic: true,
+          quizArabicFontSize: "xl",
+          quizShowTajweed: true,
+          glossaryCategory: "tafsir",
+          glossaryRecent: ["term-remote", "term-shared"],
+        },
+      },
+    });
+    store.dispatch(rehydrateAccountState());
+
+    expect(PersistenceRepository.getLocal("quran_quiz_saved_mistakes_v1")).toEqual(remoteMistakes);
+    expect(store.getState().quiz).toMatchObject({
+      mistakes: remoteMistakes,
+      answerMode: "choice",
+      hapticFeedback: true,
+      arabicFontSize: "xl",
+      showTajweedInQuiz: true,
+    });
+    expect(store.getState().glossary).toMatchObject({
+      category: "tafsir",
+      recentTermIds: ["term-remote", "term-shared"],
+    });
   });
 
 });

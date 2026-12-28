@@ -9,6 +9,7 @@ import { segmentAyatTranslation } from "../../utils/translationUtils.js";
 import { safeGetItem, safeSetItem } from "../../utils/safeStorage.js";
 import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 import { applyPartTemplate } from "../../utils/partGroupSelection.js";
+import { TOMBSTONE_SCOPES, recordLocalTombstone } from "../../utils/syncTombstones.js";
 
 export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, audioUrl, isSelectingThisAyat, partSelectStep, onStartPartCreate, onStartPartGroupSelection, clickMode, setClickMode, translationLang, ayatTranslation, wbwWords, globalPartGroups, onUpdateGlobalPartGroup, onDeleteGlobalPartGroup, globalPartTemplates = [], selectedPartTemplateId, onSelectedPartTemplateIdChange }) {
   const [localSelectedTemplateId, setLocalSelectedTemplateId] = useState("");
@@ -19,6 +20,28 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
   };
   const words  = ayat.text ? ayat.text.split(" ").filter(Boolean) : [];
   const update = fn => setLData(surahNum, ayat.numberInSurah, fn);
+  const recordPartDeletionTombstones = (parts = []) => {
+    const tombstones = {};
+    for (const part of parts) {
+      if (part?.id == null) continue;
+      const partId = String(part.id);
+      const tombstone = recordLocalTombstone(
+        TOMBSTONE_SCOPES.LEARN_PARTS,
+        `${surahNum}:${ayat.numberInSurah}:${partId}`
+      );
+      if (tombstone) tombstones[partId] = { ...tombstone, id: partId };
+    }
+    return tombstones;
+  };
+  const clearAllParts = () => {
+    const tombstones = recordPartDeletionTombstones(ld.parts || []);
+    update(d => ({
+      ...d,
+      parts: [],
+      partTombstones: { ...(d.partTombstones || {}), ...tombstones },
+      wordsLearned: {},
+    }));
+  };
   const allWordsLearned = words.length > 0 && words.every((_, i) => ld.wordsLearned?.[i]);
   const allPartsLearned = ld.parts?.length > 0 && ld.parts.every(p => p.learned);
   useEffect(() => { if ((allWordsLearned || allPartsLearned) && !ld.learned) update(d => ({ ...d, learned: true })); }, [allWordsLearned, allPartsLearned]);
@@ -346,7 +369,7 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
                 );
               })()}
               {ld.parts?.length > 0 && (
-                <button className="btn-small" style={{ marginLeft: "auto" }} onClick={() => update(d => ({ ...d, parts: [], wordsLearned: {} }))}>
+                <button className="btn-small" style={{ marginLeft: "auto" }} data-testid="clear-learning-parts" onClick={clearAllParts}>
                   ↺ VIDER LES PARTIES
                 </button>
               )}
@@ -419,7 +442,7 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
 
             {(ld.parts || []).filter(part => !part.groupId || !partGroups.some(g => g.id === part.groupId)).map(part => {
               const pi = (ld.parts || []).findIndex(p => p.id === part.id);
-              return <PartItem key={part.id} part={part} pi={pi} allParts={ld.parts || []} words={words}
+              return <PartItem key={part.id} part={part} surahNum={surahNum} ayatNum={ayat.numberInSurah} pi={pi} allParts={ld.parts || []} words={words}
                 timestamps={timestamps} audioUrl={audioUrl} update={update} translationLang={translationLang}
                 ayatTranslation={ayatTranslation} wbwWords={wbwWords} onOpenDebug={() => setShowDebugModal(true)}
                 chainMode={chainMode} onSetChainMode={handleSetChainMode} groups={partGroups} partTemplates={globalPartTemplates} />;

@@ -190,5 +190,23 @@ describe("App authentication lifecycle — account storage integration", () => {
     expect(signOutHandler.indexOf("deactivateAccountStorageScope")).toBeLessThan(
       signOutHandler.indexOf("store.dispatch(rehydrateAccountState())")
     );
+
+    const signedOutHandler = appSource.slice(
+      appSource.indexOf("onSignedOut:"),
+      appSource.indexOf("onRedirectError:")
+    );
+    expect(signedOutHandler).toContain("if (confirmed)");
+    expect(signedOutHandler).toContain("getActiveStorageUid()");
+    expect(signedOutHandler).toContain("deactivateAccountStorageScope(activeUid)");
+    expect(signedOutHandler.indexOf("deactivateAccountStorageScope")).toBeLessThan(
+      signedOutHandler.indexOf("restoreNonFirebaseSession")
+    );
+
+    const guestLoginHandler = appSource.slice(
+      appSource.indexOf("const handleLoggedIn"),
+      appSource.indexOf("const handleSignOut")
+    );
+    expect(guestLoginHandler).toContain("Guest/demo sessions must never inherit");
+    expect(guestLoginHandler).toContain("deactivateAccountStorageScope(activeUid)");
   });
 });

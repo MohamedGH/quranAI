@@ -4,9 +4,12 @@ import { PartAudioPlayer } from "./PartAudioPlayer.jsx";
 import { getPartTranslation } from "../../utils/translationUtils.js";
 import { applyPartTemplate } from "../../utils/partGroupSelection.js";
 import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
+import { TOMBSTONE_SCOPES, recordLocalTombstone } from "../../utils/syncTombstones.js";
 
 export function PartItem({
   part,
+  surahNum,
+  ayatNum,
   pi,
   allParts,
   words,
@@ -42,6 +45,21 @@ export function PartItem({
   ];
   const btnStep = learningStep < 3 ? STEPS[learningStep] : STEPS[3];
   const advance = () => setLearningStep(s => s >= 3 ? 0 : s + 1);
+  const removePart = () => {
+    const partId = String(part.id);
+    const tombstone = recordLocalTombstone(
+      TOMBSTONE_SCOPES.LEARN_PARTS,
+      String(surahNum) + ":" + String(ayatNum) + ":" + partId
+    );
+    update(d => ({
+      ...d,
+      parts: (d.parts || []).filter(p => String(p.id) !== partId),
+      partTombstones: {
+        ...(d.partTombstones || {}),
+        ...(tombstone ? { [partId]: { ...tombstone, id: partId } } : {}),
+      },
+    }));
+  };
 
   // Traduction spécifique de cette partie dans la langue sélectionnée (fr, de, es, ru, en, etc.)
   const displayTranslation = useMemo(() => {
@@ -190,8 +208,8 @@ export function PartItem({
             onClick={() => update(d => ({ ...d, parts: d.parts.map(p => p.id === part.id ? { ...p, learned: !p.learned } : p) }))}>
             {part.learned ? "✓" : "APPRIS"}
           </button>
-          <button className="btn-small" style={{ color:"var(--red)", borderColor:"var(--red)" }}
-            onClick={() => update(d => ({ ...d, parts: d.parts.filter(p => p.id !== part.id) }))}>✕</button>
+          <button className="btn-small" data-testid="delete-learning-part" aria-label="Supprimer la partie" style={{ color:"var(--red)", borderColor:"var(--red)" }}
+            onClick={removePart}>✕</button>
         </div>
       </div>
 

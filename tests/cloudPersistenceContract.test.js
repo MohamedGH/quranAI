@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { extractAddedPersistedKeys, extractUnverifiablePersistenceCalls, getCloudManagedKeys, validateAddedPersistedKeys } from "../scripts/check-cloud-persistence.mjs";
 import { readFileSync } from "node:fs";
+import { USER_SCOPED_STORAGE_KEYS } from "../src/utils/accountStorageIsolation.js";
+import { TOMBSTONE_STORAGE_KEY } from "../src/utils/syncTombstones.js";
 
 const syncUtils = readFileSync("src/utils/syncUtils.js", "utf8");
 
@@ -171,6 +173,14 @@ describe("local persistence must have cloud coverage", () => {
     expect(manager).toContain("const localTombstones = readLocalTombstones()");
     expect(manager).toContain("tombstones: localTombstones");
     expect(domainSync).toContain("tombstones: resolved.tombstones");
+  });
+
+  it("requires every account-scoped persistent key to have cloud coverage except the envelope-backed tombstone cache", () => {
+    const cloudKeys = getCloudManagedKeys(syncUtils);
+    for (const key of USER_SCOPED_STORAGE_KEYS) {
+      if (key === TOMBSTONE_STORAGE_KEY) continue;
+      expect(cloudKeys.has(key), key + " must be represented in the cloud payload").toBe(true);
+    }
   });
 
 });

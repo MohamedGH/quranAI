@@ -113,6 +113,13 @@ export const QURAN_PREFERENCE_STORAGE_KEYS = Object.freeze({
   scheduledReminders: "quran_scheduled_reminders",
   remindersSettings: "quran_reminders_settings",
   remindersSnooze: "quran_reminders_snooze",
+  quizSavedMistakes: "quran_quiz_saved_mistakes_v1",
+  quizAnswerMode: "quran_quiz_answerMode",
+  quizHaptic: "quran_quiz_haptic",
+  quizArabicFontSize: "quran_quiz_arabicFontSize",
+  quizShowTajweed: "quran_quiz_showTajweed",
+  glossaryCategory: "quran_glossary_category",
+  glossaryRecent: "quran_glossary_recent",
 });
 const ROOT_HIGHLIGHT_SCOPE_VALUES = new Set(["none", "ayat", "page", "hizb"]);
 const PART_CHAIN_MODE_VALUES = new Set(["none", "prev", "all"]);
@@ -140,6 +147,13 @@ export const QURAN_PREFERENCE_FALLBACKS = Object.freeze({
   scheduledReminders: null,
   remindersSettings: null,
   remindersSnooze: {},
+  quizSavedMistakes: [],
+  quizAnswerMode: "choice",
+  quizHaptic: true,
+  quizArabicFontSize: "md",
+  quizShowTajweed: true,
+  glossaryCategory: "all",
+  glossaryRecent: [],
 });
 export function normalizeQuranPreferenceValue(field, value) {
   switch (field) {
@@ -149,6 +163,10 @@ export function normalizeQuranPreferenceValue(field, value) {
       return isPlainObject(value) ? value : undefined;
     case "remindersSettings":
       return value === null || isPlainObject(value) ? value : undefined;
+    case "quizSavedMistakes":
+      return Array.isArray(value) ? value.filter((entry) => entry && typeof entry === "object" && !Array.isArray(entry)) : undefined;
+    case "glossaryRecent":
+      return Array.isArray(value) ? value.filter((entry) => typeof entry === "string").slice(0, 8) : undefined;
     case "globalPartGroups":
     case "globalWordRules":
     case "globalPhrasePatterns":
@@ -158,6 +176,8 @@ export function normalizeQuranPreferenceValue(field, value) {
     case "dashboardLayout":
     case "scheduledReminders":
       return value === null || Array.isArray(value) ? value : undefined;
+    case "quizHaptic":
+    case "quizShowTajweed":
     case "disableAyatAutoScroll":
     case "showInlineGroupControls":
     case "recitationDebugEnabled":
@@ -167,6 +187,12 @@ export function normalizeQuranPreferenceValue(field, value) {
       return typeof value === "string" && ROOT_HIGHLIGHT_SCOPE_VALUES.has(value) ? value : undefined;
     case "partChainMode":
       return typeof value === "string" && PART_CHAIN_MODE_VALUES.has(value) ? value : undefined;
+    case "quizAnswerMode":
+      return value === "choice" || value === "free" ? value : undefined;
+    case "quizArabicFontSize":
+      return ["sm", "md", "lg", "xl"].includes(value) ? value : undefined;
+    case "glossaryCategory":
+      return typeof value === "string" && value.trim() ? value.trim() : undefined;
     case "arabicKeyboardOpen":
       if (value === 1 || value === "1" || value === true) return 1;
       if (value === 0 || value === "0" || value === false) return 0;

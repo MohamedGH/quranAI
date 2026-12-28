@@ -10,6 +10,7 @@ import {
   voiceActions,
   goalsActions,
   setLDataThunk,
+  rehydrateAccountState,
 } from "../src/store.js";
 
 describe("Redux Store & Production Slice Integration", () => {
@@ -396,4 +397,40 @@ describe("Redux Store & Production Slice Integration", () => {
       expect(sel.tajweedMode(store.getState())).toBe(true);
     });
   });
+
+  it("rehydrates account-owned Redux slices from active storage and clears stale in-memory data", () => {
+    const keys = ["quran_learnData", "quran_collections", "quran_goal_dailyAyats"];
+    const previous = Object.fromEntries(keys.map((key) => [key, localStorage.getItem(key)]));
+    try {
+      localStorage.setItem("quran_learnData", JSON.stringify({
+        "2:255": { learned: true, parts: [{ id: "owned-part" }] },
+      }));
+      localStorage.setItem("quran_collections", JSON.stringify([
+        { id: "owned-collection", name: "Compte A", ayats: [] },
+      ]));
+      localStorage.setItem("quran_goal_dailyAyats", JSON.stringify(12));
+
+      store.dispatch(rehydrateAccountState());
+      expect(sel.learnData(store.getState())["2:255"]?.learned).toBe(true);
+      expect(sel.collections(store.getState()).map((entry) => entry.id)).toEqual(["owned-collection"]);
+      expect(sel.goals(store.getState()).dailyAyats).toBe(12);
+
+      // A subsequent account with an empty namespace must not inherit the previous Redux cache.
+      localStorage.removeItem("quran_learnData");
+      localStorage.removeItem("quran_collections");
+      localStorage.removeItem("quran_goal_dailyAyats");
+      store.dispatch(rehydrateAccountState());
+      expect(sel.learnData(store.getState())).toEqual({});
+      expect(sel.collections(store.getState())).toEqual([]);
+      expect(sel.goals(store.getState()).dailyAyats).toBe(3);
+    } finally {
+      for (const key of keys) {
+        const value = previous[key];
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+      }
+      store.dispatch(rehydrateAccountState());
+    }
+  });
+
 });

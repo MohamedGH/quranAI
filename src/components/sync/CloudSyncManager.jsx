@@ -10,6 +10,7 @@ import {
   revisionActions,
   playerActions,
   quranActions,
+  rehydrateAccountState,
 } from "../../store.js";
 import { firebaseAuth, firebaseDb, firebaseConfig, isFirebaseConfigured } from "../../firebase.js";
 import {
@@ -119,6 +120,17 @@ export function CloudSyncManager({ uid }) {
   const revision = useSelector(sel.revision, shallowEqual);
   const playerPreferences = useSelector(sel.playerPreferences, shallowEqual);
   const selectedSurah = useSelector(sel.selectedSurah);
+  const quizPreferences = useSelector((state) => ({
+    answerMode: state.quiz?.answerMode,
+    hapticFeedback: state.quiz?.hapticFeedback,
+    arabicFontSize: state.quiz?.arabicFontSize,
+    showTajweedInQuiz: state.quiz?.showTajweedInQuiz,
+    mistakes: state.quiz?.mistakes,
+  }), shallowEqual);
+  const glossaryPreferences = useSelector((state) => ({
+    category: state.glossary?.category,
+    recentTermIds: state.glossary?.recentTermIds,
+  }), shallowEqual);
 
   const isSyncingRef = useRef(false);
   const syncPendingRef = useRef(false);
@@ -176,6 +188,9 @@ export function CloudSyncManager({ uid }) {
       if (!mergedState) {
         throw new Error("Firestore returned an invalid user-data document.");
       }
+      // Hydrate all account-persisted Redux slices (including quiz and glossary) from
+      // the local values just restored by PersistenceRepository before applying deltas.
+      dispatch(rehydrateAccountState());
 
       // AppInner owns several local-first React states; notify it after the
       // repository has written every cloud-managed key back to local storage.
@@ -938,6 +953,8 @@ export function CloudSyncManager({ uid }) {
     revision,
     playerPreferences,
     selectedSurah?.number,
+    quizPreferences,
+    glossaryPreferences,
     enqueueChangedDomains,
   ]);
 

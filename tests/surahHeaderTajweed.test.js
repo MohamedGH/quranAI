@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
-import { store, uiActions, sel } from "../src/store.js";
-import { getTajweedStyleForChar, isIkhfa, isIqlab, isGhunnah } from "../src/utils/tajweedRules.js";
+import { store, uiActions, sel, setLDataThunk } from "../src/store.js";
+import { getTajweedStyleForChar, isIkhfa, isIqlab, isGhunnah, resolveTajweedRenderOptions } from "../src/utils/tajweedRules.js";
 
 describe("SurahHeader Tajweed Drawer & Rule Activation", () => {
   beforeEach(() => {
@@ -264,7 +264,7 @@ describe("Font scale 16-72px and Mode Malvoyant controls across header/options U
     expect(surahAllOptions).toContain('data-testid="surah-options-toggle-submenu-animation"');
   });
 
-  it("exposes priority Mode Tajwid toggle in SurahHeader, OptionsModal, and AyatFullScreenModal", () => {
+  it("exposes priority Mode Tajwid globally in SurahHeader/OptionsModal and per-ayat with fullscreen parity in AyatFullScreenModal", () => {
     const surahHeader = readFileSync(new URL("../src/components/common/SurahHeader.jsx", import.meta.url), "utf8");
     const optionsModal = readFileSync(new URL("../src/components/sync/OptionsModal.jsx", import.meta.url), "utf8");
     const fullScreen = readFileSync(new URL("../src/components/common/AyatFullScreenModal.jsx", import.meta.url), "utf8");
@@ -276,8 +276,41 @@ describe("Font scale 16-72px and Mode Malvoyant controls across header/options U
     expect(optionsModal).toContain('testId="options-toggle-tajweed-mode"');
     expect(optionsModal).toContain("dispatch(uiActions.toggleTajweedMode())");
 
+    expect(fullScreen).toContain('id="btn-fs-header-tajweed-mode"');
+    expect(fullScreen).toContain('data-testid="fullscreen-inline-tajweed-toggle"');
     expect(fullScreen).toContain('id="btn-fs-tajweed-mode"');
     expect(fullScreen).toContain('elementId="ayatInlineTajweedToggle"');
+    expect(fullScreen).toContain("const isAyatTajweedModeHere = Boolean(ld?.tajweedMode);");
+    expect(fullScreen).toContain("tajweedMode: Boolean(storeTajweedMode || isAyatTajweedModeHere)");
+    expect(fullScreen).toContain("setLData(fsAyatSurahNum, ayat.numberInSurah");
     expect(fullScreen).toContain("resolveTajweedRenderOptions");
+
+    // Verify functional isolation: activating Tajwid on ayat 1:2 only affects 1:2, not 1:3
+    store.dispatch(uiActions.setTajweedMode(false));
+    store.dispatch(setLDataThunk(1, 2, (prev) => ({ ...prev, tajweedMode: true })));
+    store.dispatch(setLDataThunk(1, 3, (prev) => ({ ...prev, tajweedMode: false })));
+
+    const globalTajweed = sel.tajweedMode(store.getState());
+    const ldAyat2 = store.getState().learn.data["1:2"];
+    const ldAyat3 = store.getState().learn.data["1:3"];
+
+    const optsAyat2 = resolveTajweedRenderOptions({
+      tajweedMode: Boolean(globalTajweed || ldAyat2?.tajweedMode),
+      tajweedColorsEnabled: false,
+      showShadda: false,
+    });
+    const optsAyat3 = resolveTajweedRenderOptions({
+      tajweedMode: Boolean(globalTajweed || ldAyat3?.tajweedMode),
+      tajweedColorsEnabled: false,
+      showShadda: false,
+    });
+
+    expect(globalTajweed).toBe(false);
+    expect(optsAyat2.tajweedMode).toBe(true);
+    expect(optsAyat2.priority).toBe(true);
+    expect(optsAyat2.active).toBe(true);
+    expect(optsAyat3.tajweedMode).toBe(false);
+    expect(optsAyat3.priority).toBe(false);
+    expect(optsAyat3.active).toBe(false);
   });
 });

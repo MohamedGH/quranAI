@@ -314,4 +314,54 @@ describe("InlineWordDiscovery interactive component", () => {
     expect(app).toContain("data-testid={`inline-revise-toggle-${ayat.numberInSurah}`}");
     expect(app).toContain("data-testid={`inline-revise-word-${ayat.numberInSurah}-${wi}`}");
   });
+
+  it("renders group envelopes for grouped parts and preserves empty local groups during discovery", () => {
+    const words = ["بِسْمِ", "اللَّهِ", "الرَّحِيمِ"];
+    const wordDecorations = [
+      {
+        part: {
+          id: "p1",
+          name: "Nom",
+          groupId: "g1",
+          groupName: "Groupe A",
+          groupColor: "#5bc8f5",
+        },
+      },
+      {
+        part: {
+          id: "p1",
+          name: "Nom",
+          groupId: "g1",
+          groupName: "Groupe A",
+          groupColor: "#5bc8f5",
+        },
+      },
+      {},
+    ];
+    const partGroups = [
+      { id: "g1", name: "Groupe A", color: "#5bc8f5" },
+      { id: "g-empty", name: "Groupe vide", color: "#ffd166" },
+    ];
+
+    render(
+      <InlineWordDiscovery
+        ayatNum={1}
+        words={words}
+        revealedSet={new Set([0])}
+        wordDecorations={wordDecorations}
+        partGroups={partGroups}
+        groupCatalog={partGroups}
+        showParts={true}
+      />
+    );
+
+    const groupEnvelope = screen.getByTestId("inline-discovery-group-g1");
+    expect(groupEnvelope).toBeTruthy();
+    expect(groupEnvelope.textContent).toContain("Groupe A");
+    expect(groupEnvelope.querySelector('[data-testid="inline-discovery-part-p1"]')).toBeTruthy();
+
+    const emptyGroup = screen.getByTestId("inline-discovery-group-g-empty");
+    expect(emptyGroup).toBeTruthy();
+    expect(emptyGroup.textContent).toContain("Groupe vide");
+  });
 });

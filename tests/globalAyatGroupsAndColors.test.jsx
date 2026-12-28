@@ -802,9 +802,36 @@ describe("expressions et modèles de parties communs", () => {
     expect(app).toContain("data-testid={`inline-revise-toggle-${ayat.numberInSurah}`}");
     expect(app).toContain('elementId="ayatInlineTajweedToggle"');
     expect(app).toContain("data-testid={`inline-tajweed-toggle-${ayat.numberInSurah}`}");
+    expect(app).toContain("const isAyatTajweedModeHere = Boolean(ld?.tajweedMode);");
+    expect(app).toContain("tajweedMode: Boolean(tajweedMode || isAyatTajweedModeHere)");
+    expect(app).toContain("tajweedMode: !d?.tajweedMode");
+    const inlineTajweedBlock = app.slice(
+      app.indexOf('data-testid={`inline-tajweed-toggle-${ayat.numberInSurah}`}'),
+      app.indexOf("{selectedHighlightRoot && (")
+    );
+    expect(inlineTajweedBlock).not.toContain("dispatch(uiActions.toggleTajweedMode())");
+    expect(inlineTajweedBlock).toContain("setLData(ayatSurahNum, ayat.numberInSurah");
     expect(app).toContain("effectiveTajweed.priority || (!isUnk && !isHl && !accentColor)");
     expect(app).toContain("effectiveTajweed.priority ? renderPriorityTajweedWord(w, wi) : w");
     expect(app).toContain("toggleWordInRevision(d, wi, ayatWords.length)");
     expect(app).toContain("closeDiscoveryForAyat(prev, ayatCompositeKey)");
+  });
+
+  it("conserve l'affichage des parties et groupes en mode révision, aide-mémoire, plein écran et lorsque les groupes locaux sont vides", () => {
+    const app = source("../src/App.jsx");
+    const fullScreen = source("../src/components/common/AyatFullScreenModal.jsx");
+
+    expect(app).toContain("const localPartGroupsForAyat = Array.isArray(ld.partGroups) ? ld.partGroups.filter(g => g && g.id) : [];");
+    expect(app).toContain("const hasPartsOrLocalGroupsInline = showParts && (Object.keys(wordPartMap).length > 0 || localPartGroupsForAyat.length > 0);");
+    expect(app).toContain("const hasInteractiveClickMode = !isSelecting && (isReviseModeHere || aideMemoireClickMode !== null);");
+    expect(app).toContain("if (showWordButtons && (isSelecting || !hasPartsOrLocalGroupsInline))");
+    expect(app).toContain("const emptyInlineGroups = showParts ?");
+    expect(app).toContain("emptyInlineGroups.map(group => renderInlineGroupCard(");
+    expect(app).toContain("if (hasInteractiveClickMode && !isGroupTarget && !isTemplateAssignTarget)");
+
+    expect(fullScreen).toContain("const hasPartsInline = showParts && Object.keys(wordPartMap).length > 0;");
+    expect(fullScreen).toContain("const hasInteractiveAideMemoire = !isSelecting && (aideMemoireClickMode === 'highlight' || aideMemoireClickMode === 'unknown');");
+    expect(fullScreen).toContain("if (showWordButtons && (isSelecting || !hasPartsInline))");
+    expect(fullScreen).toContain("if (hasInteractiveAideMemoire && !partGroupSelectionId)");
   });
 });

@@ -7114,8 +7114,9 @@ function AppInner({ currentUser, onSignOut }) {
                       // Render the Arabic text — either TS-highlighted, inline-selectable, or plain
                       // _tsForAyat: basmala already stripped at parse time — pass ts directly
                       const renderAyatText = () => {
+                        const isAyatTajweedModeHere = Boolean(ld?.tajweedMode);
                         const effectiveTajweed = resolveTajweedRenderOptions({
-                          tajweedMode,
+                          tajweedMode: Boolean(tajweedMode || isAyatTajweedModeHere),
                           tajweedColorsEnabled,
                           showQalqala,
                           showMadd,
@@ -7146,6 +7147,9 @@ function AppInner({ currentUser, onSignOut }) {
                         const discoverySnap = isDiscoveryActiveHere
                           ? getDiscoverySnapshot(inlineDiscoveryByAyat, ayatCompositeKey, ayatWords.length)
                           : null;
+                        const localPartGroupsForAyat = Array.isArray(ld.partGroups) ? ld.partGroups.filter(g => g && g.id) : [];
+                        const hasPartsOrLocalGroupsInline = showParts && (Object.keys(wordPartMap).length > 0 || localPartGroupsForAyat.length > 0);
+                        const hasInteractiveClickMode = !isSelecting && (isReviseModeHere || aideMemoireClickMode !== null);
                         const showWordButtons = isSelecting || aideMemoireClickMode !== null || isReviseModeHere;
                         const ayatWbw = wbwTranslations[`${translationLang}:${ayatSurahNum}`]?.[ayat.numberInSurah] || null;
                         const phraseWordMap = !isSelecting && globalPhrasePatterns.length > 0
@@ -7174,7 +7178,7 @@ function AppInner({ currentUser, onSignOut }) {
                             getRoot: arabicRoot,
                           })
                         ));
-                        const showPartColors  = !isSelecting && ((showParts && Object.keys(wordPartMap).length > 0) || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah)) || ayatWords.some(word => globalWordColors[normalizeAr(word)]) || Boolean(phraseWordMap && phraseWordMap.size > 0) || hasWordRuleMatch || Boolean(rootHighlightMap && rootHighlightMap.size > 0));
+                        const showPartColors  = !isSelecting && (hasPartsOrLocalGroupsInline || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah)) || ayatWords.some(word => globalWordColors[normalizeAr(word)]) || Boolean(phraseWordMap && phraseWordMap.size > 0) || hasWordRuleMatch || Boolean(rootHighlightMap && rootHighlightMap.size > 0));
                         const hasAnyTajweed = effectiveTajweed.active;
                         const ayatTajweedCtx = hasAnyTajweed ? buildAyatTajweedContext(ayatWords) : null;
                         const renderPriorityTajweedWord = (word, wi) => {
@@ -7412,24 +7416,33 @@ function AppInner({ currentUser, onSignOut }) {
                                         type="button"
                                         className="btn-small"
                                         data-testid={`inline-tajweed-toggle-${ayat.numberInSurah}`}
-                                        aria-label={tajweedMode
-                                          ? "Désactiver le mode Tajwid prioritaire"
-                                          : "Activer le mode Tajwid prioritaire"}
-                                        aria-pressed={tajweedMode}
-                                        title={tajweedMode
-                                          ? "Quitter le mode Tajwid (prioritaire sur les autres couleurs)"
-                                          : "Activer le mode Tajwid : colore les lettres selon les règles (prioritaire sur les autres couleurs)"}
+                                        aria-label={isAyatTajweedModeHere
+                                          ? "Désactiver le mode Tajwid prioritaire sur ce verset"
+                                          : "Activer le mode Tajwid prioritaire sur ce verset uniquement"}
+                                        aria-pressed={isAyatTajweedModeHere}
+                                        title={isAyatTajweedModeHere
+                                          ? "Quitter le mode Tajwid sur ce verset"
+                                          : (tajweedMode
+                                            ? "Mode Tajwid global actif — activer/mémoriser aussi sur ce verset"
+                                            : "Activer le mode Tajwid sur ce verset uniquement : colore les lettres selon les règles (prioritaire sur les autres couleurs)")}
                                         onClick={e => {
                                           e.stopPropagation();
-                                          dispatch(uiActions.toggleTajweedMode());
+                                          setLData(ayatSurahNum, ayat.numberInSurah, d => ({
+                                            ...d,
+                                            tajweedMode: !d?.tajweedMode,
+                                          }));
                                         }}
                                         style={{
                                           fontSize: 13, padding: "1px 8px", minWidth: 28,
                                           fontFamily: "'Amiri Quran',serif",
-                                          borderColor: tajweedMode ? "rgba(56,189,248,0.8)" : "rgba(255,255,255,0.18)",
-                                          color: tajweedMode ? "#38bdf8" : "var(--text2)",
-                                          background: tajweedMode ? "rgba(56,189,248,0.18)" : "transparent",
-                                          boxShadow: tajweedMode ? "0 0 8px rgba(56,189,248,0.28)" : "none",
+                                          borderColor: isAyatTajweedModeHere
+                                            ? "rgba(56,189,248,0.8)"
+                                            : (tajweedMode ? "rgba(56,189,248,0.35)" : "rgba(255,255,255,0.18)"),
+                                          color: isAyatTajweedModeHere
+                                            ? "#38bdf8"
+                                            : (tajweedMode ? "rgba(56,189,248,0.75)" : "var(--text2)"),
+                                          background: isAyatTajweedModeHere ? "rgba(56,189,248,0.18)" : "transparent",
+                                          boxShadow: isAyatTajweedModeHere ? "0 0 8px rgba(56,189,248,0.28)" : "none",
                                           fontWeight: 700, lineHeight: 1.2,
                                         }}
                                       >
@@ -7804,6 +7817,7 @@ function AppInner({ currentUser, onSignOut }) {
                               borderColor: partObj.learned
                                 ? "var(--green)"
                                 : (effectivePartColor || PART_BORDERS[pi % PART_BORDERS.length]),
+                              groupId: partObj.groupId || null,
                               groupName: groupObj?.name || null,
                               groupColor: groupObj?.color || null,
                               templateName: uiElementsVisibility.partTemplatePicker !== false ? (tplObj?.name || null) : null,
@@ -7829,6 +7843,8 @@ function AppInner({ currentUser, onSignOut }) {
                               revealedSet={discoverySnap.revealedSet}
                               wbwWords={ayatWbw}
                               wordDecorations={discoveryWordDecorations}
+                              partGroups={localPartGroupsForAyat}
+                              groupCatalog={[...partGroupCatalog.values()]}
                               showParts={showParts}
                               reviseMode={isReviseModeHere}
                               onToggleReviseMode={() =>
@@ -7930,118 +7946,121 @@ function AppInner({ currentUser, onSignOut }) {
                           );
                         }
 
-                        if (showWordButtons) {
+                        const renderInteractiveWordSpan = (w, wi, trailingSpace = "") => {
+                          if (isReviseModeHere) {
+                            const isRevWordHere = revWordSet === "all" || Boolean(revWordSet && revWordSet.has(wi));
+                            const wRevDateHere = isRevWordHere ? getWordReviseDate(ld, wi) : null;
+                            const timeColorHere = isRevWordHere ? getReviseTimeColor(wRevDateHere) : null;
+                            const gColorHere = globalWordColors[normalizeAr(w)] || null;
+                            return (
+                              <span
+                                key={`revise-${wi}`}
+                                data-testid={`inline-revise-word-${ayat.numberInSurah}-${wi}`}
+                                data-revise-marked={isRevWordHere ? "true" : "false"}
+                                role="button"
+                                tabIndex={0}
+                                aria-pressed={isRevWordHere}
+                                title={isRevWordHere
+                                  ? `À réviser depuis : ${timeColorHere?.timeLabel || "maintenant"} — cliquer pour retirer`
+                                  : "Cliquer pour marquer ce mot à réviser"}
+                                onClick={e => handleInlineWordClick(e, wi)}
+                                onKeyDown={e => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    handleInlineWordClick(e, wi);
+                                  }
+                                }}
+                                style={{
+                                  display: "inline-block",
+                                  cursor: "pointer",
+                                  padding: "2px 6px",
+                                  margin: "2px 2px",
+                                  borderRadius: 6,
+                                  userSelect: "none",
+                                  transition: "all .15s",
+                                  background: isRevWordHere
+                                    ? (timeColorHere?.rgbaBg || "rgba(255,159,67,.18)")
+                                    : (gColorHere ? `${gColorHere}22` : "transparent"),
+                                  border: isRevWordHere
+                                    ? `1.5px solid ${timeColorHere?.rgbaBorder || "rgba(255,159,67,.7)"}`
+                                    : `1px dashed ${gColorHere || "rgba(255,255,255,.2)"}`,
+                                  color: isRevWordHere ? (timeColorHere?.hex || "#ffb366") : (gColorHere || undefined),
+                                  textDecoration: isRevWordHere ? `underline wavy ${timeColorHere?.hex || "#ffb366"}` : "none",
+                                  boxShadow: isRevWordHere ? (timeColorHere?.rgbaGlow || "0 0 6px rgba(255,159,67,.35)") : "none",
+                                }}
+                              >
+                                {effectiveTajweed.priority ? renderPriorityTajweedWord(w, wi) : w}
+                                {isRevWordHere && <span aria-hidden="true" style={{ fontSize: 10, marginInlineStart: 3 }}>🔖</span>}
+                                {trailingSpace}
+                              </span>
+                            );
+                          }
+                          if (aideMemoireClickMode === "wordColor") {
+                            const appliedColor = globalWordColors[normalizeAr(w)] || null;
+                            return (
+                              <span
+                                key={`wordcolor-${wi}`}
+                                data-testid={`global-word-color-word-${wi}`}
+                                aria-label={appliedColor
+                                  ? `Mot coloré globalement en ${appliedColor}`
+                                  : `Appliquer la couleur ${selectedGlobalWordColor} à toutes les occurrences de ce mot`}
+                                title={appliedColor
+                                  ? `Couleur globale appliquée : ${appliedColor}`
+                                  : "Cliquer pour colorer toutes les occurrences de ce mot"}
+                                onClick={e => handleInlineWordClick(e, wi)}
+                                style={{
+                                  display:"inline-block",
+                                  cursor:"pointer",
+                                  padding:"2px 5px",
+                                  margin:"2px 3px",
+                                  borderRadius:5,
+                                  border: appliedColor ? `2px solid ${appliedColor}` : `1px dashed ${selectedGlobalWordColor}`,
+                                  background: appliedColor ? appliedColor + "24" : selectedGlobalWordColor + "12",
+                                  color: appliedColor || "var(--text2)",
+                                  boxShadow: appliedColor ? `0 0 0 2px ${appliedColor}22` : "none",
+                                  transition:"all .15s",
+                                  fontFamily:"'Amiri Quran',serif",
+                                }}>{effectiveTajweed.priority ? renderPriorityTajweedWord(w, wi) : w}{trailingSpace}</span>
+                            );
+                          }
+                          if (aideMemoireClickMode === 'highlight') {
+                            const normW = normalizeAr(w);
+                            const isHl = ld?.highlight?.trim()?.split(/\s+/).some(hw => normalizeAr(hw) === normW);
+                            return (
+                              <span key={`hl-${wi}`} onClick={e => handleInlineWordClick(e, wi)} style={{
+                                display:'inline-block', cursor:'pointer', padding:'1px 4px', margin:'1px',
+                                borderRadius:5, transition:'all .15s', userSelect:'none',
+                                background: isHl ? 'rgba(255,209,102,.2)' : 'transparent',
+                                border: `1px solid ${isHl ? 'var(--gold)' : 'transparent'}`,
+                                color: isHl ? '#ffd166' : undefined,
+                                textShadow: isHl ? '0 0 8px rgba(255,209,102,.5)' : 'none',
+                              }}>{effectiveTajweed.priority ? renderPriorityTajweedWord(w, wi) : w}{trailingSpace}</span>
+                            );
+                          }
+                          if (aideMemoireClickMode === 'unknown') {
+                            const isUnk = (ld?.unknownWords||[]).includes(wi);
+                            return (
+                              <span key={`unk-${wi}`} onClick={e => handleInlineWordClick(e, wi)} style={{
+                                display:'inline-block', cursor:'pointer', padding:'1px 4px', margin:'1px',
+                                borderRadius:5, transition:'all .15s', userSelect:'none',
+                                background: isUnk ? 'rgba(255,126,179,.18)' : 'transparent',
+                                border: `1px solid ${isUnk ? '#ff7eb3' : 'transparent'}`,
+                                color: isUnk ? '#ff7eb3' : undefined,
+                                textDecoration: isUnk ? 'underline dotted #ff7eb3' : 'none',
+                              }}>{effectiveTajweed.priority ? renderPriorityTajweedWord(w, wi) : w}{trailingSpace}</span>
+                            );
+                          }
+                          return null;
+                        };
+
+                        if (showWordButtons && (isSelecting || !hasPartsOrLocalGroupsInline)) {
                           return (
                             <div className="ayat-arabic" style={{ cursor: (aideMemoireClickMode || isReviseModeHere) ? "pointer" : "default" }}>
                               {renderInlineGroupFeedbackBanner()}
                               {(aideMemoireClickMode === "wordColor" || isReviseModeHere) && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}
                               {ayatWords.map((w, wi) => {
-                                // Inline words-to-revise mode (standalone without discovery)
-                                if (isReviseModeHere) {
-                                  const isRevWordHere = revWordSet === "all" || Boolean(revWordSet && revWordSet.has(wi));
-                                  const wRevDateHere = isRevWordHere ? getWordReviseDate(ld, wi) : null;
-                                  const timeColorHere = isRevWordHere ? getReviseTimeColor(wRevDateHere) : null;
-                                  const gColorHere = globalWordColors[normalizeAr(w)] || null;
-                                  return (
-                                    <span
-                                      key={wi}
-                                      data-testid={`inline-revise-word-${ayat.numberInSurah}-${wi}`}
-                                      data-revise-marked={isRevWordHere ? "true" : "false"}
-                                      role="button"
-                                      tabIndex={0}
-                                      aria-pressed={isRevWordHere}
-                                      title={isRevWordHere
-                                        ? `À réviser depuis : ${timeColorHere?.timeLabel || "maintenant"} — cliquer pour retirer`
-                                        : "Cliquer pour marquer ce mot à réviser"}
-                                      onClick={e => handleInlineWordClick(e, wi)}
-                                      onKeyDown={e => {
-                                        if (e.key === "Enter" || e.key === " ") {
-                                          e.preventDefault();
-                                          handleInlineWordClick(e, wi);
-                                        }
-                                      }}
-                                      style={{
-                                        display: "inline-block",
-                                        cursor: "pointer",
-                                        padding: "2px 6px",
-                                        margin: "2px 2px",
-                                        borderRadius: 6,
-                                        userSelect: "none",
-                                        transition: "all .15s",
-                                        background: isRevWordHere
-                                          ? (timeColorHere?.rgbaBg || "rgba(255,159,67,.18)")
-                                          : (gColorHere ? `${gColorHere}22` : "transparent"),
-                                        border: isRevWordHere
-                                          ? `1.5px solid ${timeColorHere?.rgbaBorder || "rgba(255,159,67,.7)"}`
-                                          : `1px dashed ${gColorHere || "rgba(255,255,255,.2)"}`,
-                                        color: isRevWordHere ? (timeColorHere?.hex || "#ffb366") : (gColorHere || undefined),
-                                        textDecoration: isRevWordHere ? `underline wavy ${timeColorHere?.hex || "#ffb366"}` : "none",
-                                        boxShadow: isRevWordHere ? (timeColorHere?.rgbaGlow || "0 0 6px rgba(255,159,67,.35)") : "none",
-                                      }}
-                                    >
-                                      {effectiveTajweed.priority ? renderPriorityTajweedWord(w, wi) : w}
-                                      {isRevWordHere && <span aria-hidden="true" style={{ fontSize: 10, marginInlineStart: 3 }}>🔖</span>}
-                                      {wi < ayatWords.length - 1 ? " " : ""}
-                                    </span>
-                                  );
-                                }
-                                // Aide mémoire display
-                                const aideMemoireClickMode = aideMemoireClickModes[ayat.numberInSurah]||null;
-                                if (aideMemoireClickMode === "wordColor") {
-                                  const appliedColor = globalWordColors[normalizeAr(w)] || null;
-                                  return (
-                                    <span
-                                      key={wi}
-                                      data-testid={`global-word-color-word-${wi}`}
-                                      aria-label={appliedColor
-                                        ? `Mot coloré globalement en ${appliedColor}`
-                                        : `Appliquer la couleur ${selectedGlobalWordColor} à toutes les occurrences de ce mot`}
-                                      title={appliedColor
-                                        ? `Couleur globale appliquée : ${appliedColor}`
-                                        : "Cliquer pour colorer toutes les occurrences de ce mot"}
-                                      onClick={e => handleInlineWordClick(e, wi)}
-                                      style={{
-                                        display:"inline-block",
-                                        cursor:"pointer",
-                                        padding:"2px 5px",
-                                        margin:"2px 3px",
-                                        borderRadius:5,
-                                        border: appliedColor ? `2px solid ${appliedColor}` : `1px dashed ${selectedGlobalWordColor}`,
-                                        background: appliedColor ? appliedColor + "24" : selectedGlobalWordColor + "12",
-                                        color: appliedColor || "var(--text2)",
-                                        boxShadow: appliedColor ? `0 0 0 2px ${appliedColor}22` : "none",
-                                        transition:"all .15s",
-                                        fontFamily:"'Amiri Quran',serif",
-                                      }}
-                                    >{effectiveTajweed.priority ? renderPriorityTajweedWord(w, wi) : w}{wi < ayatWords.length-1 ? " " : ""}</span>
-                                  );
-                                }
-                        if (aideMemoireClickMode === 'highlight') {
-                                  const normW = normalizeAr(w);
-                                  const isHl = ld?.highlight?.trim()?.split(/\s+/).some(hw => normalizeAr(hw) === normW);
-                                  return (
-                                    <span key={wi} onClick={e => handleInlineWordClick(e, wi)} style={{
-                                      display:'inline-block', cursor:'pointer', padding:'1px 4px', margin:'1px',
-                                      borderRadius:5, transition:'all .15s', userSelect:'none',
-                                      background: isHl ? 'rgba(255,209,102,.2)' : 'transparent',
-                                      border: `1px solid ${isHl ? 'var(--gold)' : 'transparent'}`,
-                                      color: isHl ? '#ffd166' : undefined,
-                                      textShadow: isHl ? '0 0 8px rgba(255,209,102,.5)' : 'none',
-                                    }}>{effectiveTajweed.priority ? renderPriorityTajweedWord(w, wi) : w}{wi < ayatWords.length-1 ? ' ' : ''}</span>
-                                  );
-                                }
-                                if (aideMemoireClickMode === 'unknown') {
-                                  const isUnk = (ld?.unknownWords||[]).includes(wi);
-                                  return (
-                                    <span key={wi} onClick={e => handleInlineWordClick(e, wi)} style={{
-                                      display:'inline-block', cursor:'pointer', padding:'1px 4px', margin:'1px',
-                                      borderRadius:5, transition:'all .15s', userSelect:'none',
-                                      background: isUnk ? 'rgba(255,126,179,.18)' : 'transparent',
-                                      border: `1px solid ${isUnk ? '#ff7eb3' : 'transparent'}`,
-                                      color: isUnk ? '#ff7eb3' : undefined,
-                                      textDecoration: isUnk ? 'underline dotted #ff7eb3' : 'none',
-                                    }}>{effectiveTajweed.priority ? renderPriorityTajweedWord(w, wi) : w}{wi < ayatWords.length-1 ? ' ' : ''}</span>
-                                  );
+                                if (isReviseModeHere || aideMemoireClickMode === "wordColor" || aideMemoireClickMode === 'highlight' || aideMemoireClickMode === 'unknown') {
+                                  return renderInteractiveWordSpan(w, wi, wi < ayatWords.length - 1 ? " " : "");
                                 }
                                 const inExistingPart = wordsInParts.has(wi);
                                 const pi             = wordPartMap[wi];
@@ -8102,278 +8121,16 @@ function AppInner({ currentUser, onSignOut }) {
                               if (groupId && last?.groupId === groupId) last.segments.push({ seg, index });
                               else groupedAyatRuns.push({ groupId, segments: [{ seg, index }] });
                             });
-                            const renderAyatPartSegment = (seg, si) => {
-                                const pi        = seg.pi;
-                                const hasPart   = pi !== undefined;
-                                const part      = hasPart ? (ld.parts||[])[pi] : null;
-                                const isLearned = part?.learned;
-                                const isPlaying = hasPart && playingPart?.ayatNum===ayat.numberInSurah && playingPart?.partId===part?.id;
-                                const canPlay   = hasPart && !!ts?.words;
-                                const segBg     = hasPart ? (isPlaying ? "rgba(62,184,160,.28)" : isLearned ? "rgba(76,175,129,.18)" : PART_COLORS[pi%PART_COLORS.length]) : "transparent";
-                                const segBorder = hasPart ? `1px solid ${isPlaying ? "var(--teal2)" : isLearned ? "var(--green)" : PART_BORDERS[pi%PART_BORDERS.length]}` : "none";
-                                const group = part?.groupId ? partGroupCatalog.get(part.groupId) : null;
-                                const assignedTemplate = part?.templateId ? partTemplateCatalog.get(part.templateId) || null : null;
-                                const effectivePartColor = part?.color || group?.color;
-                                const isGroupTarget = isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah));
-                                const isInTargetGroup = isGroupTarget && part?.groupId === partGroupSelectionId;
-                                const activeTargetGroupObj = isGroupTarget ? partGroupCatalog.get(partGroupSelectionId) : null;
-                                const activeAssignTemplateObj = partTemplateAssignTarget?.ayatKey === ayatCompositeKey
-                                  ? partTemplateCatalog.get(partTemplateAssignTarget.templateId) || null
-                                  : null;
-                                const isTemplateAssignTarget = Boolean(activeAssignTemplateObj);
-                                const isInTargetTemplate = isTemplateAssignTarget && part?.templateId === activeAssignTemplateObj.id;
-                                const isEditingThisPartsGroup = Boolean(part?.groupId && inlineGroupEdit?.ayatKey === ayatCompositeKey && inlineGroupEdit?.groupId === part.groupId);
-                                const showInlineTemplateBadge = Boolean(assignedTemplate && !isEditingThisPartsGroup && part && uiElementsVisibility.partTemplatePicker !== false);
-                                const templateTitleSuffix = assignedTemplate ? ` · Modèle : ${assignedTemplate.name}` : "";
-                                return (
-                                  <span key={si}
-                                    data-testid={part ? `inline-ayat-part-${part.id}` : undefined}
-                                    data-template-id={assignedTemplate?.id || undefined}
-                                    onClick={e=>{
-                                      e.stopPropagation();
-                                      if (isTemplateAssignTarget) {
-                                        if (!part) return;
-                                        if (isInTargetTemplate) {
-                                          setLData(ayatSurahNum, ayat.numberInSurah, d => ({
-                                            ...d,
-                                            parts: (d.parts || []).map(p => p.id === part.id ? { ...p, templateId: null } : p),
-                                          }));
-                                          showInlineGroupFeedback(ayatCompositeKey, {
-                                            icon: "↺",
-                                            message: `Modèle « ${activeAssignTemplateObj.name} » dissocié de la partie.`,
-                                            color: activeAssignTemplateObj.color || "#c878ff",
-                                          }, 4500);
-                                        } else {
-                                          setLData(ayatSurahNum, ayat.numberInSurah, d => ({
-                                            ...d,
-                                            parts: (d.parts || []).map(p => p.id === part.id ? applyPartTemplate(p, activeAssignTemplateObj) : p),
-                                          }));
-                                          showInlineGroupFeedback(ayatCompositeKey, {
-                                            icon: "✓",
-                                            message: `Modèle « ${activeAssignTemplateObj.name} » associé à la partie.`,
-                                            color: activeAssignTemplateObj.color || "#c878ff",
-                                          }, 4500);
-                                        }
-                                        return;
-                                      }
-                                      if (isGroupTarget) {
-                                        if (!part) return;
-                                        if (isInTargetGroup) {
-                                          setLData(ayatSurahNum, ayat.numberInSurah, d => ({
-                                            ...d,
-                                            parts: unassignPartFromGroup(d.parts || [], part.id),
-                                          }));
-                                          showInlineGroupFeedback(ayatCompositeKey, {
-                                            icon: "↺",
-                                            message: `Partie retirée du groupe « ${activeTargetGroupObj?.name || "Bloc"} ».`,
-                                            color: activeTargetGroupObj?.color || "#5bc8f5",
-                                          }, 4500);
-                                        } else {
-                                          setLData(ayatSurahNum, ayat.numberInSurah, d => ({
-                                            ...d,
-                                            parts: assignPartToGroup(d.parts || [], part.id, partGroupSelectionId)
-                                          }));
-                                          showInlineGroupFeedback(ayatCompositeKey, {
-                                            icon: "✓",
-                                            message: `Partie ajoutée au groupe « ${activeTargetGroupObj?.name || "Bloc"} ».`,
-                                            color: activeTargetGroupObj?.color || "#5bc8f5",
-                                          }, 4500);
-                                        }
-                                        return;
-                                      }
-                                      if(canPlay) playPartInline(part,false);
-                                    }}
-                                    title={isTemplateAssignTarget
-                                      ? (part ? (isInTargetTemplate ? `Cliquer pour dissocier le modèle « ${activeAssignTemplateObj.name} »` : `Cliquer pour associer le modèle « ${activeAssignTemplateObj.name} »`) : "Aucune partie à sélectionner")
-                                      : (isGroupTarget ? (part ? (isInTargetGroup ? "Cliquer pour retirer cette partie du groupe" : "Cliquer pour ajouter cette partie au groupe") : "Aucune partie à sélectionner") : (canPlay ? `${isPlaying ? "Stopper" : "Lire cette partie"}${templateTitleSuffix}` : (assignedTemplate ? `Modèle : ${assignedTemplate.name}` : undefined)))}
-                                    style={{
-                                      display: showInlineTemplateBadge ? "inline-flex" : "inline-block",
-                                      flexDirection: showInlineTemplateBadge ? "column" : undefined,
-                                      alignItems: showInlineTemplateBadge ? "stretch" : undefined,
-                                      verticalAlign: showInlineTemplateBadge ? "top" : undefined,
-                                      maxWidth:"100%",
-                                      boxSizing:"border-box",
-                                      background:isTemplateAssignTarget && part && !isInTargetTemplate
-                                        ? ((activeAssignTemplateObj?.color || "#c878ff") + "18")
-                                        : (isGroupTarget && part && !isInTargetGroup
-                                          ? ((activeTargetGroupObj?.color || "#c9a84c") + "18")
-                                          : (effectivePartColor ? effectivePartColor + "24" : segBg)),
-                                      border:isTemplateAssignTarget && part && !isInTargetTemplate
-                                        ? `2px dashed ${activeAssignTemplateObj?.color || "#c878ff"}`
-                                        : (isGroupTarget && part && !isInTargetGroup
-                                          ? `2px dashed ${activeTargetGroupObj?.color || "var(--gold2)"}`
-                                          : (effectivePartColor ? `1.5px solid ${effectivePartColor}` : segBorder)),
-                                      borderRadius:6,
-                                      padding: showInlineTemplateBadge ? "3px 7px 2px" : "1px 7px",
-                                      margin:"2px 2px",
-                                      cursor:(isGroupTarget || isTemplateAssignTarget) && part ? "pointer" : (canPlay?"pointer":"default"),
-                                      outline:(isInTargetGroup || isInTargetTemplate) ? "2px solid var(--gold2)" : "none",
-                                      boxShadow: (isInTargetGroup || isInTargetTemplate) ? "0 0 8px rgba(201,168,76,0.28)" : "none",
-                                      transition:"all .15s",
-                                    }}>
-                                    {showInlineTemplateBadge && (
-                                      <span
-                                        dir="ltr"
-                                        style={{
-                                          display: "flex",
-                                          justifyContent: "flex-start",
-                                          alignItems: "center",
-                                          width: "100%",
-                                          marginBottom: 1,
-                                        }}
-                                      >
-                                        <span
-                                          data-testid={`inline-part-template-badge-${part.id}`}
-                                          style={{
-                                            fontSize: 9,
-                                            fontWeight: 700,
-                                            letterSpacing: 0.2,
-                                            color: assignedTemplate.color || "#c878ff",
-                                            display: "inline-flex",
-                                            alignItems: "center",
-                                            gap: 4,
-                                            lineHeight: 1.2,
-                                            whiteSpace: "nowrap",
-                                          }}
-                                        >
-                                          <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 2, background: assignedTemplate.color || "#c878ff", flexShrink: 0 }} />
-                                          {isInTargetTemplate && <span aria-hidden="true">✓</span>}
-                                          <span>{assignedTemplate.name}</span>
-                                        </span>
-                                      </span>
-                                    )}
-                                    <span dir="rtl" style={{ display: showInlineTemplateBadge ? "block" : "inline" }}>
-                                    {seg.words.map(({w,wi},wii) => {
-                                      const isUnk = _unkSet.has(wi);
-                                      const isHl  = _hlSet.has(wi);
-                                      const isRevW = revWordSet === 'all' || (revWordSet && revWordSet.has(wi));
-                                      const wRevChars = isRevW ? revChars[wi] : null;
-                                      const wRevDate = isRevW ? getWordReviseDate(ld, wi) : null;
-                                      const timeColor = isRevW ? getReviseTimeColor(wRevDate) : null;
-
-                                      const globalWordColor = globalWordColors[normalizeAr(w)] || null;
-                                      const phraseMatch = phraseWordMap?.get(wi) || null;
-                                      const rootHighlight = resolveWordRootHighlight({ word: w, rootMap: rootHighlightMap, getRoot: arabicRoot });
-                                      const resolvedStyle = resolveGlobalWordStyle({
-                                        word: w,
-                                        wbwWord: Array.isArray(ayatWbw) ? ayatWbw[wi] : ayatWbw?.[wi],
-                                        globalWordColors,
-                                        globalWordStyles,
-                                        globalWordRules,
-                                        phraseMatch,
-                                        rootHighlight,
-                                        normalizeWord: normalizeAr,
-                                        getRoot: arabicRoot,
-                                      });
-                                      const accentColor = resolvedStyle?.color || null;
-                                      const revealKey = `${ayatCompositeKey}:${wi}`;
-                                      const isRevealed = Boolean(revealedGlobalWords[revealKey]);
-                                      const visual = buildGlobalWordVisualStyle(resolvedStyle, {
-                                        isUnk,
-                                        isHl,
-                                        isRevW,
-                                        hasRevChars: Boolean(wRevChars?.length),
-                                        timeColor,
-                                        isRevealed,
-                                      });
-                                      const renderCh = (ch,ci,arr2) => {
-                                        if(!effectiveTajweed.priority&&(isUnk||isHl||accentColor)) return <span key={ci}>{ch}</span>;
-                                        const tajStyle = hasAnyTajweed ? getTajweedStyleForChar(ayatTajweedCtx?.fullChars || arr2, (ayatTajweedCtx?.wordOffsets?.[wi] ?? 0) + ci, effectiveTajweed) : null;
-                                        return <span key={ci} style={tajStyle || undefined}>{ch}</span>;
-                                      };
-                                      const wordTitle = isRevW
-                                        ? `À réviser depuis : ${timeColor.timeLabel} (${timeColor.days}j)`
-                                        : (resolvedStyle?.hideMode && resolvedStyle.hideMode !== "none" && !isRevealed
-                                          ? `${resolvedStyle.label ? `${resolvedStyle.label} — ` : ""}Cliquer pour révéler`
-                                          : (resolvedStyle?.label || undefined));
-                                      return (
-                                        <span key={wii}
-                                          data-global-word-color={globalWordColor || undefined}
-                                          data-global-phrase-id={resolvedStyle?.phraseId || undefined}
-                                          data-global-rule-id={resolvedStyle?.ruleId || undefined}
-                                          data-shared-root={resolvedStyle?.sharedRoot || undefined}
-                                          data-shared-root-count={resolvedStyle?.sharedRootCount || undefined}
-                                          data-global-hide-mode={visual.hideMode !== "none" ? visual.hideMode : undefined}
-                                          title={wordTitle}
-                                          onClick={resolvedStyle?.hideMode && resolvedStyle.hideMode !== "none" ? (e) => {
-                                            e.stopPropagation();
-                                            setRevealedGlobalWords(prev => ({ ...prev, [revealKey]: !prev[revealKey] }));
-                                          } : undefined}
-                                          style={{
-                                          color: visual.color, textShadow: visual.textShadow,
-                                          textDecoration: visual.textDecoration,
-                                          background: visual.background,
-                                          borderTop: visual.borderTop,
-                                          borderRight: visual.borderRight,
-                                          borderLeft: visual.borderLeft,
-                                          borderRadius: visual.borderRadius,
-                                          padding: visual.padding,
-                                          borderBottom: visual.borderBottom,
-                                          fontWeight: visual.fontWeight,
-                                          fontSize: visual.fontSize,
-                                          opacity: visual.opacity,
-                                          filter: visual.filter,
-                                          display: visual.display,
-                                          cursor: visual.cursor,
-                                        }}>
-                                          {!isUnk && !isHl && resolvedStyle?.icon ? `${resolvedStyle.icon} ` : ""}
-                                          {visual.isMasked
-                                            ? "•••"
-                                            : (hasAnyTajweed
-                                              ? (() => { const arr2=[...w]; return arr2.map((ch,ci)=>renderCh(ch,ci,arr2)); })()
-                                              : w)}
-                                          {wii < seg.words.length-1 ? " " : ""}
-                                        </span>
-                                      );
-                                    })}
-                                    {isEditingThisPartsGroup && part && (
-                                      <button
-                                        type="button"
-                                        data-testid={`inline-remove-part-from-group-${part.id}`}
-                                        aria-label="Retirer cette partie du groupe"
-                                        title="Retirer cette partie du groupe"
-                                        onClick={e => {
-                                          e.stopPropagation();
-                                          setLData(ayatSurahNum, ayat.numberInSurah, d => ({
-                                            ...d,
-                                            parts: unassignPartFromGroup(d.parts || [], part.id),
-                                          }));
-                                          showInlineGroupFeedback(ayatCompositeKey, {
-                                            icon: "↺",
-                                            message: `Partie retirée du groupe « ${group?.name || "Bloc"} ».`,
-                                            color: group?.color || "#5bc8f5",
-                                          }, 4500);
-                                        }}
-                                        style={{
-                                          marginInlineStart: 6, padding: "0 5px", borderRadius: 4,
-                                          border: "1px solid rgba(255,255,255,0.2)", background: "rgba(0,0,0,0.35)",
-                                          color: "var(--text2)", fontSize: 10, cursor: "pointer", lineHeight: 1.4,
-                                        }}
-                                      >✕</button>
-                                    )}
-                                    </span>
-                                  </span>
-                                );
-                            };
-return (
-                            <div className="ayat-arabic">
-                              {renderInlineGroupFeedbackBanner()}
-                              {(isOpen || isCreatingGroupHere) && showParts && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}
-                              {groupedAyatRuns.map((run, ri) => {
-                                if (!run.groupId) return run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index));
-                                const group = partGroupCatalog.get(run.groupId);
-                                if (!group) return run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index));
-                                const isGroupSelectionActive = isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah));
-                                const isActiveTargetGroup = isGroupSelectionActive && partGroupSelectionId === group.id;
-                                const isEditingThisGroup = inlineGroupEdit?.ayatKey === ayatCompositeKey && inlineGroupEdit?.groupId === group.id;
-                                const groupAccent = (isEditingThisGroup ? inlineGroupEdit.color : group.color) || "#5bc8f5";
-                                const groupPartsInRun = run.segments
-                                  .map(({ seg }) => (seg.pi !== undefined ? (ld.parts || [])[seg.pi] : null))
-                                  .filter(Boolean);
-                                const uniqueGroupPartsCount = new Set(groupPartsInRun.map(p => p.id)).size;
-                                const learnedPartsCount = [...new Map(groupPartsInRun.map(p => [p.id, p])).values()].filter(p => p.learned).length;
-                                return <div
-                                  key={`ayat-group-${ri}`}
+                            const renderInlineGroupCard = (group, groupPartsInRun, cardKey, bodyContent) => {
+                              const isGroupSelectionActive = isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah));
+                              const isActiveTargetGroup = isGroupSelectionActive && partGroupSelectionId === group.id;
+                              const isEditingThisGroup = inlineGroupEdit?.ayatKey === ayatCompositeKey && inlineGroupEdit?.groupId === group.id;
+                              const groupAccent = (isEditingThisGroup ? inlineGroupEdit.color : group.color) || "#5bc8f5";
+                              const uniqueGroupPartsCount = new Set(groupPartsInRun.map(p => p.id)).size;
+                              const learnedPartsCount = [...new Map(groupPartsInRun.map(p => [p.id, p])).values()].filter(p => p.learned).length;
+                              return (
+                                <div
+                                  key={cardKey}
                                   data-testid={`ayat-group-${group.id}`}
                                   style={{
                                     display:"block", width:"100%", boxSizing:"border-box", margin:"6px 0", padding:"6px 10px",
@@ -8506,6 +8263,20 @@ return (
                                             }, 4000);
                                             return;
                                           }
+                                          if ((ld.parts || []).length === 0 && !isOtherSurah) {
+                                            setPartGroupSelectionId(null);
+                                            setPartGroupSelectionAyat(null);
+                                            setPartSelectGroupId(group.id);
+                                            setPartSelectAyat(ayat.numberInSurah);
+                                            setPartSelectStep("start");
+                                            setPartSelectStart(null);
+                                            showInlineGroupFeedback(ayatCompositeKey, {
+                                              icon: "✂",
+                                              message: `Découpage dans « ${group.name || "Bloc"} » — cliquez le 1er puis le dernier mot dans l’ayat.`,
+                                              color: groupAccent,
+                                            }, 6000);
+                                            return;
+                                          }
                                           handleStartPartGroupSelection(ayatSurahNum, ayat.numberInSurah, group.id);
                                           showInlineGroupFeedback(ayatCompositeKey, {
                                             icon: "＋",
@@ -8568,9 +8339,325 @@ return (
                                       )}
                                     </div>
                                   )}
-                                  {run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index))}
-                                </div>;
-                              })}</div>
+                                  {bodyContent}
+                                </div>
+                              );
+                            };
+                            const renderedGroupIds = new Set();
+                            groupedAyatRuns.forEach(run => {
+                              if (run.groupId && partGroupCatalog.get(run.groupId)) {
+                                renderedGroupIds.add(run.groupId);
+                              }
+                            });
+                            const emptyInlineGroups = showParts ? (() => {
+                              const list = [];
+                              const seen = new Set(renderedGroupIds);
+                              localPartGroupsForAyat.forEach(g => {
+                                if (!seen.has(g.id)) {
+                                  seen.add(g.id);
+                                  list.push(g);
+                                }
+                              });
+                              if (isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah))) {
+                                const activeTarget = partGroupCatalog.get(partGroupSelectionId);
+                                if (activeTarget && !seen.has(activeTarget.id)) {
+                                  seen.add(activeTarget.id);
+                                  list.push(activeTarget);
+                                }
+                              }
+                              return list;
+                            })() : [];
+                            const renderAyatPartSegment = (seg, si) => {
+                                const pi        = seg.pi;
+                                const hasPart   = pi !== undefined;
+                                const part      = hasPart ? (ld.parts||[])[pi] : null;
+                                const isLearned = part?.learned;
+                                const isPlaying = hasPart && playingPart?.ayatNum===ayat.numberInSurah && playingPart?.partId===part?.id;
+                                const canPlay   = hasPart && !!ts?.words;
+                                const segBg     = hasPart ? (isPlaying ? "rgba(62,184,160,.28)" : isLearned ? "rgba(76,175,129,.18)" : PART_COLORS[pi%PART_COLORS.length]) : "transparent";
+                                const segBorder = hasPart ? `1px solid ${isPlaying ? "var(--teal2)" : isLearned ? "var(--green)" : PART_BORDERS[pi%PART_BORDERS.length]}` : "none";
+                                const group = part?.groupId ? partGroupCatalog.get(part.groupId) : null;
+                                const assignedTemplate = part?.templateId ? partTemplateCatalog.get(part.templateId) || null : null;
+                                const effectivePartColor = part?.color || group?.color;
+                                const isGroupTarget = isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah));
+                                const isInTargetGroup = isGroupTarget && part?.groupId === partGroupSelectionId;
+                                const activeTargetGroupObj = isGroupTarget ? partGroupCatalog.get(partGroupSelectionId) : null;
+                                const activeAssignTemplateObj = partTemplateAssignTarget?.ayatKey === ayatCompositeKey
+                                  ? partTemplateCatalog.get(partTemplateAssignTarget.templateId) || null
+                                  : null;
+                                const isTemplateAssignTarget = Boolean(activeAssignTemplateObj);
+                                const isInTargetTemplate = isTemplateAssignTarget && part?.templateId === activeAssignTemplateObj.id;
+                                const isEditingThisPartsGroup = Boolean(part?.groupId && inlineGroupEdit?.ayatKey === ayatCompositeKey && inlineGroupEdit?.groupId === part.groupId);
+                                const showInlineTemplateBadge = Boolean(assignedTemplate && !isEditingThisPartsGroup && part && uiElementsVisibility.partTemplatePicker !== false);
+                                const templateTitleSuffix = assignedTemplate ? ` · Modèle : ${assignedTemplate.name}` : "";
+                                return (
+                                  <span key={si}
+                                    data-testid={part ? `inline-ayat-part-${part.id}` : undefined}
+                                    data-template-id={assignedTemplate?.id || undefined}
+                                    onClick={e=>{
+                                      e.stopPropagation();
+                                      if (isTemplateAssignTarget) {
+                                        if (!part) return;
+                                        if (isInTargetTemplate) {
+                                          setLData(ayatSurahNum, ayat.numberInSurah, d => ({
+                                            ...d,
+                                            parts: (d.parts || []).map(p => p.id === part.id ? { ...p, templateId: null } : p),
+                                          }));
+                                          showInlineGroupFeedback(ayatCompositeKey, {
+                                            icon: "↺",
+                                            message: `Modèle « ${activeAssignTemplateObj.name} » dissocié de la partie.`,
+                                            color: activeAssignTemplateObj.color || "#c878ff",
+                                          }, 4500);
+                                        } else {
+                                          setLData(ayatSurahNum, ayat.numberInSurah, d => ({
+                                            ...d,
+                                            parts: (d.parts || []).map(p => p.id === part.id ? applyPartTemplate(p, activeAssignTemplateObj) : p),
+                                          }));
+                                          showInlineGroupFeedback(ayatCompositeKey, {
+                                            icon: "✓",
+                                            message: `Modèle « ${activeAssignTemplateObj.name} » associé à la partie.`,
+                                            color: activeAssignTemplateObj.color || "#c878ff",
+                                          }, 4500);
+                                        }
+                                        return;
+                                      }
+                                      if (isGroupTarget) {
+                                        if (!part) return;
+                                        if (isInTargetGroup) {
+                                          setLData(ayatSurahNum, ayat.numberInSurah, d => ({
+                                            ...d,
+                                            parts: unassignPartFromGroup(d.parts || [], part.id),
+                                          }));
+                                          showInlineGroupFeedback(ayatCompositeKey, {
+                                            icon: "↺",
+                                            message: `Partie retirée du groupe « ${activeTargetGroupObj?.name || "Bloc"} ».`,
+                                            color: activeTargetGroupObj?.color || "#5bc8f5",
+                                          }, 4500);
+                                        } else {
+                                          setLData(ayatSurahNum, ayat.numberInSurah, d => ({
+                                            ...d,
+                                            parts: assignPartToGroup(d.parts || [], part.id, partGroupSelectionId)
+                                          }));
+                                          showInlineGroupFeedback(ayatCompositeKey, {
+                                            icon: "✓",
+                                            message: `Partie ajoutée au groupe « ${activeTargetGroupObj?.name || "Bloc"} ».`,
+                                            color: activeTargetGroupObj?.color || "#5bc8f5",
+                                          }, 4500);
+                                        }
+                                        return;
+                                      }
+                                      if (hasInteractiveClickMode && !isGroupTarget && !isTemplateAssignTarget) {
+                                        return;
+                                      }
+                                      if(canPlay) playPartInline(part,false);
+                                    }}
+                                    title={isTemplateAssignTarget
+                                      ? (part ? (isInTargetTemplate ? `Cliquer pour dissocier le modèle « ${activeAssignTemplateObj.name} »` : `Cliquer pour associer le modèle « ${activeAssignTemplateObj.name} »`) : "Aucune partie à sélectionner")
+                                      : (isGroupTarget ? (part ? (isInTargetGroup ? "Cliquer pour retirer cette partie du groupe" : "Cliquer pour ajouter cette partie au groupe") : "Aucune partie à sélectionner") : (hasInteractiveClickMode ? undefined : (canPlay ? `${isPlaying ? "Stopper" : "Lire cette partie"}${templateTitleSuffix}` : (assignedTemplate ? `Modèle : ${assignedTemplate.name}` : undefined))))}
+                                    style={{
+                                      display: showInlineTemplateBadge ? "inline-flex" : "inline-block",
+                                      flexDirection: showInlineTemplateBadge ? "column" : undefined,
+                                      alignItems: showInlineTemplateBadge ? "stretch" : undefined,
+                                      verticalAlign: showInlineTemplateBadge ? "top" : undefined,
+                                      maxWidth:"100%",
+                                      boxSizing:"border-box",
+                                      background:isTemplateAssignTarget && part && !isInTargetTemplate
+                                        ? ((activeAssignTemplateObj?.color || "#c878ff") + "18")
+                                        : (isGroupTarget && part && !isInTargetGroup
+                                          ? ((activeTargetGroupObj?.color || "#c9a84c") + "18")
+                                          : (effectivePartColor ? effectivePartColor + "24" : segBg)),
+                                      border:isTemplateAssignTarget && part && !isInTargetTemplate
+                                        ? `2px dashed ${activeAssignTemplateObj?.color || "#c878ff"}`
+                                        : (isGroupTarget && part && !isInTargetGroup
+                                          ? `2px dashed ${activeTargetGroupObj?.color || "var(--gold2)"}`
+                                          : (effectivePartColor ? `1.5px solid ${effectivePartColor}` : segBorder)),
+                                      borderRadius:6,
+                                      padding: showInlineTemplateBadge ? "3px 7px 2px" : "1px 7px",
+                                      margin:"2px 2px",
+                                      cursor:(isGroupTarget || isTemplateAssignTarget) && part ? "pointer" : (hasInteractiveClickMode ? "pointer" : (canPlay?"pointer":"default")),
+                                      outline:(isInTargetGroup || isInTargetTemplate) ? "2px solid var(--gold2)" : "none",
+                                      boxShadow: (isInTargetGroup || isInTargetTemplate) ? "0 0 8px rgba(201,168,76,0.28)" : "none",
+                                      transition:"all .15s",
+                                    }}>
+                                    {showInlineTemplateBadge && (
+                                      <span
+                                        dir="ltr"
+                                        style={{
+                                          display: "flex",
+                                          justifyContent: "flex-start",
+                                          alignItems: "center",
+                                          width: "100%",
+                                          marginBottom: 1,
+                                        }}
+                                      >
+                                        <span
+                                          data-testid={`inline-part-template-badge-${part.id}`}
+                                          style={{
+                                            fontSize: 9,
+                                            fontWeight: 700,
+                                            letterSpacing: 0.2,
+                                            color: assignedTemplate.color || "#c878ff",
+                                            display: "inline-flex",
+                                            alignItems: "center",
+                                            gap: 4,
+                                            lineHeight: 1.2,
+                                            whiteSpace: "nowrap",
+                                          }}
+                                        >
+                                          <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 2, background: assignedTemplate.color || "#c878ff", flexShrink: 0 }} />
+                                          {isInTargetTemplate && <span aria-hidden="true">✓</span>}
+                                          <span>{assignedTemplate.name}</span>
+                                        </span>
+                                      </span>
+                                    )}
+                                    <span dir="rtl" style={{ display: showInlineTemplateBadge ? "block" : "inline" }}>
+                                    {seg.words.map(({w,wi},wii) => {
+                                      if (hasInteractiveClickMode && !isGroupTarget && !isTemplateAssignTarget) {
+                                        return renderInteractiveWordSpan(w, wi, wii < seg.words.length - 1 ? " " : "");
+                                      }
+                                      const isUnk = _unkSet.has(wi);
+                                      const isHl  = _hlSet.has(wi);
+                                      const isRevW = revWordSet === 'all' || (revWordSet && revWordSet.has(wi));
+                                      const wRevChars = isRevW ? revChars[wi] : null;
+                                      const wRevDate = isRevW ? getWordReviseDate(ld, wi) : null;
+                                      const timeColor = isRevW ? getReviseTimeColor(wRevDate) : null;
+
+                                      const globalWordColor = globalWordColors[normalizeAr(w)] || null;
+                                      const phraseMatch = phraseWordMap?.get(wi) || null;
+                                      const rootHighlight = resolveWordRootHighlight({ word: w, rootMap: rootHighlightMap, getRoot: arabicRoot });
+                                      const resolvedStyle = resolveGlobalWordStyle({
+                                        word: w,
+                                        wbwWord: Array.isArray(ayatWbw) ? ayatWbw[wi] : ayatWbw?.[wi],
+                                        globalWordColors,
+                                        globalWordStyles,
+                                        globalWordRules,
+                                        phraseMatch,
+                                        rootHighlight,
+                                        normalizeWord: normalizeAr,
+                                        getRoot: arabicRoot,
+                                      });
+                                      const accentColor = resolvedStyle?.color || null;
+                                      const revealKey = `${ayatCompositeKey}:${wi}`;
+                                      const isRevealed = Boolean(revealedGlobalWords[revealKey]);
+                                      const visual = buildGlobalWordVisualStyle(resolvedStyle, {
+                                        isUnk,
+                                        isHl,
+                                        isRevW,
+                                        hasRevChars: Boolean(wRevChars?.length),
+                                        timeColor,
+                                        isRevealed,
+                                      });
+                                      const renderCh = (ch,ci,arr2) => {
+                                        if(!effectiveTajweed.priority&&(isUnk||isHl||accentColor)) return <span key={ci}>{ch}</span>;
+                                        const tajStyle = hasAnyTajweed ? getTajweedStyleForChar(ayatTajweedCtx?.fullChars || arr2, (ayatTajweedCtx?.wordOffsets?.[wi] ?? 0) + ci, effectiveTajweed) : null;
+                                        return <span key={ci} style={tajStyle || undefined}>{ch}</span>;
+                                      };
+                                      const wordTitle = isRevW
+                                        ? `À réviser depuis : ${timeColor.timeLabel} (${timeColor.days}j)`
+                                        : (resolvedStyle?.hideMode && resolvedStyle.hideMode !== "none" && !isRevealed
+                                          ? `${resolvedStyle.label ? `${resolvedStyle.label} — ` : ""}Cliquer pour révéler`
+                                          : (resolvedStyle?.label || undefined));
+                                      return (
+                                        <span key={wii}
+                                          data-global-word-color={globalWordColor || undefined}
+                                          data-global-phrase-id={resolvedStyle?.phraseId || undefined}
+                                          data-global-rule-id={resolvedStyle?.ruleId || undefined}
+                                          data-shared-root={resolvedStyle?.sharedRoot || undefined}
+                                          data-shared-root-count={resolvedStyle?.sharedRootCount || undefined}
+                                          data-global-hide-mode={visual.hideMode !== "none" ? visual.hideMode : undefined}
+                                          title={wordTitle}
+                                          onClick={resolvedStyle?.hideMode && resolvedStyle.hideMode !== "none" ? (e) => {
+                                            e.stopPropagation();
+                                            setRevealedGlobalWords(prev => ({ ...prev, [revealKey]: !prev[revealKey] }));
+                                          } : undefined}
+                                          style={{
+                                          color: visual.color, textShadow: visual.textShadow,
+                                          textDecoration: visual.textDecoration,
+                                          background: visual.background,
+                                          borderTop: visual.borderTop,
+                                          borderRight: visual.borderRight,
+                                          borderLeft: visual.borderLeft,
+                                          borderRadius: visual.borderRadius,
+                                          padding: visual.padding,
+                                          borderBottom: visual.borderBottom,
+                                          fontWeight: visual.fontWeight,
+                                          fontSize: visual.fontSize,
+                                          opacity: visual.opacity,
+                                          filter: visual.filter,
+                                          display: visual.display,
+                                          cursor: visual.cursor,
+                                        }}>
+                                          {!isUnk && !isHl && resolvedStyle?.icon ? `${resolvedStyle.icon} ` : ""}
+                                          {visual.isMasked
+                                            ? "•••"
+                                            : (hasAnyTajweed
+                                              ? (() => { const arr2=[...w]; return arr2.map((ch,ci)=>renderCh(ch,ci,arr2)); })()
+                                              : w)}
+                                          {wii < seg.words.length-1 ? " " : ""}
+                                        </span>
+                                      );
+                                    })}
+                                    {isEditingThisPartsGroup && part && (
+                                      <button
+                                        type="button"
+                                        data-testid={`inline-remove-part-from-group-${part.id}`}
+                                        aria-label="Retirer cette partie du groupe"
+                                        title="Retirer cette partie du groupe"
+                                        onClick={e => {
+                                          e.stopPropagation();
+                                          setLData(ayatSurahNum, ayat.numberInSurah, d => ({
+                                            ...d,
+                                            parts: unassignPartFromGroup(d.parts || [], part.id),
+                                          }));
+                                          showInlineGroupFeedback(ayatCompositeKey, {
+                                            icon: "↺",
+                                            message: `Partie retirée du groupe « ${group?.name || "Bloc"} ».`,
+                                            color: group?.color || "#5bc8f5",
+                                          }, 4500);
+                                        }}
+                                        style={{
+                                          marginInlineStart: 6, padding: "0 5px", borderRadius: 4,
+                                          border: "1px solid rgba(255,255,255,0.2)", background: "rgba(0,0,0,0.35)",
+                                          color: "var(--text2)", fontSize: 10, cursor: "pointer", lineHeight: 1.4,
+                                        }}
+                                      >✕</button>
+                                    )}
+                                    </span>
+                                  </span>
+                                );
+                            };
+return (
+                            <div className="ayat-arabic">
+                              {renderInlineGroupFeedbackBanner()}
+                              {(isOpen || isCreatingGroupHere) && showParts && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}
+                              {!(isOpen || isCreatingGroupHere) && (aideMemoireClickMode === "wordColor" || isReviseModeHere) && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}
+                              {groupedAyatRuns.map((run, ri) => {
+                                if (!run.groupId) return run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index));
+                                const group = partGroupCatalog.get(run.groupId);
+                                if (!group) return run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index));
+                                const groupPartsInRun = run.segments
+                                  .map(({ seg }) => (seg.pi !== undefined ? (ld.parts || [])[seg.pi] : null))
+                                  .filter(Boolean);
+                                return renderInlineGroupCard(
+                                  group,
+                                  groupPartsInRun,
+                                  `ayat-group-${ri}`,
+                                  run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index))
+                                );
+                              })}
+                              {emptyInlineGroups.map(group => renderInlineGroupCard(
+                                group,
+                                [],
+                                `ayat-empty-group-${group.id}`,
+                                (
+                                  <div dir="ltr" style={{ fontSize: 10, color: "var(--text3)", fontStyle: "italic", padding: "2px 0" }}>
+                                    {(ld.parts || []).length > 0
+                                      ? "Aucune partie assignée — cliquez le nom du groupe puis une partie de l’ayat."
+                                      : "Groupe vide — cliquez sur ＋ PARTIE pour découper des mots dans ce groupe."}
+                                  </div>
+                                )
+                              ))}
+                            </div>
                           );
                         }
 

@@ -38,6 +38,8 @@ export function InlineWordDiscovery({
   revealedSet,
   wbwWords = null,
   wordDecorations = null,
+  partGroups = [],
+  groupCatalog = [],
   showParts = true,
   reviseMode = false,
   onToggleReviseMode,
@@ -62,6 +64,14 @@ export function InlineWordDiscovery({
 
   const hasColorHintsData = Array.isArray(wordDecorations) && wordDecorations.some((meta) => Boolean(getHintAccentColor(meta) || meta?.part?.color));
 
+  const groupById = new Map();
+  (Array.isArray(groupCatalog) ? groupCatalog : []).forEach((g) => {
+    if (g && g.id != null) groupById.set(String(g.id), g);
+  });
+  (Array.isArray(partGroups) ? partGroups : []).forEach((g) => {
+    if (g && g.id != null && !groupById.has(String(g.id))) groupById.set(String(g.id), g);
+  });
+
   // Group contiguous words by part id so existing parts stay visually intact during discovery.
   const segments = [];
   words.forEach((word, wi) => {
@@ -74,6 +84,29 @@ export function InlineWordDiscovery({
       segments.push({ partId, part: partId !== null ? meta.part : null, items: [{ word, wi, meta }] });
     }
   });
+
+  const segmentRuns = [];
+  const renderedGroupIds = new Set();
+  segments.forEach((seg, si) => {
+    const groupId = showParts && seg.part?.groupId != null ? String(seg.part.groupId) : null;
+    const resolvedGroup = groupId
+      ? (groupById.get(groupId) || {
+          id: groupId,
+          name: seg.part.groupName || "Bloc",
+          color: seg.part.groupColor || "#5bc8f5",
+        })
+      : null;
+    if (groupId && resolvedGroup) renderedGroupIds.add(groupId);
+    const last = segmentRuns[segmentRuns.length - 1];
+    if (groupId && last?.groupId === groupId) {
+      last.segments.push({ seg, si });
+    } else {
+      segmentRuns.push({ groupId, group: resolvedGroup, segments: [{ seg, si }] });
+    }
+  });
+  const emptyLocalGroups = showParts
+    ? (Array.isArray(partGroups) ? partGroups : []).filter((g) => g && g.id != null && !renderedGroupIds.has(String(g.id)))
+    : [];
 
   const renderWordButton = ({ word, wi, meta }) => {
     const isRevealed = Boolean(revealedSet?.has(wi));
@@ -308,37 +341,82 @@ export function InlineWordDiscovery({
         className="inline-discovery-words"
         data-testid={`inline-discovery-words-${ayatNum}`}
       >
-        {segments.map((seg, si) => {
-          if (!seg.part) {
-            return seg.items.map(renderWordButton);
-          }
-          const badgeLabel = seg.part.templateName || seg.part.groupName || null;
-          const badgeColor = seg.part.templateColor || seg.part.groupColor || seg.part.color || "#c878ff";
-          const partFrameStyle = {
-            background: seg.part.bg || (seg.part.color ? `${seg.part.color}1e` : "transparent"),
-            border: seg.part.borderColor ? `1.5px solid ${seg.part.borderColor}` : "1px solid rgba(255,255,255,0.16)",
+        {segmentRuns.map((run, ri) => {
+          const renderPartSegment = (seg, si) => {
+            if (!seg.part) {
+              return seg.items.map(renderWordButton);
+            }
+            const badgeLabel = seg.part.templateName || seg.part.groupName || null;
+            const badgeColor = seg.part.templateColor || seg.part.groupColor || seg.part.color || "#c878ff";
+            const partFrameStyle = {
+              background: seg.part.bg || (seg.part.color ? `${seg.part.color}1e` : "transparent"),
+              border: seg.part.borderColor ? `1.5px solid ${seg.part.borderColor}` : "1px solid rgba(255,255,255,0.16)",
+            };
+            return (
+              <div
+                key={`part-${seg.partId}-${si}`}
+                className="inline-discovery-part-group"
+                data-testid={`inline-discovery-part-${seg.part.id}`}
+                style={partFrameStyle}
+              >
+                {badgeLabel && (
+                  <div dir="ltr" className="inline-discovery-part-header">
+                    <span
+                      className="inline-discovery-part-badge"
+                      data-testid={`inline-discovery-part-badge-${seg.part.id}`}
+                      style={{ color: badgeColor }}
+                    >
+                      <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 2, background: badgeColor, flexShrink: 0 }} />
+                      <span>{badgeLabel}</span>
+                    </span>
+                  </div>
+                )}
+                <div dir="rtl" className="inline-discovery-part-words">
+                  {seg.items.map(renderWordButton)}
+                </div>
+              </div>
+            );
           };
+          if (!run.groupId || !run.group) {
+            return run.segments.map(({ seg, si }) => renderPartSegment(seg, si));
+          }
+          const groupAccent = run.group.color || "#5bc8f5";
           return (
             <div
-              key={`part-${seg.partId}-${si}`}
-              className="inline-discovery-part-group"
-              data-testid={`inline-discovery-part-${seg.part.id}`}
-              style={partFrameStyle}
+              key={`discovery-group-${run.groupId}-${ri}`}
+              className="inline-discovery-group-box"
+              data-testid={`inline-discovery-group-${run.group.id}`}
+              style={{
+                border: `1.5px solid ${groupAccent}70`,
+                background: `linear-gradient(135deg, ${groupAccent}18 0%, rgba(19, 22, 31, 0.78) 100%)`,
+              }}
             >
-              {badgeLabel && (
-                <div dir="ltr" className="inline-discovery-part-header">
-                  <span
-                    className="inline-discovery-part-badge"
-                    data-testid={`inline-discovery-part-badge-${seg.part.id}`}
-                    style={{ color: badgeColor }}
-                  >
-                    <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 2, background: badgeColor, flexShrink: 0 }} />
-                    <span>{badgeLabel}</span>
-                  </span>
-                </div>
-              )}
-              <div dir="rtl" className="inline-discovery-part-words">
-                {seg.items.map(renderWordButton)}
+              <div dir="ltr" className="inline-discovery-group-header" style={{ color: groupAccent, borderBottom: `1px solid ${groupAccent}45` }}>
+                <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: groupAccent, flexShrink: 0 }} />
+                <span>{run.group.name || "Bloc"}</span>
+              </div>
+              <div dir="rtl" className="inline-discovery-group-body">
+                {run.segments.map(({ seg, si }) => renderPartSegment(seg, si))}
+              </div>
+            </div>
+          );
+        })}
+        {emptyLocalGroups.map((group) => {
+          const groupAccent = group.color || "#5bc8f5";
+          return (
+            <div
+              key={`discovery-empty-group-${group.id}`}
+              className="inline-discovery-group-box is-empty"
+              data-testid={`inline-discovery-group-${group.id}`}
+              style={{
+                border: `1.5px solid ${groupAccent}70`,
+                background: `linear-gradient(135deg, ${groupAccent}18 0%, rgba(19, 22, 31, 0.78) 100%)`,
+              }}
+            >
+              <div dir="ltr" className="inline-discovery-group-header" style={{ color: groupAccent, borderBottom: `1px solid ${groupAccent}45` }}>
+                <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: groupAccent, flexShrink: 0 }} />
+                <span>{group.name || "Bloc"}</span>
+                <span style={{ color: "var(--text3)", fontWeight: 400, fontSize: 8.5 }}>· 0 partie</span>
               </div>
             </div>
           );

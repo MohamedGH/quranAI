@@ -273,8 +273,21 @@ export function AyatFullScreenModal({
   const tjToggleShadda = toggleShadda || (() => dispatch(uiActions.toggleShadda()));
   const tjToggleTone = toggleTajweedTone || (() => dispatch(uiActions.toggleTajweedTone()));
 
+  const fsAyatSurahNum = ayat?.surahNumber ?? ayat?.surah?.number ?? selectedSurah?.number;
+  const isAyatTajweedModeHere = Boolean(ld?.tajweedMode);
+  const toggleAyatTajweedMode = () => {
+    if (typeof setLData === "function" && fsAyatSurahNum && ayat?.numberInSurah != null) {
+      setLData(fsAyatSurahNum, ayat.numberInSurah, (d) => ({
+        ...d,
+        tajweedMode: !d?.tajweedMode,
+      }));
+      return;
+    }
+    dispatch(uiActions.toggleTajweedMode());
+  };
+
   const effectiveTajweed = resolveTajweedRenderOptions({
-    tajweedMode: storeTajweedMode,
+    tajweedMode: Boolean(storeTajweedMode || isAyatTajweedModeHere),
     tajweedColorsEnabled: storeTajweedColorsEnabled,
     showQalqala: tjQalqala,
     showMadd: tjMadd,
@@ -686,6 +699,8 @@ export function AyatFullScreenModal({
 
 
 
+    const hasPartsInline = showParts && Object.keys(wordPartMap).length > 0;
+    const hasInteractiveAideMemoire = !isSelecting && (aideMemoireClickMode === 'highlight' || aideMemoireClickMode === 'unknown');
     const showWordButtons = isSelecting || aideMemoireClickMode !== null;
     const phraseWordMap = !isSelecting && globalPhrasePatterns.length > 0
       ? buildGlobalPhraseWordMap(ayatWords, globalPhrasePatterns, normalizeAr)
@@ -717,64 +732,72 @@ export function AyatFullScreenModal({
         getRoot: arabicRoot,
       })
     ));
-    const showPartColors  = !isSelecting && ((showParts && Object.keys(wordPartMap).length > 0) || ayatWords.some(word => globalWordColors[normalizeAr(word)]) || Boolean(phraseWordMap && phraseWordMap.size > 0) || hasWordRuleMatch || Boolean(rootHighlightMap && rootHighlightMap.size > 0));
+    const showPartColors  = !isSelecting && (hasPartsInline || ayatWords.some(word => globalWordColors[normalizeAr(word)]) || Boolean(phraseWordMap && phraseWordMap.size > 0) || hasWordRuleMatch || Boolean(rootHighlightMap && rootHighlightMap.size > 0));
 
-    if (showWordButtons) {
+    const renderFsInteractiveAideMemoireWord = (w, wi, trailingSpace = '') => {
+      if (aideMemoireClickMode === 'highlight') {
+        const normW = normalizeAr(w);
+        const isHl = ld?.highlight?.trim()?.split(/\s+/).some(hw => normalizeAr(hw) === normW);
+        return (
+          <span
+            key={wi}
+            onClick={(e) => handleInlineWordClick(e, wi)}
+            style={{
+              display: 'inline-block',
+              cursor: 'pointer',
+              padding: '1px 6px',
+              margin: '2px',
+              borderRadius: 6,
+              transition: 'all .15s',
+              userSelect: 'none',
+              background: isHl ? 'rgba(255,209,102,.25)' : 'transparent',
+              border: `1px solid ${isHl ? 'var(--gold)' : 'rgba(255,255,255,0.1)'}`,
+              color: isHl ? '#ffd166' : undefined,
+              textShadow: isHl ? '0 0 10px rgba(255,209,102,.6)' : 'none',
+            }}
+          >
+            {w}
+            {trailingSpace}
+          </span>
+        );
+      }
+
+      if (aideMemoireClickMode === 'unknown') {
+        const isUnk = (ld?.unknownWords || []).includes(wi);
+        return (
+          <span
+            key={wi}
+            onClick={(e) => handleInlineWordClick(e, wi)}
+            style={{
+              display: 'inline-block',
+              cursor: 'pointer',
+              padding: '1px 6px',
+              margin: '2px',
+              borderRadius: 6,
+              transition: 'all .15s',
+              userSelect: 'none',
+              background: isUnk ? 'rgba(255,126,179,.22)' : 'transparent',
+              border: `1px solid ${isUnk ? '#ff7eb3' : 'rgba(255,255,255,0.1)'}`,
+              color: isUnk ? '#ff7eb3' : undefined,
+              textDecoration: isUnk ? 'underline dotted #ff7eb3' : 'none',
+            }}
+          >
+            {w}
+            {trailingSpace}
+          </span>
+        );
+      }
+      return null;
+    };
+
+    if (showWordButtons && (isSelecting || !hasPartsInline)) {
       return (
         <div style={{ cursor: aideMemoireClickMode ? "pointer" : "default", display: "inline" }}>
           {ayatWords.map((w, wi) => {
-            if (aideMemoireClickMode === 'highlight') {
-              const normW = normalizeAr(w);
-              const isHl = ld?.highlight?.trim()?.split(/\s+/).some(hw => normalizeAr(hw) === normW);
-              return (
-                <span
-                  key={wi}
-                  onClick={(e) => handleInlineWordClick(e, wi)}
-                  style={{
-                    display: 'inline-block',
-                    cursor: 'pointer',
-                    padding: '1px 6px',
-                    margin: '2px',
-                    borderRadius: 6,
-                    transition: 'all .15s',
-                    userSelect: 'none',
-                    background: isHl ? 'rgba(255,209,102,.25)' : 'transparent',
-                    border: `1px solid ${isHl ? 'var(--gold)' : 'rgba(255,255,255,0.1)'}`,
-                    color: isHl ? '#ffd166' : undefined,
-                    textShadow: isHl ? '0 0 10px rgba(255,209,102,.6)' : 'none',
-                  }}
-                >
-                  {w}
-                  {wi < ayatWords.length - 1 ? ' ' : ''}
-                </span>
-              );
+            if (aideMemoireClickMode === 'highlight' || aideMemoireClickMode === 'unknown') {
+              return renderFsInteractiveAideMemoireWord(w, wi, wi < ayatWords.length - 1 ? ' ' : '');
             }
 
-            if (aideMemoireClickMode === 'unknown') {
-              const isUnk = (ld?.unknownWords || []).includes(wi);
-              return (
-                <span
-                  key={wi}
-                  onClick={(e) => handleInlineWordClick(e, wi)}
-                  style={{
-                    display: 'inline-block',
-                    cursor: 'pointer',
-                    padding: '1px 6px',
-                    margin: '2px',
-                    borderRadius: 6,
-                    transition: 'all .15s',
-                    userSelect: 'none',
-                    background: isUnk ? 'rgba(255,126,179,.22)' : 'transparent',
-                    border: `1px solid ${isUnk ? '#ff7eb3' : 'rgba(255,255,255,0.1)'}`,
-                    color: isUnk ? '#ff7eb3' : undefined,
-                    textDecoration: isUnk ? 'underline dotted #ff7eb3' : 'none',
-                  }}
-                >
-                  {w}
-                  {wi < ayatWords.length - 1 ? ' ' : ''}
-                </span>
-              );
-            }
 
             const inExistingPart = wordsInParts.has(wi);
             const pi             = wordPartMap[wi];
@@ -861,11 +884,12 @@ export function AyatFullScreenModal({
                     }));
                     return;
                   }
+                  if (hasInteractiveAideMemoire) return;
                   if (canPlay && part) onPlayPartInline?.(part, false);
                 }}
                 title={partGroupSelectionId
                   ? (part ? (part.groupId === partGroupSelectionId ? "Déjà dans ce bloc" : "Ajouter cette partie au bloc") : "Aucune partie")
-                  : (canPlay ? (isPartPlaying ? "Arrêter" : "Écouter cette partie") : undefined)}
+                  : (hasInteractiveAideMemoire ? undefined : (canPlay ? (isPartPlaying ? "Arrêter" : "Écouter cette partie") : undefined))}
                 style={{
                   display: "inline-block",
                   background: partGroupSelectionId && part ? "rgba(201,168,76,.12)" : segBg,
@@ -873,13 +897,16 @@ export function AyatFullScreenModal({
                   borderRadius: 8,
                   padding: "2px 8px",
                   margin: "3px 4px",
-                  cursor: partGroupSelectionId && part ? "pointer" : (canPlay ? "pointer" : "default"),
+                  cursor: partGroupSelectionId && part ? "pointer" : (hasInteractiveAideMemoire ? "pointer" : (canPlay ? "pointer" : "default")),
                   outline: partGroupSelectionId && part?.groupId === partGroupSelectionId ? "2px solid rgba(201,168,76,.35)" : "none",
                   transition: "background .12s, border-color .12s",
                   boxShadow: isPartPlaying ? "0 0 14px rgba(62,184,160,0.4)" : "none",
                 }}
               >
                 {seg.words.map(({ w, wi }, wii) => {
+                  if (hasInteractiveAideMemoire && !partGroupSelectionId) {
+                    return renderFsInteractiveAideMemoireWord(w, wi, wii < seg.words.length - 1 ? ' ' : '');
+                  }
                   const isUnk     = unknownWordSet.has(wi);
                   const isHl      = highlightWordSet.has(wi);
                   const isRevW    = revWordSet === 'all' || (revWordSet && revWordSet.has(wi));
@@ -1231,6 +1258,44 @@ export function AyatFullScreenModal({
                       <span className="hide-mobile">3D</span>
                     </button>
                   )}
+                  {/* Per-ayat Priority Tajweed Toggle Button */}
+                  <EditableUiSlot elementId="ayatInlineTajweedToggle" inline={true}>
+                    <button
+                      id="btn-fs-header-tajweed-mode"
+                      type="button"
+                      data-testid="fullscreen-inline-tajweed-toggle"
+                      aria-label={isAyatTajweedModeHere
+                        ? "Désactiver le mode Tajwid prioritaire sur ce verset"
+                        : "Activer le mode Tajwid prioritaire sur ce verset uniquement"}
+                      aria-pressed={isAyatTajweedModeHere}
+                      onClick={toggleAyatTajweedMode}
+                      title={isAyatTajweedModeHere
+                        ? "Quitter le mode Tajwid sur ce verset"
+                        : (storeTajweedMode
+                          ? "Mode Tajwid global actif — activer/mémoriser aussi sur ce verset"
+                          : "Activer le mode Tajwid sur ce verset uniquement : colore les lettres selon les règles (prioritaire sur les autres couleurs)")}
+                      style={{
+                        height: isMobile ? 34 : 32,
+                        minWidth: 32,
+                        padding: "0 8px",
+                        borderRadius: 6,
+                        fontFamily: "'Amiri Quran',serif",
+                        fontSize: 15,
+                        fontWeight: 700,
+                        border: `1px solid ${isAyatTajweedModeHere ? "rgba(56,189,248,0.85)" : (storeTajweedMode ? "rgba(56,189,248,0.4)" : "rgba(255,255,255,0.15)")}`,
+                        background: isAyatTajweedModeHere ? "rgba(56,189,248,0.22)" : "rgba(255,255,255,0.05)",
+                        color: isAyatTajweedModeHere ? "#38bdf8" : (storeTajweedMode ? "rgba(56,189,248,0.75)" : "var(--text2)"),
+                        boxShadow: isAyatTajweedModeHere ? "0 0 8px rgba(56,189,248,0.28)" : "none",
+                        cursor: "pointer",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        flexShrink: 0,
+                      }}
+                    >
+                      <span aria-hidden="true">ت</span>
+                    </button>
+                  </EditableUiSlot>
                   {/* Tajweed Toggle Button */}
                   <button
                     id={isMobile ? "btn-fs-mobile-tajweed" : "btn-fs-tajweed"}
@@ -2037,18 +2102,20 @@ export function AyatFullScreenModal({
               <button
                 id="btn-fs-tajweed-mode"
                 type="button"
-                aria-pressed={effectiveTajweed.tajweedMode}
-                onClick={() => dispatch(uiActions.toggleTajweedMode())}
-                title="Mode Tajwid prioritaire : colore les lettres selon les règles (prioritaire sur les autres couleurs)"
+                aria-pressed={isAyatTajweedModeHere}
+                onClick={toggleAyatTajweedMode}
+                title={isAyatTajweedModeHere
+                  ? "Quitter le mode Tajwid sur ce verset"
+                  : "Activer le mode Tajwid sur ce verset uniquement : colore les lettres selon les règles (prioritaire sur les autres couleurs)"}
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
                   gap: 5,
                   padding: "4px 9px",
                   borderRadius: 6,
-                  border: `1px solid ${effectiveTajweed.tajweedMode ? "#38bdf8" : "rgba(255,255,255,0.16)"}`,
-                  background: effectiveTajweed.tajweedMode ? "rgba(56,189,248,0.22)" : "rgba(255,255,255,0.04)",
-                  color: effectiveTajweed.tajweedMode ? "#7dd3fc" : "var(--text2)",
+                  border: `1px solid ${isAyatTajweedModeHere ? "#38bdf8" : (storeTajweedMode ? "rgba(56,189,248,0.4)" : "rgba(255,255,255,0.16)")}`,
+                  background: isAyatTajweedModeHere ? "rgba(56,189,248,0.22)" : "rgba(255,255,255,0.04)",
+                  color: isAyatTajweedModeHere ? "#7dd3fc" : (storeTajweedMode ? "rgba(125,211,252,0.75)" : "var(--text2)"),
                   fontSize: 11,
                   fontWeight: 700,
                   cursor: "pointer",
@@ -2056,8 +2123,8 @@ export function AyatFullScreenModal({
                 }}
               >
                 <span aria-hidden="true" style={{ fontFamily: "'Amiri Quran',serif", fontSize: 13 }}>ت</span>
-                <span>Prioritaire</span>
-                {effectiveTajweed.tajweedMode && <span style={{ fontSize: 10 }}>✓</span>}
+                <span>Ce verset</span>
+                {isAyatTajweedModeHere && <span style={{ fontSize: 10 }}>✓</span>}
               </button>
             </EditableUiSlot>
 

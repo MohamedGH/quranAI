@@ -598,4 +598,43 @@ describe("Unified Persistence Repository", () => {
     expect(merged.options.ui.tajweedMode).toBe(true);
     expect(PersistenceRepository.getLocal("quran_tajweedMode")).toBe(true);
   });
+
+  it("persists, merges and restores per-ayat tajweedMode independently via learnData and cloud sync", () => {
+    store.dispatch(setLDataThunk(1, 2, previous => ({
+      ...previous,
+      tajweedMode: true,
+    })));
+    store.dispatch(setLDataThunk(1, 3, previous => ({
+      ...previous,
+      learned: true,
+    })));
+
+    const localLearn = PersistenceRepository.getLocal(DATA_KEYS.LEARN, {});
+    expect(localLearn["1:2"].tajweedMode).toBe(true);
+    expect(localLearn["1:3"].tajweedMode).toBeUndefined();
+
+    // Newer cloud update disabling tajweedMode on 1:2 overrides older local true
+    const olderBase = {
+      "1:2": { tajweedMode: true, updatedAt: "2026-12-27T09:00:00.000Z" },
+      "1:1": { learned: true, updatedAt: "2026-12-27T09:00:00.000Z" },
+    };
+    const newerDisable = {
+      "1:2": { tajweedMode: false, updatedAt: "2026-12-27T10:00:00.000Z" },
+    };
+    const mergedConflict = mergeLearnData(olderBase, newerDisable);
+    expect(mergedConflict["1:2"].tajweedMode).toBe(false);
+    expect(mergedConflict["1:1"].tajweedMode).toBeUndefined();
+
+    // Restore from cloud on a fresh device
+    globalThis.localStorage.clear();
+    const restored = PersistenceRepository.mergeCloudData({
+      [DATA_KEYS.LEARN]: {
+        "2:255": { tajweedMode: true, updatedAt: "2026-12-27T11:00:00.000Z" },
+        "2:256": { learned: true, updatedAt: "2026-12-27T11:00:00.000Z" },
+      },
+    });
+    expect(restored.learnData["2:255"].tajweedMode).toBe(true);
+    expect(restored.learnData["2:256"].tajweedMode).toBeUndefined();
+    expect(PersistenceRepository.getLocal(DATA_KEYS.LEARN, {})["2:255"].tajweedMode).toBe(true);
+  });
 });

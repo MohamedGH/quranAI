@@ -645,4 +645,38 @@ describe("sections repliables indépendamment dans le mode Apprentissage", () =>
     fireEvent.click([...globalSection.querySelectorAll("button")].find(b => b.textContent.includes("DÉGROUPER")));
     expect(onDeleteGlobalPartGroup).toHaveBeenCalledWith("global-group-1");
   });
+
+  it("affiche d'emblée la section PARTIES & GROUPES lorsqu'un verset possède déjà des parties", () => {
+    render(
+      <ApprentissageMode
+        ayat={{ text: "بِسْمِ اللَّهِ", numberInSurah: 1 }}
+        surahNum={1}
+        ld={{
+          learned: false,
+          readCount: 0,
+          parts: [initialPart],
+          partGroups: [{ id: "group-1", name: "Bloc existant", color: "#5bc8f5" }],
+          wordsLearned: {},
+          unknownWords: [],
+          highlight: "",
+        }}
+        setLData={() => {}}
+        timestamps={null}
+        audioUrl={null}
+        isSelectingThisAyat={false}
+        partSelectStep={null}
+        onStartPartCreate={() => {}}
+        onStartPartGroupSelection={() => {}}
+        clickMode={null}
+        setClickMode={() => {}}
+        translationLang={null}
+        ayatTranslation={null}
+        wbwWords={null}
+      />
+    );
+
+    expect(screen.getByTestId("parts-content")).toBeTruthy();
+    expect(screen.getByTestId("part-group-group-1")).toBeTruthy();
+    expect(screen.getByText(/Ancien nom/)).toBeTruthy();
+  });
 });

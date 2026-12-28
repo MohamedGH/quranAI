@@ -24,7 +24,10 @@ export function ApprentissageMode({ ayat, surahNum, ld, setLData, timestamps, au
   useEffect(() => { if ((allWordsLearned || allPartsLearned) && !ld.learned) update(d => ({ ...d, learned: true })); }, [allWordsLearned, allPartsLearned]);
 
   const [showCreateAudio, setShowCreateAudio] = useState(false);
-  const [partsOpen, setPartsOpen] = useState(false);
+  const [partsOpen, setPartsOpen] = useState(() => (ld?.parts?.length || 0) > 0);
+  useEffect(() => {
+    if (isSelectingThisAyat) setPartsOpen(true);
+  }, [isSelectingThisAyat]);
   const [annotationsOpen, setAnnotationsOpen] = useState(false);
   const [highlightOpen, setHighlightOpen] = useState(true);
   const [unknownWordsOpen, setUnknownWordsOpen] = useState(true);

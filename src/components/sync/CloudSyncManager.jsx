@@ -10,7 +10,8 @@ import {
   revisionActions,
   playerActions,
   quranActions,
-  rehydrateAccountState,
+  quizActions,
+  glossaryActions,
 } from "../../store.js";
 import { firebaseAuth, firebaseDb, firebaseConfig, isFirebaseConfigured } from "../../firebase.js";
 import {
@@ -188,9 +189,20 @@ export function CloudSyncManager({ uid }) {
       if (!mergedState) {
         throw new Error("Firestore returned an invalid user-data document.");
       }
-      // Hydrate all account-persisted Redux slices (including quiz and glossary) from
-      // the local values just restored by PersistenceRepository before applying deltas.
-      dispatch(rehydrateAccountState());
+      // Restore only the quiz/glossary fields owned by the cloud payload. A full account
+      // rehydration here would also reset live reader UI preferences during a realtime update.
+      const cloudQuranPreferences = mergedState.options?.quran || {};
+      dispatch(quizActions.restorePersistentPreferencesFromCloud({
+        answerMode: cloudQuranPreferences.quizAnswerMode,
+        hapticFeedback: cloudQuranPreferences.quizHaptic,
+        arabicFontSize: cloudQuranPreferences.quizArabicFontSize,
+        showTajweedInQuiz: cloudQuranPreferences.quizShowTajweed,
+        mistakes: cloudQuranPreferences.quizSavedMistakes,
+      }));
+      dispatch(glossaryActions.restorePersistentPreferencesFromCloud({
+        category: cloudQuranPreferences.glossaryCategory,
+        recentTermIds: cloudQuranPreferences.glossaryRecent,
+      }));
 
       // AppInner owns several local-first React states; notify it after the
       // repository has written every cloud-managed key back to local storage.

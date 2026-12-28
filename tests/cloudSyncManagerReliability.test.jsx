@@ -3,7 +3,7 @@ import React from "react";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { store, goalsActions } from "../src/store.js";
+import { store, goalsActions, quizActions, glossaryActions } from "../src/store.js";
 import { DATA_KEYS } from "../src/utils/syncUtils.js";
 import { readSyncQueue } from "../src/utils/syncQueue.js";
 
@@ -261,4 +261,81 @@ describe("CloudSyncManager v2 reliability & concurrency", () => {
     unmount();
     expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
   });
+  it("restores quiz and glossary preferences from cloud and syncs subsequent local changes", async () => {
+    const cloudOptions = {
+      schemaVersion: 1,
+      ui: {},
+      player: {},
+      quran: {
+        quizSavedMistakes: [{ sn: 2, ayatNum: 255, qId: "remote-q", timestamp: "2026-12-20T10:00:00.000Z" }],
+        quizAnswerMode: "free",
+        quizHaptic: false,
+        quizArabicFontSize: "lg",
+        quizShowTajweed: false,
+        glossaryCategory: "roots",
+        glossaryRecent: ["term-remote"],
+      },
+    };
+    mockReadCloudDomains.mockResolvedValue({
+      exists: true,
+      isLegacy: false,
+      schemaVersion: 2,
+      rootData: { syncSchemaVersion: 2 },
+      domainDocs: { preferences: { version: 1, data: { [DATA_KEYS.OPTIONS]: cloudOptions } } },
+      assembledData: { [DATA_KEYS.OPTIONS]: cloudOptions },
+      domainVersions: { preferences: 1 },
+      hasUnrecognized: false,
+      estimatedLegacyBytes: 100,
+    });
+
+    render(
+      <Provider store={store}>
+        <CloudSyncManager uid="test-user-123456" />
+      </Provider>
+    );
+
+    await waitFor(() => {
+      expect(store.getState().quiz.answerMode).toBe("free");
+      expect(store.getState().quiz.hapticFeedback).toBe(false);
+      expect(store.getState().quiz.arabicFontSize).toBe("lg");
+      expect(store.getState().quiz.showTajweedInQuiz).toBe(false);
+      expect(store.getState().quiz.mistakes[0]?.qId).toBe("remote-q");
+      expect(store.getState().glossary.category).toBe("roots");
+      expect(store.getState().glossary.recentTermIds).toEqual(["term-remote"]);
+    });
+    expect(mockWriteDomainToCloud).not.toHaveBeenCalled();
+
+    await act(async () => {
+      store.dispatch(quizActions.recordQuizAnswer({
+        isCorrect: false,
+        sn: 2,
+        ayatNum: 256,
+        qId: "local-q",
+        type: "missing-word",
+        question: "Question",
+        answer: "Answer",
+        userAnswer: "Wrong",
+      }));
+      store.dispatch(glossaryActions.setCategory("tafsir"));
+      store.dispatch(glossaryActions.setActiveTermId("term-local"));
+      await new Promise((resolve) => setTimeout(resolve, 1750));
+    });
+
+    await waitFor(() => {
+      expect(mockWriteDomainToCloud).toHaveBeenCalledWith(expect.objectContaining({ domainId: "preferences" }));
+    });
+    const preferencesWrite = mockWriteDomainToCloud.mock.calls
+      .map(([args]) => args)
+      .find((args) => args.domainId === "preferences");
+    expect(preferencesWrite.data[DATA_KEYS.OPTIONS].quran).toMatchObject({
+      quizAnswerMode: "free",
+      quizHaptic: false,
+      quizArabicFontSize: "lg",
+      quizShowTajweed: false,
+      glossaryCategory: "tafsir",
+      glossaryRecent: ["term-local", "term-remote"],
+    });
+    expect(preferencesWrite.data[DATA_KEYS.OPTIONS].quran.quizSavedMistakes.map((entry) => entry.qId)).toContain("local-q");
+  });
+
 });

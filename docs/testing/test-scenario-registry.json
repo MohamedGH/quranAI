@@ -571,7 +571,8 @@
         "e2e/quran-performance.spec.js",
         "tests/authBootstrap.test.js",
         "tests/readingPerformance.test.js",
-        "tests/globalAyatGroupsAndColors.test.jsx"
+        "tests/globalAyatGroupsAndColors.test.jsx",
+        "tests/accountIsolation.test.js"
       ],
       "layers": [
         "unit",

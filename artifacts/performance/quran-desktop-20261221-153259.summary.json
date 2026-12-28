@@ -1,0 +1,112 @@
+{
+  "capturedAt": "2026-12-21T14:33:23.652Z",
+  "source": "visible Google Chrome on the user's workstation",
+  "url": "https://quran-learn26.web.app/#/quran/2",
+  "browserVersion": "159.0.8154.108",
+  "viewport": {
+    "width": 1536,
+    "height": 738,
+    "devicePixelRatio": 1.25
+  },
+  "route": "/quran/2",
+  "input": {
+    "type": "mouse-wheel",
+    "steps": 14,
+    "deltaYPerStep": 520,
+    "pauseBetweenStepsMs": 140
+  },
+  "reader": {
+    "initialScrollTop": 0,
+    "finalScrollTop": 7280,
+    "initialScrollHeight": 3617,
+    "finalScrollHeight": 9395,
+    "initialRowCount": 28,
+    "finalRowCount": 76,
+    "moved": true,
+    "pageErrors": []
+  },
+  "frames": {
+    "samples": 153,
+    "missedFramesOver25ms": 13,
+    "missedFramesOver50ms": 0,
+    "maxFrameGapMs": 50,
+    "p50FrameGapMs": 16.7,
+    "p95FrameGapMs": 33.2
+  },
+  "longTasks": {
+    "count": 0,
+    "totalDurationMs": 0,
+    "maxDurationMs": 0,
+    "samples": []
+  },
+  "layoutShifts": {
+    "count": 1,
+    "cumulativeLayoutShift": 0.05012,
+    "samples": [
+      {
+        "value": 0.05012,
+        "startTimeMs": 20215,
+        "sources": [
+          {
+            "target": "surah-footer-nav-bar",
+            "previousRect": {
+              "x": 14,
+              "y": 663.4,
+              "width": 1504,
+              "height": 61.6
+            },
+            "currentRect": {
+              "x": 0,
+              "y": 0,
+              "width": 0,
+              "height": 0
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "cdpMetricDeltas": {
+    "Timestamp": 2.86,
+    "AudioHandlers": 0,
+    "AudioWorkletProcessors": 0,
+    "Documents": -7,
+    "Frames": -5,
+    "JSEventListeners": 5,
+    "LayoutObjects": 19197,
+    "MediaKeySessions": 0,
+    "MediaKeys": 0,
+    "Nodes": 16170,
+    "Resources": 0,
+    "ContextLifecycleStateObservers": -9,
+    "V8PerContextDatas": -2,
+    "WorkerGlobalScopes": 0,
+    "UACSSResources": 0,
+    "RTCPeerConnections": 0,
+    "ResourceFetchers": -7,
+    "AdSubframes": 0,
+    "DetachedScriptStates": -2,
+    "ArrayBufferContents": 0,
+    "LayoutCount": 27,
+    "RecalcStyleCount": 43,
+    "LayoutDuration": 82.474,
+    "RecalcStyleDuration": 115.663,
+    "DevToolsCommandDuration": 0.017,
+    "ScriptDuration": 525.69,
+    "V8CompileDuration": 0,
+    "TaskDuration": 1197.846,
+    "TaskOtherDuration": 0.457,
+    "ThreadTime": 1.174,
+    "ProcessTime": 1.94,
+    "JSHeapUsedSize": -145252,
+    "JSHeapTotalSize": 19210240,
+    "FirstMeaningfulPaint": 0,
+    "DomContentLoaded": 0,
+    "NavigationStart": 0
+  },
+  "artifacts": {
+    "trace": "quran-desktop-20261221-153259.trace.json",
+    "screenshot": "quran-desktop-20261221-153259.png",
+    "traceBytes": 20067179
+  }
+}

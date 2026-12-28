@@ -1,0 +1,6334 @@
+{
+  "schema_version": "3.0.0",
+  "metadata": {
+    "surah_number": 107,
+    "surah_name_arabic": "سُورَةُ المَاعُونِ",
+    "surah_name_english": "Al-Maa'un",
+    "reciter_identifier": "ar.alafasy",
+    "alignment_method": "acoustic_ctc",
+    "alignment_technique": "Tajweed Acoustic CTC (rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2)",
+    "granularity": "phoneme_and_letter",
+    "estimated": false,
+    "confidence": 0.05,
+    "version": "3.0.0",
+    "reading_context": "waqf",
+    "acoustic_model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+    "total_ayahs": 7,
+    "total_characters": 133,
+    "total_duration_seconds": 47.793,
+    "metrics": {
+      "ctc_acoustic_success_rate": 1.0,
+      "mean_posterior_confidence": 0.05
+    }
+  },
+  "ayat": [
+    {
+      "surah_number": 107,
+      "ayah_number": 6198,
+      "ayah_in_surah": 1,
+      "audio_url": "https://cdn.islamic.network/quran/audio/128/ar.alafasy/6198.mp3",
+      "duration_seconds": 6.217,
+      "text": "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ أَرَءَيْتَ ٱلَّذِى يُكَذِّبُ بِٱلدِّينِ",
+      "alignment": {
+        "method": "acoustic_ctc",
+        "estimated": false,
+        "confidence": 0.05,
+        "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+        "reading_context": "waqf"
+      },
+      "characters": [
+        {
+          "char_index": 0,
+          "character": "ب",
+          "base_char": "ب",
+          "with_tashkeel": "بِ",
+          "word_index": 0,
+          "word": "بِسْمِ",
+          "start_time": 0.0,
+          "end_time": 0.902,
+          "duration": 0.902,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "b",
+              "phoneme": "b",
+              "start_time": 0.0,
+              "end_time": 0.882,
+              "duration": 0.882,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 0.882,
+              "end_time": 0.902,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 1,
+          "character": "س",
+          "base_char": "س",
+          "with_tashkeel": "سْ",
+          "word_index": 0,
+          "word": "بِسْمِ",
+          "start_time": 0.902,
+          "end_time": 1.243,
+          "duration": 0.341,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "s",
+              "phoneme": "s",
+              "start_time": 0.902,
+              "end_time": 1.243,
+              "duration": 0.341,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 2,
+          "character": "م",
+          "base_char": "م",
+          "with_tashkeel": "مِ",
+          "word_index": 0,
+          "word": "بِسْمِ",
+          "start_time": 1.243,
+          "end_time": 1.283,
+          "duration": 0.04,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "m",
+              "phoneme": "m",
+              "start_time": 1.243,
+              "end_time": 1.263,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 1.263,
+              "end_time": 1.283,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 3,
+          "character": "ٱ",
+          "base_char": "ٱ",
+          "with_tashkeel": "ٱ",
+          "word_index": 1,
+          "word": "ٱللَّهِ",
+          "start_time": 1.283,
+          "end_time": 1.298,
+          "duration": 0.015,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "∅",
+              "phoneme": "∅",
+              "start_time": 1.283,
+              "end_time": 1.298,
+              "duration": 0.015,
+              "role": "silent",
+              "confidence": null,
+              "weak_signal": false
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Hamzat al-Wasl (Elided in Wasl)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 4,
+          "character": "ل",
+          "base_char": "ل",
+          "with_tashkeel": "ل",
+          "word_index": 1,
+          "word": "ٱللَّهِ",
+          "start_time": 1.298,
+          "end_time": 2.266,
+          "duration": 0.968,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "l",
+              "phoneme": "l",
+              "start_time": 1.298,
+              "end_time": 2.266,
+              "duration": 0.968,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 5,
+          "character": "ل",
+          "base_char": "ل",
+          "with_tashkeel": "لَّ",
+          "word_index": 1,
+          "word": "ٱللَّهِ",
+          "start_time": 2.266,
+          "end_time": 2.326,
+          "duration": 0.06,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "l",
+              "phoneme": "l",
+              "start_time": 2.266,
+              "end_time": 2.286,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "l",
+              "phoneme": "l",
+              "start_time": 2.286,
+              "end_time": 2.306,
+              "duration": 0.02,
+              "role": "gemination",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.306,
+              "end_time": 2.326,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Shaddah (Consonant Gemination)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 6,
+          "character": "ه",
+          "base_char": "ه",
+          "with_tashkeel": "هِ",
+          "word_index": 1,
+          "word": "ٱللَّهِ",
+          "start_time": 2.326,
+          "end_time": 2.366,
+          "duration": 0.04,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "h",
+              "phoneme": "h",
+              "start_time": 2.326,
+              "end_time": 2.346,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 2.346,
+              "end_time": 2.366,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 7,
+          "character": "ٱ",
+          "base_char": "ٱ",
+          "with_tashkeel": "ٱ",
+          "word_index": 2,
+          "word": "ٱلرَّحْمَٰنِ",
+          "start_time": 2.366,
+          "end_time": 2.381,
+          "duration": 0.015,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "∅",
+              "phoneme": "∅",
+              "start_time": 2.366,
+              "end_time": 2.381,
+              "duration": 0.015,
+              "role": "silent",
+              "confidence": null,
+              "weak_signal": false
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Hamzat al-Wasl (Elided in Wasl)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 8,
+          "character": "ل",
+          "base_char": "ل",
+          "with_tashkeel": "ل",
+          "word_index": 2,
+          "word": "ٱلرَّحْمَٰنِ",
+          "start_time": 2.381,
+          "end_time": 2.396,
+          "duration": 0.015,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "∅",
+              "phoneme": "∅",
+              "start_time": 2.381,
+              "end_time": 2.396,
+              "duration": 0.015,
+              "role": "silent",
+              "confidence": null,
+              "weak_signal": false
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Lam Shamsiyyah (Assimilated)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 9,
+          "character": "ر",
+          "base_char": "ر",
+          "with_tashkeel": "رَّ",
+          "word_index": 2,
+          "word": "ٱلرَّحْمَٰنِ",
+          "start_time": 2.396,
+          "end_time": 2.427,
+          "duration": 0.031,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "r",
+              "phoneme": "r",
+              "start_time": 2.396,
+              "end_time": 2.406,
+              "duration": 0.01,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "r",
+              "phoneme": "r",
+              "start_time": 2.406,
+              "end_time": 2.416,
+              "duration": 0.01,
+              "role": "gemination",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.416,
+              "end_time": 2.427,
+              "duration": 0.011,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Shaddah (Consonant Gemination)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 10,
+          "character": "ح",
+          "base_char": "ح",
+          "with_tashkeel": "حْ",
+          "word_index": 2,
+          "word": "ٱلرَّحْمَٰنِ",
+          "start_time": 2.427,
+          "end_time": 2.447,
+          "duration": 0.02,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "h",
+              "phoneme": "h",
+              "start_time": 2.427,
+              "end_time": 2.447,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 11,
+          "character": "م",
+          "base_char": "م",
+          "with_tashkeel": "مَٰ",
+          "word_index": 2,
+          "word": "ٱلرَّحْمَٰنِ",
+          "start_time": 2.447,
+          "end_time": 2.487,
+          "duration": 0.04,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "m",
+              "phoneme": "m",
+              "start_time": 2.447,
+              "end_time": 2.467,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "aː",
+              "phoneme": "aː",
+              "start_time": 2.467,
+              "end_time": 2.487,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Tabii (2 Harakat)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 12,
+          "character": "ن",
+          "base_char": "ن",
+          "with_tashkeel": "نِ",
+          "word_index": 2,
+          "word": "ٱلرَّحْمَٰنِ",
+          "start_time": 2.487,
+          "end_time": 2.527,
+          "duration": 0.04,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "n",
+              "phoneme": "n",
+              "start_time": 2.487,
+              "end_time": 2.507,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 2.507,
+              "end_time": 2.527,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 13,
+          "character": "ٱ",
+          "base_char": "ٱ",
+          "with_tashkeel": "ٱ",
+          "word_index": 3,
+          "word": "ٱلرَّحِيمِ",
+          "start_time": 2.527,
+          "end_time": 2.542,
+          "duration": 0.015,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "∅",
+              "phoneme": "∅",
+              "start_time": 2.527,
+              "end_time": 2.542,
+              "duration": 0.015,
+              "role": "silent",
+              "confidence": null,
+              "weak_signal": false
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Hamzat al-Wasl (Elided in Wasl)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 14,
+          "character": "ل",
+          "base_char": "ل",
+          "with_tashkeel": "ل",
+          "word_index": 3,
+          "word": "ٱلرَّحِيمِ",
+          "start_time": 2.542,
+          "end_time": 2.557,
+          "duration": 0.015,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "∅",
+              "phoneme": "∅",
+              "start_time": 2.542,
+              "end_time": 2.557,
+              "duration": 0.015,
+              "role": "silent",
+              "confidence": null,
+              "weak_signal": false
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Lam Shamsiyyah (Assimilated)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 15,
+          "character": "ر",
+          "base_char": "ر",
+          "with_tashkeel": "رَّ",
+          "word_index": 3,
+          "word": "ٱلرَّحِيمِ",
+          "start_time": 2.557,
+          "end_time": 2.587,
+          "duration": 0.03,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "r",
+              "phoneme": "r",
+              "start_time": 2.557,
+              "end_time": 2.567,
+              "duration": 0.01,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "r",
+              "phoneme": "r",
+              "start_time": 2.567,
+              "end_time": 2.577,
+              "duration": 0.01,
+              "role": "gemination",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.577,
+              "end_time": 2.587,
+              "duration": 0.01,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Shaddah (Consonant Gemination)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 16,
+          "character": "ح",
+          "base_char": "ح",
+          "with_tashkeel": "حِ",
+          "word_index": 3,
+          "word": "ٱلرَّحِيمِ",
+          "start_time": 2.587,
+          "end_time": 2.627,
+          "duration": 0.04,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "h",
+              "phoneme": "h",
+              "start_time": 2.587,
+              "end_time": 2.607,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 2.607,
+              "end_time": 2.627,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 17,
+          "character": "ي",
+          "base_char": "ي",
+          "with_tashkeel": "ي",
+          "word_index": 3,
+          "word": "ٱلرَّحِيمِ",
+          "start_time": 2.627,
+          "end_time": 2.667,
+          "duration": 0.04,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "y",
+              "phoneme": "y",
+              "start_time": 2.627,
+              "end_time": 2.647,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "iː",
+              "phoneme": "iː",
+              "start_time": 2.647,
+              "end_time": 2.667,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Tabii (2 Harakat)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 18,
+          "character": "م",
+          "base_char": "م",
+          "with_tashkeel": "مِ",
+          "word_index": 3,
+          "word": "ٱلرَّحِيمِ",
+          "start_time": 2.667,
+          "end_time": 2.707,
+          "duration": 0.04,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "m",
+              "phoneme": "m",
+              "start_time": 2.667,
+              "end_time": 2.687,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 2.687,
+              "end_time": 2.707,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 19,
+          "character": "أ",
+          "base_char": "أ",
+          "with_tashkeel": "أَ",
+          "word_index": 4,
+          "word": "أَرَءَيْتَ",
+          "start_time": 2.707,
+          "end_time": 2.747,
+          "duration": 0.04,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.707,
+              "end_time": 2.727,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.727,
+              "end_time": 2.747,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Hamzat al-Qat (Glottal Stop)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 20,
+          "character": "ر",
+          "base_char": "ر",
+          "with_tashkeel": "رَ",
+          "word_index": 4,
+          "word": "أَرَءَيْتَ",
+          "start_time": 2.747,
+          "end_time": 2.788,
+          "duration": 0.041,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "r",
+              "phoneme": "r",
+              "start_time": 2.747,
+              "end_time": 2.767,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.767,
+              "end_time": 2.788,
+              "duration": 0.021,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 21,
+          "character": "ء",
+          "base_char": "ء",
+          "with_tashkeel": "ءَ",
+          "word_index": 4,
+          "word": "أَرَءَيْتَ",
+          "start_time": 2.788,
+          "end_time": 2.828,
+          "duration": 0.04,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.788,
+              "end_time": 2.808,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.808,
+              "end_time": 2.828,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Hamzat al-Qat (Glottal Stop)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 22,
+          "character": "ي",
+          "base_char": "ي",
+          "with_tashkeel": "يْ",
+          "word_index": 4,
+          "word": "أَرَءَيْتَ",
+          "start_time": 2.828,
+          "end_time": 2.868,
+          "duration": 0.04,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "y",
+              "phoneme": "y",
+              "start_time": 2.828,
+              "end_time": 2.848,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "iː",
+              "phoneme": "iː",
+              "start_time": 2.848,
+              "end_time": 2.868,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Tabii (2 Harakat)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 23,
+          "character": "ت",
+          "base_char": "ت",
+          "with_tashkeel": "تَ",
+          "word_index": 4,
+          "word": "أَرَءَيْتَ",
+          "start_time": 2.868,
+          "end_time": 2.908,
+          "duration": 0.04,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "t",
+              "phoneme": "t",
+              "start_time": 2.868,
+              "end_time": 2.888,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.888,
+              "end_time": 2.908,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 24,
+          "character": "ٱ",
+          "base_char": "ٱ",
+          "with_tashkeel": "ٱ",
+          "word_index": 5,
+          "word": "ٱلَّذِى",
+          "start_time": 2.908,
+          "end_time": 2.923,
+          "duration": 0.015,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "∅",
+              "phoneme": "∅",
+              "start_time": 2.908,
+              "end_time": 2.923,
+              "duration": 0.015,
+              "role": "silent",
+              "confidence": null,
+              "weak_signal": false
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Hamzat al-Wasl (Elided in Wasl)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 25,
+          "character": "ل",
+          "base_char": "ل",
+          "with_tashkeel": "لَّ",
+          "word_index": 5,
+          "word": "ٱلَّذِى",
+          "start_time": 2.923,
+          "end_time": 2.938,
+          "duration": 0.015,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "∅",
+              "phoneme": "∅",
+              "start_time": 2.923,
+              "end_time": 2.938,
+              "duration": 0.015,
+              "role": "silent",
+              "confidence": null,
+              "weak_signal": false
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Lam Shamsiyyah (Assimilated)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 26,
+          "character": "ذ",
+          "base_char": "ذ",
+          "with_tashkeel": "ذِ",
+          "word_index": 5,
+          "word": "ٱلَّذِى",
+          "start_time": 2.938,
+          "end_time": 2.958,
+          "duration": 0.02,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "z",
+              "phoneme": "z",
+              "start_time": 2.938,
+              "end_time": 2.948,
+              "duration": 0.01,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 2.948,
+              "end_time": 2.958,
+              "duration": 0.01,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 27,
+          "character": "ى",
+          "base_char": "ى",
+          "with_tashkeel": "ى",
+          "word_index": 5,
+          "word": "ٱلَّذِى",
+          "start_time": 2.958,
+          "end_time": 2.988,
+          "duration": 0.03,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.958,
+              "end_time": 2.968,
+              "duration": 0.01,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "aː",
+              "phoneme": "aː",
+              "start_time": 2.968,
+              "end_time": 2.988,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Tabii (2 Harakat)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 28,
+          "character": "ي",
+          "base_char": "ي",
+          "with_tashkeel": "يُ",
+          "word_index": 6,
+          "word": "يُكَذِّبُ",
+          "start_time": 2.988,
+          "end_time": 3.028,
+          "duration": 0.04,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "y",
+              "phoneme": "y",
+              "start_time": 2.988,
+              "end_time": 3.008,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "u",
+              "phoneme": "u",
+              "start_time": 3.008,
+              "end_time": 3.028,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 29,
+          "character": "ك",
+          "base_char": "ك",
+          "with_tashkeel": "كَ",
+          "word_index": 6,
+          "word": "يُكَذِّبُ",
+          "start_time": 3.028,
+          "end_time": 3.068,
+          "duration": 0.04,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "k",
+              "phoneme": "k",
+              "start_time": 3.028,
+              "end_time": 3.048,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 3.048,
+              "end_time": 3.068,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 30,
+          "character": "ذ",
+          "base_char": "ذ",
+          "with_tashkeel": "ذِّ",
+          "word_index": 6,
+          "word": "يُكَذِّبُ",
+          "start_time": 3.068,
+          "end_time": 3.128,
+          "duration": 0.06,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "z",
+              "phoneme": "z",
+              "start_time": 3.068,
+              "end_time": 3.088,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "z",
+              "phoneme": "z",
+              "start_time": 3.088,
+              "end_time": 3.108,
+              "duration": 0.02,
+              "role": "gemination",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 3.108,
+              "end_time": 3.128,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Shaddah (Consonant Gemination)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 31,
+          "character": "ب",
+          "base_char": "ب",
+          "with_tashkeel": "بُ",
+          "word_index": 6,
+          "word": "يُكَذِّبُ",
+          "start_time": 3.128,
+          "end_time": 3.169,
+          "duration": 0.041,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "b",
+              "phoneme": "b",
+              "start_time": 3.128,
+              "end_time": 3.149,
+              "duration": 0.021,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "u",
+              "phoneme": "u",
+              "start_time": 3.149,
+              "end_time": 3.169,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 32,
+          "character": "ب",
+          "base_char": "ب",
+          "with_tashkeel": "بِ",
+          "word_index": 7,
+          "word": "بِٱلدِّينِ",
+          "start_time": 3.169,
+          "end_time": 3.209,
+          "duration": 0.04,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "b",
+              "phoneme": "b",
+              "start_time": 3.169,
+              "end_time": 3.189,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 3.189,
+              "end_time": 3.209,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 33,
+          "character": "ٱ",
+          "base_char": "ٱ",
+          "with_tashkeel": "ٱ",
+          "word_index": 7,
+          "word": "بِٱلدِّينِ",
+          "start_time": 3.209,
+          "end_time": 3.224,
+          "duration": 0.015,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "∅",
+              "phoneme": "∅",
+              "start_time": 3.209,
+              "end_time": 3.224,
+              "duration": 0.015,
+              "role": "silent",
+              "confidence": null,
+              "weak_signal": false
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Hamzat al-Wasl (Elided in Wasl)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 34,
+          "character": "ل",
+          "base_char": "ل",
+          "with_tashkeel": "ل",
+          "word_index": 7,
+          "word": "بِٱلدِّينِ",
+          "start_time": 3.224,
+          "end_time": 3.429,
+          "duration": 0.205,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "l",
+              "phoneme": "l",
+              "start_time": 3.224,
+              "end_time": 3.429,
+              "duration": 0.205,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 35,
+          "character": "د",
+          "base_char": "د",
+          "with_tashkeel": "دِّ",
+          "word_index": 7,
+          "word": "بِٱلدِّينِ",
+          "start_time": 3.429,
+          "end_time": 3.55,
+          "duration": 0.121,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "d",
+              "phoneme": "d",
+              "start_time": 3.429,
+              "end_time": 3.509,
+              "duration": 0.08,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "d",
+              "phoneme": "d",
+              "start_time": 3.509,
+              "end_time": 3.53,
+              "duration": 0.021,
+              "role": "gemination",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 3.53,
+              "end_time": 3.55,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Shaddah (Consonant Gemination)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 36,
+          "character": "ي",
+          "base_char": "ي",
+          "with_tashkeel": "ي",
+          "word_index": 7,
+          "word": "بِٱلدِّينِ",
+          "start_time": 3.55,
+          "end_time": 5.535,
+          "duration": 1.985,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "y",
+              "phoneme": "y",
+              "start_time": 3.55,
+              "end_time": 5.515,
+              "duration": 1.965,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "iː",
+              "phoneme": "iː",
+              "start_time": 5.515,
+              "end_time": 5.535,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Arid li-s-Sukoon (4 Harakat at Waqf)"
+            ],
+            "harakat": 4
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 37,
+          "character": "ن",
+          "base_char": "ن",
+          "with_tashkeel": "نِ",
+          "word_index": 7,
+          "word": "بِٱلدِّينِ",
+          "start_time": 5.535,
+          "end_time": 6.217,
+          "duration": 0.682,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "n",
+              "phoneme": "n",
+              "start_time": 5.535,
+              "end_time": 6.217,
+              "duration": 0.682,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Sukoon al-Waqf (Pause Rest)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        }
+      ],
+      "words": [
+        {
+          "word_index": 0,
+          "word": "بِسْمِ",
+          "start_time": 0.0,
+          "end_time": 1.283,
+          "duration": 1.283
+        },
+        {
+          "word_index": 1,
+          "word": "ٱللَّهِ",
+          "start_time": 1.283,
+          "end_time": 2.366,
+          "duration": 1.083
+        },
+        {
+          "word_index": 2,
+          "word": "ٱلرَّحْمَٰنِ",
+          "start_time": 2.366,
+          "end_time": 2.527,
+          "duration": 0.161
+        },
+        {
+          "word_index": 3,
+          "word": "ٱلرَّحِيمِ",
+          "start_time": 2.527,
+          "end_time": 2.707,
+          "duration": 0.18
+        },
+        {
+          "word_index": 4,
+          "word": "أَرَءَيْتَ",
+          "start_time": 2.707,
+          "end_time": 2.908,
+          "duration": 0.201
+        },
+        {
+          "word_index": 5,
+          "word": "ٱلَّذِى",
+          "start_time": 2.908,
+          "end_time": 2.988,
+          "duration": 0.08
+        },
+        {
+          "word_index": 6,
+          "word": "يُكَذِّبُ",
+          "start_time": 2.988,
+          "end_time": 3.169,
+          "duration": 0.181
+        },
+        {
+          "word_index": 7,
+          "word": "بِٱلدِّينِ",
+          "start_time": 3.169,
+          "end_time": 6.217,
+          "duration": 3.048
+        }
+      ]
+    },
+    {
+      "surah_number": 107,
+      "ayah_number": 6199,
+      "ayah_in_surah": 2,
+      "audio_url": "https://cdn.islamic.network/quran/audio/128/ar.alafasy/6199.mp3",
+      "duration_seconds": 6.466,
+      "text": "فَذَٰلِكَ ٱلَّذِى يَدُعُّ ٱلْيَتِيمَ",
+      "alignment": {
+        "method": "acoustic_ctc",
+        "estimated": false,
+        "confidence": 0.05,
+        "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+        "reading_context": "waqf"
+      },
+      "characters": [
+        {
+          "char_index": 0,
+          "character": "ف",
+          "base_char": "ف",
+          "with_tashkeel": "فَ",
+          "word_index": 0,
+          "word": "فَذَٰلِكَ",
+          "start_time": 0.0,
+          "end_time": 0.3,
+          "duration": 0.3,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "f",
+              "phoneme": "f",
+              "start_time": 0.0,
+              "end_time": 0.28,
+              "duration": 0.28,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 0.28,
+              "end_time": 0.3,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 1,
+          "character": "ذ",
+          "base_char": "ذ",
+          "with_tashkeel": "ذَٰ",
+          "word_index": 0,
+          "word": "فَذَٰلِكَ",
+          "start_time": 0.3,
+          "end_time": 1.341,
+          "duration": 1.041,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "z",
+              "phoneme": "z",
+              "start_time": 0.3,
+              "end_time": 1.101,
+              "duration": 0.801,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "aː",
+              "phoneme": "aː",
+              "start_time": 1.101,
+              "end_time": 1.341,
+              "duration": 0.24,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Tabii (2 Harakat)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 2,
+          "character": "ل",
+          "base_char": "ل",
+          "with_tashkeel": "لِ",
+          "word_index": 0,
+          "word": "فَذَٰلِكَ",
+          "start_time": 1.341,
+          "end_time": 1.541,
+          "duration": 0.2,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "l",
+              "phoneme": "l",
+              "start_time": 1.341,
+              "end_time": 1.521,
+              "duration": 0.18,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 1.521,
+              "end_time": 1.541,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 3,
+          "character": "ك",
+          "base_char": "ك",
+          "with_tashkeel": "كَ",
+          "word_index": 0,
+          "word": "فَذَٰلِكَ",
+          "start_time": 1.541,
+          "end_time": 1.581,
+          "duration": 0.04,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "k",
+              "phoneme": "k",
+              "start_time": 1.541,
+              "end_time": 1.561,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 1.561,
+              "end_time": 1.581,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 4,
+          "character": "ٱ",
+          "base_char": "ٱ",
+          "with_tashkeel": "ٱ",
+          "word_index": 1,
+          "word": "ٱلَّذِى",
+          "start_time": 1.581,
+          "end_time": 1.596,
+          "duration": 0.015,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "∅",
+              "phoneme": "∅",
+              "start_time": 1.581,
+              "end_time": 1.596,
+              "duration": 0.015,
+              "role": "silent",
+              "confidence": null,
+              "weak_signal": false
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Hamzat al-Wasl (Elided in Wasl)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 5,
+          "character": "ل",
+          "base_char": "ل",
+          "with_tashkeel": "لَّ",
+          "word_index": 1,
+          "word": "ٱلَّذِى",
+          "start_time": 1.596,
+          "end_time": 1.611,
+          "duration": 0.015,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "∅",
+              "phoneme": "∅",
+              "start_time": 1.596,
+              "end_time": 1.611,
+              "duration": 0.015,
+              "role": "silent",
+              "confidence": null,
+              "weak_signal": false
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Lam Shamsiyyah (Assimilated)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 6,
+          "character": "ذ",
+          "base_char": "ذ",
+          "with_tashkeel": "ذِ",
+          "word_index": 1,
+          "word": "ٱلَّذِى",
+          "start_time": 1.611,
+          "end_time": 1.962,
+          "duration": 0.351,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "z",
+              "phoneme": "z",
+              "start_time": 1.611,
+              "end_time": 1.942,
+              "duration": 0.331,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 1.942,
+              "end_time": 1.962,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 7,
+          "character": "ى",
+          "base_char": "ى",
+          "with_tashkeel": "ى",
+          "word_index": 1,
+          "word": "ٱلَّذِى",
+          "start_time": 1.962,
+          "end_time": 2.002,
+          "duration": 0.04,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 1.962,
+              "end_time": 1.982,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "aː",
+              "phoneme": "aː",
+              "start_time": 1.982,
+              "end_time": 2.002,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Tabii (2 Harakat)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 8,
+          "character": "ي",
+          "base_char": "ي",
+          "with_tashkeel": "يَ",
+          "word_index": 2,
+          "word": "يَدُعُّ",
+          "start_time": 2.002,
+          "end_time": 2.202,
+          "duration": 0.2,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "y",
+              "phoneme": "y",
+              "start_time": 2.002,
+              "end_time": 2.182,
+              "duration": 0.18,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.182,
+              "end_time": 2.202,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 9,
+          "character": "د",
+          "base_char": "د",
+          "with_tashkeel": "دُ",
+          "word_index": 2,
+          "word": "يَدُعُّ",
+          "start_time": 2.202,
+          "end_time": 2.582,
+          "duration": 0.38,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "d",
+              "phoneme": "d",
+              "start_time": 2.202,
+              "end_time": 2.562,
+              "duration": 0.36,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "u",
+              "phoneme": "u",
+              "start_time": 2.562,
+              "end_time": 2.582,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 10,
+          "character": "ع",
+          "base_char": "ع",
+          "with_tashkeel": "عُّ",
+          "word_index": 2,
+          "word": "يَدُعُّ",
+          "start_time": 2.582,
+          "end_time": 2.883,
+          "duration": 0.301,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.582,
+              "end_time": 2.843,
+              "duration": 0.261,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.843,
+              "end_time": 2.863,
+              "duration": 0.02,
+              "role": "gemination",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "u",
+              "phoneme": "u",
+              "start_time": 2.863,
+              "end_time": 2.883,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Shaddah (Consonant Gemination)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 11,
+          "character": "ٱ",
+          "base_char": "ٱ",
+          "with_tashkeel": "ٱ",
+          "word_index": 3,
+          "word": "ٱلْيَتِيمَ",
+          "start_time": 2.883,
+          "end_time": 2.898,
+          "duration": 0.015,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "∅",
+              "phoneme": "∅",
+              "start_time": 2.883,
+              "end_time": 2.898,
+              "duration": 0.015,
+              "role": "silent",
+              "confidence": null,
+              "weak_signal": false
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Hamzat al-Wasl (Elided in Wasl)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 12,
+          "character": "ل",
+          "base_char": "ل",
+          "with_tashkeel": "لْ",
+          "word_index": 3,
+          "word": "ٱلْيَتِيمَ",
+          "start_time": 2.898,
+          "end_time": 3.023,
+          "duration": 0.125,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "l",
+              "phoneme": "l",
+              "start_time": 2.898,
+              "end_time": 3.023,
+              "duration": 0.125,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Lam Qamariyyah (Articulated Lunar Lam)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 13,
+          "character": "ي",
+          "base_char": "ي",
+          "with_tashkeel": "يَ",
+          "word_index": 3,
+          "word": "ٱلْيَتِيمَ",
+          "start_time": 3.023,
+          "end_time": 3.223,
+          "duration": 0.2,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "y",
+              "phoneme": "y",
+              "start_time": 3.023,
+              "end_time": 3.203,
+              "duration": 0.18,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 3.203,
+              "end_time": 3.223,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 14,
+          "character": "ت",
+          "base_char": "ت",
+          "with_tashkeel": "تِ",
+          "word_index": 3,
+          "word": "ٱلْيَتِيمَ",
+          "start_time": 3.223,
+          "end_time": 3.343,
+          "duration": 0.12,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "t",
+              "phoneme": "t",
+              "start_time": 3.223,
+              "end_time": 3.323,
+              "duration": 0.1,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 3.323,
+              "end_time": 3.343,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 15,
+          "character": "ي",
+          "base_char": "ي",
+          "with_tashkeel": "ي",
+          "word_index": 3,
+          "word": "ٱلْيَتِيمَ",
+          "start_time": 3.343,
+          "end_time": 5.725,
+          "duration": 2.382,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "y",
+              "phoneme": "y",
+              "start_time": 3.343,
+              "end_time": 5.705,
+              "duration": 2.362,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "iː",
+              "phoneme": "iː",
+              "start_time": 5.705,
+              "end_time": 5.725,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Arid li-s-Sukoon (4 Harakat at Waqf)"
+            ],
+            "harakat": 4
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 16,
+          "character": "م",
+          "base_char": "م",
+          "with_tashkeel": "مَ",
+          "word_index": 3,
+          "word": "ٱلْيَتِيمَ",
+          "start_time": 5.725,
+          "end_time": 6.466,
+          "duration": 0.741,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "m",
+              "phoneme": "m",
+              "start_time": 5.725,
+              "end_time": 6.466,
+              "duration": 0.741,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Sukoon al-Waqf (Pause Rest)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        }
+      ],
+      "words": [
+        {
+          "word_index": 0,
+          "word": "فَذَٰلِكَ",
+          "start_time": 0.0,
+          "end_time": 1.581,
+          "duration": 1.581
+        },
+        {
+          "word_index": 1,
+          "word": "ٱلَّذِى",
+          "start_time": 1.581,
+          "end_time": 2.002,
+          "duration": 0.421
+        },
+        {
+          "word_index": 2,
+          "word": "يَدُعُّ",
+          "start_time": 2.002,
+          "end_time": 2.883,
+          "duration": 0.881
+        },
+        {
+          "word_index": 3,
+          "word": "ٱلْيَتِيمَ",
+          "start_time": 2.883,
+          "end_time": 6.466,
+          "duration": 3.583
+        }
+      ]
+    },
+    {
+      "surah_number": 107,
+      "ayah_number": 6200,
+      "ayah_in_surah": 3,
+      "audio_url": "https://cdn.islamic.network/quran/audio/128/ar.alafasy/6200.mp3",
+      "duration_seconds": 7.166,
+      "text": "وَلَا يَحُضُّ عَلَىٰ طَعَامِ ٱلْمِسْكِينِ",
+      "alignment": {
+        "method": "acoustic_ctc",
+        "estimated": false,
+        "confidence": 0.05,
+        "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+        "reading_context": "waqf"
+      },
+      "characters": [
+        {
+          "char_index": 0,
+          "character": "و",
+          "base_char": "و",
+          "with_tashkeel": "وَ",
+          "word_index": 0,
+          "word": "وَلَا",
+          "start_time": 0.0,
+          "end_time": 0.36,
+          "duration": 0.36,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "w",
+              "phoneme": "w",
+              "start_time": 0.0,
+              "end_time": 0.34,
+              "duration": 0.34,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 0.34,
+              "end_time": 0.36,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 1,
+          "character": "ل",
+          "base_char": "ل",
+          "with_tashkeel": "لَ",
+          "word_index": 0,
+          "word": "وَلَا",
+          "start_time": 0.36,
+          "end_time": 0.46,
+          "duration": 0.1,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "l",
+              "phoneme": "l",
+              "start_time": 0.36,
+              "end_time": 0.44,
+              "duration": 0.08,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 0.44,
+              "end_time": 0.46,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 2,
+          "character": "ا",
+          "base_char": "ا",
+          "with_tashkeel": "ا",
+          "word_index": 0,
+          "word": "وَلَا",
+          "start_time": 0.46,
+          "end_time": 0.781,
+          "duration": 0.321,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 0.46,
+              "end_time": 0.761,
+              "duration": 0.301,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "aː",
+              "phoneme": "aː",
+              "start_time": 0.761,
+              "end_time": 0.781,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Tabii (2 Harakat)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 3,
+          "character": "ي",
+          "base_char": "ي",
+          "with_tashkeel": "يَ",
+          "word_index": 1,
+          "word": "يَحُضُّ",
+          "start_time": 0.781,
+          "end_time": 1.021,
+          "duration": 0.24,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "y",
+              "phoneme": "y",
+              "start_time": 0.781,
+              "end_time": 1.001,
+              "duration": 0.22,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 1.001,
+              "end_time": 1.021,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 4,
+          "character": "ح",
+          "base_char": "ح",
+          "with_tashkeel": "حُ",
+          "word_index": 1,
+          "word": "يَحُضُّ",
+          "start_time": 1.021,
+          "end_time": 1.421,
+          "duration": 0.4,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "h",
+              "phoneme": "h",
+              "start_time": 1.021,
+              "end_time": 1.401,
+              "duration": 0.38,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "u",
+              "phoneme": "u",
+              "start_time": 1.401,
+              "end_time": 1.421,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 5,
+          "character": "ض",
+          "base_char": "ض",
+          "with_tashkeel": "ضُّ",
+          "word_index": 1,
+          "word": "يَحُضُّ",
+          "start_time": 1.421,
+          "end_time": 1.701,
+          "duration": 0.28,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "d",
+              "phoneme": "d",
+              "start_time": 1.421,
+              "end_time": 1.661,
+              "duration": 0.24,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "d",
+              "phoneme": "d",
+              "start_time": 1.661,
+              "end_time": 1.681,
+              "duration": 0.02,
+              "role": "gemination",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "u",
+              "phoneme": "u",
+              "start_time": 1.681,
+              "end_time": 1.701,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Shaddah (Consonant Gemination)",
+              "Tafkheem (Emphatic Heavy Articulation)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 6,
+          "character": "ع",
+          "base_char": "ع",
+          "with_tashkeel": "عَ",
+          "word_index": 2,
+          "word": "عَلَىٰ",
+          "start_time": 1.701,
+          "end_time": 1.902,
+          "duration": 0.201,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 1.701,
+              "end_time": 1.882,
+              "duration": 0.181,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 1.882,
+              "end_time": 1.902,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 7,
+          "character": "ل",
+          "base_char": "ل",
+          "with_tashkeel": "لَ",
+          "word_index": 2,
+          "word": "عَلَىٰ",
+          "start_time": 1.902,
+          "end_time": 1.982,
+          "duration": 0.08,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "l",
+              "phoneme": "l",
+              "start_time": 1.902,
+              "end_time": 1.962,
+              "duration": 0.06,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 1.962,
+              "end_time": 1.982,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 8,
+          "character": "ى",
+          "base_char": "ى",
+          "with_tashkeel": "ىٰ",
+          "word_index": 2,
+          "word": "عَلَىٰ",
+          "start_time": 1.982,
+          "end_time": 2.322,
+          "duration": 0.34,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 1.982,
+              "end_time": 2.302,
+              "duration": 0.32,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "aː",
+              "phoneme": "aː",
+              "start_time": 2.302,
+              "end_time": 2.322,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Tabii (2 Harakat)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 9,
+          "character": "ط",
+          "base_char": "ط",
+          "with_tashkeel": "طَ",
+          "word_index": 3,
+          "word": "طَعَامِ",
+          "start_time": 2.322,
+          "end_time": 2.562,
+          "duration": 0.24,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "t",
+              "phoneme": "t",
+              "start_time": 2.322,
+              "end_time": 2.542,
+              "duration": 0.22,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.542,
+              "end_time": 2.562,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Tafkheem (Emphatic Heavy Articulation)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 10,
+          "character": "ع",
+          "base_char": "ع",
+          "with_tashkeel": "عَ",
+          "word_index": 3,
+          "word": "طَعَامِ",
+          "start_time": 2.562,
+          "end_time": 2.662,
+          "duration": 0.1,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.562,
+              "end_time": 2.642,
+              "duration": 0.08,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.642,
+              "end_time": 2.662,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 11,
+          "character": "ا",
+          "base_char": "ا",
+          "with_tashkeel": "ا",
+          "word_index": 3,
+          "word": "طَعَامِ",
+          "start_time": 2.662,
+          "end_time": 3.243,
+          "duration": 0.581,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.662,
+              "end_time": 3.223,
+              "duration": 0.561,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "aː",
+              "phoneme": "aː",
+              "start_time": 3.223,
+              "end_time": 3.243,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Tabii (2 Harakat)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 12,
+          "character": "م",
+          "base_char": "م",
+          "with_tashkeel": "مِ",
+          "word_index": 3,
+          "word": "طَعَامِ",
+          "start_time": 3.243,
+          "end_time": 3.283,
+          "duration": 0.04,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "m",
+              "phoneme": "m",
+              "start_time": 3.243,
+              "end_time": 3.263,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 3.263,
+              "end_time": 3.283,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 13,
+          "character": "ٱ",
+          "base_char": "ٱ",
+          "with_tashkeel": "ٱ",
+          "word_index": 4,
+          "word": "ٱلْمِسْكِينِ",
+          "start_time": 3.283,
+          "end_time": 3.298,
+          "duration": 0.015,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "∅",
+              "phoneme": "∅",
+              "start_time": 3.283,
+              "end_time": 3.298,
+              "duration": 0.015,
+              "role": "silent",
+              "confidence": null,
+              "weak_signal": false
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Hamzat al-Wasl (Elided in Wasl)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 14,
+          "character": "ل",
+          "base_char": "ل",
+          "with_tashkeel": "لْ",
+          "word_index": 4,
+          "word": "ٱلْمِسْكِينِ",
+          "start_time": 3.298,
+          "end_time": 3.423,
+          "duration": 0.125,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "l",
+              "phoneme": "l",
+              "start_time": 3.298,
+              "end_time": 3.423,
+              "duration": 0.125,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Lam Qamariyyah (Articulated Lunar Lam)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 15,
+          "character": "م",
+          "base_char": "م",
+          "with_tashkeel": "مِ",
+          "word_index": 4,
+          "word": "ٱلْمِسْكِينِ",
+          "start_time": 3.423,
+          "end_time": 3.663,
+          "duration": 0.24,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "m",
+              "phoneme": "m",
+              "start_time": 3.423,
+              "end_time": 3.643,
+              "duration": 0.22,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 3.643,
+              "end_time": 3.663,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 16,
+          "character": "س",
+          "base_char": "س",
+          "with_tashkeel": "سْ",
+          "word_index": 4,
+          "word": "ٱلْمِسْكِينِ",
+          "start_time": 3.663,
+          "end_time": 3.823,
+          "duration": 0.16,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "s",
+              "phoneme": "s",
+              "start_time": 3.663,
+              "end_time": 3.823,
+              "duration": 0.16,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 17,
+          "character": "ك",
+          "base_char": "ك",
+          "with_tashkeel": "كِ",
+          "word_index": 4,
+          "word": "ٱلْمِسْكِينِ",
+          "start_time": 3.823,
+          "end_time": 3.983,
+          "duration": 0.16,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "k",
+              "phoneme": "k",
+              "start_time": 3.823,
+              "end_time": 3.963,
+              "duration": 0.14,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 3.963,
+              "end_time": 3.983,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 18,
+          "character": "ي",
+          "base_char": "ي",
+          "with_tashkeel": "ي",
+          "word_index": 4,
+          "word": "ٱلْمِسْكِينِ",
+          "start_time": 3.983,
+          "end_time": 6.465,
+          "duration": 2.482,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "y",
+              "phoneme": "y",
+              "start_time": 3.983,
+              "end_time": 6.445,
+              "duration": 2.462,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "iː",
+              "phoneme": "iː",
+              "start_time": 6.445,
+              "end_time": 6.465,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Arid li-s-Sukoon (4 Harakat at Waqf)"
+            ],
+            "harakat": 4
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 19,
+          "character": "ن",
+          "base_char": "ن",
+          "with_tashkeel": "نِ",
+          "word_index": 4,
+          "word": "ٱلْمِسْكِينِ",
+          "start_time": 6.465,
+          "end_time": 7.166,
+          "duration": 0.701,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "n",
+              "phoneme": "n",
+              "start_time": 6.465,
+              "end_time": 7.166,
+              "duration": 0.701,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Sukoon al-Waqf (Pause Rest)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        }
+      ],
+      "words": [
+        {
+          "word_index": 0,
+          "word": "وَلَا",
+          "start_time": 0.0,
+          "end_time": 0.781,
+          "duration": 0.781
+        },
+        {
+          "word_index": 1,
+          "word": "يَحُضُّ",
+          "start_time": 0.781,
+          "end_time": 1.701,
+          "duration": 0.92
+        },
+        {
+          "word_index": 2,
+          "word": "عَلَىٰ",
+          "start_time": 1.701,
+          "end_time": 2.322,
+          "duration": 0.621
+        },
+        {
+          "word_index": 3,
+          "word": "طَعَامِ",
+          "start_time": 2.322,
+          "end_time": 3.283,
+          "duration": 0.961
+        },
+        {
+          "word_index": 4,
+          "word": "ٱلْمِسْكِينِ",
+          "start_time": 3.283,
+          "end_time": 7.166,
+          "duration": 3.883
+        }
+      ]
+    },
+    {
+      "surah_number": 107,
+      "ayah_number": 6201,
+      "ayah_in_surah": 4,
+      "audio_url": "https://cdn.islamic.network/quran/audio/128/ar.alafasy/6201.mp3",
+      "duration_seconds": 5.671,
+      "text": "فَوَيْلٌۭ لِّلْمُصَلِّينَ",
+      "alignment": {
+        "method": "acoustic_ctc",
+        "estimated": false,
+        "confidence": 0.05,
+        "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+        "reading_context": "waqf"
+      },
+      "characters": [
+        {
+          "char_index": 0,
+          "character": "ف",
+          "base_char": "ف",
+          "with_tashkeel": "فَ",
+          "word_index": 0,
+          "word": "فَوَيْلٌۭ",
+          "start_time": 0.0,
+          "end_time": 0.281,
+          "duration": 0.281,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "f",
+              "phoneme": "f",
+              "start_time": 0.0,
+              "end_time": 0.261,
+              "duration": 0.261,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 0.261,
+              "end_time": 0.281,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 1,
+          "character": "و",
+          "base_char": "و",
+          "with_tashkeel": "وَ",
+          "word_index": 0,
+          "word": "فَوَيْلٌۭ",
+          "start_time": 0.281,
+          "end_time": 0.401,
+          "duration": 0.12,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "w",
+              "phoneme": "w",
+              "start_time": 0.281,
+              "end_time": 0.381,
+              "duration": 0.1,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 0.381,
+              "end_time": 0.401,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 2,
+          "character": "ي",
+          "base_char": "ي",
+          "with_tashkeel": "يْ",
+          "word_index": 0,
+          "word": "فَوَيْلٌۭ",
+          "start_time": 0.401,
+          "end_time": 0.741,
+          "duration": 0.34,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "y",
+              "phoneme": "y",
+              "start_time": 0.401,
+              "end_time": 0.721,
+              "duration": 0.32,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "iː",
+              "phoneme": "iː",
+              "start_time": 0.721,
+              "end_time": 0.741,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Tabii (2 Harakat)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 3,
+          "character": "ل",
+          "base_char": "ل",
+          "with_tashkeel": "لٌۭ",
+          "word_index": 0,
+          "word": "فَوَيْلٌۭ",
+          "start_time": 0.741,
+          "end_time": 1.423,
+          "duration": 0.682,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "l",
+              "phoneme": "l",
+              "start_time": 0.741,
+              "end_time": 1.423,
+              "duration": 0.682,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Idgham bila-Ghunnah (Complete Assimilation)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 4,
+          "character": "ل",
+          "base_char": "ل",
+          "with_tashkeel": "لِّ",
+          "word_index": 1,
+          "word": "لِّلْمُصَلِّينَ",
+          "start_time": 1.423,
+          "end_time": 1.563,
+          "duration": 0.14,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "l",
+              "phoneme": "l",
+              "start_time": 1.423,
+              "end_time": 1.443,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "l",
+              "phoneme": "l",
+              "start_time": 1.443,
+              "end_time": 1.543,
+              "duration": 0.1,
+              "role": "gemination",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 1.543,
+              "end_time": 1.563,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Shaddah (Consonant Gemination)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 5,
+          "character": "ل",
+          "base_char": "ل",
+          "with_tashkeel": "لْ",
+          "word_index": 1,
+          "word": "لِّلْمُصَلِّينَ",
+          "start_time": 1.563,
+          "end_time": 1.583,
+          "duration": 0.02,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "l",
+              "phoneme": "l",
+              "start_time": 1.563,
+              "end_time": 1.583,
+              "duration": 0.02,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 6,
+          "character": "م",
+          "base_char": "م",
+          "with_tashkeel": "مُ",
+          "word_index": 1,
+          "word": "لِّلْمُصَلِّينَ",
+          "start_time": 1.583,
+          "end_time": 1.804,
+          "duration": 0.221,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "m",
+              "phoneme": "m",
+              "start_time": 1.583,
+              "end_time": 1.783,
+              "duration": 0.2,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "u",
+              "phoneme": "u",
+              "start_time": 1.783,
+              "end_time": 1.804,
+              "duration": 0.021,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 7,
+          "character": "ص",
+          "base_char": "ص",
+          "with_tashkeel": "صَ",
+          "word_index": 1,
+          "word": "لِّلْمُصَلِّينَ",
+          "start_time": 1.804,
+          "end_time": 2.224,
+          "duration": 0.42,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "s",
+              "phoneme": "s",
+              "start_time": 1.804,
+              "end_time": 2.204,
+              "duration": 0.4,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.204,
+              "end_time": 2.224,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Tafkheem (Emphatic Heavy Articulation)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 8,
+          "character": "ل",
+          "base_char": "ل",
+          "with_tashkeel": "لِّ",
+          "word_index": 1,
+          "word": "لِّلْمُصَلِّينَ",
+          "start_time": 2.224,
+          "end_time": 2.345,
+          "duration": 0.121,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "l",
+              "phoneme": "l",
+              "start_time": 2.224,
+              "end_time": 2.304,
+              "duration": 0.08,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "l",
+              "phoneme": "l",
+              "start_time": 2.304,
+              "end_time": 2.325,
+              "duration": 0.021,
+              "role": "gemination",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 2.325,
+              "end_time": 2.345,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Shaddah (Consonant Gemination)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 9,
+          "character": "ي",
+          "base_char": "ي",
+          "with_tashkeel": "ي",
+          "word_index": 1,
+          "word": "لِّلْمُصَلِّينَ",
+          "start_time": 2.345,
+          "end_time": 5.09,
+          "duration": 2.745,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "y",
+              "phoneme": "y",
+              "start_time": 2.345,
+              "end_time": 5.07,
+              "duration": 2.725,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "iː",
+              "phoneme": "iː",
+              "start_time": 5.07,
+              "end_time": 5.09,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Arid li-s-Sukoon (4 Harakat at Waqf)"
+            ],
+            "harakat": 4
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 10,
+          "character": "ن",
+          "base_char": "ن",
+          "with_tashkeel": "نَ",
+          "word_index": 1,
+          "word": "لِّلْمُصَلِّينَ",
+          "start_time": 5.09,
+          "end_time": 5.671,
+          "duration": 0.581,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "n",
+              "phoneme": "n",
+              "start_time": 5.09,
+              "end_time": 5.671,
+              "duration": 0.581,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Sukoon al-Waqf (Pause Rest)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        }
+      ],
+      "words": [
+        {
+          "word_index": 0,
+          "word": "فَوَيْلٌۭ",
+          "start_time": 0.0,
+          "end_time": 1.423,
+          "duration": 1.423
+        },
+        {
+          "word_index": 1,
+          "word": "لِّلْمُصَلِّينَ",
+          "start_time": 1.423,
+          "end_time": 5.671,
+          "duration": 4.248
+        }
+      ]
+    },
+    {
+      "surah_number": 107,
+      "ayah_number": 6202,
+      "ayah_in_surah": 5,
+      "audio_url": "https://cdn.islamic.network/quran/audio/128/ar.alafasy/6202.mp3",
+      "duration_seconds": 7.51,
+      "text": "ٱلَّذِينَ هُمْ عَن صَلَاتِهِمْ سَاهُونَ",
+      "alignment": {
+        "method": "acoustic_ctc",
+        "estimated": false,
+        "confidence": 0.05,
+        "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+        "reading_context": "waqf"
+      },
+      "characters": [
+        {
+          "char_index": 0,
+          "character": "ٱ",
+          "base_char": "ٱ",
+          "with_tashkeel": "ٱ",
+          "word_index": 0,
+          "word": "ٱلَّذِينَ",
+          "start_time": 0.0,
+          "end_time": 0.701,
+          "duration": 0.701,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "ʔ",
+              "phoneme": "ʔ",
+              "start_time": 0.0,
+              "end_time": 0.681,
+              "duration": 0.681,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 0.681,
+              "end_time": 0.701,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Hamzat al-Wasl (Articulated at Start)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 1,
+          "character": "ل",
+          "base_char": "ل",
+          "with_tashkeel": "لَّ",
+          "word_index": 0,
+          "word": "ٱلَّذِينَ",
+          "start_time": 0.701,
+          "end_time": 0.716,
+          "duration": 0.015,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "∅",
+              "phoneme": "∅",
+              "start_time": 0.701,
+              "end_time": 0.716,
+              "duration": 0.015,
+              "role": "silent",
+              "confidence": null,
+              "weak_signal": false
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Lam Shamsiyyah (Assimilated)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 2,
+          "character": "ذ",
+          "base_char": "ذ",
+          "with_tashkeel": "ذِ",
+          "word_index": 0,
+          "word": "ٱلَّذِينَ",
+          "start_time": 0.716,
+          "end_time": 0.821,
+          "duration": 0.105,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "z",
+              "phoneme": "z",
+              "start_time": 0.716,
+              "end_time": 0.801,
+              "duration": 0.085,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 0.801,
+              "end_time": 0.821,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 3,
+          "character": "ي",
+          "base_char": "ي",
+          "with_tashkeel": "ي",
+          "word_index": 0,
+          "word": "ٱلَّذِينَ",
+          "start_time": 0.821,
+          "end_time": 1.081,
+          "duration": 0.26,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "y",
+              "phoneme": "y",
+              "start_time": 0.821,
+              "end_time": 1.061,
+              "duration": 0.24,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "iː",
+              "phoneme": "iː",
+              "start_time": 1.061,
+              "end_time": 1.081,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Tabii (2 Harakat)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 4,
+          "character": "ن",
+          "base_char": "ن",
+          "with_tashkeel": "نَ",
+          "word_index": 0,
+          "word": "ٱلَّذِينَ",
+          "start_time": 1.081,
+          "end_time": 1.322,
+          "duration": 0.241,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "n",
+              "phoneme": "n",
+              "start_time": 1.081,
+              "end_time": 1.302,
+              "duration": 0.221,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 1.302,
+              "end_time": 1.322,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 5,
+          "character": "ه",
+          "base_char": "ه",
+          "with_tashkeel": "هُ",
+          "word_index": 1,
+          "word": "هُمْ",
+          "start_time": 1.322,
+          "end_time": 1.622,
+          "duration": 0.3,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "h",
+              "phoneme": "h",
+              "start_time": 1.322,
+              "end_time": 1.602,
+              "duration": 0.28,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "u",
+              "phoneme": "u",
+              "start_time": 1.602,
+              "end_time": 1.622,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 6,
+          "character": "م",
+          "base_char": "م",
+          "with_tashkeel": "مْ",
+          "word_index": 1,
+          "word": "هُمْ",
+          "start_time": 1.622,
+          "end_time": 1.762,
+          "duration": 0.14,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "m",
+              "phoneme": "m",
+              "start_time": 1.622,
+              "end_time": 1.762,
+              "duration": 0.14,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 7,
+          "character": "ع",
+          "base_char": "ع",
+          "with_tashkeel": "عَ",
+          "word_index": 2,
+          "word": "عَن",
+          "start_time": 1.762,
+          "end_time": 2.664,
+          "duration": 0.902,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 1.762,
+              "end_time": 2.644,
+              "duration": 0.882,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.644,
+              "end_time": 2.664,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 8,
+          "character": "ن",
+          "base_char": "ن",
+          "with_tashkeel": "ن",
+          "word_index": 2,
+          "word": "عَن",
+          "start_time": 2.664,
+          "end_time": 2.844,
+          "duration": 0.18,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "n",
+              "phoneme": "n",
+              "start_time": 2.664,
+              "end_time": 2.844,
+              "duration": 0.18,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Ikhfa Haqiqi (2 Harakat Nasal Concealment)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 9,
+          "character": "ص",
+          "base_char": "ص",
+          "with_tashkeel": "صَ",
+          "word_index": 3,
+          "word": "صَلَاتِهِمْ",
+          "start_time": 2.844,
+          "end_time": 3.064,
+          "duration": 0.22,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "s",
+              "phoneme": "s",
+              "start_time": 2.844,
+              "end_time": 3.044,
+              "duration": 0.2,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 3.044,
+              "end_time": 3.064,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Tafkheem (Emphatic Heavy Articulation)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 10,
+          "character": "ل",
+          "base_char": "ل",
+          "with_tashkeel": "لَ",
+          "word_index": 3,
+          "word": "صَلَاتِهِمْ",
+          "start_time": 3.064,
+          "end_time": 3.144,
+          "duration": 0.08,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "l",
+              "phoneme": "l",
+              "start_time": 3.064,
+              "end_time": 3.124,
+              "duration": 0.06,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 3.124,
+              "end_time": 3.144,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 11,
+          "character": "ا",
+          "base_char": "ا",
+          "with_tashkeel": "ا",
+          "word_index": 3,
+          "word": "صَلَاتِهِمْ",
+          "start_time": 3.144,
+          "end_time": 3.485,
+          "duration": 0.341,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 3.144,
+              "end_time": 3.465,
+              "duration": 0.321,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "aː",
+              "phoneme": "aː",
+              "start_time": 3.465,
+              "end_time": 3.485,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Tabii (2 Harakat)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 12,
+          "character": "ت",
+          "base_char": "ت",
+          "with_tashkeel": "تِ",
+          "word_index": 3,
+          "word": "صَلَاتِهِمْ",
+          "start_time": 3.485,
+          "end_time": 3.705,
+          "duration": 0.22,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "t",
+              "phoneme": "t",
+              "start_time": 3.485,
+              "end_time": 3.685,
+              "duration": 0.2,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 3.685,
+              "end_time": 3.705,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 13,
+          "character": "ه",
+          "base_char": "ه",
+          "with_tashkeel": "هِ",
+          "word_index": 3,
+          "word": "صَلَاتِهِمْ",
+          "start_time": 3.705,
+          "end_time": 3.945,
+          "duration": 0.24,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "h",
+              "phoneme": "h",
+              "start_time": 3.705,
+              "end_time": 3.925,
+              "duration": 0.22,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 3.925,
+              "end_time": 3.945,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 14,
+          "character": "م",
+          "base_char": "م",
+          "with_tashkeel": "مْ",
+          "word_index": 3,
+          "word": "صَلَاتِهِمْ",
+          "start_time": 3.945,
+          "end_time": 4.146,
+          "duration": 0.201,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "m",
+              "phoneme": "m",
+              "start_time": 3.945,
+              "end_time": 4.146,
+              "duration": 0.201,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 15,
+          "character": "س",
+          "base_char": "س",
+          "with_tashkeel": "سَ",
+          "word_index": 4,
+          "word": "سَاهُونَ",
+          "start_time": 4.146,
+          "end_time": 4.266,
+          "duration": 0.12,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "s",
+              "phoneme": "s",
+              "start_time": 4.146,
+              "end_time": 4.246,
+              "duration": 0.1,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 4.246,
+              "end_time": 4.266,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 16,
+          "character": "ا",
+          "base_char": "ا",
+          "with_tashkeel": "ا",
+          "word_index": 4,
+          "word": "سَاهُونَ",
+          "start_time": 4.266,
+          "end_time": 4.606,
+          "duration": 0.34,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 4.266,
+              "end_time": 4.586,
+              "duration": 0.32,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "aː",
+              "phoneme": "aː",
+              "start_time": 4.586,
+              "end_time": 4.606,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Tabii (2 Harakat)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 17,
+          "character": "ه",
+          "base_char": "ه",
+          "with_tashkeel": "هُ",
+          "word_index": 4,
+          "word": "سَاهُونَ",
+          "start_time": 4.606,
+          "end_time": 4.706,
+          "duration": 0.1,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "h",
+              "phoneme": "h",
+              "start_time": 4.606,
+              "end_time": 4.686,
+              "duration": 0.08,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "u",
+              "phoneme": "u",
+              "start_time": 4.686,
+              "end_time": 4.706,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 18,
+          "character": "و",
+          "base_char": "و",
+          "with_tashkeel": "و",
+          "word_index": 4,
+          "word": "سَاهُونَ",
+          "start_time": 4.706,
+          "end_time": 6.769,
+          "duration": 2.063,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "w",
+              "phoneme": "w",
+              "start_time": 4.706,
+              "end_time": 6.749,
+              "duration": 2.043,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "uː",
+              "phoneme": "uː",
+              "start_time": 6.749,
+              "end_time": 6.769,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Arid li-s-Sukoon (4 Harakat at Waqf)"
+            ],
+            "harakat": 4
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 19,
+          "character": "ن",
+          "base_char": "ن",
+          "with_tashkeel": "نَ",
+          "word_index": 4,
+          "word": "سَاهُونَ",
+          "start_time": 6.769,
+          "end_time": 7.51,
+          "duration": 0.741,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "n",
+              "phoneme": "n",
+              "start_time": 6.769,
+              "end_time": 7.51,
+              "duration": 0.741,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Sukoon al-Waqf (Pause Rest)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        }
+      ],
+      "words": [
+        {
+          "word_index": 0,
+          "word": "ٱلَّذِينَ",
+          "start_time": 0.0,
+          "end_time": 1.322,
+          "duration": 1.322
+        },
+        {
+          "word_index": 1,
+          "word": "هُمْ",
+          "start_time": 1.322,
+          "end_time": 1.762,
+          "duration": 0.44
+        },
+        {
+          "word_index": 2,
+          "word": "عَن",
+          "start_time": 1.762,
+          "end_time": 2.844,
+          "duration": 1.082
+        },
+        {
+          "word_index": 3,
+          "word": "صَلَاتِهِمْ",
+          "start_time": 2.844,
+          "end_time": 4.146,
+          "duration": 1.302
+        },
+        {
+          "word_index": 4,
+          "word": "سَاهُونَ",
+          "start_time": 4.146,
+          "end_time": 7.51,
+          "duration": 3.364
+        }
+      ]
+    },
+    {
+      "surah_number": 107,
+      "ayah_number": 6203,
+      "ayah_in_surah": 6,
+      "audio_url": "https://cdn.islamic.network/quran/audio/128/ar.alafasy/6203.mp3",
+      "duration_seconds": 7.564,
+      "text": "ٱلَّذِينَ هُمْ يُرَآءُونَ",
+      "alignment": {
+        "method": "acoustic_ctc",
+        "estimated": false,
+        "confidence": 0.05,
+        "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+        "reading_context": "waqf"
+      },
+      "characters": [
+        {
+          "char_index": 0,
+          "character": "ٱ",
+          "base_char": "ٱ",
+          "with_tashkeel": "ٱ",
+          "word_index": 0,
+          "word": "ٱلَّذِينَ",
+          "start_time": 0.0,
+          "end_time": 0.742,
+          "duration": 0.742,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "ʔ",
+              "phoneme": "ʔ",
+              "start_time": 0.0,
+              "end_time": 0.722,
+              "duration": 0.722,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 0.722,
+              "end_time": 0.742,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Hamzat al-Wasl (Articulated at Start)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 1,
+          "character": "ل",
+          "base_char": "ل",
+          "with_tashkeel": "لَّ",
+          "word_index": 0,
+          "word": "ٱلَّذِينَ",
+          "start_time": 0.742,
+          "end_time": 0.757,
+          "duration": 0.015,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "∅",
+              "phoneme": "∅",
+              "start_time": 0.742,
+              "end_time": 0.757,
+              "duration": 0.015,
+              "role": "silent",
+              "confidence": null,
+              "weak_signal": false
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Lam Shamsiyyah (Assimilated)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 2,
+          "character": "ذ",
+          "base_char": "ذ",
+          "with_tashkeel": "ذِ",
+          "word_index": 0,
+          "word": "ٱلَّذِينَ",
+          "start_time": 0.757,
+          "end_time": 0.843,
+          "duration": 0.086,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "z",
+              "phoneme": "z",
+              "start_time": 0.757,
+              "end_time": 0.823,
+              "duration": 0.066,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "i",
+              "phoneme": "i",
+              "start_time": 0.823,
+              "end_time": 0.843,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 3,
+          "character": "ي",
+          "base_char": "ي",
+          "with_tashkeel": "ي",
+          "word_index": 0,
+          "word": "ٱلَّذِينَ",
+          "start_time": 0.843,
+          "end_time": 1.124,
+          "duration": 0.281,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "y",
+              "phoneme": "y",
+              "start_time": 0.843,
+              "end_time": 1.103,
+              "duration": 0.26,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "iː",
+              "phoneme": "iː",
+              "start_time": 1.103,
+              "end_time": 1.124,
+              "duration": 0.021,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Tabii (2 Harakat)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 4,
+          "character": "ن",
+          "base_char": "ن",
+          "with_tashkeel": "نَ",
+          "word_index": 0,
+          "word": "ٱلَّذِينَ",
+          "start_time": 1.124,
+          "end_time": 1.364,
+          "duration": 0.24,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "n",
+              "phoneme": "n",
+              "start_time": 1.124,
+              "end_time": 1.344,
+              "duration": 0.22,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 1.344,
+              "end_time": 1.364,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 5,
+          "character": "ه",
+          "base_char": "ه",
+          "with_tashkeel": "هُ",
+          "word_index": 1,
+          "word": "هُمْ",
+          "start_time": 1.364,
+          "end_time": 1.605,
+          "duration": 0.241,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "h",
+              "phoneme": "h",
+              "start_time": 1.364,
+              "end_time": 1.585,
+              "duration": 0.221,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "u",
+              "phoneme": "u",
+              "start_time": 1.585,
+              "end_time": 1.605,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 6,
+          "character": "م",
+          "base_char": "م",
+          "with_tashkeel": "مْ",
+          "word_index": 1,
+          "word": "هُمْ",
+          "start_time": 1.605,
+          "end_time": 1.786,
+          "duration": 0.181,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "m",
+              "phoneme": "m",
+              "start_time": 1.605,
+              "end_time": 1.786,
+              "duration": 0.181,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 7,
+          "character": "ي",
+          "base_char": "ي",
+          "with_tashkeel": "يُ",
+          "word_index": 2,
+          "word": "يُرَآءُونَ",
+          "start_time": 1.786,
+          "end_time": 2.026,
+          "duration": 0.24,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "y",
+              "phoneme": "y",
+              "start_time": 1.786,
+              "end_time": 2.006,
+              "duration": 0.22,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "u",
+              "phoneme": "u",
+              "start_time": 2.006,
+              "end_time": 2.026,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 8,
+          "character": "ر",
+          "base_char": "ر",
+          "with_tashkeel": "رَ",
+          "word_index": 2,
+          "word": "يُرَآءُونَ",
+          "start_time": 2.026,
+          "end_time": 2.127,
+          "duration": 0.101,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "r",
+              "phoneme": "r",
+              "start_time": 2.026,
+              "end_time": 2.107,
+              "duration": 0.081,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.107,
+              "end_time": 2.127,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 9,
+          "character": "ا",
+          "base_char": "ا",
+          "with_tashkeel": "آ",
+          "word_index": 2,
+          "word": "يُرَآءُونَ",
+          "start_time": 2.127,
+          "end_time": 4.133,
+          "duration": 2.006,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.127,
+              "end_time": 4.113,
+              "duration": 1.986,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "aːː",
+              "phoneme": "aːː",
+              "start_time": 4.113,
+              "end_time": 4.133,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Wajib Muttasil (4-5 Harakat)"
+            ],
+            "harakat": 4
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 10,
+          "character": "ء",
+          "base_char": "ء",
+          "with_tashkeel": "ءُ",
+          "word_index": 2,
+          "word": "يُرَآءُونَ",
+          "start_time": 4.133,
+          "end_time": 4.233,
+          "duration": 0.1,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 4.133,
+              "end_time": 4.213,
+              "duration": 0.08,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "u",
+              "phoneme": "u",
+              "start_time": 4.213,
+              "end_time": 4.233,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Hamzat al-Qat (Glottal Stop)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 11,
+          "character": "و",
+          "base_char": "و",
+          "with_tashkeel": "و",
+          "word_index": 2,
+          "word": "يُرَآءُونَ",
+          "start_time": 4.233,
+          "end_time": 6.922,
+          "duration": 2.689,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "w",
+              "phoneme": "w",
+              "start_time": 4.233,
+              "end_time": 6.902,
+              "duration": 2.669,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "uː",
+              "phoneme": "uː",
+              "start_time": 6.902,
+              "end_time": 6.922,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Arid li-s-Sukoon (4 Harakat at Waqf)"
+            ],
+            "harakat": 4
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 12,
+          "character": "ن",
+          "base_char": "ن",
+          "with_tashkeel": "نَ",
+          "word_index": 2,
+          "word": "يُرَآءُونَ",
+          "start_time": 6.922,
+          "end_time": 7.564,
+          "duration": 0.642,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "n",
+              "phoneme": "n",
+              "start_time": 6.922,
+              "end_time": 7.564,
+              "duration": 0.642,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Sukoon al-Waqf (Pause Rest)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        }
+      ],
+      "words": [
+        {
+          "word_index": 0,
+          "word": "ٱلَّذِينَ",
+          "start_time": 0.0,
+          "end_time": 1.364,
+          "duration": 1.364
+        },
+        {
+          "word_index": 1,
+          "word": "هُمْ",
+          "start_time": 1.364,
+          "end_time": 1.786,
+          "duration": 0.422
+        },
+        {
+          "word_index": 2,
+          "word": "يُرَآءُونَ",
+          "start_time": 1.786,
+          "end_time": 7.564,
+          "duration": 5.778
+        }
+      ]
+    },
+    {
+      "surah_number": 107,
+      "ayah_number": 6204,
+      "ayah_in_surah": 7,
+      "audio_url": "https://cdn.islamic.network/quran/audio/128/ar.alafasy/6204.mp3",
+      "duration_seconds": 7.199,
+      "text": "وَيَمْنَعُونَ ٱلْمَاعُونَ",
+      "alignment": {
+        "method": "acoustic_ctc",
+        "estimated": false,
+        "confidence": 0.05,
+        "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+        "reading_context": "waqf"
+      },
+      "characters": [
+        {
+          "char_index": 0,
+          "character": "و",
+          "base_char": "و",
+          "with_tashkeel": "وَ",
+          "word_index": 0,
+          "word": "وَيَمْنَعُونَ",
+          "start_time": 0.0,
+          "end_time": 0.321,
+          "duration": 0.321,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "w",
+              "phoneme": "w",
+              "start_time": 0.0,
+              "end_time": 0.301,
+              "duration": 0.301,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 0.301,
+              "end_time": 0.321,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 1,
+          "character": "ي",
+          "base_char": "ي",
+          "with_tashkeel": "يَ",
+          "word_index": 0,
+          "word": "وَيَمْنَعُونَ",
+          "start_time": 0.321,
+          "end_time": 0.541,
+          "duration": 0.22,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "y",
+              "phoneme": "y",
+              "start_time": 0.321,
+              "end_time": 0.521,
+              "duration": 0.2,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 0.521,
+              "end_time": 0.541,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 2,
+          "character": "م",
+          "base_char": "م",
+          "with_tashkeel": "مْ",
+          "word_index": 0,
+          "word": "وَيَمْنَعُونَ",
+          "start_time": 0.541,
+          "end_time": 0.722,
+          "duration": 0.181,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "m",
+              "phoneme": "m",
+              "start_time": 0.541,
+              "end_time": 0.722,
+              "duration": 0.181,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 3,
+          "character": "ن",
+          "base_char": "ن",
+          "with_tashkeel": "نَ",
+          "word_index": 0,
+          "word": "وَيَمْنَعُونَ",
+          "start_time": 0.722,
+          "end_time": 0.963,
+          "duration": 0.241,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "n",
+              "phoneme": "n",
+              "start_time": 0.722,
+              "end_time": 0.943,
+              "duration": 0.221,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 0.943,
+              "end_time": 0.963,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 4,
+          "character": "ع",
+          "base_char": "ع",
+          "with_tashkeel": "عُ",
+          "word_index": 0,
+          "word": "وَيَمْنَعُونَ",
+          "start_time": 0.963,
+          "end_time": 1.063,
+          "duration": 0.1,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 0.963,
+              "end_time": 1.043,
+              "duration": 0.08,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "u",
+              "phoneme": "u",
+              "start_time": 1.043,
+              "end_time": 1.063,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 5,
+          "character": "و",
+          "base_char": "و",
+          "with_tashkeel": "و",
+          "word_index": 0,
+          "word": "وَيَمْنَعُونَ",
+          "start_time": 1.063,
+          "end_time": 1.404,
+          "duration": 0.341,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "w",
+              "phoneme": "w",
+              "start_time": 1.063,
+              "end_time": 1.384,
+              "duration": 0.321,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "uː",
+              "phoneme": "uː",
+              "start_time": 1.384,
+              "end_time": 1.404,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Tabii (2 Harakat)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 6,
+          "character": "ن",
+          "base_char": "ن",
+          "with_tashkeel": "نَ",
+          "word_index": 0,
+          "word": "وَيَمْنَعُونَ",
+          "start_time": 1.404,
+          "end_time": 1.664,
+          "duration": 0.26,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "n",
+              "phoneme": "n",
+              "start_time": 1.404,
+              "end_time": 1.644,
+              "duration": 0.24,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 1.644,
+              "end_time": 1.664,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 7,
+          "character": "ٱ",
+          "base_char": "ٱ",
+          "with_tashkeel": "ٱ",
+          "word_index": 1,
+          "word": "ٱلْمَاعُونَ",
+          "start_time": 1.664,
+          "end_time": 1.679,
+          "duration": 0.015,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "∅",
+              "phoneme": "∅",
+              "start_time": 1.664,
+              "end_time": 1.679,
+              "duration": 0.015,
+              "role": "silent",
+              "confidence": null,
+              "weak_signal": false
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Hamzat al-Wasl (Elided in Wasl)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 8,
+          "character": "ل",
+          "base_char": "ل",
+          "with_tashkeel": "لْ",
+          "word_index": 1,
+          "word": "ٱلْمَاعُونَ",
+          "start_time": 1.679,
+          "end_time": 1.825,
+          "duration": 0.146,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "l",
+              "phoneme": "l",
+              "start_time": 1.679,
+              "end_time": 1.825,
+              "duration": 0.146,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Lam Qamariyyah (Articulated Lunar Lam)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 9,
+          "character": "م",
+          "base_char": "م",
+          "with_tashkeel": "مَ",
+          "word_index": 1,
+          "word": "ٱلْمَاعُونَ",
+          "start_time": 1.825,
+          "end_time": 1.925,
+          "duration": 0.1,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "m",
+              "phoneme": "m",
+              "start_time": 1.825,
+              "end_time": 1.905,
+              "duration": 0.08,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 1.905,
+              "end_time": 1.925,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 10,
+          "character": "ا",
+          "base_char": "ا",
+          "with_tashkeel": "ا",
+          "word_index": 1,
+          "word": "ٱلْمَاعُونَ",
+          "start_time": 1.925,
+          "end_time": 2.326,
+          "duration": 0.401,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 1.925,
+              "end_time": 2.306,
+              "duration": 0.381,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "aː",
+              "phoneme": "aː",
+              "start_time": 2.306,
+              "end_time": 2.326,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Tabii (2 Harakat)"
+            ],
+            "harakat": 2
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 11,
+          "character": "ع",
+          "base_char": "ع",
+          "with_tashkeel": "عُ",
+          "word_index": 1,
+          "word": "ٱلْمَاعُونَ",
+          "start_time": 2.326,
+          "end_time": 2.406,
+          "duration": 0.08,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "a",
+              "phoneme": "a",
+              "start_time": 2.326,
+              "end_time": 2.386,
+              "duration": 0.06,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "u",
+              "phoneme": "u",
+              "start_time": 2.386,
+              "end_time": 2.406,
+              "duration": 0.02,
+              "role": "short_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Standard Consonant"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 12,
+          "character": "و",
+          "base_char": "و",
+          "with_tashkeel": "و",
+          "word_index": 1,
+          "word": "ٱلْمَاعُونَ",
+          "start_time": 2.406,
+          "end_time": 5.013,
+          "duration": 2.607,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "w",
+              "phoneme": "w",
+              "start_time": 2.406,
+              "end_time": 4.993,
+              "duration": 2.587,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            },
+            {
+              "symbol": "uː",
+              "phoneme": "uː",
+              "start_time": 4.993,
+              "end_time": 5.013,
+              "duration": 0.02,
+              "role": "long_vowel",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Madd Arid li-s-Sukoon (4 Harakat at Waqf)"
+            ],
+            "harakat": 4
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        },
+        {
+          "char_index": 13,
+          "character": "ن",
+          "base_char": "ن",
+          "with_tashkeel": "نَ",
+          "word_index": 1,
+          "word": "ٱلْمَاعُونَ",
+          "start_time": 5.013,
+          "end_time": 7.199,
+          "duration": 2.186,
+          "confidence": 0.05,
+          "phonemes": [
+            {
+              "symbol": "n",
+              "phoneme": "n",
+              "start_time": 5.013,
+              "end_time": 7.199,
+              "duration": 2.186,
+              "role": "consonant",
+              "confidence": 0.05,
+              "weak_signal": true
+            }
+          ],
+          "tajweed": {
+            "rules": [
+              "Sukoon al-Waqf (Pause Rest)"
+            ],
+            "harakat": 1
+          },
+          "alignment": {
+            "method": "acoustic_ctc",
+            "estimated": false,
+            "confidence": 0.05,
+            "model": "rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v2",
+            "reading_context": "waqf"
+          }
+        }
+      ],
+      "words": [
+        {
+          "word_index": 0,
+          "word": "وَيَمْنَعُونَ",
+          "start_time": 0.0,
+          "end_time": 1.664,
+          "duration": 1.664
+        },
+        {
+          "word_index": 1,
+          "word": "ٱلْمَاعُونَ",
+          "start_time": 1.664,
+          "end_time": 7.199,
+          "duration": 5.535
+        }
+      ]
+    }
+  ]
+}

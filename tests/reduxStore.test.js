@@ -12,6 +12,8 @@ import {
   goalsActions,
   setLDataThunk,
   rehydrateAccountState,
+  quizActions,
+  glossaryActions,
 } from "../src/store.js";
 
 describe("Redux Store & Production Slice Integration", () => {
@@ -432,6 +434,35 @@ describe("Redux Store & Production Slice Integration", () => {
       }
       store.dispatch(rehydrateAccountState());
     }
+  });
+
+  it("restores quiz and glossary cloud preferences without resetting live UI or quiz session state", () => {
+    const initialTimestamps = store.getState().ui.enableTimestamps;
+    const initialStreak = store.getState().quiz.streak;
+    store.dispatch(quizActions.restorePersistentPreferencesFromCloud({
+      answerMode: "free",
+      hapticFeedback: false,
+      arabicFontSize: "xl",
+      showTajweedInQuiz: false,
+      mistakes: [{ sn: 2, ayatNum: 255, qId: "cloud-mistake" }],
+    }));
+    store.dispatch(glossaryActions.restorePersistentPreferencesFromCloud({
+      category: "tafsir",
+      recentTermIds: ["term-a", "term-b"],
+    }));
+    expect(store.getState().quiz).toMatchObject({
+      answerMode: "free",
+      hapticFeedback: false,
+      arabicFontSize: "xl",
+      showTajweedInQuiz: false,
+      mistakes: [{ sn: 2, ayatNum: 255, qId: "cloud-mistake" }],
+      streak: initialStreak,
+    });
+    expect(store.getState().glossary).toMatchObject({
+      category: "tafsir",
+      recentTermIds: ["term-a", "term-b"],
+    });
+    expect(store.getState().ui.enableTimestamps).toBe(initialTimestamps);
   });
 
 });

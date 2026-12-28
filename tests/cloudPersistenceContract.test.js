@@ -91,4 +91,39 @@ describe("local persistence must have cloud coverage", () => {
       syncUtils
     ).addedKeys).toEqual([]);
   });
+
+
+  it("accepts only DATA_KEYS aliases whose values are registered for cloud sync", () => {
+    const known = '+ PersistenceRepository.setLocal(DATA_KEYS.LEARN, value);';
+    expect(extractUnverifiablePersistenceCalls(known, syncUtils)).toEqual([]);
+    expect(validateAddedPersistedKeys(known, syncUtils).errors).toEqual([]);
+
+    const unknown = '+ safeSetItem(DATA_KEYS.NOT_REGISTERED, value);';
+    expect(extractUnverifiablePersistenceCalls(unknown, syncUtils)).toHaveLength(1);
+    expect(validateAddedPersistedKeys(unknown, syncUtils).errors[0]).toContain("clé dynamique");
+  });
+
+  it("allows only the explicitly marked per-device sync outbox key to use a dynamic local key", () => {
+    const queueDiff = [
+      "diff --git a/src/utils/syncQueue.js b/src/utils/syncQueue.js",
+      "+++ b/src/utils/syncQueue.js",
+      "+ safeSetItem(key, bounded); // LOCAL_ONLY_SYNC_QUEUE: per-device retry metadata",
+    ].join("\n");
+    expect(extractUnverifiablePersistenceCalls(queueDiff, syncUtils)).toEqual([]);
+
+    const unmarkedQueueDiff = [
+      "diff --git a/src/utils/syncQueue.js b/src/utils/syncQueue.js",
+      "+++ b/src/utils/syncQueue.js",
+      "+ safeSetItem(key, bounded);",
+    ].join("\n");
+    expect(extractUnverifiablePersistenceCalls(unmarkedQueueDiff, syncUtils)).toHaveLength(1);
+
+    const unrelatedFileDiff = [
+      "diff --git a/src/utils/otherFeature.js b/src/utils/otherFeature.js",
+      "+++ b/src/utils/otherFeature.js",
+      "+ safeSetItem(key, value); // LOCAL_ONLY_SYNC_QUEUE: must not bypass the guard",
+    ].join("\n");
+    expect(extractUnverifiablePersistenceCalls(unrelatedFileDiff, syncUtils)).toHaveLength(1);
+  });
+
 });

@@ -108,7 +108,7 @@ export function writeSyncQueue(uid, ops) {
     safeRemoveItem(key);
     return [];
   }
-  safeSetItem(key, bounded);
+  safeSetItem(key, bounded); // LOCAL_ONLY_SYNC_QUEUE: per-device retry metadata, not user data.
   return bounded;
 }
 

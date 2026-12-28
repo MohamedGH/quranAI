@@ -35,17 +35,37 @@ export function extractAddedPersistedKeys(diffText) {
   return [...keys].sort();
 }
 
-export function extractUnverifiablePersistenceCalls(diffText) {
+export function extractUnverifiablePersistenceCalls(diffText, syncUtilsSource = "") {
   const calls = [];
+  const registeredDataKeyNames = new Set(
+    [...syncUtilsSource.matchAll(/DATA_KEYS\.([A-Z_]+)\s*=\s*["']([^"']+)["']/g)]
+      .filter((match) => getCloudManagedKeys(syncUtilsSource).has(match[2]))
+      .map((match) => match[1])
+  );
+  let currentFile = "";
   for (const line of diffText.split(/\r?\n/)) {
+    if (line.startsWith("+++ b/")) {
+      currentFile = line.slice("+++ b/".length);
+      continue;
+    }
     if (!line.startsWith("+") || line.startsWith("+++")) continue;
     const source = line.slice(1);
     const call = source.match(/(?:safeSetItem|setItem|setLocal)\s*\((.*)/);
     if (!call) continue;
     const argument = call[1].trim();
-    const isRegisteredPreferenceMapping = /^QURAN_PREFERENCE_STORAGE_KEYS\[\s*[A-Za-z_$][\w$]*\s*\]\s*,/.test(argument);
+    const preferenceMatch = argument.match(/^QURAN_PREFERENCE_STORAGE_KEYS\[\s*[A-Za-z_$][\w$]*\s*\]\s*,/);
+    const dataKeyMatch = argument.match(/^DATA_KEYS\.([A-Z_]+)\s*,/);
+    const isRegisteredPreferenceMapping = Boolean(preferenceMatch);
+    const isRegisteredDataKey = Boolean(dataKeyMatch && registeredDataKeyNames.has(dataKeyMatch[1]));
     const isLiteralKey = argument.startsWith(String.fromCharCode(34)) || argument.startsWith(String.fromCharCode(39));
-    if (!isLiteralKey && !isRegisteredPreferenceMapping) calls.push(source.trim());
+    // The per-account sync outbox is device-local technical metadata, not user data.
+    // Permit its dynamic UID-scoped key only in this module and with this explicit marker.
+    const isDeclaredLocalSyncQueue =
+      currentFile === "src/utils/syncQueue.js" &&
+      /LOCAL_ONLY_SYNC_QUEUE/.test(source);
+    if (!isLiteralKey && !isRegisteredPreferenceMapping && !isRegisteredDataKey && !isDeclaredLocalSyncQueue) {
+      calls.push(source.trim());
+    }
   }
   return calls;
 }
@@ -53,7 +73,7 @@ export function extractUnverifiablePersistenceCalls(diffText) {
 export function validateAddedPersistedKeys(diffText, syncUtilsSource) {
   const cloudKeys = getCloudManagedKeys(syncUtilsSource);
   const addedKeys = extractAddedPersistedKeys(diffText);
-  const unverifiableCalls = extractUnverifiablePersistenceCalls(diffText);
+  const unverifiableCalls = extractUnverifiablePersistenceCalls(diffText, syncUtilsSource);
   return {
     addedKeys,
     errors: [

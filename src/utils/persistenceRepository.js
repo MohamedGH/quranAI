@@ -160,7 +160,7 @@ export const PersistenceRepository = {
             ...local,
             ui: { ...asRecord(local.ui), uiElementPositions: mergedPositions },
           };
-          safeSetItem(DATA_KEYS.OPTIONS, preserved);
+          safeSetItem("quran_options", preserved);
           safeSetItem("quran_uiElementPositions", mergedPositions);
           mergedState.options = preserved;
         }

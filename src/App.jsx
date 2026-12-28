@@ -26,7 +26,7 @@ import { getRedirectResult, onAuthStateChanged, signOut } from "firebase/auth";
 
 import { store, sel, act, uiActions, quranActions, playerActions, learnActions, collectionsActions, voiceActions, goalsActions, revisionActions, errorActions, offlineActions, setLDataThunk, rehydrateAccountState } from "./store.js";
 import { TOMBSTONE_SCOPES, recordLocalTombstone } from "./utils/syncTombstones.js";
-import { activateAccountStorageScope, deactivateAccountStorageScope } from "./utils/accountStorageIsolation.js";
+import { activateAccountStorageScope, deactivateAccountStorageScope, getActiveStorageUid } from "./utils/accountStorageIsolation.js";
 import { firebaseAuth, browserPopupRedirectResolver } from "./firebase.js";
 import { StyleTag } from "./components/common/StyleTag.jsx";
 import { ArabicKeyboard, ArabicKeyboardContext, useArabicKeyboard } from "./components/common/ArabicKeyboard.jsx";
@@ -10588,6 +10588,13 @@ export default function App() {
 
       onSignedOut: ({ confirmed } = {}) => {
         logGoogleAuthDiagnostic("firebase-auth-signed-out", { confirmed: confirmed === true });
+        if (confirmed) {
+          const activeUid = getActiveStorageUid();
+          if (activeUid) {
+            deactivateAccountStorageScope(activeUid);
+            store.dispatch(rehydrateAccountState());
+          }
+        }
         restoreNonFirebaseSession({ clearStaleFirebase: confirmed === true });
       },
 
@@ -10628,12 +10635,19 @@ export default function App() {
       });
       store.dispatch(rehydrateAccountState());
       saveSessionUser(u);
+    } else {
+      // Guest/demo sessions must never inherit the last Firebase account's working set.
+      const activeUid = getActiveStorageUid();
+      if (activeUid) {
+        deactivateAccountStorageScope(activeUid);
+        store.dispatch(rehydrateAccountState());
+      }
     }
     setUser(u);
   }, []);
 
   const handleSignOut = () => {
-    const previousUid = user?.uid || null;
+    const previousUid = user?.uid || getActiveStorageUid() || null;
     clearSessionUser();
     deactivateAccountStorageScope(previousUid);
     store.dispatch(rehydrateAccountState());

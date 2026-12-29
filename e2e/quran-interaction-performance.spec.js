@@ -203,7 +203,7 @@ const assertInteractionBudget = (profile, { maxInteractionShift = 0.15, expected
   expect(profile.interactionShiftScore, profile.phase + " : déplacement cumulé pendant l'action").toBeLessThanOrEqual(maxInteractionShift);
   if (expectedFlowReflow) {
     expect(
-      profile.layoutShiftTargets.every(target => /(^|\\s)(ayat-row|ayat-mastery-col|submenu-anim-wrap)(\\s|$)|^BUTTON$/.test(target)),
+      profile.layoutShiftTargets.every(target => /(^|\s)(ayat-row|ayat-mastery-col|submenu-anim-wrap)(\s|$)|^BUTTON$/.test(target)),
       profile.phase + " ne doit déplacer que le sous-menu et les versets qui le suivent"
     ).toBe(true);
   }

@@ -5,13 +5,20 @@ import { sel } from "../../store.js";
 export const SUBMENU_OPEN_DURATION_MS = 280;
 export const SUBMENU_CLOSE_DURATION_MS = 240;
 
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+function readPrefersReducedMotion() {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  return window.matchMedia(REDUCED_MOTION_QUERY).matches === true;
+}
+
 export function AnimatedPage({ children, pageKey }) {
   const enableAnim = useSelector(sel.enableAnimations);
   const contentHeightPage = pageKey === "revision" || pageKey === "revision-metadata" || pageKey === "maitrise-ayat";
   return (
     <div
       key={pageKey}
-      className={`page-container${enableAnim ? " page-anim" : ""}${contentHeightPage ? " page-container-content-height" : ""}`}
+      className={\`page-container\${enableAnim ? " page-anim" : ""}\${contentHeightPage ? " page-container-content-height" : ""}\`}
       style={{
         flex: contentHeightPage ? "0 0 auto" : 1,
         display: "flex",
@@ -30,9 +37,25 @@ export function AnimatedPage({ children, pageKey }) {
 
 export function AnimatedSubmenu({ isOpen, children }) {
   const animEnabled = useSelector(sel.submenuAnimationEnabled);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(readPrefersReducedMotion);
+  const shouldAnimate = animEnabled && !prefersReducedMotion;
   const [shouldRender, setShouldRender] = useState(Boolean(isOpen));
-  const [phase, setPhase] = useState(() => (isOpen ? (animEnabled ? "opening" : "open") : "closed"));
+  const [phase, setPhase] = useState(() => (isOpen ? (shouldAnimate ? "opening" : "open") : "closed"));
   const lastChildrenRef = useRef(children);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return undefined;
+    const mediaQuery = window.matchMedia(REDUCED_MOTION_QUERY);
+    const updatePreference = () => setPrefersReducedMotion(mediaQuery.matches === true);
+
+    if (typeof mediaQuery.addEventListener === "function") {
+      mediaQuery.addEventListener("change", updatePreference);
+      return () => mediaQuery.removeEventListener("change", updatePreference);
+    }
+
+    mediaQuery.addListener?.(updatePreference);
+    return () => mediaQuery.removeListener?.(updatePreference);
+  }, []);
 
   if (isOpen && children != null) {
     lastChildrenRef.current = children;
@@ -41,7 +64,7 @@ export function AnimatedSubmenu({ isOpen, children }) {
   useEffect(() => {
     if (isOpen) {
       setShouldRender(true);
-      if (!animEnabled) {
+      if (!shouldAnimate) {
         setPhase("open");
         return undefined;
       }
@@ -52,7 +75,7 @@ export function AnimatedSubmenu({ isOpen, children }) {
       return () => clearTimeout(openTimer);
     }
 
-    if (!animEnabled || !shouldRender) {
+    if (!shouldAnimate || !shouldRender) {
       setShouldRender(false);
       setPhase("closed");
       return undefined;
@@ -64,20 +87,20 @@ export function AnimatedSubmenu({ isOpen, children }) {
       setPhase("closed");
     }, SUBMENU_CLOSE_DURATION_MS);
     return () => clearTimeout(closeTimer);
-  }, [isOpen, animEnabled, shouldRender]);
+  }, [isOpen, shouldAnimate, shouldRender]);
 
   if (!shouldRender) return null;
 
   const isClosing = phase === "closing";
-  const animClass = animEnabled
-    ? `submenu-anim-wrap ${phase}`
+  const animClass = shouldAnimate
+    ? \`submenu-anim-wrap \${phase}\`
     : "submenu-anim-wrap no-anim";
 
   return (
     <div
       className={animClass}
       data-testid="animated-submenu"
-      data-submenu-anim={animEnabled ? "on" : "off"}
+      data-submenu-anim={shouldAnimate ? "on" : "off"}
       data-submenu-state={phase}
       aria-hidden={isClosing || undefined}
     >

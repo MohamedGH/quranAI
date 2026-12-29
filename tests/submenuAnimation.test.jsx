@@ -161,4 +161,42 @@ describe("Toggleable submenu open/close animation", () => {
     expect(appCss).toContain(".submenu-anim-wrap.no-anim{");
     expect(appCss).toContain("@media (prefers-reduced-motion: reduce)");
   });
+
+  it("honors prefers-reduced-motion without waiting for animation timers", () => {
+    const originalMatchMedia = window.matchMedia;
+    const mediaQuery = {
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    };
+    window.matchMedia = vi.fn(() => mediaQuery);
+
+    try {
+      const { rerender } = render(
+        <Provider store={store}>
+          <AnimatedSubmenu isOpen={true}>
+            <div data-testid="submenu-body">Contenu sous-menu</div>
+          </AnimatedSubmenu>
+        </Provider>
+      );
+
+      const opened = screen.getByTestId("animated-submenu");
+      expect(opened.getAttribute("data-submenu-anim")).toBe("off");
+      expect(opened.getAttribute("data-submenu-state")).toBe("open");
+      expect(opened.className).toContain("no-anim");
+      expect(vi.getTimerCount()).toBe(0);
+
+      rerender(
+        <Provider store={store}>
+          <AnimatedSubmenu isOpen={false}>{null}</AnimatedSubmenu>
+        </Provider>
+      );
+      expect(screen.queryByTestId("animated-submenu")).toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      if (originalMatchMedia) window.matchMedia = originalMatchMedia;
+      else delete window.matchMedia;
+    }
+  });
+
 });

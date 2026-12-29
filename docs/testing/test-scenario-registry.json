@@ -572,7 +572,8 @@
         "tests/authBootstrap.test.js",
         "tests/readingPerformance.test.js",
         "tests/globalAyatGroupsAndColors.test.jsx",
-        "tests/accountIsolation.test.js"
+        "tests/accountIsolation.test.js",
+        "e2e/quran-interaction-performance.spec.js"
       ],
       "layers": [
         "unit",
@@ -672,7 +673,8 @@
         "src/components/common/VersePresentationPicker.jsx"
       ],
       "testFiles": [
-        "tests/versePresentationModes.test.jsx"
+        "tests/versePresentationModes.test.jsx",
+        "e2e/quran-interaction-performance.spec.js"
       ],
       "layers": [
         "unit",
@@ -686,7 +688,8 @@
         "src/components/common/AnimatedWrappers.jsx"
       ],
       "testFiles": [
-        "tests/submenuAnimation.test.jsx"
+        "tests/submenuAnimation.test.jsx",
+        "e2e/quran-interaction-performance.spec.js"
       ],
       "layers": [
         "unit",

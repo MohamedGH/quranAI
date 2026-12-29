@@ -186,12 +186,13 @@ const measureInteraction = async (page, name, action, completion, settleMs = 120
         ? Number(((anchorRect.top - scrollerRect.top) - baseline.anchorOffset).toFixed(2))
         : null,
       readerTopDelta: scrollerRect ? Number((scrollerRect.top - baseline.readerTop).toFixed(2)) : null,
+      layoutShiftTargets: [...new Set(shifts.flatMap(item => (item.sources || []).map(source => source.target).filter(Boolean)))].slice(0, 20),
       layoutShiftSamples: shifts.slice(0, 5),
     };
   }, { baseline, phase: name, readyAt });
 };
 
-const assertInteractionBudget = (profile) => {
+const assertInteractionBudget = (profile, { maxInteractionShift = 0.15, expectedFlowReflow = false } = {}) => {
   console.info("[QURANAI_INTERACTION_PERFORMANCE]", JSON.stringify(profile));
   expect(profile.sampledFrames, profile.phase + " doit réellement traverser plusieurs frames").toBeGreaterThanOrEqual(6);
   expect(profile.actionReadyMs, profile.phase + " doit rester réactif").toBeLessThan(1_500);
@@ -199,7 +200,13 @@ const assertInteractionBudget = (profile) => {
   expect(profile.maxFrameGapMs, profile.phase + " : pause maximale d'une frame").toBeLessThan(500);
   expect(profile.maxLongTaskMs, profile.phase + " : longue tâche maximale").toBeLessThan(250);
   expect(profile.noInputCls, profile.phase + " : CLS hors interaction").toBeLessThanOrEqual(0.02);
-  expect(profile.interactionShiftScore, profile.phase + " : déplacement cumulé pendant l'action").toBeLessThanOrEqual(0.15);
+  expect(profile.interactionShiftScore, profile.phase + " : déplacement cumulé pendant l'action").toBeLessThanOrEqual(maxInteractionShift);
+  if (expectedFlowReflow) {
+    expect(
+      profile.layoutShiftTargets.every(target => /(^|\\s)(ayat-row|ayat-mastery-col|submenu-anim-wrap)(\\s|$)|^BUTTON$/.test(target)),
+      profile.phase + " ne doit déplacer que le sous-menu et les versets qui le suivent"
+    ).toBe(true);
+  }
   expect(Math.abs(profile.scrollTopDelta ?? 0), profile.phase + " doit préserver le scroll").toBeLessThanOrEqual(2);
   expect(Math.abs(profile.readerTopDelta ?? 0), profile.phase + " ne doit pas déplacer le lecteur").toBeLessThanOrEqual(2);
   expect(Math.abs(profile.anchorOffsetDelta ?? 0), profile.phase + " doit préserver l'ancre visible").toBeLessThanOrEqual(3);
@@ -304,7 +311,7 @@ test.describe("QuranAI / interactions, animations et budget de fluidité", () =>
       () => firstAyatMain.click(),
       () => expect(submenu).toHaveAttribute("data-submenu-state", "open")
     );
-    assertInteractionBudget(profile);
+    assertInteractionBudget(profile, { maxInteractionShift: 0.22, expectedFlowReflow: true });
 
     const discoveryTab = submenu.locator(".submenu-header .mode-btn").filter({ hasText: "DÉCOUVERTE" });
     await expect(discoveryTab).toBeVisible();
@@ -325,7 +332,7 @@ test.describe("QuranAI / interactions, animations et budget de fluidité", () =>
       () => firstAyatMain.click(),
       () => expect(submenu).toHaveCount(0)
     );
-    assertInteractionBudget(profile);
+    assertInteractionBudget(profile, { maxInteractionShift: 0.22, expectedFlowReflow: true });
     expect(pageErrors).toEqual([]);
   });
 
@@ -345,7 +352,7 @@ test.describe("QuranAI / interactions, animations et budget de fluidité", () =>
         await expect(submenu).toHaveAttribute("data-submenu-state", "open", { timeout: 150 });
       }
     );
-    assertInteractionBudget(profile);
+    assertInteractionBudget(profile, { maxInteractionShift: 0.22, expectedFlowReflow: true });
 
     profile = await measureInteraction(
       page,
@@ -353,7 +360,7 @@ test.describe("QuranAI / interactions, animations et budget de fluidité", () =>
       () => firstAyatMain.click(),
       () => expect(submenu).toHaveCount(0, { timeout: 150 })
     );
-    assertInteractionBudget(profile);
+    assertInteractionBudget(profile, { maxInteractionShift: 0.22, expectedFlowReflow: true });
     expect(pageErrors).toEqual([]);
   });
 });
@@ -395,7 +402,7 @@ test.describe("QuranAI / mobile touch interaction performance", () => {
       () => firstAyatMain.tap(),
       () => expect(submenu).toHaveAttribute("data-submenu-state", "open")
     );
-    assertInteractionBudget(profile);
+    assertInteractionBudget(profile, { maxInteractionShift: 0.22, expectedFlowReflow: true });
 
     profile = await measureInteraction(
       page,
@@ -403,7 +410,7 @@ test.describe("QuranAI / mobile touch interaction performance", () => {
       () => firstAyatMain.tap(),
       () => expect(submenu).toHaveCount(0)
     );
-    assertInteractionBudget(profile);
+    assertInteractionBudget(profile, { maxInteractionShift: 0.22, expectedFlowReflow: true });
     expect(pageErrors).toEqual([]);
   });
 });

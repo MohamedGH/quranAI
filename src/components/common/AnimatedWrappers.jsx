@@ -18,7 +18,7 @@ export function AnimatedPage({ children, pageKey }) {
   return (
     <div
       key={pageKey}
-      className={\`page-container\${enableAnim ? " page-anim" : ""}\${contentHeightPage ? " page-container-content-height" : ""}\`}
+      className={`page-container${enableAnim ? " page-anim" : ""}${contentHeightPage ? " page-container-content-height" : ""}`}
       style={{
         flex: contentHeightPage ? "0 0 auto" : 1,
         display: "flex",
@@ -93,7 +93,7 @@ export function AnimatedSubmenu({ isOpen, children }) {
 
   const isClosing = phase === "closing";
   const animClass = shouldAnimate
-    ? \`submenu-anim-wrap \${phase}\`
+    ? `submenu-anim-wrap ${phase}`
     : "submenu-anim-wrap no-anim";
 
   return (

@@ -516,8 +516,7 @@
         "src/components/questions/ReconstructQuestion.jsx",
         "src/components/questions/CompareVerseQuestion.jsx",
         "src/components/questions/MatchAyatNumberQuestion.jsx",
-        "src/components/questions/SequenceReconstructionQuestion.jsx",
-        "src/components/common/app.css"
+        "src/components/questions/SequenceReconstructionQuestion.jsx"
       ],
       "testFiles": [
         "e2e/specialized-exercises.spec.js",
@@ -671,8 +670,7 @@
       "feature": "Modes de présentation de la liste des versets (calligraphie, taille, numéro, interligne, espacement, bordures, couleur de sélection) avec prévisualisation et réglages persistés",
       "sourceFiles": [
         "src/utils/versePresentationModes.js",
-        "src/components/common/VersePresentationPicker.jsx",
-        "src/components/common/app.css"
+        "src/components/common/VersePresentationPicker.jsx"
       ],
       "testFiles": [
         "tests/versePresentationModes.test.jsx",
@@ -688,8 +686,7 @@
       "id": "quran.submenu-animation-toggle",
       "feature": "Animation d'ouverture et de fermeture du sous-menu de verset, activable/désactivable avec persistance locale, synchronisation cloud et intégration dans l'Éditeur UI",
       "sourceFiles": [
-        "src/components/common/AnimatedWrappers.jsx",
-        "src/components/common/app.css"
+        "src/components/common/AnimatedWrappers.jsx"
       ],
       "testFiles": [
         "tests/submenuAnimation.test.jsx",

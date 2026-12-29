@@ -379,6 +379,20 @@
     box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
   }
 
+  /* Inline header panels overlay the reader instead of resizing its viewport. */
+  .m-surah-header-container > .m-jump-panel,
+  .m-surah-header-container > .m-mastery-panel {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 90;
+    max-height: min(65vh, 520px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+  }
+
   /* Ultra-Compact Surah Card (Height / 2) */
   .m-surah-card-compact {
     padding: 4px 8px 3px 8px;
@@ -1537,6 +1551,8 @@
   @keyframes submenuIn{0%{grid-template-rows:0fr;opacity:0;transform:translateY(-6px)}100%{grid-template-rows:1fr;opacity:1;transform:translateY(0)}}
   @keyframes submenuOut{0%{grid-template-rows:1fr;opacity:1;transform:translateY(0)}100%{grid-template-rows:0fr;opacity:0;transform:translateY(-6px)}}
   .submenu{background:var(--surface2);border-top:1px solid var(--border);padding:14px 22px 18px;}
+  /* Keep the content viewport stable while switching between lazy-loaded study modes. */
+  .submenu-content{min-height:clamp(360px,46vh,420px);}
   .submenu-anim-wrap{display:grid;grid-template-rows:1fr;will-change:grid-template-rows,opacity,transform;}
   .submenu-anim-wrap.opening{animation:submenuIn .28s cubic-bezier(.22,1,.36,1) forwards;}
   .submenu-anim-wrap.open{grid-template-rows:1fr;opacity:1;transform:translateY(0);}
@@ -5621,6 +5637,8 @@
 
 /* ── VersePresentationPicker Inline Live Bar ────────────────────────────── */
 .vp-live-bar {
+  position: relative;
+  z-index: 40;
   display: flex;
   flex-direction: column;
   background: rgba(13, 17, 26, 0.9);
@@ -5752,11 +5770,30 @@
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 .vp-live-tune-panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  width: 100%;
+  box-sizing: border-box;
   padding: 9px 12px 10px;
-  background: rgba(9, 12, 19, 0.92);
-  border-top: 1px solid rgba(201, 168, 76, 0.16);
+  background: rgba(9, 12, 19, 0.98);
+  border: 1px solid rgba(201, 168, 76, 0.22);
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.42);
   max-height: min(38vh, 280px);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: vpTuneOverlayIn 0.16s ease-out both;
+}
+@keyframes vpTuneOverlayIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vp-live-tune-panel { animation: none; }
 }
 .vp-live-tune-grid {
   display: grid;

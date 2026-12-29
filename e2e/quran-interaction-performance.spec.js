@@ -49,10 +49,26 @@ const installInteractionProfiler = async (page) => {
         if (!profile.enabled) return;
         for (const entry of list.getEntries()) {
           if (entry.startTime < profile.startedAt) continue;
+          const sources = Array.from(entry.sources || []).slice(0, 4).map((source) => {
+            const node = source.node;
+            const element = node instanceof Element ? node : node?.parentElement;
+            const rect = value => value ? {
+              x: Number(value.x.toFixed(1)),
+              y: Number(value.y.toFixed(1)),
+              width: Number(value.width.toFixed(1)),
+              height: Number(value.height.toFixed(1)),
+            } : null;
+            return {
+              target: element?.className?.toString?.() || element?.id || element?.tagName || null,
+              previousRect: rect(source.previousRect),
+              currentRect: rect(source.currentRect),
+            };
+          });
           profile.layoutShifts.push({
             value: Number(entry.value.toFixed(5)),
             hadRecentInput: Boolean(entry.hadRecentInput),
             startTime: Number(entry.startTime.toFixed(2)),
+            sources,
           });
         }
       }).observe({ type: "layout-shift", buffered: true });
@@ -185,6 +201,7 @@ const assertInteractionBudget = (profile) => {
   expect(profile.noInputCls, profile.phase + " : CLS hors interaction").toBeLessThanOrEqual(0.02);
   expect(profile.interactionShiftScore, profile.phase + " : déplacement cumulé pendant l'action").toBeLessThanOrEqual(0.15);
   expect(Math.abs(profile.scrollTopDelta ?? 0), profile.phase + " doit préserver le scroll").toBeLessThanOrEqual(2);
+  expect(Math.abs(profile.readerTopDelta ?? 0), profile.phase + " ne doit pas déplacer le lecteur").toBeLessThanOrEqual(2);
   expect(Math.abs(profile.anchorOffsetDelta ?? 0), profile.phase + " doit préserver l'ancre visible").toBeLessThanOrEqual(3);
 };
 
@@ -295,7 +312,10 @@ test.describe("QuranAI / interactions, animations et budget de fluidité", () =>
       page,
       "submenu-learning-mode-switch",
       () => discoveryTab.click(),
-      () => expect(discoveryTab).toHaveClass(/active/)
+      async () => {
+        await expect(discoveryTab).toHaveClass(/active/);
+        await expect(submenu.getByText(/SUIVANT/)).toBeVisible({ timeout: 1_500 });
+      }
     );
     assertInteractionBudget(profile);
 

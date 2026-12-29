@@ -564,7 +564,8 @@
       "feature": "Cycle de vie de l'application : démarrage, restauration directe de la dernière route et performances du lecteur Coran. La liste virtualisée monte au plus 60 lignes et vérifie que les 286 Ayat visités reçoivent leur rendu Tajwid complet.",
       "sourceFiles": [
         "src/utils/readingPerformance.js",
-        "src/App.jsx"
+        "src/App.jsx",
+        "src/components/common/app.css"
       ],
       "testFiles": [
         "e2e/auth-session.spec.js",
@@ -670,7 +671,8 @@
       "feature": "Modes de présentation de la liste des versets (calligraphie, taille, numéro, interligne, espacement, bordures, couleur de sélection) avec prévisualisation et réglages persistés",
       "sourceFiles": [
         "src/utils/versePresentationModes.js",
-        "src/components/common/VersePresentationPicker.jsx"
+        "src/components/common/VersePresentationPicker.jsx",
+        "src/components/common/app.css"
       ],
       "testFiles": [
         "tests/versePresentationModes.test.jsx",
@@ -686,7 +688,8 @@
       "id": "quran.submenu-animation-toggle",
       "feature": "Animation d'ouverture et de fermeture du sous-menu de verset, activable/désactivable avec persistance locale, synchronisation cloud et intégration dans l'Éditeur UI",
       "sourceFiles": [
-        "src/components/common/AnimatedWrappers.jsx"
+        "src/components/common/AnimatedWrappers.jsx",
+        "src/components/common/app.css"
       ],
       "testFiles": [
         "tests/submenuAnimation.test.jsx",

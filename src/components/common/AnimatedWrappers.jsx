@@ -7,6 +7,7 @@ export const SUBMENU_CLOSE_DURATION_MS = 240;
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
+// Read the system preference before starting a transition so reduced-motion users never see a delayed close.
 function readPrefersReducedMotion() {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
   return window.matchMedia(REDUCED_MOTION_QUERY).matches === true;

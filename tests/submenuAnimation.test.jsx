@@ -199,4 +199,51 @@ describe("Toggleable submenu open/close animation", () => {
     }
   });
 
+
+  it("switches an active submenu to immediate transitions when the system preference changes", () => {
+    const originalMatchMedia = window.matchMedia;
+    let onPreferenceChange;
+    const mediaQuery = {
+      matches: false,
+      addEventListener: (_event, callback) => { onPreferenceChange = callback; },
+      removeEventListener: vi.fn(),
+    };
+    window.matchMedia = vi.fn(() => mediaQuery);
+
+    try {
+      const { rerender } = render(
+        <Provider store={store}>
+          <AnimatedSubmenu isOpen={true}>
+            <div data-testid="submenu-body">Contenu sous-menu</div>
+          </AnimatedSubmenu>
+        </Provider>
+      );
+
+      expect(screen.getByTestId("animated-submenu").getAttribute("data-submenu-anim")).toBe("on");
+      expect(screen.getByTestId("animated-submenu").getAttribute("data-submenu-state")).toBe("opening");
+
+      act(() => {
+        mediaQuery.matches = true;
+        onPreferenceChange?.();
+      });
+
+      const reducedMotionNode = screen.getByTestId("animated-submenu");
+      expect(reducedMotionNode.getAttribute("data-submenu-anim")).toBe("off");
+      expect(reducedMotionNode.getAttribute("data-submenu-state")).toBe("open");
+      expect(reducedMotionNode.className).toContain("no-anim");
+      expect(vi.getTimerCount()).toBe(0);
+
+      rerender(
+        <Provider store={store}>
+          <AnimatedSubmenu isOpen={false}>{null}</AnimatedSubmenu>
+        </Provider>
+      );
+      expect(screen.queryByTestId("animated-submenu")).toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      if (originalMatchMedia) window.matchMedia = originalMatchMedia;
+      else delete window.matchMedia;
+    }
+  });
+
 });

@@ -407,8 +407,11 @@ test.describe("QuranAI / mobile touch interaction performance", () => {
     profile = await measureInteraction(
       page,
       "mobile-touch-submenu-close",
-      () => firstAyatMain.tap(),
-      () => expect(submenu).toHaveCount(0)
+      () => firstAyatMain.tap({ position: { x: 8, y: 8 } }),
+      async () => {
+        await expect(submenu).toHaveAttribute("data-submenu-state", "closing", { timeout: 500 });
+        await expect(submenu).toHaveCount(0, { timeout: 1_000 });
+      }
     );
     assertInteractionBudget(profile, { maxInteractionShift: 0.22, expectedFlowReflow: true });
     expect(pageErrors).toEqual([]);

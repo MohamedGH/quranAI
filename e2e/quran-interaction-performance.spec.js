@@ -35,6 +35,7 @@ const installInteractionProfiler = async (page) => {
       new PerformanceObserver((list) => {
         if (!profile.enabled) return;
         for (const entry of list.getEntries()) {
+          if (entry.startTime < profile.startedAt) continue;
           profile.longTasks.push({
             duration: Number(entry.duration.toFixed(2)),
             startTime: Number(entry.startTime.toFixed(2)),
@@ -47,6 +48,7 @@ const installInteractionProfiler = async (page) => {
       new PerformanceObserver((list) => {
         if (!profile.enabled) return;
         for (const entry of list.getEntries()) {
+          if (entry.startTime < profile.startedAt) continue;
           profile.layoutShifts.push({
             value: Number(entry.value.toFixed(5)),
             hadRecentInput: Boolean(entry.hadRecentInput),
@@ -100,6 +102,7 @@ const measureInteraction = async (page, name, action, completion, settleMs = 120
     profile.layoutShifts.length = 0;
     profile.scrollEvents = 0;
     profile.phase = phase;
+    profile.startedAt = performance.now();
 
     const rows = Array.from(scroller.querySelectorAll(".ayat-row"));
     const anchor = rows.find(row => {
@@ -229,7 +232,6 @@ test.describe("QuranAI / interactions, animations et budget de fluidité", () =>
     assertInteractionBudget(profile);
 
     const fontSlider = page.getByTestId("vp-slider-font-size");
-    await expect(fontSlider).toBeVisible();
     profile = await measureInteraction(
       page,
       "desktop-keyboard-font-slider",

@@ -727,23 +727,6 @@
         "unit",
         "component"
       ]
-    },
-    {
-      "id": "sync.unchanged-payload-write-elimination",
-      "feature": "Élimination des écritures Firestore lorsque la fusion différentielle aboutit à un payload déjà présent",
-      "sourceFiles": [
-        "src/utils/cloudSchema.js",
-        "src/utils/cloudDomainSync.js"
-      ],
-      "testFiles": [
-        "tests/cloudSchemaAndQueue.test.js",
-        "tests/cloudSyncManagerReliability.test.jsx"
-      ],
-      "layers": [
-        "unit",
-        "integration",
-        "firebase-emulator"
-      ]
     }
   ]
 }

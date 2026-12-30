@@ -797,6 +797,10 @@ export function QuranBook3DPage({
   const audioRef = useRef(null);
   const audioSpeed = useSyncedAudioPlaybackRate(audioRef);
   const translationReqIdRef = useRef(0);
+  useEffect(() => () => {
+    // Invalidate pending translation promises before React unmounts this page.
+    translationReqIdRef.current += 1;
+  }, []);
   const pendingAutoPlayRef = useRef(null);
   const isSingleModeRef = useRef(false);
   isSingleModeRef.current = false;
@@ -2308,11 +2312,16 @@ export function QuranBook3DPage({
       if (!ayahMeta) return;
       setSelectedAyah(ayahMeta);
       const reqId = ++translationReqIdRef.current;
-      fetchSurahTranslation(ayahMeta.surahNum, transLang).then((list) => {
-        if (translationReqIdRef.current !== reqId) return;
-        const item = (list || []).find((t) => t.numberInSurah === ayahMeta.ayahNum);
-        setAyahTranslation(item?.text || "Traduction indisponible.");
-      });
+      fetchSurahTranslation(ayahMeta.surahNum, transLang)
+        .then((list) => {
+          if (translationReqIdRef.current !== reqId) return;
+          const item = (list || []).find((t) => t.numberInSurah === ayahMeta.ayahNum);
+          setAyahTranslation(item?.text || "Traduction indisponible.");
+        })
+        .catch(() => {
+          if (translationReqIdRef.current !== reqId) return;
+          setAyahTranslation("Traduction indisponible.");
+        });
     },
     [transLang]
   );

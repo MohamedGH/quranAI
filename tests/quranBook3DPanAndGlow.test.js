@@ -120,7 +120,7 @@ import {
   computeResponsive3DFov,
   computeGlowVisualParams,
 } from "../src/utils/quranBookEngine.js";
-import { QuranBook3DPage, resetBook3DWebGLCache } from "../src/components/pages/QuranBook3DPage.jsx";
+import { QuranBook3DPage, renderPageToCanvas, resetBook3DWebGLCache } from "../src/components/pages/QuranBook3DPage.jsx";
 import { OptionsModal } from "../src/components/sync/OptionsModal.jsx";
 
 describe("3D Quran Mode: Camera Translation, Particle Glow Texture & Volumetric Aura", () => {
@@ -355,6 +355,86 @@ describe("3D Quran Mode: Camera Translation, Particle Glow Texture & Volumetric 
     unmount();
     expect(dustShader.disposeCount).toBe(1);
     expect(mockRendererState.disposeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores a pending Ayat translation when the 3D reader unmounts", async () => {
+    let resolveTranslation;
+    const translationPromise = new Promise((resolve) => {
+      resolveTranslation = resolve;
+    });
+    const translationSpy = vi.spyOn(reciterAudio, "fetchSurahTranslation")
+      .mockReturnValue(translationPromise);
+
+    const testAyahs = [
+      {
+        number: 1,
+        numberInSurah: 1,
+        text: "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
+        page: 1,
+        surah: { number: 1, name: "الفاتحة", englishName: "Al-Fatiha" },
+      },
+      {
+        number: 2,
+        numberInSurah: 2,
+        text: "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ",
+        page: 1,
+        surah: { number: 1, name: "الفاتحة", englishName: "Al-Fatiha" },
+      },
+    ];
+    const { boxes } = renderPageToCanvas(testAyahs, 1, {}, null, false, "hd");
+    expect(boxes.length).toBeGreaterThan(0);
+
+    const { unmount } = render(
+      React.createElement(
+        Provider,
+        { store },
+        React.createElement(
+          MemoryRouter,
+          null,
+          React.createElement(QuranBook3DPage, {
+            surahs: [{ number: 1, name: "الفاتحة", englishName: "Al-Fatiha" }],
+          })
+        )
+      )
+    );
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-testid="q3d-2d-right-page"]')).toBeTruthy();
+    });
+    const page = document.querySelector('[data-testid="q3d-2d-right-page"]');
+    vi.spyOn(page, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 512,
+      bottom: 768,
+      width: 512,
+      height: 768,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    const target = boxes.find((box) => box.ayahNum === 1);
+    expect(target).toBeTruthy();
+    const u = (target.uMin + target.uMax) / 2;
+    const v = (target.vMin + target.vMax) / 2;
+    fireEvent.click(page, {
+      clientX: u * 512,
+      clientY: (1 - v) * 768,
+    });
+
+    await waitFor(() => {
+      expect(translationSpy).toHaveBeenCalledWith(1, expect.any(String));
+    });
+
+    unmount();
+    await act(async () => {
+      resolveTranslation([{ numberInSurah: 1, text: "Alifatiha translation" }]);
+      await translationPromise;
+      await Promise.resolve();
+    });
+
+    expect(translationSpy).toHaveBeenCalledTimes(1);
   });
 
   it("handles webglcontextlost cleanly by halting frames and falling back to 2D Mushaf mode", async () => {

@@ -11,6 +11,7 @@ import {
   computeDomainFingerprints,
   detectChangedDomains,
   resolveDomainConflict,
+  areSyncValuesEqual,
   estimateByteSize,
   MAX_LEGACY_ROOT_BYTES,
 } from "../src/utils/cloudSchema.js";
@@ -110,6 +111,16 @@ describe("v2 cloud domain schema & sharding (Point 7)", () => {
     expect(assembled[DATA_KEYS.GOAL_DAILY_PARTS]).toBe(4);
     expect(domainVersions.learning).toBe(2);
     expect(domainVersions.collections).toBe(3);
+  });
+
+  it("compares cloud payloads canonically without treating different values as equal", () => {
+    expect(areSyncValuesEqual(
+      { learned: true, readCount: 2, nested: { a: 1, b: "ar" } },
+      { nested: { b: "ar", a: 1 }, readCount: 2, learned: true }
+    )).toBe(true);
+    expect(areSyncValuesEqual({ learned: true }, { learned: 1 })).toBe(false);
+    expect(areSyncValuesEqual({ value: "ar" }, { value: "ar " })).toBe(false);
+    expect(areSyncValuesEqual({ value: undefined }, {})).toBe(true);
   });
 
   it("estimates UTF-8 payload byte sizes safely below Firestore 1 MiB ceiling", () => {

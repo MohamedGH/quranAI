@@ -32,6 +32,7 @@ import {
   isValidDomainDocId,
   getBaseDomainForDocId,
   getBaseDocId,
+  areSyncValuesEqual,
 } from "./cloudSchema.js";
 import { extractDomainTombstones, mergeDomainTombstones } from "./syncTombstones.js";
 import { logSyncDiagnostic } from "./syncDiagnostics.js";
@@ -319,6 +320,17 @@ export async function writeDomainToCloud({
         );
         combinedTombstones = mergeDomainTombstones(combinedTombstones, resolved.tombstones);
 
+        // A queued operation can become a no-op after conflict resolution (for
+        // example, another device already wrote the same Ayat). Avoid rewriting
+        // the complete surah shard and bumping its version in that case.
+        if (
+          areSyncValuesEqual(resolved.data, remoteMergedData) &&
+          areSyncValuesEqual(resolved.tombstones, remoteMergedTombstones)
+        ) {
+          mergedShards[baseShardId] = remoteMergedData;
+          continue;
+        }
+
         const boundedShards = splitDomainPayloadIntoShards({
           uid,
           domainId: "learning",
@@ -458,6 +470,23 @@ export async function writeDomainToCloud({
       remoteEnvelope,
       { localPending: true }
     );
+
+    // Conflict resolution can produce the exact state already stored in
+    // Firestore. Return without rewriting documents or the manifest.
+    if (
+      remoteData !== undefined &&
+      areSyncValuesEqual(resolved.data, remoteData) &&
+      areSyncValuesEqual(resolved.tombstones, remoteTombstones)
+    ) {
+      return {
+        mergedData: resolved.data,
+        tombstones: resolved.tombstones,
+        version: remoteVersion,
+        bytesSent: 0,
+        shardsWritten: [],
+        skippedUnchanged: true,
+      };
+    }
 
     // Enforce MAX_DOMAIN_DOC_BYTES before EVERY transaction.set().
     const boundedShards = splitDomainPayloadIntoShards({

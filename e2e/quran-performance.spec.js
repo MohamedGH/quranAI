@@ -1440,9 +1440,10 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
     await fsDiscoveryPanel.getByTestId("inline-discovery-close-2").click();
     await expect(fsDiscoveryPanel).toHaveCount(0);
     await page.locator("#btn-fs-toggle-submenu-collapse").click();
-    await expect(page.getByTestId("animated-submenu")).toHaveCount(0);
+    const fullscreenSubmenu = page.locator("#fs-submenu-section").getByTestId("animated-submenu");
+    await expect(fullscreenSubmenu).toHaveCount(0);
     await page.locator("#btn-fs-jump-submenu").click();
-    await expect(page.getByTestId("animated-submenu")).toHaveClass(/no-anim/);
+    await expect(fullscreenSubmenu).toHaveClass(/no-anim/);
     await expect(page.locator("#fs-submenu-section").getByTestId("decouverte-mode-panel")).toHaveClass(/no-anim/);
 
     const totalUnexpectedCls = await page.evaluate(() =>

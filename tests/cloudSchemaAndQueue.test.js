@@ -121,6 +121,8 @@ describe("v2 cloud domain schema & sharding (Point 7)", () => {
     expect(areSyncValuesEqual({ learned: true }, { learned: 1 })).toBe(false);
     expect(areSyncValuesEqual({ value: "ar" }, { value: "ar " })).toBe(false);
     expect(areSyncValuesEqual({ value: undefined }, {})).toBe(true);
+    expect(areSyncValuesEqual([1, "ar", { enabled: false }], [1, "ar", { enabled: false }])).toBe(true);
+    expect(areSyncValuesEqual([1, 2], [2, 1])).toBe(false);
   });
 
   it("estimates UTF-8 payload byte sizes safely below Firestore 1 MiB ceiling", () => {

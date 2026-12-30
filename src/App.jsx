@@ -31,6 +31,7 @@ import {
   updateGlobalWordTypeEntry,
 } from "./utils/partGroupSelection.js";
 const INLINE_GROUP_PALETTE = ["#5bc8f5", "#ffd166", "#4caf81", "#ff7eb3", "#c878ff", "#f4a261"];
+const DISMISSED_INLINE_HINTS_PREFERENCE = "dismissedInlineHints";
 import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense, lazy } from "react";
 import { Provider, useSelector, useDispatch, shallowEqual } from "react-redux";
 import { HashRouter, Routes, Route, Navigate, useNavigate, useLocation, useNavigationType } from "react-router-dom";
@@ -557,7 +558,7 @@ function AppInner({ currentUser, onSignOut }) {
   const dismissedInlineHintsRef = useRef(dismissedInlineHints);
   useEffect(() => {
     dismissedInlineHintsRef.current = dismissedInlineHints;
-    safeSetItem(QURAN_PREFERENCE_STORAGE_KEYS.dismissedInlineHints, dismissedInlineHints);
+    safeSetItem(QURAN_PREFERENCE_STORAGE_KEYS[DISMISSED_INLINE_HINTS_PREFERENCE], dismissedInlineHints);
   }, [dismissedInlineHints]);
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
@@ -595,7 +596,7 @@ function AppInner({ currentUser, onSignOut }) {
     if (!dismissKey || dismissedInlineHintsRef.current?.[dismissKey] === true) return;
     const nextDismissedInlineHints = { ...dismissedInlineHintsRef.current, [dismissKey]: true };
     dismissedInlineHintsRef.current = nextDismissedInlineHints;
-    safeSetItem(QURAN_PREFERENCE_STORAGE_KEYS.dismissedInlineHints, nextDismissedInlineHints);
+    safeSetItem(QURAN_PREFERENCE_STORAGE_KEYS[DISMISSED_INLINE_HINTS_PREFERENCE], nextDismissedInlineHints);
     setDismissedInlineHints(nextDismissedInlineHints);
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("quran:preferences-updated"));

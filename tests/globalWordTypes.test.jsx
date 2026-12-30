@@ -492,6 +492,7 @@ describe("Synchronisation des préférences d'aide inline", () => {
   it("synchronise les dismissals et réapplique les dismissals restaurés du cloud", () => {
     const app = source("../src/App.jsx");
     expect(app).toContain("QURAN_PREFERENCE_STORAGE_KEYS.dismissedInlineHints");
+    expect(app).toContain("QURAN_PREFERENCE_STORAGE_KEYS[DISMISSED_INLINE_HINTS_PREFERENCE]");
     expect(app).toContain('window.dispatchEvent(new Event("quran:preferences-updated"))');
     expect(app).toContain('window.addEventListener("quran:preferences-restored"');
   });

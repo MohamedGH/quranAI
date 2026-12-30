@@ -399,6 +399,10 @@ describe("3D Quran Mode: Camera Translation, Particle Glow Texture & Volumetric 
     );
 
     await waitFor(() => {
+      expect(document.querySelector('[data-testid="q3d-view-toggle"]')).toBeTruthy();
+    });
+    fireEvent.click(document.querySelector('[data-testid="q3d-view-toggle"]'));
+    await waitFor(() => {
       expect(document.querySelector('[data-testid="q3d-2d-right-page"]')).toBeTruthy();
     });
     const page = document.querySelector('[data-testid="q3d-2d-right-page"]');

@@ -4,7 +4,7 @@ import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { store, goalsActions, quizActions, glossaryActions } from "../src/store.js";
-import { DATA_KEYS } from "../src/utils/syncUtils.js";
+import { DATA_KEYS, QURAN_PREFERENCE_STORAGE_KEYS } from "../src/utils/syncUtils.js";
 import { readSyncQueue } from "../src/utils/syncQueue.js";
 
 const mockReadCloudDomains = vi.fn();
@@ -340,4 +340,49 @@ describe("CloudSyncManager v2 reliability & concurrency", () => {
     expect(preferencesWrite.data[DATA_KEYS.OPTIONS].quran.quizSavedMistakes.map((entry) => entry.qId)).toContain("local-q");
   });
 
+  it("writes local dismissed-inline-hint changes after the preferences update event", async () => {
+    mockReadCloudDomains.mockResolvedValue({
+      exists: true,
+      isLegacy: false,
+      schemaVersion: 2,
+      rootData: { syncSchemaVersion: 2 },
+      domainDocs: {},
+      assembledData: {},
+      domainVersions: {},
+      hasUnrecognized: false,
+      estimatedLegacyBytes: 100,
+    });
+
+    render(
+      <Provider store={store}>
+        <CloudSyncManager uid="test-user-123456" />
+      </Provider>
+    );
+
+    await waitFor(() => {
+      expect(mockSubscribeToCloudDomains).toHaveBeenCalledTimes(1);
+    });
+
+    await act(async () => {
+      localStorage.setItem(
+        QURAN_PREFERENCE_STORAGE_KEYS.dismissedInlineHints,
+        JSON.stringify({ "hint-dismissed-on-this-device": true })
+      );
+      window.dispatchEvent(new Event("quran:preferences-updated"));
+      await new Promise((resolve) => setTimeout(resolve, 1300));
+    });
+
+    await waitFor(() => {
+      expect(mockWriteDomainToCloud).toHaveBeenCalledWith(
+        expect.objectContaining({ domainId: "preferences" })
+      );
+    });
+
+    const preferencesWrite = mockWriteDomainToCloud.mock.calls
+      .map(([args]) => args)
+      .find((args) => args.domainId === "preferences");
+    expect(preferencesWrite.data[DATA_KEYS.OPTIONS].quran.dismissedInlineHints).toEqual({
+      "hint-dismissed-on-this-device": true,
+    });
+  });
 });

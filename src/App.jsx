@@ -96,6 +96,7 @@ import { isElementVisible } from "./utils/uiVisibilityManager.js";
 import { buildVersePresentationStyle, resolveVersePresentation } from "./utils/versePresentationModes.js";
 import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
 import { safeGetItem, safeSetItem, safeRemoveItem } from "./utils/safeStorage.js";
+import { QURAN_PREFERENCE_STORAGE_KEYS } from "./utils/syncUtils.js";
 import {
   DEFAULT_AYAT_FONT_SIZE,
   MIN_AYAT_FONT_SIZE,
@@ -550,14 +551,25 @@ function AppInner({ currentUser, onSignOut }) {
   const [minimalistGroupsMode, setMinimalistGroupsMode] = useState(() => safeGetItem("quran_minimalist_groups_mode", false) === true);
   useEffect(() => { safeSetItem("quran_minimalist_groups_mode", minimalistGroupsMode); }, [minimalistGroupsMode]);
   const [dismissedInlineHints, setDismissedInlineHints] = useState(() => {
-    const saved = safeGetItem("quran_dismissed_inline_hints", {});
+    const saved = safeGetItem(QURAN_PREFERENCE_STORAGE_KEYS.dismissedInlineHints, {});
     return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
   });
   const dismissedInlineHintsRef = useRef(dismissedInlineHints);
   useEffect(() => {
     dismissedInlineHintsRef.current = dismissedInlineHints;
-    safeSetItem("quran_dismissed_inline_hints", dismissedInlineHints);
+    safeSetItem(QURAN_PREFERENCE_STORAGE_KEYS.dismissedInlineHints, dismissedInlineHints);
   }, [dismissedInlineHints]);
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const restoreDismissedInlineHints = () => {
+      const saved = safeGetItem(QURAN_PREFERENCE_STORAGE_KEYS.dismissedInlineHints, {});
+      const restored = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+      dismissedInlineHintsRef.current = restored;
+      setDismissedInlineHints(restored);
+    };
+    window.addEventListener("quran:preferences-restored", restoreDismissedInlineHints);
+    return () => window.removeEventListener("quran:preferences-restored", restoreDismissedInlineHints);
+  }, []);
   const [inlineGroupFeedback, setInlineGroupFeedback] = useState(null);
   const inlineGroupFeedbackTimerRef = useRef(null);
   useEffect(() => () => {
@@ -580,9 +592,14 @@ function AppInner({ currentUser, onSignOut }) {
     }
   }, []);
   const dismissInlineHint = useCallback((dismissKey, ayatKey) => {
-    if (!dismissKey) return;
-    dismissedInlineHintsRef.current = { ...dismissedInlineHintsRef.current, [dismissKey]: true };
-    setDismissedInlineHints(prev => ({ ...prev, [dismissKey]: true }));
+    if (!dismissKey || dismissedInlineHintsRef.current?.[dismissKey] === true) return;
+    const nextDismissedInlineHints = { ...dismissedInlineHintsRef.current, [dismissKey]: true };
+    dismissedInlineHintsRef.current = nextDismissedInlineHints;
+    safeSetItem(QURAN_PREFERENCE_STORAGE_KEYS.dismissedInlineHints, nextDismissedInlineHints);
+    setDismissedInlineHints(nextDismissedInlineHints);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("quran:preferences-updated"));
+    }
     if (inlineGroupFeedbackTimerRef.current) {
       clearTimeout(inlineGroupFeedbackTimerRef.current);
       inlineGroupFeedbackTimerRef.current = null;

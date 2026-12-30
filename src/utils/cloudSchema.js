@@ -783,6 +783,16 @@ export function mergePreferencesDomain(localData = {}, remoteData = {}, { prefer
     ? filterMapWithTombstones(mergedWordStyles, ts[TOMBSTONE_SCOPES.GLOBAL_WORD_STYLES])
     : mergedWordStyles;
 
+  // Dismissed guidance is a monotonic per-user map: two devices may dismiss
+  // different hints, so merging by replacement would silently lose one device's choice.
+  const mergedDismissedInlineHints = preferLocal
+    ? { ...asRecord(remoteQuran.dismissedInlineHints), ...asRecord(localQuran.dismissedInlineHints) }
+    : { ...asRecord(localQuran.dismissedInlineHints), ...asRecord(remoteQuran.dismissedInlineHints) };
+  mergedQuran.dismissedInlineHints = normalizeQuranPreferenceValue(
+    "dismissedInlineHints",
+    mergedDismissedInlineHints
+  ) || {};
+
   const mergedSnooze = preferLocal
     ? { ...asRecord(remoteQuran.remindersSnooze), ...asRecord(localQuran.remindersSnooze) }
     : { ...asRecord(localQuran.remindersSnooze), ...asRecord(remoteQuran.remindersSnooze) };

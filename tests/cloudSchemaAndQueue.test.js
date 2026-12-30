@@ -281,6 +281,39 @@ describe("domain-specific conflict resolution", () => {
     expect(res.data[DATA_KEYS.OPTIONS].quran.globalWordTypes.map((t) => t.id).sort()).toEqual(["wt-1", "wt-2"]);
     expect(res.data[DATA_KEYS.OPTIONS].quran.globalWordColors).toEqual({ "الله": "#fff", "رب": "#0f0" });
   });
+
+  it("unions dismissed inline hints when two devices update cloud preferences", () => {
+    const merged = resolveDomainConflict(
+      "preferences",
+      {
+        data: {
+          [DATA_KEYS.OPTIONS]: {
+            schemaVersion: 1,
+            ui: {},
+            player: {},
+            quran: { dismissedInlineHints: { "hint-device-a": true } },
+          },
+        },
+        version: 4,
+      },
+      {
+        data: {
+          [DATA_KEYS.OPTIONS]: {
+            schemaVersion: 1,
+            ui: {},
+            player: {},
+            quran: { dismissedInlineHints: { "hint-device-b": true } },
+          },
+        },
+        version: 5,
+      }
+    );
+
+    expect(merged.data[DATA_KEYS.OPTIONS].quran.dismissedInlineHints).toEqual({
+      "hint-device-a": true,
+      "hint-device-b": true,
+    });
+  });
 });
 
 describe("persistent offline sync queue", () => {

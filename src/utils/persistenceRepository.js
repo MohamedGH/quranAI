@@ -266,6 +266,16 @@ export const PersistenceRepository = {
             ? mergedQuran.globalWordTypes
             : readLocal(QURAN_PREFERENCE_STORAGE_KEYS.globalWordTypes, undefined)
         );
+        const localDismissedInlineHints = normalizeQuranPreferenceValue(
+          "dismissedInlineHints",
+          {
+            ...asRecord(mergedQuran.dismissedInlineHints),
+            ...asRecord(readLocal(QURAN_PREFERENCE_STORAGE_KEYS.dismissedInlineHints, {})),
+          }
+        );
+        if (localDismissedInlineHints !== undefined) {
+          mergedQuran.dismissedInlineHints = localDismissedInlineHints;
+        }
         for (const [field, value] of Object.entries(asRecord(incoming.quran))) {
           if (field === "globalWordTypes") {
             const incomingWordTypes = normalizeQuranPreferenceValue(field, value);
@@ -291,6 +301,14 @@ export const PersistenceRepository = {
               ingestWordTypes(Array.isArray(localGlobalWordTypes) ? localGlobalWordTypes : [], false);
               ingestWordTypes(incomingWordTypes, true);
               mergedQuran.globalWordTypes = order.map((id) => byId.get(id));
+            }
+          } else if (field === "dismissedInlineHints") {
+            const incomingHints = normalizeQuranPreferenceValue(field, value);
+            if (incomingHints !== undefined) {
+              mergedQuran[field] = {
+                ...asRecord(mergedQuran.dismissedInlineHints),
+                ...incomingHints,
+              };
             }
           } else if (Object.prototype.hasOwnProperty.call(QURAN_PREFERENCE_STORAGE_KEYS, field)) {
             const normalized = normalizeQuranPreferenceValue(field, value);

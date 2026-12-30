@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { PersistenceRepository } from "../src/utils/persistenceRepository.js";
-import { DATA_KEYS, CLOUD_SYNC_KEYS, UI_PREFERENCE_STORAGE_KEYS, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted, serializeCloudPreferences, mergeLearnData, stripUndefinedDeep } from "../src/utils/syncUtils.js";
+import { DATA_KEYS, CLOUD_SYNC_KEYS, UI_PREFERENCE_STORAGE_KEYS, QURAN_PREFERENCE_STORAGE_KEYS, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted, serializeCloudPreferences, mergeLearnData, stripUndefinedDeep } from "../src/utils/syncUtils.js";
 import { store, uiActions, playerActions, quranActions, learnActions, setLDataThunk, rehydrateAccountState } from "../src/store.js";
 
 // Mock localStorage if running in a node environment without window.localStorage
@@ -162,6 +162,40 @@ describe("Unified Persistence Repository", () => {
     expect(serialized.player.isMainPlaying).toBeUndefined();
     expect(serialized.player.mainCurrentMs).toBeUndefined();
     expect(serialized.quran.lastSelectedSurah).toBe(36);
+  });
+
+  it("round-trips dismissed inline hints through cloud preferences without losing local dismissals", () => {
+    const storageKey = QURAN_PREFERENCE_STORAGE_KEYS.dismissedInlineHints;
+    PersistenceRepository.setLocal(storageKey, {
+      "group-created-on-device-a": true,
+      "invalid-false-entry": false,
+    });
+
+    const serialized = serializeCloudPreferences();
+    expect(serialized.quran.dismissedInlineHints).toEqual({
+      "group-created-on-device-a": true,
+    });
+
+    const merged = PersistenceRepository.mergeCloudData({
+      [DATA_KEYS.OPTIONS]: {
+        schemaVersion: 1,
+        ui: {},
+        player: {},
+        quran: {
+          dismissedInlineHints: {
+            "group-created-on-device-b": true,
+          },
+        },
+      },
+    });
+
+    expect(merged.options.quran.dismissedInlineHints).toEqual({
+      "group-created-on-device-a": true,
+      "group-created-on-device-b": true,
+    });
+    expect(PersistenceRepository.getLocal(storageKey)).toEqual(
+      merged.options.quran.dismissedInlineHints
+    );
   });
 
   it("persists UI element positions locally with a bounded coordinate range", () => {

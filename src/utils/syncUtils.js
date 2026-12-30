@@ -99,6 +99,7 @@ export const QURAN_PREFERENCE_STORAGE_KEYS = Object.freeze({
   discoveryShowParts: "quran_discovery_show_parts",
   tooltipsEnabled: "quran_tooltips_enabled",
   minimalistGroupsMode: "quran_minimalist_groups_mode",
+  dismissedInlineHints: "quran_dismissed_inline_hints",
   globalPartGroups: "quran_global_part_groups",
   globalWordColors: "quran_global_word_colors",
   globalWordStyles: "quran_global_word_styles",
@@ -137,6 +138,7 @@ export const QURAN_PREFERENCE_FALLBACKS = Object.freeze({
   discoveryShowParts: true,
   tooltipsEnabled: true,
   minimalistGroupsMode: false,
+  dismissedInlineHints: {},
   globalPartGroups: [],
   globalWordColors: {},
   globalWordStyles: {},
@@ -169,6 +171,10 @@ export function normalizeQuranPreferenceValue(field, value) {
     case "globalWordStyles":
     case "remindersSnooze":
       return isPlainObject(value) ? value : undefined;
+    case "dismissedInlineHints":
+      return isPlainObject(value)
+        ? Object.fromEntries(Object.entries(value).filter(([key, dismissed]) => key.trim() && dismissed === true))
+        : undefined;
     case "remindersSettings":
       return value === null || isPlainObject(value) ? value : undefined;
     case "quizSavedMistakes":

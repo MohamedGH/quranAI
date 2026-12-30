@@ -9292,8 +9292,14 @@ function AppInner({ currentUser, onSignOut }) {
                                         : (resolvedStyle?.hideMode && resolvedStyle.hideMode !== "none" && !isRevealed
                                           ? `${resolvedStyle.label ? `${resolvedStyle.label} — ` : ""}Cliquer pour révéler`
                                           : (resolvedStyle?.label || undefined));
+                                      const isWordSelectionActive = isSelecting && !partGroupSelectionId;
                                       return (
                                         <span key={wii}
+                                          data-ayat-word-index={wi}
+                                          data-word-selection-active={isWordSelectionActive ? "true" : undefined}
+                                          role={isWordSelectionActive ? "button" : undefined}
+                                          tabIndex={isWordSelectionActive ? 0 : undefined}
+                                          aria-label={isWordSelectionActive ? `Sélectionner le mot ${wi + 1}` : undefined}
                                           data-global-word-color={globalWordColor || undefined}
                                           data-global-word-type-id={resolvedStyle?.typeId || undefined}
                                           data-global-word-type-name={resolvedStyle?.typeName || undefined}
@@ -9303,9 +9309,17 @@ function AppInner({ currentUser, onSignOut }) {
                                           data-shared-root-count={resolvedStyle?.sharedRootCount || undefined}
                                           data-global-hide-mode={visual.hideMode !== "none" ? visual.hideMode : undefined}
                                           title={wordTitle}
-                                          onClick={resolvedStyle?.hideMode && resolvedStyle.hideMode !== "none" ? (e) => {
-                                            e.stopPropagation();
-                                            setRevealedGlobalWords(prev => ({ ...prev, [revealKey]: !prev[revealKey] }));
+                                          onClick={isWordSelectionActive
+                                            ? (e) => handleInlineWordClick(e, wi)
+                                            : (resolvedStyle?.hideMode && resolvedStyle.hideMode !== "none" ? (e) => {
+                                              e.stopPropagation();
+                                              setRevealedGlobalWords(prev => ({ ...prev, [revealKey]: !prev[revealKey] }));
+                                            } : undefined)}
+                                          onKeyDown={isWordSelectionActive ? (e) => {
+                                            if (e.key === "Enter" || e.key === " ") {
+                                              e.preventDefault();
+                                              handleInlineWordClick(e, wi);
+                                            }
                                           } : undefined}
                                           style={{
                                           color: visual.color, textShadow: visual.textShadow,
@@ -9322,7 +9336,7 @@ function AppInner({ currentUser, onSignOut }) {
                                           opacity: visual.opacity,
                                           filter: visual.filter,
                                           display: visual.display,
-                                          cursor: visual.cursor,
+                                          cursor: isWordSelectionActive ? "pointer" : visual.cursor,
                                         }}>
                                           {!isUnk && !isHl && resolvedStyle?.icon ? `${resolvedStyle.icon} ` : ""}
                                           {visual.isMasked

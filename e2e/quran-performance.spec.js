@@ -997,9 +997,12 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
     await targetRow.getByTestId("inline-create-part-btn-255").click();
     await expect(feedback).toContainText("Découpage actif");
     await expect(targetRow.getByTestId("part-group-selection-hint")).toBeVisible();
-    const selectableWords = targetRow.locator(".ayat-arabic > span");
-    await selectableWords.nth(6).click();
-    await selectableWords.nth(7).click();
+    const firstNewWord = targetRow.locator('.ayat-arabic [data-ayat-word-index="6"]');
+    const secondNewWord = targetRow.locator('.ayat-arabic [data-ayat-word-index="7"]');
+    await expect(firstNewWord).toHaveAttribute("data-word-selection-active", "true");
+    await expect(secondNewWord).toHaveAttribute("data-word-selection-active", "true");
+    await firstNewWord.click();
+    await secondNewWord.click();
     await expect(feedback).toContainText("Nouvelle partie créée");
     await targetRow.getByTestId("part-group-selection-hint").getByRole("button", { name: "ANNULER" }).click();
     await expect(targetRow.locator('[data-testid^="inline-ayat-part-"]')).toHaveCount(3);
@@ -1346,23 +1349,28 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
     await row2.locator(".ayat-main").click();
     await expect(row2.getByTestId("animated-submenu")).toBeVisible();
     await expect(row2.getByTestId("animated-submenu")).toHaveAttribute("data-submenu-state", "open");
-    await expect.poll(async () => page.evaluate(() => {
+    const scrollAlignmentError = (ayatNum) => page.evaluate((number) => {
       const scroller = document.querySelector(".ayat-scroll");
-      const row = document.querySelector('.ayat-row[data-ayat-key="2:2"]');
+      const row = document.querySelector(`.ayat-row[data-ayat-key="2:${number}"]`);
       if (!scroller || !row) return null;
-      return Math.round(row.getBoundingClientRect().top - scroller.getBoundingClientRect().top);
-    }), { timeout: 5_000 }).toBeLessThanOrEqual(12);
+      const rowStyle = window.getComputedStyle(row);
+      const scrollerStyle = window.getComputedStyle(scroller);
+      const expectedInset = Math.max(
+        parseFloat(rowStyle.scrollMarginTop) || 0,
+        parseFloat(scrollerStyle.scrollPaddingTop) || 0,
+        16
+      );
+      const visibleTop = scroller.getBoundingClientRect().top + scroller.clientTop;
+      const actualInset = row.getBoundingClientRect().top - visibleTop;
+      return Math.abs(actualInset - expectedInset);
+    }, ayatNum);
+    await expect.poll(() => scrollAlignmentError(2), { timeout: 5_000 }).toBeLessThanOrEqual(2);
 
     // Switching to verse 4 closes verse 2's submenu, opens verse 4's submenu, and places verse 4 at the top of the visible list
     const row4 = page.locator('.ayat-row[data-ayat-key="2:4"]');
     await row4.locator(".ayat-main").click();
     await expect(row4.getByTestId("animated-submenu")).toHaveAttribute("data-submenu-state", "open");
-    await expect.poll(async () => page.evaluate(() => {
-      const scroller = document.querySelector(".ayat-scroll");
-      const row = document.querySelector('.ayat-row[data-ayat-key="2:4"]');
-      if (!scroller || !row) return null;
-      return Math.round(row.getBoundingClientRect().top - scroller.getBoundingClientRect().top);
-    }), { timeout: 5_000 }).toBeLessThanOrEqual(12);
+    await expect.poll(() => scrollAlignmentError(4), { timeout: 5_000 }).toBeLessThanOrEqual(2);
     await row2.locator(".ayat-main").click();
     await expect(row2.getByTestId("animated-submenu")).toHaveAttribute("data-submenu-state", "open");
 

@@ -925,8 +925,8 @@ describe("expressions et modèles de parties communs", () => {
   it("permet de masquer définitivement les messages d'aide de découpage et de sélection via Ne plus afficher", () => {
     const app = source("../src/App.jsx");
 
-    expect(app).toContain('safeGetItem("quran_dismissed_inline_hints", {})');
-    expect(app).toContain('safeSetItem("quran_dismissed_inline_hints", dismissedInlineHints)');
+    expect(app).toContain("safeGetItem(QURAN_PREFERENCE_STORAGE_KEYS.dismissedInlineHints, {})");
+    expect(app).toContain("safeSetItem(QURAN_PREFERENCE_STORAGE_KEYS[DISMISSED_INLINE_HINTS_PREFERENCE], dismissedInlineHints)");
     expect(app).toContain("feedback.dismissKey && dismissedInlineHintsRef.current?.[feedback.dismissKey]");
     expect(app).toContain("const dismissInlineHint = useCallback((dismissKey, ayatKey) => {");
     expect(app).toContain('data-testid={`inline-group-dismiss-hint-${ayat.numberInSurah}`}');

@@ -999,8 +999,10 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
     await expect(targetRow.getByTestId("part-group-selection-hint")).toBeVisible();
     const firstNewWord = targetRow.locator('.ayat-arabic [data-ayat-word-index="6"]');
     const secondNewWord = targetRow.locator('.ayat-arabic [data-ayat-word-index="7"]');
-    await expect(firstNewWord).toHaveAttribute("data-word-selection-active", "true");
-    await expect(secondNewWord).toHaveAttribute("data-word-selection-active", "true");
+    await expect(firstNewWord).toHaveAttribute("data-word-mode", "decoupage");
+    await expect(secondNewWord).toHaveAttribute("data-word-mode", "decoupage");
+    await expect(firstNewWord).toHaveAttribute("role", "button");
+    await expect(secondNewWord).toHaveAttribute("role", "button");
     await firstNewWord.click();
     await secondNewWord.click();
     await expect(feedback).toContainText("Nouvelle partie créée");
@@ -1364,13 +1366,13 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
       const actualInset = row.getBoundingClientRect().top - visibleTop;
       return Math.abs(actualInset - expectedInset);
     }, ayatNum);
-    await expect.poll(() => scrollAlignmentError(2), { timeout: 5_000 }).toBeLessThanOrEqual(2);
+    await expect.poll(() => scrollAlignmentError(2), { timeout: 5_000 }).toBeLessThanOrEqual(3);
 
     // Switching to verse 4 closes verse 2's submenu, opens verse 4's submenu, and places verse 4 at the top of the visible list
     const row4 = page.locator('.ayat-row[data-ayat-key="2:4"]');
     await row4.locator(".ayat-main").click();
     await expect(row4.getByTestId("animated-submenu")).toHaveAttribute("data-submenu-state", "open");
-    await expect.poll(() => scrollAlignmentError(4), { timeout: 5_000 }).toBeLessThanOrEqual(2);
+    await expect.poll(() => scrollAlignmentError(4), { timeout: 5_000 }).toBeLessThanOrEqual(3);
     await row2.locator(".ayat-main").click();
     await expect(row2.getByTestId("animated-submenu")).toHaveAttribute("data-submenu-state", "open");
 

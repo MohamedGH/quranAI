@@ -370,6 +370,22 @@ export async function writeDomainToCloud({
         mergedShards[baseShardId] = resolved.data;
       }
 
+      if (writtenDocIds.length === 0) {
+        const mergedFlat = {};
+        for (const shardEntries of Object.values(mergedShards)) {
+          Object.assign(mergedFlat, shardEntries);
+        }
+        return {
+          mergedData: mergedFlat,
+          mergedShards,
+          tombstones: combinedTombstones,
+          version: maxVersion,
+          bytesSent: 0,
+          shardsWritten: [],
+          skippedUnchanged: true,
+        };
+      }
+
       const manifestPatch = {
         syncSchemaVersion: SYNC_SCHEMA_VERSION,
         updatedAt,

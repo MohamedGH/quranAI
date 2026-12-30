@@ -220,4 +220,41 @@ describe("integration — local voice recordings and Firebase cloud sync", () =>
       expect.objectContaining({ id: "failed-cloud-download" })
     );
   });
+
+  it("includes and sorts legacy cloud documents missing timestamp or id without using Firestore orderBy", async () => {
+    const firestoreMod = await import("firebase/firestore");
+    firestoreMod.orderBy.mockClear();
+    firestoreMod.query.mockClear();
+
+    firebaseHarness.firestoreDocs.set("users/integration-user/recordings/legacy-no-ts", {
+      uid: "integration-user",
+      ayatKey: "1:1",
+      date: "2026-01-10T08:00:00.000Z",
+      cloudUrl: "https://storage.example.test/legacy-no-ts.webm",
+    });
+    firebaseHarness.firestoreDocs.set("users/integration-user/recordings/newer-with-ts", {
+      id: "newer-with-ts",
+      uid: "integration-user",
+      ayatKey: "2:255",
+      timestamp: Date.parse("2026-12-20T12:00:00.000Z"),
+      cloudUrl: "https://storage.example.test/newer-with-ts.webm",
+    });
+
+    const cloudList = await fetchCloudRecordingsMeta();
+
+    expect(cloudList.ok).toBe(true);
+    expect(firestoreMod.orderBy).not.toHaveBeenCalled();
+    expect(firestoreMod.query).not.toHaveBeenCalled();
+    expect(cloudList.items.map((item) => item.id)).toEqual([
+      "newer-with-ts",
+      "legacy-no-ts",
+    ]);
+    expect(cloudList.items[1]).toMatchObject({
+      id: "legacy-no-ts",
+      surahNum: 1,
+      ayatNum: 1,
+      cloudUrl: "https://storage.example.test/legacy-no-ts.webm",
+    });
+    expect(cloudList.items[1].timestamp).toBe(Date.parse("2026-01-10T08:00:00.000Z"));
+  });
 });

@@ -1,4 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import {
+  INLINE_COLLAPSIBLE_OPEN_MS,
+  prefersReducedMotion,
+} from "./AnimatedWrappers.jsx";
 
 function buildRevealedWordTitle(wi, meta, fallbackWbw) {
   const parts = [];
@@ -32,8 +36,18 @@ function getHintAccentColor(meta) {
   return null;
 }
 
+function uniformBorder(value) {
+  return {
+    borderTop: value,
+    borderRight: value,
+    borderBottom: value,
+    borderLeft: value,
+  };
+}
+
 export function InlineWordDiscovery({
   ayatNum,
+  mode = "discovery",
   words = [],
   revealedSet,
   wbwWords = null,
@@ -41,6 +55,9 @@ export function InlineWordDiscovery({
   partGroups = [],
   groupCatalog = [],
   showParts = true,
+  discoveryShowParts = true,
+  onToggleDiscoveryShowParts = null,
+  minimalistGroupsMode = false,
   reviseMode = false,
   onToggleReviseMode,
   onToggleReviseWord,
@@ -50,10 +67,44 @@ export function InlineWordDiscovery({
   onRevealAll,
   onHideAll,
   onClose,
+  onWordAction = null,
+  isSelecting = false,
+  partSelectStep = null,
+  partSelectStart = null,
+  partSelectGroupId = null,
+  nextAvail = 0,
+  wordsInParts = null,
+  selectedGlobalWordColor = "#ffd166",
+  activeWordType = null,
   toolbar = null,
   feedbackBanner = null,
+  animEnabled = true,
+  isClosing = false,
 }) {
+  const isDiscoveryMode = mode === "discovery";
   const [showColorHints, setShowColorHints] = useState(true);
+  const effectiveAnimEnabled = Boolean(animEnabled) && !prefersReducedMotion();
+  const [barPhase, setBarPhase] = useState(() => {
+    if (!isDiscoveryMode || isClosing) return effectiveAnimEnabled ? "closing" : "closed";
+    return effectiveAnimEnabled ? "opening" : "open";
+  });
+
+  useEffect(() => {
+    if (!isDiscoveryMode || isClosing) {
+      setBarPhase(effectiveAnimEnabled ? "closing" : "closed");
+      return undefined;
+    }
+    if (!effectiveAnimEnabled) {
+      setBarPhase("open");
+      return undefined;
+    }
+    setBarPhase("opening");
+    const timer = setTimeout(() => {
+      setBarPhase("open");
+    }, INLINE_COLLAPSIBLE_OPEN_MS);
+    return () => clearTimeout(timer);
+  }, [isDiscoveryMode, isClosing, effectiveAnimEnabled]);
+
   const totalWords = words.length;
   const revealedCount = words.reduce((acc, _, i) => (revealedSet?.has(i) ? acc + 1 : acc), 0);
   const reviseCount = Array.isArray(wordDecorations)
@@ -72,11 +123,14 @@ export function InlineWordDiscovery({
     if (g && g.id != null && !groupById.has(String(g.id))) groupById.set(String(g.id), g);
   });
 
-  // Group contiguous words by part id so existing parts stay visually intact during discovery.
+  // Only hide parts & groups while inside discovery mode; keep exact same word nodes.
+  const effectiveShowParts = isDiscoveryMode ? (showParts && discoveryShowParts) : showParts;
+
+  // Group contiguous words by part id so existing parts keep the exact same DOM structure across every mode.
   const segments = [];
   words.forEach((word, wi) => {
     const meta = Array.isArray(wordDecorations) ? wordDecorations[wi] || null : null;
-    const partId = showParts && meta?.part?.id != null ? String(meta.part.id) : null;
+    const partId = effectiveShowParts && meta?.part?.id != null ? String(meta.part.id) : null;
     const last = segments[segments.length - 1];
     if (last && last.partId === partId && partId !== null) {
       last.items.push({ word, wi, meta });
@@ -88,7 +142,7 @@ export function InlineWordDiscovery({
   const segmentRuns = [];
   const renderedGroupIds = new Set();
   segments.forEach((seg, si) => {
-    const groupId = showParts && seg.part?.groupId != null ? String(seg.part.groupId) : null;
+    const groupId = effectiveShowParts && seg.part?.groupId != null ? String(seg.part.groupId) : null;
     const resolvedGroup = groupId
       ? (groupById.get(groupId) || {
           id: groupId,
@@ -104,247 +158,499 @@ export function InlineWordDiscovery({
       segmentRuns.push({ groupId, group: resolvedGroup, segments: [{ seg, si }] });
     }
   });
-  const emptyLocalGroups = showParts
+  const emptyLocalGroups = effectiveShowParts
     ? (Array.isArray(partGroups) ? partGroups : []).filter((g) => g && g.id != null && !renderedGroupIds.has(String(g.id)))
     : [];
 
-  const renderWordButton = ({ word, wi, meta }) => {
-    const isRevealed = Boolean(revealedSet?.has(wi));
+  const renderTajweedOrWord = (word, meta) => (
+    Array.isArray(meta?.tajweedChars) && meta.tajweedChars.length > 0
+      ? meta.tajweedChars.map((entry, ci) => (
+        <span key={ci} style={entry.style || undefined}>{entry.ch}</span>
+      ))
+      : word
+  );
+
+  const renderWordNode = ({ word, wi, meta }) => {
     const isRevW = Boolean(meta?.isRevW);
+    const isUnk = Boolean(meta?.isUnk);
+    const isHl = Boolean(meta?.isHl);
     const fallbackWbw = Array.isArray(wbwWords) ? wbwWords[wi] : wbwWords?.[wi];
-    const hintColor = showColorHints ? getHintAccentColor(meta) : null;
     const visual = meta?.visual || null;
     const resolvedStyle = meta?.resolvedStyle || null;
+    const globalWordColor = meta?.globalWordColor || null;
+    const partIdAttr = meta?.part?.id != null ? String(meta.part.id) : undefined;
 
-    const title = isRevealed
-      ? (reviseMode
-        ? `${isRevW ? "Retirer de « À réviser »" : "Marquer « À réviser »"} — ${buildRevealedWordTitle(wi, meta, fallbackWbw).replace(" — cliquer pour masquer", "")}`
-        : buildRevealedWordTitle(wi, meta, fallbackWbw))
-      : (showColorHints && meta?.part?.name
-        ? `Cliquer pour révéler le mot ${wi + 1} (${meta.part.name})`
-        : `Cliquer pour révéler le mot ${wi + 1}`);
+    if (isDiscoveryMode) {
+      const isRevealed = Boolean(revealedSet?.has(wi));
+      const hintColor = showColorHints ? getHintAccentColor(meta) : null;
+      const title = isRevealed
+        ? (reviseMode
+          ? `${isRevW ? "Retirer de « À réviser »" : "Marquer « À réviser »"} — ${buildRevealedWordTitle(wi, meta, fallbackWbw).replace(" — cliquer pour masquer", "")}`
+          : buildRevealedWordTitle(wi, meta, fallbackWbw))
+        : (showColorHints && meta?.part?.name
+          ? `Cliquer pour révéler le mot ${wi + 1} (${meta.part.name})`
+          : `Cliquer pour révéler le mot ${wi + 1}`);
 
-    const revealedStyle = isRevealed && visual ? {
-      color: visual.color,
-      textShadow: visual.textShadow,
-      textDecoration: visual.textDecoration,
-      background: visual.background,
-      borderTop: visual.borderTop,
-      borderRight: visual.borderRight,
-      borderLeft: visual.borderLeft,
-      borderBottom: visual.borderBottom,
-      fontWeight: visual.fontWeight,
-      fontSize: visual.fontSize,
-      opacity: visual.opacity,
-      filter: visual.filter,
-    } : undefined;
+      const revealedStyle = isRevealed && visual ? {
+        color: visual.color,
+        textShadow: visual.textShadow,
+        textDecoration: visual.textDecoration,
+        background: visual.background,
+        borderTop: visual.borderTop,
+        borderRight: visual.borderRight,
+        borderLeft: visual.borderLeft,
+        borderBottom: visual.borderBottom,
+        fontWeight: visual.fontWeight,
+        fontSize: visual.fontSize,
+        opacity: visual.opacity,
+        filter: visual.filter,
+      } : undefined;
 
-    const hiddenStyle = !isRevealed && hintColor ? {
-      borderColor: hintColor,
-      background: `${hintColor}18`,
-      color: hintColor,
-    } : undefined;
+      const hiddenStyle = !isRevealed && hintColor ? {
+        ...uniformBorder(`1px dashed ${hintColor}`),
+        background: `${hintColor}18`,
+        color: hintColor,
+      } : undefined;
 
-    const showIconPrefix = isRevealed && !meta?.isUnk && !meta?.isHl && Boolean(resolvedStyle?.icon);
+      const showIconPrefix = isRevealed && !isUnk && !isHl && Boolean(resolvedStyle?.icon);
+      const activateDiscoveryWord = (e) => {
+        e.stopPropagation();
+        if (reviseMode && isRevealed && onToggleReviseWord) {
+          onToggleReviseWord(wi);
+          return;
+        }
+        onToggleWord?.(wi);
+      };
+
+      return (
+        <span
+          key={`word-${wi}`}
+          role="button"
+          tabIndex={0}
+          className={`ayat-word-node inline-discovery-word${isRevealed ? " inline-discovery-word--revealed" : " inline-discovery-word--hidden"}${isRevW ? " is-to-revise" : ""}`}
+          data-ayat-word-index={wi}
+          data-word-mode="discovery"
+          data-testid={`inline-discovery-word-${ayatNum}-${wi}`}
+          data-revealed={isRevealed ? "true" : "false"}
+          data-revise-marked={isRevW ? "true" : "false"}
+          data-global-word-color={globalWordColor || undefined}
+          data-global-word-type-id={resolvedStyle?.typeId || undefined}
+          data-global-word-type-name={resolvedStyle?.typeName || undefined}
+          data-global-phrase-id={resolvedStyle?.phraseId || undefined}
+          data-global-rule-id={resolvedStyle?.ruleId || undefined}
+          data-shared-root={resolvedStyle?.sharedRoot || undefined}
+          data-shared-root-count={resolvedStyle?.sharedRootCount || undefined}
+          data-part-id={partIdAttr}
+          aria-pressed={reviseMode && isRevealed ? isRevW : isRevealed}
+          aria-label={isRevealed
+            ? `Mot ${wi + 1} : ${word}${isRevW ? " (à réviser)" : ""}${reviseMode ? " — cliquer pour basculer à réviser" : ""}`
+            : `Mot ${wi + 1} masqué${isRevW && showColorHints ? " (à réviser)" : ""}`}
+          title={title}
+          style={isRevealed ? revealedStyle : hiddenStyle}
+          onClick={activateDiscoveryWord}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              activateDiscoveryWord(e);
+            }
+          }}
+        >
+          {isRevealed ? (
+            <span className="inline-discovery-word-content">
+              {showIconPrefix ? `${resolvedStyle.icon} ` : ""}
+              {renderTajweedOrWord(word, meta)}
+              {isRevW && (
+                <span
+                  className="inline-discovery-revise-badge"
+                  data-testid={`inline-discovery-revise-badge-${ayatNum}-${wi}`}
+                  aria-hidden="true"
+                >
+                  🔖
+                </span>
+              )}
+            </span>
+          ) : (
+            <>
+              <span className="inline-discovery-word-ghost" aria-hidden="true">{word}</span>
+              <span className="inline-discovery-mask">
+                {hintColor && (
+                  <span
+                    className="inline-discovery-hint-dot"
+                    data-testid={`inline-discovery-hint-dot-${ayatNum}-${wi}`}
+                    aria-hidden="true"
+                    style={{ background: hintColor }}
+                  />
+                )}
+                {wi + 1}
+                {showColorHints && isRevW && (
+                  <span className="inline-discovery-revise-badge" aria-hidden="true">🔖</span>
+                )}
+              </span>
+            </>
+          )}
+        </span>
+      );
+    }
+
+    // Non-discovery modes reuse the exact same keyed <span class="ayat-word-node"> DOM element.
+    const isInteractive = mode !== "reading";
+    let testId = `inline-word-${ayatNum}-${wi}`;
+    let wordStyle = undefined;
+    let title = undefined;
+    let ariaLabel = undefined;
+    let ariaPressed = undefined;
+    let showReviseMark = false;
+    let showIconPrefix = false;
+
+    if (mode === "revise") {
+      testId = `inline-revise-word-${ayatNum}-${wi}`;
+      ariaPressed = isRevW;
+      title = isRevW
+        ? `À réviser depuis : ${meta?.timeColor?.timeLabel || "maintenant"} — cliquer pour retirer`
+        : "Cliquer pour marquer ce mot à réviser";
+      showReviseMark = isRevW;
+      wordStyle = {
+        cursor: "pointer",
+        padding: "2px 6px",
+        borderRadius: 6,
+        userSelect: "none",
+        background: isRevW
+          ? (meta?.timeColor?.rgbaBg || "rgba(255,159,67,.18)")
+          : (globalWordColor ? `${globalWordColor}22` : "transparent"),
+        ...uniformBorder(isRevW
+          ? `1.5px solid ${meta?.timeColor?.rgbaBorder || "rgba(255,159,67,.7)"}`
+          : `1px dashed ${globalWordColor || "rgba(255,255,255,.2)"}`),
+        color: isRevW ? (meta?.timeColor?.hex || "#ffb366") : (globalWordColor || undefined),
+        textDecoration: isRevW ? `underline wavy ${meta?.timeColor?.hex || "#ffb366"}` : "none",
+        boxShadow: isRevW ? (meta?.timeColor?.rgbaGlow || "0 0 6px rgba(255,159,67,.35)") : "none",
+      };
+    } else if (mode === "wordColor") {
+      const activeAccentColor = activeWordType?.color || selectedGlobalWordColor;
+      const appliedTypeName = resolvedStyle?.source === "type" ? resolvedStyle.typeName : null;
+      const appliedColor = resolvedStyle?.source === "type"
+        ? resolvedStyle.color
+        : (globalWordColor || resolvedStyle?.color || null);
+      testId = `global-word-color-word-${wi}`;
+      ariaLabel = appliedTypeName
+        ? `Mot associé au type ${appliedTypeName}`
+        : (appliedColor
+          ? `Mot coloré globalement en ${appliedColor}`
+          : (activeWordType
+            ? `Ajouter ce mot au type ${activeWordType.name}`
+            : `Appliquer la couleur ${selectedGlobalWordColor} à toutes les occurrences de ce mot`));
+      title = appliedTypeName
+        ? `Type « ${appliedTypeName} »${activeWordType ? ` — cliquer pour ${resolvedStyle.typeId === activeWordType.id ? "retirer de ce type" : `déplacer vers « ${activeWordType.name} »`}` : ""}`
+        : (appliedColor
+          ? `Couleur globale appliquée : ${appliedColor}`
+          : (activeWordType
+            ? `Cliquer pour classer dans le type « ${activeWordType.name} »`
+            : "Cliquer pour colorer toutes les occurrences de ce mot"));
+      wordStyle = {
+        cursor: "pointer",
+        padding: "2px 5px",
+        borderRadius: 5,
+        ...uniformBorder(appliedColor ? `2px solid ${appliedColor}` : `1px dashed ${activeAccentColor}`),
+        background: appliedColor ? `${appliedColor}24` : `${activeAccentColor}12`,
+        color: appliedColor || "var(--text2)",
+        boxShadow: appliedColor ? `0 0 0 2px ${appliedColor}22` : "none",
+      };
+    } else if (mode === "highlight") {
+      wordStyle = {
+        cursor: "pointer",
+        padding: "1px 4px",
+        borderRadius: 5,
+        userSelect: "none",
+        background: isHl ? "rgba(255,209,102,.2)" : "transparent",
+        ...uniformBorder(`1px solid ${isHl ? "var(--gold)" : "transparent"}`),
+        color: isHl ? "#ffd166" : undefined,
+        textShadow: isHl ? "0 0 8px rgba(255,209,102,.5)" : "none",
+      };
+    } else if (mode === "unknown") {
+      wordStyle = {
+        cursor: "pointer",
+        padding: "1px 4px",
+        borderRadius: 5,
+        userSelect: "none",
+        background: isUnk ? "rgba(255,126,179,.18)" : "transparent",
+        ...uniformBorder(`1px solid ${isUnk ? "#ff7eb3" : "transparent"}`),
+        color: isUnk ? "#ff7eb3" : undefined,
+        textDecoration: isUnk ? "underline dotted #ff7eb3" : "none",
+      };
+    } else if (mode === "decoupage" || isSelecting) {
+      const inExistingPart = Boolean(wordsInParts?.has?.(wi));
+      const isLearned = Boolean(meta?.part?.learned);
+      const isPast = !partSelectGroupId && wi < nextAvail;
+      const isStart = partSelectStep === "end" && wi === partSelectStart;
+      let bg = "transparent";
+      let border = "var(--border)";
+      let color = "var(--text2)";
+      let cursor = "pointer";
+      if (globalWordColor && !partSelectStep) {
+        bg = `${globalWordColor}24`;
+        border = globalWordColor;
+        color = globalWordColor;
+      }
+      if (isPast || (inExistingPart && !partSelectGroupId)) {
+        bg = isLearned
+          ? "rgba(76,175,129,.15)"
+          : (meta?.part?.bg || "rgba(62,184,160,.1)");
+        border = isLearned
+          ? "var(--green)"
+          : (meta?.part?.borderColor || "var(--teal)");
+        color = globalWordColor || "var(--text2)";
+        cursor = "default";
+      } else if (isStart) {
+        bg = "rgba(201,168,76,.25)";
+        border = "var(--gold2)";
+        color = "var(--gold2)";
+      } else if (partSelectStep === "start") {
+        bg = "rgba(201,168,76,.04)";
+        border = "rgba(201,168,76,.5)";
+        color = "var(--gold)";
+      } else if (partSelectStep === "end") {
+        bg = "rgba(62,184,160,.05)";
+        border = "rgba(62,184,160,.5)";
+        color = "var(--teal2)";
+      }
+      wordStyle = {
+        padding: "2px 5px",
+        borderRadius: 5,
+        ...uniformBorder(`1px solid ${border}`),
+        background: bg,
+        color,
+        cursor,
+      };
+    } else {
+      showIconPrefix = !isUnk && !isHl && Boolean(resolvedStyle?.icon);
+      wordStyle = visual ? {
+        color: visual.color,
+        textShadow: visual.textShadow,
+        textDecoration: visual.textDecoration,
+        background: visual.background,
+        borderTop: visual.borderTop,
+        borderRight: visual.borderRight,
+        borderLeft: visual.borderLeft,
+        borderBottom: visual.borderBottom,
+        fontWeight: visual.fontWeight,
+        fontSize: visual.fontSize,
+        opacity: visual.opacity,
+        filter: visual.filter,
+      } : undefined;
+    }
+
+    const handleActivate = (e) => {
+      if (!isInteractive) return;
+      onWordAction?.(e, wi);
+    };
 
     return (
-      <button
-        key={wi}
-        type="button"
-        className={`inline-discovery-word${isRevealed ? " inline-discovery-word--revealed" : " inline-discovery-word--hidden"}${isRevW ? " is-to-revise" : ""}`}
-        data-testid={`inline-discovery-word-${ayatNum}-${wi}`}
-        data-revealed={isRevealed ? "true" : "false"}
-        data-revise-marked={isRevW ? "true" : "false"}
-        data-global-word-color={meta?.globalWordColor || undefined}
+      <span
+        key={`word-${wi}`}
+        role={isInteractive ? "button" : undefined}
+        tabIndex={isInteractive ? 0 : undefined}
+        className={`ayat-word-node ayat-word-node--${mode}${isRevW ? " is-to-revise" : ""}`}
+        data-ayat-word-index={wi}
+        data-word-mode={mode}
+        data-testid={testId}
+        data-revise-marked={mode === "revise" ? (isRevW ? "true" : "false") : undefined}
+        data-global-word-color={globalWordColor || undefined}
+        data-global-word-type-id={resolvedStyle?.typeId || undefined}
+        data-global-word-type-name={resolvedStyle?.typeName || undefined}
         data-global-phrase-id={resolvedStyle?.phraseId || undefined}
         data-global-rule-id={resolvedStyle?.ruleId || undefined}
         data-shared-root={resolvedStyle?.sharedRoot || undefined}
         data-shared-root-count={resolvedStyle?.sharedRootCount || undefined}
-        data-part-id={meta?.part?.id != null ? String(meta.part.id) : undefined}
-        aria-pressed={reviseMode && isRevealed ? isRevW : isRevealed}
-        aria-label={isRevealed
-          ? `Mot ${wi + 1} : ${word}${isRevW ? " (à réviser)" : ""}${reviseMode ? " — cliquer pour basculer à réviser" : ""}`
-          : `Mot ${wi + 1} masqué${isRevW && showColorHints ? " (à réviser)" : ""}`}
+        data-part-id={partIdAttr}
+        aria-pressed={ariaPressed}
+        aria-label={ariaLabel}
         title={title}
-        style={isRevealed ? revealedStyle : hiddenStyle}
-        onClick={(e) => {
-          e.stopPropagation();
-          if (reviseMode && isRevealed && onToggleReviseWord) {
-            onToggleReviseWord(wi);
-            return;
+        style={wordStyle}
+        onClick={isInteractive ? handleActivate : undefined}
+        onKeyDown={isInteractive ? (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            handleActivate(e);
           }
-          onToggleWord?.(wi);
-        }}
+        } : undefined}
       >
-        {isRevealed ? (
-          <span className="inline-discovery-word-content">
-            {showIconPrefix ? `${resolvedStyle.icon} ` : ""}
-            {Array.isArray(meta?.tajweedChars) && meta.tajweedChars.length > 0
-              ? meta.tajweedChars.map((entry, ci) => (
-                <span key={ci} style={entry.style || undefined}>{entry.ch}</span>
-              ))
-              : word}
-            {isRevW && (
-              <span
-                className="inline-discovery-revise-badge"
-                data-testid={`inline-discovery-revise-badge-${ayatNum}-${wi}`}
-                aria-hidden="true"
-              >
-                🔖
-              </span>
-            )}
-          </span>
-        ) : (
-          <span className="inline-discovery-mask">
-            {hintColor && (
-              <span
-                className="inline-discovery-hint-dot"
-                data-testid={`inline-discovery-hint-dot-${ayatNum}-${wi}`}
-                aria-hidden="true"
-                style={{ background: hintColor }}
-              />
-            )}
-            {wi + 1}
-            {showColorHints && isRevW && (
-              <span className="inline-discovery-revise-badge" aria-hidden="true">🔖</span>
-            )}
-          </span>
-        )}
-      </button>
+        <span className="inline-discovery-word-content">
+          {showIconPrefix ? `${resolvedStyle.icon} ` : ""}
+          {renderTajweedOrWord(word, meta)}
+          {showReviseMark && <span aria-hidden="true" style={{ fontSize: 10, marginInlineStart: 3 }}>🔖</span>}
+        </span>
+      </span>
     );
   };
 
+  const wrapClassName = `ayat-arabic inline-discovery-wrap${isDiscoveryMode ? "" : " is-unified"}${minimalistGroupsMode ? " is-minimalist-groups" : ""}${effectiveAnimEnabled ? ` is-animated${isClosing ? " is-closing" : ""}` : " no-anim"}`;
+  const barCollapsibleClass = `inline-collapsible-wrap ${effectiveAnimEnabled ? barPhase : "no-anim"}`;
+
   return (
     <div
-      className="ayat-arabic inline-discovery-wrap"
-      data-testid={`inline-discovery-panel-${ayatNum}`}
-      onClick={(e) => e.stopPropagation()}
+      className={wrapClassName}
+      data-testid={isDiscoveryMode ? `inline-discovery-panel-${ayatNum}` : `ayat-inline-surface-${ayatNum}`}
+      data-ayat-text-mode={mode}
+      data-discovery-anim={effectiveAnimEnabled ? "on" : "off"}
+      data-discovery-state={isDiscoveryMode ? (isClosing ? "closing" : "open") : "closed"}
+      aria-hidden={(isDiscoveryMode && isClosing) || undefined}
+      onClick={isDiscoveryMode ? (e) => e.stopPropagation() : undefined}
     >
       {feedbackBanner}
       {toolbar}
       <div
-        dir="ltr"
-        className="inline-discovery-bar"
-        data-testid={`inline-discovery-bar-${ayatNum}`}
-        role="region"
-        aria-label={`Découverte mot à mot du verset ${ayatNum}`}
+        className={barCollapsibleClass}
+        data-testid={`inline-discovery-bar-collapsible-${ayatNum}`}
+        data-collapsible-anim={effectiveAnimEnabled ? "on" : "off"}
+        data-collapsible-state={effectiveAnimEnabled ? barPhase : "no-anim"}
       >
-        <span className="inline-discovery-progress" data-testid={`inline-discovery-progress-${ayatNum}`}>
-          <span aria-hidden="true">👁</span> {revealedCount}/{totalWords} mot{totalWords > 1 ? "s" : ""}
-          {reviseMode && (
-            <span className="inline-discovery-revise-indicator" data-testid={`inline-discovery-revise-indicator-${ayatNum}`}>
-              {" "}· 🔖 {reviseCount} à réviser
-            </span>
-          )}
-        </span>
-        <div className="inline-discovery-actions">
-          {onToggleReviseMode && (
-            <button
-              type="button"
-              className={`btn-small inline-discovery-btn inline-discovery-btn--revise${reviseMode ? " is-active" : ""}`}
-              data-testid={`inline-discovery-revise-mode-${ayatNum}`}
-              aria-pressed={reviseMode}
-              title={reviseMode
-                ? "Désactiver le marquage « À réviser » sur les mots révélés"
-                : "Activer le marquage « À réviser » : cliquer un mot révélé l'ajoute ou le retire"}
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleReviseMode();
-              }}
+        {isDiscoveryMode && (
+          <div className="inline-collapsible-inner">
+            <div
+              dir="ltr"
+              className="inline-discovery-bar"
+              data-testid={`inline-discovery-bar-${ayatNum}`}
+              role="region"
+              aria-label={`Découverte mot à mot du verset ${ayatNum}`}
             >
-              🔖{reviseCount > 0 ? ` ${reviseCount}` : ""}
-            </button>
-          )}
-          {hasColorHintsData && (
-            <button
-              type="button"
-              className={`btn-small inline-discovery-btn inline-discovery-btn--hints${showColorHints ? " is-active" : ""}`}
-              data-testid={`inline-discovery-hints-toggle-${ayatNum}`}
-              aria-pressed={showColorHints}
-              title={showColorHints
-                ? "Masquer les indices couleur sur les mots cachés"
-                : "Afficher les indices couleur (couleurs globales, racines, annotations) sur les mots cachés"}
-              onClick={(e) => {
-                e.stopPropagation();
-                setShowColorHints((prev) => !prev);
-              }}
-            >
-              🎨 Indices
-            </button>
-          )}
-          <button
-            type="button"
-            className="btn-small inline-discovery-btn"
-            data-testid={`inline-discovery-prev-${ayatNum}`}
-            disabled={noneRevealed}
-            title="Masquer le dernier mot révélé"
-            onClick={(e) => {
-              e.stopPropagation();
-              onHideLast?.();
-            }}
-          >
-            ◀ −1
-          </button>
-          <button
-            type="button"
-            className="btn-small inline-discovery-btn inline-discovery-btn--primary"
-            data-testid={`inline-discovery-next-${ayatNum}`}
-            disabled={allRevealed}
-            title="Révéler le mot suivant dans l'ordre de lecture"
-            onClick={(e) => {
-              e.stopPropagation();
-              onRevealNext?.();
-            }}
-          >
-            Mot suivant ▶
-          </button>
-          <button
-            type="button"
-            className="btn-small inline-discovery-btn"
-            data-testid={`inline-discovery-reveal-all-${ayatNum}`}
-            disabled={allRevealed}
-            onClick={(e) => {
-              e.stopPropagation();
-              onRevealAll?.();
-            }}
-          >
-            Tout voir
-          </button>
-          <button
-            type="button"
-            className="btn-small inline-discovery-btn"
-            data-testid={`inline-discovery-hide-all-${ayatNum}`}
-            disabled={noneRevealed}
-            onClick={(e) => {
-              e.stopPropagation();
-              onHideAll?.();
-            }}
-          >
-            Masquer
-          </button>
-          <button
-            type="button"
-            className="btn-small inline-discovery-btn inline-discovery-btn--close"
-            data-testid={`inline-discovery-close-${ayatNum}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onClose?.();
-            }}
-          >
-            ✕ Quitter
-          </button>
-        </div>
+              <span className="inline-discovery-progress" data-testid={`inline-discovery-progress-${ayatNum}`}>
+                <span aria-hidden="true">👁</span> {revealedCount}/{totalWords} mot{totalWords > 1 ? "s" : ""}
+                {reviseMode && (
+                  <span
+                    className={`inline-discovery-revise-indicator${effectiveAnimEnabled ? " inline-mode-transition" : ""}`}
+                    data-testid={`inline-discovery-revise-indicator-${ayatNum}`}
+                  >
+                    {" "}· 🔖 {reviseCount} à réviser
+                  </span>
+                )}
+              </span>
+              <div className="inline-discovery-actions">
+                {onToggleReviseMode && (
+                  <button
+                    type="button"
+                    className={`btn-small inline-discovery-btn inline-discovery-btn--revise${reviseMode ? " is-active" : ""}`}
+                    data-testid={`inline-discovery-revise-mode-${ayatNum}`}
+                    aria-pressed={reviseMode}
+                    title={reviseMode
+                      ? "Désactiver le marquage « À réviser » sur les mots révélés"
+                      : "Activer le marquage « À réviser » : cliquer un mot révélé l'ajoute ou le retire"}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleReviseMode();
+                    }}
+                  >
+                    🔖{reviseCount > 0 ? ` ${reviseCount}` : ""}
+                  </button>
+                )}
+                {showParts && onToggleDiscoveryShowParts && (
+                  <button
+                    type="button"
+                    className={`btn-small inline-discovery-btn inline-discovery-btn--parts${discoveryShowParts ? " is-active" : ""}`}
+                    data-testid={`inline-discovery-parts-toggle-${ayatNum}`}
+                    aria-pressed={discoveryShowParts}
+                    title={discoveryShowParts
+                      ? "Masquer les parties et groupes uniquement en mode découverte"
+                      : "Afficher les parties et groupes en mode découverte"}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleDiscoveryShowParts();
+                    }}
+                  >
+                    {discoveryShowParts ? "📦 Groupes" : "📦 Sans grp."}
+                  </button>
+                )}
+                {hasColorHintsData && (
+                  <button
+                    type="button"
+                    className={`btn-small inline-discovery-btn inline-discovery-btn--hints${showColorHints ? " is-active" : ""}`}
+                    data-testid={`inline-discovery-hints-toggle-${ayatNum}`}
+                    aria-pressed={showColorHints}
+                    title={showColorHints
+                      ? "Masquer les indices couleur sur les mots cachés"
+                      : "Afficher les indices couleur (couleurs globales, racines, annotations) sur les mots cachés"}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowColorHints((prev) => !prev);
+                    }}
+                  >
+                    🎨 Indices
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-small inline-discovery-btn"
+                  data-testid={`inline-discovery-prev-${ayatNum}`}
+                  disabled={noneRevealed}
+                  title="Masquer le dernier mot révélé"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onHideLast?.();
+                  }}
+                >
+                  ◀ −1
+                </button>
+                <button
+                  type="button"
+                  className="btn-small inline-discovery-btn inline-discovery-btn--primary"
+                  data-testid={`inline-discovery-next-${ayatNum}`}
+                  disabled={allRevealed}
+                  title="Révéler le mot suivant dans l'ordre de lecture"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRevealNext?.();
+                  }}
+                >
+                  Mot suivant ▶
+                </button>
+                <button
+                  type="button"
+                  className="btn-small inline-discovery-btn"
+                  data-testid={`inline-discovery-reveal-all-${ayatNum}`}
+                  disabled={allRevealed}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRevealAll?.();
+                  }}
+                >
+                  Tout voir
+                </button>
+                <button
+                  type="button"
+                  className="btn-small inline-discovery-btn"
+                  data-testid={`inline-discovery-hide-all-${ayatNum}`}
+                  disabled={noneRevealed}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onHideAll?.();
+                  }}
+                >
+                  Masquer
+                </button>
+                <button
+                  type="button"
+                  className="btn-small inline-discovery-btn inline-discovery-btn--close"
+                  data-testid={`inline-discovery-close-${ayatNum}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onClose?.();
+                  }}
+                >
+                  ✕ Quitter
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       <div
         dir="rtl"
         className="inline-discovery-words"
-        data-testid={`inline-discovery-words-${ayatNum}`}
+        data-testid={isDiscoveryMode ? `inline-discovery-words-${ayatNum}` : `ayat-words-root-${ayatNum}`}
       >
         {segmentRuns.map((run, ri) => {
           const renderPartSegment = (seg, si) => {
             if (!seg.part) {
-              return seg.items.map(renderWordButton);
+              return seg.items.map(renderWordNode);
             }
             const badgeLabel = seg.part.templateName || seg.part.groupName || null;
             const badgeColor = seg.part.templateColor || seg.part.groupColor || seg.part.color || "#c878ff";
@@ -372,7 +678,7 @@ export function InlineWordDiscovery({
                   </div>
                 )}
                 <div dir="rtl" className="inline-discovery-part-words">
-                  {seg.items.map(renderWordButton)}
+                  {seg.items.map(renderWordNode)}
                 </div>
               </div>
             );
@@ -416,7 +722,9 @@ export function InlineWordDiscovery({
               <div dir="ltr" className="inline-discovery-group-header" style={{ color: groupAccent, borderBottom: `1px solid ${groupAccent}45` }}>
                 <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: groupAccent, flexShrink: 0 }} />
                 <span>{group.name || "Bloc"}</span>
-                <span style={{ color: "var(--text3)", fontWeight: 400, fontSize: 8.5 }}>· 0 partie</span>
+                {!minimalistGroupsMode && (
+                  <span style={{ color: "var(--text3)", fontWeight: 400, fontSize: 8.5 }}>· 0 partie</span>
+                )}
               </div>
             </div>
           );

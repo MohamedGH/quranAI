@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { cwd } from "node:process";
 import React from "react";
 import { Provider } from "react-redux";
 import { MemoryRouter, useLocation } from "react-router-dom";
@@ -279,6 +282,14 @@ describe("HeaderToolsModal - Tabs and UX Profile integration", () => {
       window.removeEventListener("quran:preferences-updated", onUpdated);
       localStorage.removeItem("quran_arabic_keyboard");
     }
+  });
+
+  it("animates HeaderToolsModal switch thumbs with GPU transform instead of left transitions", () => {
+    const src = readFileSync(resolve(cwd(), "src/components/common/HeaderToolsModal.jsx"), "utf8");
+    const transformMatches = src.match(/translateX\((?:18|20)px\)/g) || [];
+    expect(transformMatches.length).toBeGreaterThanOrEqual(7);
+    expect(src).not.toMatch(/transition:\s*['"]left\b/);
+    expect(src).toContain("transition: 'border-color .2s ease, background-color .2s ease'");
   });
 });
 

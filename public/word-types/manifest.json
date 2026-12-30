@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "id": "grammaire-arabe-base",
+      "name": "Grammaire arabe de base",
+      "description": "Sujets et pronoms, verbes fréquents, liaisons/prépositions et noms coraniques courants.",
+      "path": "/word-types/grammaire-arabe-base.json"
+    },
+    {
+      "id": "particules-et-liaisons",
+      "name": "Particules, prépositions & négations",
+      "description": "Prépositions (حروف الجر), conjonctions, négations et interpellations fréquentes.",
+      "path": "/word-types/particules-et-liaisons.json"
+    },
+    {
+      "id": "noms-divins-et-themes",
+      "name": "Noms d’Allah & notions clés",
+      "description": "Noms divins, foi, prière, guidance et termes spirituels récurrents.",
+      "path": "/word-types/noms-divins-et-themes.json"
+    }
+  ]
+}

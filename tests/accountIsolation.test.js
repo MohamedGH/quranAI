@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
@@ -8,7 +8,10 @@ import {
   getActiveStorageUid,
   getLegacyMigrationState,
   getArchivedLegacyData,
+  getNamespacedKey,
+  getNamespacedUserItem,
   assertStorageOwnerMatches,
+  LEGACY_ARCHIVE_KEY,
 } from "../src/utils/accountStorageIsolation.js";
 import {
   activateTrainingStorageScope,
@@ -27,6 +30,10 @@ describe("account isolation — per-UID local storage and one-time legacy migrat
     deactivateTrainingStorageScope("user-b");
     localStorage.clear();
     store.dispatch(rehydrateAccountState());
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("isolates user A's local data, Redux state, training cache, and sync queue from user B", () => {
@@ -165,6 +172,112 @@ describe("account isolation — per-UID local storage and one-time legacy migrat
     expect(res.archivedLegacy).toBe(true);
     expect(store.getState().learn.data).toEqual({});
     expect(getArchivedLegacyData()?.entries?.[DATA_KEYS.LEARN]).toContain("36:1");
+  });
+
+  function installQuotaCap(maxChars) {
+    const proto = Object.getPrototypeOf(window.localStorage);
+    const originalSetItem = proto.setItem;
+    const totalStoredChars = () => {
+      let total = 0;
+      for (let i = 0; i < window.localStorage.length; i += 1) {
+        const k = window.localStorage.key(i);
+        if (!k) continue;
+        total += k.length + (window.localStorage.getItem(k)?.length || 0);
+      }
+      return total;
+    };
+    return vi.spyOn(proto, "setItem").mockImplementation(function (key, value) {
+      const k = String(key);
+      const v = String(value);
+      const prevLen = this.getItem(k)?.length ?? null;
+      const delta = prevLen === null ? k.length + v.length : v.length - prevLen;
+      if (totalStoredChars() + delta > maxChars) {
+        const err = new Error(`Setting the value of '${k}' exceeded the quota.`);
+        err.name = "QuotaExceededError";
+        throw err;
+      }
+      return originalSetItem.call(this, k, v);
+    });
+  }
+
+  it("migrates large verified legacy quran_learnData without throwing QuotaExceededError or duplicating data", () => {
+    // Build a large learn dataset (~95 KB) and enforce a tight ~125 KB quota cap so
+    // creating an extra in-storage duplicate would immediately throw QuotaExceededError.
+    const largeLearn = {};
+    for (let i = 1; i <= 320; i += 1) {
+      largeLearn[`2:${i}`] = {
+        learned: true,
+        parts: [{ id: `p-${i}`, text: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ".repeat(4) }],
+      };
+    }
+    const serializedLearn = JSON.stringify(largeLearn);
+    localStorage.setItem(DATA_KEYS.LEARN, serializedLearn);
+    // Simulate a leftover incomplete archive from a previously failed migration attempt.
+    localStorage.setItem(
+      LEGACY_ARCHIVE_KEY,
+      JSON.stringify({ archivedAt: "2026-01-01T00:00:00.000Z", reason: "migrated-to:user-a", entries: { [DATA_KEYS.COLLECTIONS]: "[]" } })
+    );
+    localStorage.setItem(DATA_KEYS.COLLECTIONS, JSON.stringify([{ id: "col-1", name: "Sourates" }]));
+
+    const quotaCap = serializedLearn.length + 30_000;
+    installQuotaCap(quotaCap);
+
+    let migrationResult;
+    expect(() => {
+      migrationResult = activateAccountStorageScope("user-a", {
+        allowLegacyMigration: true,
+        legacyVerified: true,
+      });
+      store.dispatch(rehydrateAccountState());
+    }).not.toThrow();
+
+    expect(migrationResult?.migratedLegacy).toBe(true);
+    expect(getActiveStorageUid()).toBe("user-a");
+    expect(getLegacyMigrationState().completed).toBe(true);
+    expect(Object.keys(store.getState().learn.data)).toHaveLength(320);
+    expect(store.getState().collections.list.map((c) => c.name)).toEqual(["Sourates"]);
+    // Live session moves instead of keeping a second multi-KB copy under the namespace key.
+    expect(localStorage.getItem(getNamespacedKey("user-a", DATA_KEYS.LEARN))).toBeNull();
+    expect(getNamespacedUserItem("user-a", DATA_KEYS.LEARN)?.["2:255"]?.learned).toBe(true);
+  });
+
+  it("moves large user data cleanly during sign-out and account switching under a 1.3x single-copy quota", () => {
+    const largeLearn = {};
+    for (let i = 1; i <= 300; i += 1) {
+      largeLearn[`3:${i}`] = {
+        learned: true,
+        note: "x".repeat(260),
+      };
+    }
+    const serializedLearn = JSON.stringify(largeLearn);
+    const quotaCap = Math.round(serializedLearn.length * 1.3);
+
+    activateAccountStorageScope("user-a");
+    localStorage.setItem(DATA_KEYS.LEARN, serializedLearn);
+    store.dispatch(rehydrateAccountState());
+
+    installQuotaCap(quotaCap);
+
+    expect(() => {
+      // Sign out user A -> must move to A's namespace without 2x duplication.
+      deactivateAccountStorageScope("user-a");
+      store.dispatch(rehydrateAccountState());
+      expect(localStorage.getItem(DATA_KEYS.LEARN)).toBeNull();
+      expect(localStorage.getItem(getNamespacedKey("user-a", DATA_KEYS.LEARN))).not.toBeNull();
+
+      // Sign in user B -> empty working state, A remains isolated.
+      activateAccountStorageScope("user-b");
+      store.dispatch(rehydrateAccountState());
+      expect(store.getState().learn.data).toEqual({});
+
+      // Switch directly back to user A -> moves from namespace back to working key.
+      activateAccountStorageScope("user-a");
+      store.dispatch(rehydrateAccountState());
+    }).not.toThrow();
+
+    expect(getActiveStorageUid()).toBe("user-a");
+    expect(Object.keys(store.getState().learn.data)).toHaveLength(300);
+    expect(localStorage.getItem(getNamespacedKey("user-a", DATA_KEYS.LEARN))).toBeNull();
   });
 });
 

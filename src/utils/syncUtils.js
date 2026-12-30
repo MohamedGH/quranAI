@@ -96,10 +96,14 @@ export const QURAN_PREFERENCE_STORAGE_KEYS = Object.freeze({
   book3DShowDust: "quran_book3d_show_dust", book3DShowGlow: "quran_book3d_show_glow",
   disableAyatAutoScroll: "quran_disable_ayat_auto_scroll",
   showInlineGroupControls: "quran_show_inline_group_controls",
+  discoveryShowParts: "quran_discovery_show_parts",
+  tooltipsEnabled: "quran_tooltips_enabled",
+  minimalistGroupsMode: "quran_minimalist_groups_mode",
   globalPartGroups: "quran_global_part_groups",
   globalWordColors: "quran_global_word_colors",
   globalWordStyles: "quran_global_word_styles",
   globalWordRules: "quran_global_word_rules",
+  globalWordTypes: "quran_global_word_types",
   rootHighlightScope: "quran_root_highlight_scope",
   rootInfoTabOpen: "quran_root_info_tab_open",
   globalPhrasePatterns: "quran_global_phrase_patterns",
@@ -130,10 +134,14 @@ export const QURAN_PREFERENCE_FALLBACKS = Object.freeze({
   book3DShowStand: true, book3DShowDust: true, book3DShowGlow: true,
   disableAyatAutoScroll: false,
   showInlineGroupControls: true,
+  discoveryShowParts: true,
+  tooltipsEnabled: true,
+  minimalistGroupsMode: false,
   globalPartGroups: [],
   globalWordColors: {},
   globalWordStyles: {},
   globalWordRules: [],
+  globalWordTypes: [],
   rootHighlightScope: "none",
   rootInfoTabOpen: true,
   globalPhrasePatterns: [],
@@ -169,6 +177,7 @@ export function normalizeQuranPreferenceValue(field, value) {
       return Array.isArray(value) ? value.filter((entry) => typeof entry === "string").slice(0, 8) : undefined;
     case "globalPartGroups":
     case "globalWordRules":
+    case "globalWordTypes":
     case "globalPhrasePatterns":
     case "globalPartTemplates":
     case "concordanceLinks":
@@ -180,6 +189,9 @@ export function normalizeQuranPreferenceValue(field, value) {
     case "quizShowTajweed":
     case "disableAyatAutoScroll":
     case "showInlineGroupControls":
+    case "discoveryShowParts":
+    case "tooltipsEnabled":
+    case "minimalistGroupsMode":
     case "recitationDebugEnabled":
     case "rootInfoTabOpen":
       return typeof value === "boolean" ? value : undefined;

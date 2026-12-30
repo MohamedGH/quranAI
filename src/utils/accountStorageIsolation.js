@@ -123,27 +123,86 @@ export function hasUnownedLegacyUserData() {
   return Object.keys(snapshot).length > 0;
 }
 
-function archiveLegacySnapshot(snapshot, reason = "isolated") {
+const isQuotaError = (error) => {
+  if (!error) return false;
+  const name = String(error.name || "");
+  const msg = String(error.message || "");
+  return (
+    name === "QuotaExceededError" ||
+    name === "NS_ERROR_DOM_QUOTA_REACHED" ||
+    error.code === 22 ||
+    error.code === 1014 ||
+    /quota/i.test(msg)
+  );
+};
+
+function reclaimStorageSpace(storage) {
+  if (!storage) return false;
+  let freed = false;
+  try {
+    const mig = getLegacyMigrationState();
+    if (mig.completed && storage.getItem(LEGACY_ARCHIVE_KEY) !== null) {
+      storage.removeItem(LEGACY_ARCHIVE_KEY);
+      freed = true;
+    }
+    const trainMig = safeGetItem("quran_training_legacy_migration_v1", null);
+    if (trainMig?.completed && storage.getItem("quran_training_legacy_archive_v1") !== null) {
+      storage.removeItem("quran_training_legacy_archive_v1");
+      freed = true;
+    }
+  } catch {
+    // Ignore storage inspection failures while reclaiming space.
+  }
+  return freed;
+}
+
+function setActiveUidSafely(storage, targetUid) {
+  try {
+    storage.setItem(ACTIVE_STORAGE_UID_KEY, targetUid); // LOCAL_ONLY_ACCOUNT_SCOPE_METADATA
+  } catch (error) {
+    if (!isQuotaError(error)) throw error;
+    reclaimStorageSpace(storage);
+    try {
+      storage.setItem(ACTIVE_STORAGE_UID_KEY, targetUid); // LOCAL_ONLY_ACCOUNT_SCOPE_METADATA
+    } catch (retryError) {
+      console.warn("[QuranAI] Could not persist active storage UID:", retryError);
+    }
+  }
+}
+
+function archiveLegacySnapshot(snapshot, reason = "isolated", { maxEntryChars = Infinity } = {}) {
   if (!snapshot || Object.keys(snapshot).length === 0) return false;
   const existing = safeGetItem(LEGACY_ARCHIVE_KEY, null);
   if (existing && typeof existing === "object" && existing.entries && Object.keys(existing.entries).length > 0) {
-    // Keep the original archive untouched; never overwrite an earlier backup.
-    return false;
+    // Keep the original archive untouched unless replacing an incomplete migration archive for the same target.
+    if (existing.reason !== reason) {
+      return false;
+    }
+  }
+  const entries = {};
+  const omittedKeys = [];
+  for (const [k, v] of Object.entries(snapshot)) {
+    if (typeof v === "string" && v.length > maxEntryChars) {
+      omittedKeys.push(k);
+    } else {
+      entries[k] = v;
+    }
   }
   safeSetItem(LEGACY_ARCHIVE_KEY, { // LOCAL_ONLY_ACCOUNT_SCOPE_METADATA
     archivedAt: new Date().toISOString(),
     reason,
-    entries: snapshot,
+    entries,
+    ...(omittedKeys.length > 0 ? { omittedKeys } : {}),
   });
   return true;
 }
 
 /**
- * Copies every current top-level user-scoped key into `uid`'s namespace.
- * Keys missing from the active working set are removed from the namespace so
- * deletions remain reflected on future logins.
+ * Copies (or moves when `move: true`) every current top-level user-scoped key
+ * into `uid`'s namespace. Keys missing from the active working set are removed
+ * from the namespace so deletions remain reflected on future logins.
  */
-export function snapshotActiveKeysToNamespace(uid) {
+export function snapshotActiveKeysToNamespace(uid, { move = false } = {}) {
   const safeUid = normalizeUid(uid);
   const storage = getStorage();
   if (!safeUid || !storage) return false;
@@ -154,8 +213,27 @@ export function snapshotActiveKeysToNamespace(uid) {
     const raw = storage.getItem(key);
     if (raw === null) {
       storage.removeItem(nsKey);
-    } else {
+      continue;
+    }
+    try {
+      if (move) {
+        storage.removeItem(key);
+      }
       storage.setItem(nsKey, raw); // CLOUD_SYNCED_ACCOUNT_NAMESPACE
+    } catch (error) {
+      if (!isQuotaError(error)) throw error;
+      reclaimStorageSpace(storage);
+      if (!move) storage.removeItem(key);
+      try {
+        storage.setItem(nsKey, raw); // CLOUD_SYNCED_ACCOUNT_NAMESPACE
+      } catch (retryError) {
+        console.warn(`[QuranAI] Could not snapshot ${key} for ${safeUid}:`, retryError);
+        try {
+          storage.setItem(key, raw); // CLOUD_SYNCED_ACCOUNT_NAMESPACE
+        } catch {
+          // Quota exhausted even for restoring working key.
+        }
+      }
     }
   }
   return true;
@@ -176,8 +254,10 @@ export function clearActiveWorkingKeys() {
 
 /**
  * Clears active working keys and restores `uid`'s isolated snapshot.
+ * Moves entries out of the namespace by default so live sessions do not keep
+ * duplicate multi-megabyte copies in localStorage.
  */
-export function restoreNamespaceToActiveKeys(uid) {
+export function restoreNamespaceToActiveKeys(uid, { move = true } = {}) {
   const safeUid = normalizeUid(uid);
   const storage = getStorage();
   if (!storage) return false;
@@ -189,22 +269,48 @@ export function restoreNamespaceToActiveKeys(uid) {
     const nsKey = getNamespacedKey(safeUid, key);
     if (!nsKey) continue;
     const raw = storage.getItem(nsKey);
-    if (raw !== null) {
+    if (raw === null) continue;
+    try {
+      if (move) {
+        storage.removeItem(nsKey);
+      }
       storage.setItem(key, raw); // CLOUD_SYNCED_ACCOUNT_NAMESPACE
+    } catch (error) {
+      if (!isQuotaError(error)) throw error;
+      reclaimStorageSpace(storage);
+      if (!move) storage.removeItem(nsKey);
+      try {
+        storage.setItem(key, raw); // CLOUD_SYNCED_ACCOUNT_NAMESPACE
+      } catch (retryError) {
+        console.warn(`[QuranAI] Could not restore ${key} for ${safeUid}:`, retryError);
+        try {
+          storage.setItem(nsKey, raw); // CLOUD_SYNCED_ACCOUNT_NAMESPACE
+        } catch {
+          // Quota exhausted even for keeping namespaced key.
+        }
+      }
     }
   }
   return true;
 }
 
 export function getNamespacedUserItem(uid, key, fallback = null) {
-  const nsKey = getNamespacedKey(uid, key);
+  const safeUid = normalizeUid(uid);
+  const nsKey = getNamespacedKey(safeUid, key);
   if (!nsKey) return fallback;
-  return safeGetItem(nsKey, fallback);
+  const storage = getStorage();
+  if (storage && storage.getItem(nsKey) !== null) {
+    return safeGetItem(nsKey, fallback);
+  }
+  if (safeUid && getActiveStorageUid() === safeUid && storage && storage.getItem(key) !== null) {
+    return safeGetItem(key, fallback);
+  }
+  return fallback;
 }
 
 /**
  * Switches local working storage cleanly to `nextUid`.
- * - If another user `prevUid` was active, snapshots `prevUid`'s data to its own
+ * - If another user `prevUid` was active, moves `prevUid`'s data to its own
  *   namespace, wipes the working cache, and loads ONLY `nextUid`'s namespace.
  * - If no user was active (fresh browser or pre-isolation legacy upgrade):
  *   unowned legacy data is migrated AT MOST ONCE and only when BOTH
@@ -229,11 +335,11 @@ export function activateAccountStorageScope(
 
   // Case 1: Switching away from an active authenticated user A (to null or to B).
   if (prevUid) {
-    snapshotActiveKeysToNamespace(prevUid);
+    snapshotActiveKeysToNamespace(prevUid, { move: true });
     clearActiveWorkingKeys();
     if (targetUid) {
-      restoreNamespaceToActiveKeys(targetUid);
-      storage.setItem(ACTIVE_STORAGE_UID_KEY, targetUid); // LOCAL_ONLY_ACCOUNT_SCOPE_METADATA
+      restoreNamespaceToActiveKeys(targetUid, { move: true });
+      setActiveUidSafely(storage, targetUid);
       saveLegacyMigrationState({ lastSignedInUid: targetUid });
     } else {
       storage.removeItem(ACTIVE_STORAGE_UID_KEY);
@@ -272,25 +378,46 @@ export function activateAccountStorageScope(
     noOtherPreviousAccount;
 
   if (canMigrateLegacy) {
-    archiveLegacySnapshot(legacySnapshot, `migrated-to:${targetUid}`);
-    // Preserve any existing namespaced entries for targetUid; copy legacy keys only if absent.
+    const migrationReason = `migrated-to:${targetUid}`;
+    // Clean up any leftover archive from an earlier quota-interrupted migration attempt.
+    const existingArchive = safeGetItem(LEGACY_ARCHIVE_KEY, null);
+    if (existingArchive?.reason === migrationReason) {
+      storage.removeItem(LEGACY_ARCHIVE_KEY);
+    }
+
+    // Preserve any existing namespaced entries for targetUid; otherwise keep legacy
+    // working keys directly in place under targetUid so we never duplicate
+    // multi-megabyte entries like `quran_learnData` in localStorage.
     for (const key of USER_SCOPED_STORAGE_KEYS) {
       const nsKey = getNamespacedKey(targetUid, key);
       const existingRaw = nsKey ? storage.getItem(nsKey) : null;
-      const legacyRaw = storage.getItem(key);
-      if (nsKey && existingRaw === null && legacyRaw !== null) {
-        storage.setItem(nsKey, legacyRaw); // CLOUD_SYNCED_ACCOUNT_NAMESPACE
+      if (nsKey && existingRaw !== null) {
+        storage.removeItem(nsKey);
+        try {
+          storage.removeItem(key);
+          storage.setItem(key, existingRaw); // CLOUD_SYNCED_ACCOUNT_NAMESPACE
+        } catch (error) {
+          if (!isQuotaError(error)) throw error;
+          reclaimStorageSpace(storage);
+          try {
+            storage.setItem(key, existingRaw); // CLOUD_SYNCED_ACCOUNT_NAMESPACE
+          } catch (retryError) {
+            console.warn(`[QuranAI] Could not restore ${key} during migration:`, retryError);
+          }
+        }
       }
     }
-    // Load the unified namespace into active working keys so no legacy key leaks raw.
-    restoreNamespaceToActiveKeys(targetUid);
-    storage.setItem(ACTIVE_STORAGE_UID_KEY, targetUid); // LOCAL_ONLY_ACCOUNT_SCOPE_METADATA
+
+    setActiveUidSafely(storage, targetUid);
+    const archivedLegacy = archiveLegacySnapshot(legacySnapshot, migrationReason, {
+      maxEntryChars: 512_000,
+    });
     saveLegacyMigrationState({
       completed: true,
       migratedToUid: targetUid,
       migratedAt: new Date().toISOString(),
       verified: true,
-      archived: true,
+      archived: archivedLegacy,
       lastSignedInUid: targetUid,
     });
     return {
@@ -298,29 +425,31 @@ export function activateAccountStorageScope(
       previousUid: null,
       activeUid: targetUid,
       migratedLegacy: true,
-      archivedLegacy: true,
+      archivedLegacy,
     };
   }
 
   let archivedLegacy = false;
   if (hasLegacyData) {
+    // Clear raw working keys first because `legacySnapshot` is already in memory;
+    // this prevents Copy 1 + Copy 2 from colliding in localStorage.
+    clearActiveWorkingKeys();
+    for (const key of TRAINING_UNSCOPED_KEYS) {
+      storage.removeItem(key);
+    }
     archivedLegacy = archiveLegacySnapshot(
       legacySnapshot,
       migrationState.completed
         ? `post-migration-unowned:${targetUid}`
         : `unverified-isolated:${targetUid}`
     );
-    clearActiveWorkingKeys();
-    for (const key of TRAINING_UNSCOPED_KEYS) {
-      storage.removeItem(key);
-    }
     if (archivedLegacy && !migrationState.archived) {
       saveLegacyMigrationState({ archived: true });
     }
   }
 
-  restoreNamespaceToActiveKeys(targetUid);
-  storage.setItem(ACTIVE_STORAGE_UID_KEY, targetUid); // LOCAL_ONLY_ACCOUNT_SCOPE_METADATA
+  restoreNamespaceToActiveKeys(targetUid, { move: true });
+  setActiveUidSafely(storage, targetUid);
   saveLegacyMigrationState({ lastSignedInUid: targetUid });
 
   return {
@@ -334,7 +463,7 @@ export function activateAccountStorageScope(
 
 /**
  * Safely deactivates `uid` on sign-out:
- * saves `uid`'s active working keys into `uid`'s namespace, clears active working
+ * moves `uid`'s active working keys into `uid`'s namespace, clears active working
  * keys, and unsets `ACTIVE_STORAGE_UID_KEY`.
  */
 export function deactivateAccountStorageScope(uid = null) {
@@ -343,7 +472,7 @@ export function deactivateAccountStorageScope(uid = null) {
   const currentUid = getActiveStorageUid();
   const targetUid = normalizeUid(uid) || currentUid;
   if (currentUid && (!targetUid || currentUid === targetUid)) {
-    snapshotActiveKeysToNamespace(currentUid);
+    snapshotActiveKeysToNamespace(currentUid, { move: true });
     clearActiveWorkingKeys();
     storage.removeItem(ACTIVE_STORAGE_UID_KEY);
     saveLegacyMigrationState({ lastSignedInUid: currentUid });
@@ -353,7 +482,7 @@ export function deactivateAccountStorageScope(uid = null) {
 }
 
 /**
- * Utility for explicit recovery/admin: restores archived legacy backup to a chosen UID namespace.
+ * Utility for explicit recovery/admin: retrieves archived legacy backup.
  */
 export function getArchivedLegacyData() {
   return safeGetItem(LEGACY_ARCHIVE_KEY, null);

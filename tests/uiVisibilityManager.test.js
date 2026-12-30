@@ -66,8 +66,8 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
       UI_CATEGORIES.forEach((c) => expect(Object.isFrozen(c)).toBe(true));
     });
 
-    it("defines 143 modular UI elements across all defined categories", () => {
-      expect(UI_ELEMENTS).toHaveLength(143);
+    it("defines 147 modular UI elements across all defined categories", () => {
+      expect(UI_ELEMENTS).toHaveLength(147);
       expect(Object.isFrozen(UI_ELEMENTS)).toBe(true);
 
       const validCatIds = new Set(UI_CATEGORIES.map((c) => c.id));
@@ -104,6 +104,10 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
         defaultVisible: true,
       });
       expect(UI_ELEMENTS.find((el) => el.id === "verseGroupsPanel")).toMatchObject({
+        category: "studyHeader",
+        defaultVisible: true,
+      });
+      expect(UI_ELEMENTS.find((el) => el.id === "wordTypesColoring")).toMatchObject({
         category: "studyHeader",
         defaultVisible: true,
       });
@@ -225,29 +229,33 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
 
     it("getElementsByCategory returns only elements belonging to that category", () => {
       const headerEls = getElementsByCategory("header");
-      expect(headerEls.length).toBe(17);
+      expect(headerEls.length).toBe(18);
       expect(headerEls.every((e) => e.category === "header")).toBe(true);
       expect(headerEls.some((e) => e.id === "headerQuranPerformance")).toBe(true);
       expect(headerEls.some((e) => e.id === "headerNavGlobalColorsGroups")).toBe(true);
       expect(headerEls.some((e) => e.id === "headerNavHistory")).toBe(true);
       expect(headerEls.some((e) => e.id === "headerBarsToggle")).toBe(true);
       expect(headerEls.some((e) => e.id === "headerActions")).toBe(true);
+      expect(headerEls.some((e) => e.id === "tooltipsToggle")).toBe(true);
 
       const studyEls = getElementsByCategory("studyHeader");
-      expect(studyEls.length).toBe(19);
+      expect(studyEls.length).toBe(20);
       expect(studyEls.every((e) => e.category === "studyHeader")).toBe(true);
       expect(studyEls.some((e) => e.id === "studyAutoScrollToggle")).toBe(true);
       expect(studyEls.some((e) => e.id === "partTemplatePicker")).toBe(true);
       expect(studyEls.some((e) => e.id === "savedWordOccurrences")).toBe(true);
       expect(studyEls.some((e) => e.id === "verseGroupsPanel")).toBe(true);
+      expect(studyEls.some((e) => e.id === "wordTypesColoring")).toBe(true);
       expect(studyEls.some((e) => e.id === "submenuAnimationToggle")).toBe(true);
 
       const ayatEls = getElementsByCategory("ayat");
-      expect(ayatEls.length).toBe(12);
+      expect(ayatEls.length).toBe(14);
       expect(ayatEls.every((e) => e.category === "ayat")).toBe(true);
       expect(ayatEls.some((e) => e.id === "ayatInlineDiscoveryToggle")).toBe(true);
       expect(ayatEls.some((e) => e.id === "ayatInlineReviseToggle")).toBe(true);
       expect(ayatEls.some((e) => e.id === "ayatInlineTajweedToggle")).toBe(true);
+      expect(ayatEls.some((e) => e.id === "ayatDiscoveryPartsToggle")).toBe(true);
+      expect(ayatEls.some((e) => e.id === "minimalistGroupsToggle")).toBe(true);
 
       const playerEls = getElementsByCategory("player");
       expect(playerEls.length).toBe(7);

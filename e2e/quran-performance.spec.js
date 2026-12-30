@@ -1321,5 +1321,124 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test("smoothly transitions cutting/discovery modes and scrolls after verse selection animation in normal and fullscreen modes", async ({ page }) => {
+    const pageErrors = await enterQuranAndWaitForReader(page, { width: 1100, height: 900 });
+    await page.evaluate(() => { window.location.hash = "#/quran/2/1"; });
+
+    const row1 = page.locator('.ayat-row[data-ayat-key="2:1"]');
+    await expect(row1).toBeVisible({ timeout: 20_000 });
+
+    // Start observing layout shifts
+    await page.evaluate(() => {
+      window.__clsEntries = [];
+      if (typeof PerformanceObserver !== "undefined") {
+        const obs = new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            if (!entry.hadRecentInput) window.__clsEntries.push(entry.value);
+          }
+        });
+        obs.observe({ type: "layout-shift", buffered: false });
+      }
+    });
+
+    // Selecting verse 2 should open animated submenu and place verse 2 at the top of the visible list after animation finishes (~300ms)
+    const row2 = page.locator('.ayat-row[data-ayat-key="2:2"]');
+    await row2.locator(".ayat-main").click();
+    await expect(row2.getByTestId("animated-submenu")).toBeVisible();
+    await expect(row2.getByTestId("animated-submenu")).toHaveAttribute("data-submenu-state", "open");
+    await expect.poll(async () => page.evaluate(() => {
+      const scroller = document.querySelector(".ayat-scroll");
+      const row = document.querySelector('.ayat-row[data-ayat-key="2:2"]');
+      if (!scroller || !row) return null;
+      return Math.round(row.getBoundingClientRect().top - scroller.getBoundingClientRect().top);
+    }), { timeout: 5_000 }).toBeLessThanOrEqual(12);
+
+    // Switching to verse 4 closes verse 2's submenu, opens verse 4's submenu, and places verse 4 at the top of the visible list
+    const row4 = page.locator('.ayat-row[data-ayat-key="2:4"]');
+    await row4.locator(".ayat-main").click();
+    await expect(row4.getByTestId("animated-submenu")).toHaveAttribute("data-submenu-state", "open");
+    await expect.poll(async () => page.evaluate(() => {
+      const scroller = document.querySelector(".ayat-scroll");
+      const row = document.querySelector('.ayat-row[data-ayat-key="2:4"]');
+      if (!scroller || !row) return null;
+      return Math.round(row.getBoundingClientRect().top - scroller.getBoundingClientRect().top);
+    }), { timeout: 5_000 }).toBeLessThanOrEqual(12);
+    await row2.locator(".ayat-main").click();
+    await expect(row2.getByTestId("animated-submenu")).toHaveAttribute("data-submenu-state", "open");
+
+    // Toggle cutting mode ("couper en partie") smoothly
+    await row2.getByTestId("inline-create-part-btn-2").click();
+    await expect(row2.getByTestId("part-group-selection-hint")).toBeVisible();
+    await row2.getByRole("button", { name: "Annuler" }).click();
+    await expect(row2.getByTestId("part-group-selection-hint")).toHaveCount(0);
+
+    // Toggle word-by-word discovery ("découvrir ce verset mot à mot") in main Ayat smoothly
+    await row2.getByTestId("inline-discovery-toggle-2").click();
+    const discoveryPanel = row2.getByTestId("inline-discovery-panel-2");
+    await expect(discoveryPanel).toBeVisible();
+    await expect(discoveryPanel).toHaveAttribute("data-discovery-anim", "on");
+    await expect(discoveryPanel).toHaveAttribute("data-discovery-state", "open");
+    await row2.getByTestId("inline-discovery-next-2").click();
+    await expect(row2.getByTestId("inline-discovery-word-2-0")).toHaveAttribute("data-revealed", "true");
+    await row2.getByTestId("inline-discovery-close-2").click();
+    await expect(discoveryPanel).toHaveCount(0);
+
+    // Switch to Découverte tab inside normal Submenu and verify smooth drawers without layout shift
+    await row2.locator(".submenu-header button", { hasText: "DÉCOUVERTE" }).click();
+    const decouvertePanel = row2.getByTestId("decouverte-mode-panel");
+    await expect(decouvertePanel).toBeVisible();
+    await expect(decouvertePanel).toHaveAttribute("data-decouverte-anim", "on");
+    await row2.getByTestId("decouverte-next-word").click();
+    await expect(row2.getByTestId("decouverte-word-0")).toHaveAttribute("data-revealed", "true");
+    await row2.getByTestId("decouverte-word-expand-0").click();
+    await expect(row2.getByTestId("decouverte-letter-picker")).toBeVisible();
+    await row2.getByTestId("decouverte-letter-picker-close").click();
+    await expect(row2.getByTestId("decouverte-letter-picker")).toHaveCount(0);
+    await row2.getByTestId("decouverte-quiz-toggle").click();
+    await expect(row2.getByTestId("decouverte-quiz-collapsible")).toHaveAttribute("data-collapsible-anim", "on");
+    await row2.getByTestId("decouverte-quiz-toggle").click();
+    await expect(row2.getByTestId("decouverte-quiz-collapsible")).toHaveCount(0);
+
+    // Open Fullscreen and verify cutting banner, inline main-ayat discovery parity, Découverte tab parity, and submenu toggle parity
+    await row2.getByTitle("Afficher en plein écran (Focus)").click();
+    await expect(page.locator("#fs-submenu-section")).toBeVisible();
+    await expect(page.locator("#fs-submenu-section").getByTestId("decouverte-mode-panel")).toBeVisible();
+    await expect(page.locator("#fs-submenu-section").getByTestId("decouverte-mode-panel")).toHaveAttribute("data-decouverte-anim", "on");
+
+    // Inline discovery in Fullscreen main Ayat
+    await page.getByTestId("fs-inline-discovery-toggle-2").click();
+    const fsDiscoveryPanel = page.locator("#fs-arabic-text").getByTestId("inline-discovery-panel-2");
+    await expect(fsDiscoveryPanel).toBeVisible();
+    await expect(fsDiscoveryPanel).toHaveAttribute("data-discovery-anim", "on");
+    await fsDiscoveryPanel.getByTestId("inline-discovery-next-2").click();
+    await expect(fsDiscoveryPanel.getByTestId("inline-discovery-word-2-0")).toHaveAttribute("data-revealed", "true");
+    await fsDiscoveryPanel.getByTestId("inline-discovery-close-2").click();
+    await expect(fsDiscoveryPanel).toHaveCount(0);
+
+    await page.locator("#btn-fs-create-part").click();
+    await expect(page.getByTestId("fullscreen-selection-banner")).toBeVisible();
+    await expect(page.getByTestId("fullscreen-selection-collapsible")).toHaveAttribute("data-collapsible-anim", "on");
+    await page.getByTestId("fullscreen-selection-banner").getByRole("button", { name: "ANNULER" }).click();
+    await expect(page.getByTestId("fullscreen-selection-banner")).toHaveCount(0);
+
+    // Reduced-motion media preference disables animations cleanly in submenu, Découverte, and main-ayat discovery
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.getByTestId("fs-inline-discovery-toggle-2").click();
+    await expect(fsDiscoveryPanel).toHaveClass(/no-anim/);
+    await fsDiscoveryPanel.getByTestId("inline-discovery-close-2").click();
+    await expect(fsDiscoveryPanel).toHaveCount(0);
+    await page.locator("#btn-fs-toggle-submenu-collapse").click();
+    await expect(page.getByTestId("animated-submenu")).toHaveCount(0);
+    await page.locator("#btn-fs-jump-submenu").click();
+    await expect(page.getByTestId("animated-submenu")).toHaveClass(/no-anim/);
+    await expect(page.locator("#fs-submenu-section").getByTestId("decouverte-mode-panel")).toHaveClass(/no-anim/);
+
+    const totalUnexpectedCls = await page.evaluate(() =>
+      (window.__clsEntries || []).reduce((sum, v) => sum + v, 0)
+    );
+    expect(totalUnexpectedCls).toBeLessThan(0.15);
+    expect(pageErrors).toEqual([]);
+  });
+
 });
 

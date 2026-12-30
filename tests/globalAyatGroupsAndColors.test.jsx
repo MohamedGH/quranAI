@@ -6,6 +6,7 @@ import {
   buildGlobalPhraseWordMap,
   buildGlobalWordVisualStyle,
   buildRootInfoEntries,
+  clearPartTemplate,
   computeRootHighlightMap,
   computeSavedWordOccurrences,
   getAyatSelectionKey,
@@ -13,6 +14,7 @@ import {
   isPartGroupSelectionForAyat,
   matchesGlobalWordRule,
   normalizeWordStyle,
+  resolveEffectivePartColor,
   resolveGlobalWordStyle,
   resolveWordRootHighlight,
   unassignGroupParts,
@@ -130,8 +132,10 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
   it("donne priorité à la couleur individuelle de la partie sur celle du groupe", () => {
     const item = source("../src/components/audio/PartItem.jsx");
     const app = source("../src/App.jsx");
-    expect(item).toContain("part.color || inheritedGroupColor || null");
-    expect(app).toContain("const effectivePartColor = part?.color || group?.color");
+    expect(resolveEffectivePartColor({ color: "#ff7eb3" }, { group: { color: "#5bc8f5" } })).toBe("#ff7eb3");
+    expect(resolveEffectivePartColor({ color: null }, { group: { color: "#5bc8f5" } })).toBe("#5bc8f5");
+    expect(item).toContain("resolveEffectivePartColor(part, { template: assignedTemplate, group: inheritedGroup })");
+    expect(app).toContain("const effectivePartColor = resolveEffectivePartColor(part, { template: assignedTemplate, group });");
   });
 
   it("conserve les mots colorés globalement même à l'intérieur d'un groupe ou d'une partie (avec ou sans Tajwid)", () => {
@@ -151,7 +155,9 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(segmentBlock).toContain("data-global-rule-id={resolvedStyle?.ruleId || undefined}");
     expect(segmentBlock).toContain("data-global-hide-mode={visual.hideMode !== \"none\" ? visual.hideMode : undefined}");
 
-    expect(app).toContain('color  = globalWordColor || "var(--text2)"; cursor = "default";');
+    const discovery = source("../src/components/common/InlineWordDiscovery.jsx");
+    expect(discovery).toContain('color = globalWordColor || "var(--text2)";');
+    expect(discovery).toContain('cursor = "default";');
     expect(fullScreen).toContain("ayatWords.some(word => globalWordColors[normalizeAr(word)])");
     expect(fullScreen).toContain('color = globalWordColor || "var(--text2)";');
     expect(fullScreen).toContain("anyTajweedActive && (effectiveTajweed.priority || (!isUnk && !isHl && !accentColor))");
@@ -202,7 +208,8 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(app).toContain('id="header-nav-global-colors-groups"');
     expect(app).toContain('data-testid="header-nav-global-colors-groups"');
     expect(app).toContain('data-testid={`inline-stop-word-color-mode-${ayat.numberInSurah}`}');
-    expect(app).toContain('{(aideMemoireClickMode === "wordColor" || isReviseModeHere) && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}');
+    expect(app).toContain('unifiedInlineMode === "discovery" || unifiedInlineMode === "wordColor" || unifiedInlineMode === "revise"');
+    expect(app).toContain("renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)");
     expect(app).toContain("<GlobalWordColorsModal");
     expect(app).toContain("onOpenGlobalWordColorsModal={(tab = \"colors\") => setGlobalWordColorsModalTarget({");
     expect(app).toContain("globalPartGroups={globalPartGroups}");
@@ -784,8 +791,8 @@ describe("expressions et modèles de parties communs", () => {
     expect(app).toContain('${isOpen ? " active selected" : ""}');
     expect(app).toContain('data-ayat-selected={isOpen ? "true" : "false"}');
     expect(app).toContain("inLoop && !isPlaying && !isSelecting && !isOpen");
-    expect(app).toContain("if (!isOpen) setOpenAyatNum(null);");
-    expect(app).toContain("if (!isOpen) setOpenCrossAyatKey(null);");
+    expect(app).toContain("setOpenCrossAyatKey(ayatCompositeKey);\n                                  setOpenAyatNum(null);");
+    expect(app).toContain("setOpenAyatNum(ayat.numberInSurah);\n                                  setOpenCrossAyatKey(null);");
     // Interactive features inside ayat rows remain intact
     expect(app).toContain('data-testid={`ayat-group-${group.id}`}');
     expect(app).toContain('data-testid={`inline-create-part-btn-${ayat.numberInSurah}`}');
@@ -833,5 +840,159 @@ describe("expressions et modèles de parties communs", () => {
     expect(fullScreen).toContain("const hasInteractiveAideMemoire = !isSelecting && (aideMemoireClickMode === 'highlight' || aideMemoireClickMode === 'unknown');");
     expect(fullScreen).toContain("if (showWordButtons && (isSelecting || !hasPartsInline))");
     expect(fullScreen).toContain("if (hasInteractiveAideMemoire && !partGroupSelectionId)");
+  });
+
+  it("place l'Ayat en haut de la zone visible à l'ouverture de son menu des sous-modes", () => {
+    const app = source("../src/App.jsx");
+
+    const selectionEffectStart = app.indexOf("// Smoothly scroll to the newly selected ayat only after its open/close animation settles.");
+    const selectionEffectEnd = app.indexOf("}, [openAyatNum, openCrossAyatKey, submenuAnimationEnabled, disableAyatAutoScroll", selectionEffectStart);
+    expect(selectionEffectStart).toBeGreaterThan(-1);
+    expect(selectionEffectEnd).toBeGreaterThan(selectionEffectStart);
+
+    const selectionEffectBlock = app.slice(selectionEffectStart, selectionEffectEnd);
+    expect(selectionEffectBlock).toContain("getSubmenuAnimationDelayMs(submenuAnimationEnabled)");
+    expect(selectionEffectBlock).toContain("behavior: getPostAnimationScrollBehavior()");
+    expect(selectionEffectBlock).toContain('block: "start"');
+    expect(selectionEffectBlock).not.toContain('block: "center"');
+
+    const jumpStart = app.indexOf("const jumpToAyatNumber =");
+    const jumpEnd = app.indexOf("const handleAyatTouchStart =", jumpStart);
+    expect(jumpStart).toBeGreaterThan(-1);
+    expect(jumpEnd).toBeGreaterThan(jumpStart);
+    const jumpBlock = app.slice(jumpStart, jumpEnd);
+    expect(jumpBlock).toContain('block: "start"');
+    expect(jumpBlock).not.toContain('block: "center"');
+
+    const exitFsStart = app.indexOf("const handleExitToNormalMode = () => {");
+    const exitFsEnd = app.indexOf("<Suspense fallback={null}><AyatFullScreenModal", exitFsStart);
+    const exitFsBlock = app.slice(exitFsStart, exitFsEnd);
+    expect(exitFsBlock).toContain("block: 'start'");
+  });
+
+  it("empêche les effets URL et de virtualisation de provoquer un saut sans animation lors de l'ouverture du sous-menu", () => {
+    const app = source("../src/App.jsx");
+
+    expect(app).toContain("const selectionDrivenRouteRef = useRef(null);");
+    expect(app).toContain("const selectionSmoothScrollUntilRef = useRef(0);");
+
+    const urlSyncStart = app.indexOf("// ── Sync URL → Redux (Surah / Ayat) ──");
+    const urlSyncEnd = app.indexOf("parsedRoute.view, lastAyatBySurah, fullScreenSelectedAyat,", urlSyncStart);
+    const urlSyncBlock = app.slice(urlSyncStart, urlSyncEnd);
+    expect(urlSyncBlock).toContain("selectionDrivenRouteRef.current = null;");
+    expect(urlSyncBlock).toContain("if (targetAyat != null && !isSelectionDrivenRoute)");
+
+    const virtualRouteStart = app.indexOf("if (lastVirtualRouteScrollRef.current === routeSignature) return;");
+    const virtualRouteEnd = app.indexOf("anchor.scrollIntoView({ behavior: \"auto\", block: \"start\" });", virtualRouteStart);
+    const virtualRouteBlock = app.slice(virtualRouteStart, virtualRouteEnd);
+    expect(virtualRouteBlock).toContain("if (isSelectionDrivenRoute) return;");
+    expect(virtualRouteBlock).toContain("if (!ayatRefs.current[targetAyatNum]?.nodeType)");
+
+    const resizeStart = app.indexOf("const observer = new ResizeObserver(entries => {");
+    const resizeEnd = app.indexOf("virtualResizeObserverRef.current = observer;", resizeStart);
+    const resizeBlock = app.slice(resizeStart, resizeEnd);
+    expect(resizeBlock).toContain("Date.now() >= selectionSmoothScrollUntilRef.current");
+    expect(resizeBlock).toContain("selectionSmoothScrollUntilRef.current - Date.now()");
+    expect(resizeBlock).toContain("(listOffset + layout.offsets[index]) <= scrollTop + 120");
+    expect(resizeBlock).toContain("rowRect.top < viewportTop && rowRect.bottom <= viewportTop + 48");
+    expect(resizeBlock).toContain("container.scrollTop = Math.max(0, container.scrollTop + scrollAdjustment);");
+
+    const clickStart = app.indexOf("const openSubmenuNow = () => {");
+    const clickEnd = app.indexOf("const ayatLeftColMarker =", clickStart) > -1
+      ? app.indexOf("const ayatLeftColMarker =", clickStart)
+      : app.indexOf('<div className="ayat-left-col"', clickStart);
+    const clickBlock = app.slice(clickStart, clickEnd);
+    expect(clickBlock).toContain("selectionDrivenRouteRef.current = {");
+    expect(clickBlock).toContain("surahNum: ayatSurahNum");
+    expect(clickBlock).toContain('e?.currentTarget?.closest?.(".ayat-row")');
+    expect(clickBlock).toContain("openSubmenuNow();");
+    expect(clickBlock).not.toContain("onComplete: openSubmenuNow");
+    expect(clickBlock).toContain("durationMinMs: submenuAnimationEnabled ? SUBMENU_OPEN_DURATION_MS : 200");
+    expect(clickBlock.indexOf("smoothScrollElementToContainerTop(")).toBeGreaterThan(clickBlock.indexOf("openSubmenuNow();"));
+
+    const jumpStart = app.indexOf("const jumpToAyatNumber =");
+    const jumpEnd = app.indexOf("const handleAyatTouchStart =", jumpStart);
+    const jumpBlock = app.slice(jumpStart, jumpEnd);
+    expect(jumpBlock).toContain("openTarget();\n      selectionScrollCancelRef.current = smoothScrollElementToContainerTop(");
+    expect(jumpBlock).not.toContain("onComplete: openTarget");
+    expect(jumpBlock).toContain("durationMinMs: submenuAnimationEnabled ? SUBMENU_OPEN_DURATION_MS : 200");
+
+    expect(app).toContain("smoothScrollElementToContainerTop(");
+    expect(app).toContain("onWheel={cancelSelectionScrollAnimation}");
+    expect(app).toContain("const handleAyatTouchStart = useCallback((e) => {\n    cancelSelectionScrollAnimation();");
+  });
+
+  it("permet de masquer définitivement les messages d'aide de découpage et de sélection via Ne plus afficher", () => {
+    const app = source("../src/App.jsx");
+
+    expect(app).toContain('safeGetItem("quran_dismissed_inline_hints", {})');
+    expect(app).toContain('safeSetItem("quran_dismissed_inline_hints", dismissedInlineHints)');
+    expect(app).toContain("feedback.dismissKey && dismissedInlineHintsRef.current?.[feedback.dismissKey]");
+    expect(app).toContain("const dismissInlineHint = useCallback((dismissKey, ayatKey) => {");
+    expect(app).toContain('data-testid={`inline-group-dismiss-hint-${ayat.numberInSurah}`}');
+    expect(app).toContain("inlineGroupFeedback.dismissKey && !inlineGroupFeedback.undoSnapshot");
+    expect(app).toContain(">Ne plus afficher</button>");
+
+    for (const key of [
+      "part_split_active",
+      "group_split_active",
+      "local_group_created_split",
+      "local_group_created_select",
+      "group_selection_active",
+      "group_add_mode_active",
+      "template_assign_active",
+      "word_color_mode_active",
+      "part_created_continue",
+    ]) {
+      expect(app).toContain(`"${key}"`);
+    }
+  });
+
+  it("réutilise les mêmes éléments texte DOM via InlineWordDiscovery entre lecture ouverte, découpage, découverte, révision et modes aide-mémoire", () => {
+    const app = source("../src/App.jsx");
+    const discovery = source("../src/components/common/InlineWordDiscovery.jsx");
+
+    expect(app).toContain("let unifiedInlineMode = null;");
+    expect(app).toContain('unifiedInlineMode = "discovery";');
+    expect(app).toContain('unifiedInlineMode = "reading";');
+    expect(app).toContain(': "decoupage";');
+    expect(app).toContain("if (unifiedInlineMode) {");
+    expect(app).toContain("mode={unifiedInlineMode}");
+    expect(app).toContain("onWordAction={handleInlineWordClick}");
+    expect(discovery).toContain('key={`word-${wi}`}');
+    expect(discovery).toContain("data-ayat-word-index={wi}");
+    expect(discovery).toContain("data-word-mode={mode}");
+    expect(discovery).toContain('className="inline-discovery-word-ghost"');
+  });
+
+  it("reprend la couleur par défaut (ou du bloc) lorsqu'une partie sort d'un modèle ou que le modèle est supprimé", () => {
+    const app = source("../src/App.jsx");
+    const partItem = source("../src/components/audio/PartItem.jsx");
+    const fullScreen = source("../src/components/common/AyatFullScreenModal.jsx");
+
+    const basePart = { id: "p-1", wordIndices: [0, 1], text: "بِسْمِ اللَّهِ" };
+    const template = { id: "tpl-1", name: "Promesse", color: "#6fcf9a", groupId: null };
+    const inTemplate = applyPartTemplate(basePart, template);
+    expect(inTemplate.color).toBe("#6fcf9a");
+    expect(resolveEffectivePartColor(inTemplate, { template })).toBe("#6fcf9a");
+
+    // When detached from template, both templateId and template snapshot color are cleared
+    const detached = clearPartTemplate(inTemplate);
+    expect(detached.templateId).toBeNull();
+    expect(detached.color).toBeNull();
+    expect(resolveEffectivePartColor(detached)).toBeNull();
+    expect(resolveEffectivePartColor(detached, { group: { id: "g-1", color: "#5bc8f5" } })).toBe("#5bc8f5");
+
+    // When template was deleted externally (orphaned templateId), stale template color is ignored
+    expect(resolveEffectivePartColor(inTemplate, { template: null })).toBeNull();
+    expect(resolveEffectivePartColor(inTemplate, { template: null, group: { id: "g-1", color: "#5bc8f5" } })).toBe("#5bc8f5");
+
+    // UI and global template deletion all clear/resolve template colors consistently
+    expect(partItem).toContain("clearPartTemplate(p)");
+    expect(app).toContain("clearPartTemplate(p)");
+    expect(app).toContain("p?.templateId === templateId ? clearPartTemplate(p) : p");
+    expect(app).toContain("resolveEffectivePartColor(partObj, { template: tplObj, group: groupObj })");
+    expect(fullScreen).toContain("resolveEffectivePartColor(part, { template: assignedTemplate, group })");
+    expect(fullScreen).toContain("resolveEffectivePartColor(partObj, { template: tplObj, group: groupObj })");
   });
 });

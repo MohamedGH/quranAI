@@ -15,6 +15,7 @@ export const TOMBSTONE_SCOPES = Object.freeze({
   COLLECTION_AYATS: "collectionAyats",
   GLOBAL_PART_GROUPS: "globalPartGroups",
   GLOBAL_WORD_RULES: "globalWordRules",
+  GLOBAL_WORD_TYPES: "globalWordTypes",
   GLOBAL_PHRASE_PATTERNS: "globalPhrasePatterns",
   GLOBAL_PART_TEMPLATES: "globalPartTemplates",
   CONCORDANCE_LINKS: "concordanceLinks",
@@ -294,6 +295,7 @@ export function extractDomainTombstones(domainId, allTombstones = {}) {
       return pick([
         TOMBSTONE_SCOPES.GLOBAL_PART_GROUPS,
         TOMBSTONE_SCOPES.GLOBAL_WORD_RULES,
+        TOMBSTONE_SCOPES.GLOBAL_WORD_TYPES,
         TOMBSTONE_SCOPES.GLOBAL_PHRASE_PATTERNS,
         TOMBSTONE_SCOPES.GLOBAL_PART_TEMPLATES,
         TOMBSTONE_SCOPES.CONCORDANCE_LINKS,

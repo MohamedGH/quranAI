@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  DEFAULT_GLOBAL_WORD_TYPES,
+  DEFAULT_SERVER_WORD_TYPE_FILES,
   DEFAULT_WORD_STYLE,
   ROOT_HIGHLIGHT_SCOPES,
   WORD_BG_MODES,
@@ -10,10 +12,14 @@ import {
   WORD_SCALE_OPTIONS,
   WORD_UNDERLINE_STYLES,
   buildGlobalWordVisualStyle,
+  buildWordTypeLookupMap,
   computeSavedWordOccurrences,
+  fetchServerWordTypeCatalog,
+  fetchWordTypesFromServerFile,
   formatWordStyleSummary,
   hasExtraWordStyle,
   normalizeWordStyle,
+  parseWordTypeWordsInput,
 } from "../../utils/partGroupSelection.js";
 import { SURAH_INFO } from "../../utils/arabicUtils.js";
 
@@ -296,13 +302,30 @@ export function GlobalWordColorsModal({
   loadSurahText = null,
   showSavedWordOccurrences = true,
   showVerseGroups = true,
+  showWordTypes = true,
+  globalWordTypes = EMPTY_ARRAY,
+  selectedWordTypeId = null,
+  onSelectedWordTypeIdChange,
+  onCreateWordType,
+  onUpdateWordType,
+  onDeleteWordType,
+  onAddWordsToWordType,
+  onRemoveWordFromWordType,
+  onToggleWordInWordType,
+  onRestoreDefaultWordTypes,
+  onImportWordTypes,
+  serverFilesFetcher,
   verseGroups = EMPTY_ARRAY,
   onCreateVerseGroup,
   onUpdateVerseGroup,
   onDeleteVerseGroup,
   onToggleAyatInVerseGroup,
 }) {
-  const resolveInitialTab = (tab) => (tab === "groups" || tab === "parts" ? tab : "colors");
+  const resolveInitialTab = (tab) => {
+    if (tab === "groups" || tab === "parts") return tab;
+    if (tab === "types" && showWordTypes) return "types";
+    return "colors";
+  };
   const [activeTab, setActiveTab] = useState(resolveInitialTab(initialTab));
   const [search, setSearch] = useState("");
   const [confirmClearAll, setConfirmClearAll] = useState(false);
@@ -366,12 +389,44 @@ export function GlobalWordColorsModal({
   const [showPhraseStyleOptions, setShowPhraseStyleOptions] = useState(false);
   const [partsFeedback, setPartsFeedback] = useState(null);
 
+  // Word types (Sujet, Verbe, Liaison, ...) management state
+  const [localSelectedWordTypeId, setLocalSelectedWordTypeId] = useState(null);
+  const [wordTypeSearch, setWordTypeSearch] = useState("");
+  const [newWordTypeName, setNewWordTypeName] = useState("");
+  const [newWordTypeColor, setNewWordTypeColor] = useState("#5bc8f5");
+  const [newWordTypeWords, setNewWordTypeWords] = useState("");
+  const [wordTypeDraftNames, setWordTypeDraftNames] = useState({});
+  const [wordTypeAddInputs, setWordTypeAddInputs] = useState({});
+  const [editingWordTypeStyleId, setEditingWordTypeStyleId] = useState(null);
+  const [pickingAyatWordsTypeId, setPickingAyatWordsTypeId] = useState(null);
+  const [confirmDeleteWordTypeId, setConfirmDeleteWordTypeId] = useState(null);
+  const [wordTypeFeedback, setWordTypeFeedback] = useState(null);
+  const [serverWordTypeFiles, setServerWordTypeFiles] = useState(() => DEFAULT_SERVER_WORD_TYPE_FILES.map((item) => ({ ...item })));
+  const [selectedServerFilePath, setSelectedServerFilePath] = useState(DEFAULT_SERVER_WORD_TYPE_FILES[0]?.path || "/word-types/grammaire-arabe-base.json");
+  const [serverImportMode, setServerImportMode] = useState("merge");
+  const [isLoadingServerWordTypes, setIsLoadingServerWordTypes] = useState(false);
+  const [serverWordTypeError, setServerWordTypeError] = useState(null);
+
   const safeColors = globalWordColors && typeof globalWordColors === "object" ? globalWordColors : {};
   const safeWordStyles = globalWordStyles && typeof globalWordStyles === "object" ? globalWordStyles : {};
   const safeWordRules = useMemo(
     () => (Array.isArray(globalWordRules) ? globalWordRules : EMPTY_ARRAY),
     [globalWordRules]
   );
+  const safeWordTypes = useMemo(
+    () => (Array.isArray(globalWordTypes) ? globalWordTypes.filter((t) => t && t.id) : EMPTY_ARRAY),
+    [globalWordTypes]
+  );
+  const effectiveSelectedWordTypeId = onSelectedWordTypeIdChange ? selectedWordTypeId : localSelectedWordTypeId;
+  const setEffectiveSelectedWordTypeId = (nextId) => {
+    if (onSelectedWordTypeIdChange) onSelectedWordTypeIdChange(nextId || null);
+    else setLocalSelectedWordTypeId(nextId || null);
+  };
+  const selectedWordType = useMemo(
+    () => (effectiveSelectedWordTypeId ? safeWordTypes.find((t) => t.id === effectiveSelectedWordTypeId) || null : null),
+    [safeWordTypes, effectiveSelectedWordTypeId]
+  );
+  const activeNewWordTypeHex = /^#[0-9a-f]{6}$/i.test(newWordTypeColor) ? newWordTypeColor : "#5bc8f5";
   const totalCount = Object.keys(safeColors).length;
   const activeHex = /^#[0-9a-f]{6}$/i.test(selectedColor) ? selectedColor : "#ffd166";
 
@@ -430,6 +485,29 @@ export function GlobalWordColorsModal({
   const matchingLoadedAyats = Number(loadedSurahNum) === Number(selectedSurahNum) && safeLoadedAyats.length > 0
     ? safeLoadedAyats
     : null;
+
+  const wordTypeLookupMap = useMemo(
+    () => buildWordTypeLookupMap(safeWordTypes, normalizeWord),
+    [safeWordTypes, normalizeWord]
+  );
+  const filteredWordTypes = useMemo(() => {
+    const rawQuery = wordTypeSearch.trim();
+    if (!rawQuery) return safeWordTypes;
+    const lower = rawQuery.toLocaleLowerCase();
+    const normQuery = normalizeWord(rawQuery);
+    return safeWordTypes.filter((wordType) => {
+      if (String(wordType?.name || "").toLocaleLowerCase().includes(lower)) return true;
+      return Array.isArray(wordType?.words) && wordType.words.some((word) => {
+        const wLower = String(word || "").toLocaleLowerCase();
+        const wNorm = normalizeWord(word);
+        return wLower.includes(lower) || (normQuery && wNorm.includes(normQuery));
+      });
+    });
+  }, [safeWordTypes, wordTypeSearch, normalizeWord]);
+  const hasMissingDefaultWordTypes = useMemo(() => {
+    const existingIds = new Set(safeWordTypes.map((t) => String(t.id)));
+    return DEFAULT_GLOBAL_WORD_TYPES.some((def) => !existingIds.has(def.id));
+  }, [safeWordTypes]);
 
   const savedWordKeys = useMemo(() => Object.keys(safeColors), [safeColors]);
 
@@ -513,6 +591,17 @@ export function GlobalWordColorsModal({
       setEditingWordStyleKey(null);
       setConfirmDeleteRuleId(null);
       setNewRulePattern("");
+      setWordTypeSearch("");
+      setNewWordTypeName("");
+      setNewWordTypeWords("");
+      setWordTypeDraftNames({});
+      setWordTypeAddInputs({});
+      setEditingWordTypeStyleId(null);
+      setPickingAyatWordsTypeId(null);
+      setConfirmDeleteWordTypeId(null);
+      setWordTypeFeedback(null);
+      setIsLoadingServerWordTypes(false);
+      setServerWordTypeError(null);
       setAyatLoadError(null);
       setIsLoadingAyat(false);
       return undefined;
@@ -937,6 +1026,99 @@ export function GlobalWordColorsModal({
     setPartsFeedback(`Modèle de partie « ${name} » créé.`);
   };
 
+  const handleCreateWordTypeSubmit = (event) => {
+    event.preventDefault();
+    const trimmedName = newWordTypeName.trim();
+    if (!trimmedName) return;
+    const initialWords = parseWordTypeWordsInput(newWordTypeWords, normalizeWord);
+    onCreateWordType?.({
+      name: trimmedName,
+      color: activeNewWordTypeHex,
+      words: initialWords,
+    });
+    setNewWordTypeName("");
+    setNewWordTypeWords("");
+    setWordTypeFeedback(
+      initialWords.length > 0
+        ? `Type « ${trimmedName} » créé avec ${initialWords.length} mot${initialWords.length > 1 ? "s" : ""}.`
+        : `Type « ${trimmedName} » créé.`
+    );
+  };
+
+  const handleWordTypeNameChange = (typeId, value) => {
+    setWordTypeDraftNames((prev) => ({ ...prev, [typeId]: value }));
+    const trimmed = value.trim();
+    if (trimmed) {
+      onUpdateWordType?.(typeId, { name: trimmed });
+    }
+  };
+
+  const handleWordTypeNameBlur = (typeId) => {
+    setWordTypeDraftNames((prev) => {
+      if (!(typeId in prev)) return prev;
+      const next = { ...prev };
+      delete next[typeId];
+      return next;
+    });
+  };
+
+  const handleAddWordsToTypeSubmit = (event, wordType) => {
+    event.preventDefault();
+    const rawText = String(wordTypeAddInputs[wordType.id] || "");
+    const parsed = parseWordTypeWordsInput(rawText, normalizeWord);
+    if (parsed.length === 0) return;
+    onAddWordsToWordType?.(wordType.id, parsed);
+    setWordTypeAddInputs((prev) => ({ ...prev, [wordType.id]: "" }));
+    setWordTypeFeedback(`${parsed.length} mot${parsed.length > 1 ? "s ajoutés" : " ajouté"} à « ${wordType.name} ».`);
+  };
+
+  useEffect(() => {
+    if (!isOpen || !showWordTypes || activeTab !== "types") return undefined;
+    let cancelled = false;
+    fetchServerWordTypeCatalog({
+      ...(serverFilesFetcher ? { fetcher: serverFilesFetcher } : {}),
+    }).then((result) => {
+      if (cancelled || !Array.isArray(result?.files) || result.files.length === 0) return;
+      setServerWordTypeFiles(result.files);
+      setSelectedServerFilePath((prev) => (prev && prev.trim() ? prev : result.files[0].path));
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [isOpen, showWordTypes, activeTab, serverFilesFetcher]);
+
+  const handleLoadWordTypesFromServerSubmit = async (event) => {
+    event.preventDefault();
+    if (isLoadingServerWordTypes) return;
+    setIsLoadingServerWordTypes(true);
+    setServerWordTypeError(null);
+    try {
+      const loaded = await fetchWordTypesFromServerFile(selectedServerFilePath, {
+        ...(serverFilesFetcher ? { fetcher: serverFilesFetcher } : {}),
+        normalizeWord,
+      });
+      const summary = onImportWordTypes?.(loaded.wordTypes, {
+        mode: serverImportMode,
+        path: loaded.path,
+        title: loaded.title,
+      });
+      const typesCount = loaded.wordTypes.length;
+      const totalWordsCount = loaded.wordTypes.reduce(
+        (acc, t) => acc + (Array.isArray(t.words) ? t.words.length : 0),
+        0
+      );
+      const addedCount = Number(summary?.addedTypesCount ?? typesCount);
+      const label = loaded.title || loaded.path;
+      setWordTypeFeedback(
+        serverImportMode === "replace"
+          ? `Fichier serveur « ${label} » chargé : ${typesCount} type(s) et ${totalWordsCount} mot(s) appliqués.`
+          : `Fichier serveur « ${label} » importé : ${typesCount} type(s) (${addedCount} nouveau(x)) et ${totalWordsCount} mot(s).`
+      );
+    } catch (error) {
+      setServerWordTypeError(error?.message || "Impossible de charger le fichier serveur.");
+    } finally {
+      setIsLoadingServerWordTypes(false);
+    }
+  };
+
   const tabButtonStyle = (isSelected) => ({
     flex: "1 1 0",
     padding: "8px 8px",
@@ -1058,6 +1240,20 @@ export function GlobalWordColorsModal({
           >
             🎨 Couleurs globales ({totalCount})
           </button>
+          {showWordTypes && (
+            <button
+              type="button"
+              role="tab"
+              id="modal-tab-global-word-types"
+              data-testid="modal-tab-global-word-types"
+              aria-selected={activeTab === "types"}
+              aria-controls="modal-panel-global-word-types"
+              onClick={() => setActiveTab("types")}
+              style={tabButtonStyle(activeTab === "types")}
+            >
+              🏷️ Types ({safeWordTypes.length})
+            </button>
+          )}
           <button
             type="button"
             role="tab"
@@ -1405,25 +1601,102 @@ export function GlobalWordColorsModal({
 
                   {!isLoadingAyat && !ayatLoadError && displayedAyatWords.length > 0 && (
                     <>
+                      {showWordTypes && safeWordTypes.length > 0 && (
+                        <div
+                          data-testid="modal-ayat-word-type-selector"
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 5,
+                            flexWrap: "wrap",
+                            padding: "6px 8px",
+                            borderRadius: 7,
+                            background: "var(--surface)",
+                            border: "1px solid var(--border)",
+                          }}
+                        >
+                          <span style={{ fontSize: 9, color: "var(--text3)", letterSpacing: 0.4 }}>
+                            Appliquer au clic :
+                          </span>
+                          <button
+                            type="button"
+                            className="btn-small"
+                            data-testid="modal-pick-word-type-none"
+                            aria-pressed={!selectedWordType}
+                            onClick={() => setEffectiveSelectedWordTypeId(null)}
+                            style={{
+                              fontSize: 9.5,
+                              padding: "3px 8px",
+                              borderColor: !selectedWordType ? activeHex : "var(--border2)",
+                              background: !selectedWordType ? `${activeHex}24` : "transparent",
+                              color: !selectedWordType ? activeHex : "var(--text2)",
+                              fontWeight: !selectedWordType ? 700 : 500,
+                            }}
+                          >
+                            🎨 Couleur libre
+                          </button>
+                          {safeWordTypes.map((wt) => {
+                            const isPicked = selectedWordType?.id === wt.id;
+                            const wtHex = /^#[0-9a-f]{6}$/i.test(wt.color) ? wt.color : "#5bc8f5";
+                            return (
+                              <button
+                                key={wt.id}
+                                type="button"
+                                className="btn-small"
+                                data-testid={`modal-pick-word-type-${wt.id}`}
+                                aria-pressed={isPicked}
+                                onClick={() => setEffectiveSelectedWordTypeId(wt.id)}
+                                style={{
+                                  fontSize: 9.5,
+                                  padding: "3px 8px",
+                                  borderColor: isPicked ? wtHex : "var(--border2)",
+                                  background: isPicked ? `${wtHex}28` : "transparent",
+                                  color: isPicked ? wtHex : "var(--text2)",
+                                  fontWeight: isPicked ? 700 : 500,
+                                }}
+                              >
+                                {wt.icon ? `${wt.icon} ` : ""}{wt.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                       <div style={{ fontSize: 9.5, color: "var(--text3)" }}>
-                        Cliquez un mot pour appliquer la couleur globale partout (re-cliquez avec la même couleur pour retirer).
+                        {selectedWordType
+                          ? `Cliquez un mot pour l’ajouter ou le retirer du type « ${selectedWordType.name} ».`
+                          : "Cliquez un mot pour appliquer la couleur globale partout (re-cliquez avec la même couleur pour retirer)."}
                       </div>
                       <div dir="rtl" data-testid="modal-ayat-words-list" style={{ display: "flex", flexWrap: "wrap", gap: 6, justifyContent: "flex-start" }}>
                         {displayedAyatWords.map((word, index) => {
                           const normalized = normalizeWord(word);
-                          const currentColor = normalized ? safeColors[normalized] || null : null;
-                          const sameColor = Boolean(currentColor && currentColor.toLowerCase() === activeHex.toLowerCase());
+                          const directColor = normalized ? safeColors[normalized] || null : null;
+                          const matchedType = normalized ? wordTypeLookupMap.get(normalized) || null : null;
+                          const currentColor = directColor || matchedType?.color || null;
+                          const inSelectedType = Boolean(selectedWordType && matchedType?.id === selectedWordType.id);
+                          const sameColor = Boolean(!selectedWordType && directColor && directColor.toLowerCase() === activeHex.toLowerCase());
                           return (
                             <button
                               key={`${selectedSurahNum || "t"}-${selectedAyatNum || 0}-${normalized}-${index}`}
                               type="button"
                               lang="ar"
                               data-testid={`modal-ayat-word-${index}`}
-                              aria-pressed={Boolean(currentColor)}
-                              title={sameColor
-                                ? "Cliquer pour retirer la couleur globale"
-                                : `Appliquer ${activeHex} à toutes les occurrences de « ${word} »`}
+                              data-word-type-id={matchedType?.id || undefined}
+                              aria-pressed={selectedWordType ? inSelectedType : Boolean(currentColor)}
+                              title={selectedWordType
+                                ? (inSelectedType
+                                  ? `Retirer « ${word} » du type « ${selectedWordType.name} »`
+                                  : `Classer « ${word} » comme « ${selectedWordType.name} »`)
+                                : (sameColor
+                                  ? "Cliquer pour retirer la couleur globale"
+                                  : matchedType
+                                    ? `Type « ${matchedType.name} » — cliquer pour appliquer ${activeHex}`
+                                    : `Appliquer ${activeHex} à toutes les occurrences de « ${word} »`)}
                               onClick={() => {
+                                if (selectedWordType && onToggleWordInWordType) {
+                                  if (directColor) onUpdateWordColor?.(word, null);
+                                  onToggleWordInWordType(selectedWordType.id, word);
+                                  return;
+                                }
                                 const nextColor = sameColor ? null : activeHex;
                                 onUpdateWordColor?.(word, nextColor);
                                 if (onUpdateWordStyle) {
@@ -1445,9 +1718,26 @@ export function GlobalWordColorsModal({
                                 background: currentColor ? `${currentColor}24` : "var(--surface)",
                                 color: currentColor || "var(--text)",
                                 transition: "border-color .15s, background .15s",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 5,
                               }}
                             >
-                              {word}
+                              <span>{word}</span>
+                              {matchedType && !directColor && (
+                                <span
+                                  style={{
+                                    fontFamily: "system-ui, sans-serif",
+                                    fontSize: 8.5,
+                                    padding: "1px 5px",
+                                    borderRadius: 4,
+                                    background: `${matchedType.color || "#5bc8f5"}30`,
+                                    color: matchedType.color || "#5bc8f5",
+                                  }}
+                                >
+                                  {matchedType.name}
+                                </span>
+                              )}
                             </button>
                           );
                         })}
@@ -2121,6 +2411,708 @@ export function GlobalWordColorsModal({
                   </div>
                 </section>
               )}
+            </div>
+          )}
+
+          {activeTab === "types" && showWordTypes && (
+            <div
+              id="modal-panel-global-word-types"
+              data-testid="modal-panel-global-word-types"
+              role="tabpanel"
+              aria-labelledby="modal-tab-global-word-types"
+              style={{ display: "flex", flexDirection: "column", gap: 14 }}
+            >
+              {/* Create New Word Type */}
+              <section
+                aria-label="Créer un type de mot"
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 10,
+                  padding: 12,
+                  borderRadius: 10,
+                  border: "1px solid var(--border)",
+                  background: "var(--surface2)",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                  <strong style={{ fontSize: 10, letterSpacing: 0.7, color: "var(--gold2)", fontFamily: "'Cinzel', serif" }}>
+                    CRÉER UN TYPE DE MOT
+                  </strong>
+                  {hasMissingDefaultWordTypes && onRestoreDefaultWordTypes && (
+                    <button
+                      type="button"
+                      className="btn-small"
+                      data-testid="modal-restore-default-word-types"
+                      onClick={() => {
+                        onRestoreDefaultWordTypes();
+                        setWordTypeFeedback("Types de base (Sujet, Verbe, Liaison, Nom) restaurés.");
+                      }}
+                      style={{ fontSize: 9.5, padding: "4px 8px", borderColor: "var(--border2)", color: "var(--text2)" }}
+                    >
+                      ↺ Types de base
+                    </button>
+                  )}
+                </div>
+
+                <form
+                  data-testid="modal-create-word-type-form"
+                  onSubmit={handleCreateWordTypeSubmit}
+                  style={{ display: "flex", flexDirection: "column", gap: 8 }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <input
+                      type="text"
+                      maxLength={60}
+                      data-testid="modal-create-word-type-name-input"
+                      aria-label="Nom du nouveau type de mot"
+                      value={newWordTypeName}
+                      onChange={(event) => setNewWordTypeName(event.target.value)}
+                      placeholder="Nom du type (ex : Complément, Négation, Préposition…)"
+                      style={{
+                        flex: "1 1 200px",
+                        minWidth: 0,
+                        boxSizing: "border-box",
+                        background: "var(--surface)",
+                        color: "var(--text)",
+                        border: "1px solid var(--border2)",
+                        borderRadius: 7,
+                        padding: "7px 10px",
+                        fontSize: 11.5,
+                      }}
+                    />
+                    <input
+                      type="color"
+                      aria-label="Couleur du nouveau type de mot"
+                      data-testid="modal-create-word-type-color"
+                      value={activeNewWordTypeHex}
+                      onChange={(event) => setNewWordTypeColor(event.target.value)}
+                      style={{ width: 34, height: 28, border: "none", background: "transparent", cursor: "pointer", padding: 0 }}
+                    />
+                    <button
+                      type="submit"
+                      className="btn-small"
+                      data-testid="modal-create-word-type-submit"
+                      disabled={!newWordTypeName.trim()}
+                      style={{
+                        padding: "7px 12px",
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        borderColor: activeNewWordTypeHex,
+                        color: activeNewWordTypeHex,
+                        background: `${activeNewWordTypeHex}1f`,
+                        opacity: newWordTypeName.trim() ? 1 : 0.5,
+                      }}
+                    >
+                      ＋ Créer le type
+                    </button>
+                  </div>
+
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                    {GLOBAL_WORD_COLOR_PRESETS.map((swatch) => {
+                      const isSelected = activeNewWordTypeHex.toLowerCase() === swatch.toLowerCase();
+                      return (
+                        <button
+                          key={swatch}
+                          type="button"
+                          aria-label={`Choisir la couleur ${swatch} pour le nouveau type`}
+                          data-testid={`modal-create-word-type-swatch-${swatch.replace("#", "")}`}
+                          onClick={() => setNewWordTypeColor(swatch)}
+                          style={{
+                            width: 22,
+                            height: 22,
+                            borderRadius: 6,
+                            border: isSelected ? "2px solid #fff" : "1px solid rgba(255,255,255,0.22)",
+                            background: swatch,
+                            boxShadow: isSelected ? `0 0 0 2px ${swatch}88` : "none",
+                            cursor: "pointer",
+                            padding: 0,
+                          }}
+                        />
+                      );
+                    })}
+                    <input
+                      type="text"
+                      dir="rtl"
+                      data-testid="modal-create-word-type-words-input"
+                      aria-label="Mots arabes initiaux optionnels"
+                      value={newWordTypeWords}
+                      onChange={(event) => setNewWordTypeWords(event.target.value)}
+                      placeholder="Mots initiaux (ex : الله، قال، في)…"
+                      style={{
+                        flex: "1 1 180px",
+                        minWidth: 0,
+                        boxSizing: "border-box",
+                        background: "var(--surface)",
+                        color: "var(--text)",
+                        border: "1px solid var(--border2)",
+                        borderRadius: 7,
+                        padding: "5px 9px",
+                        fontSize: 13,
+                        fontFamily: "'Amiri Quran', serif",
+                      }}
+                    />
+                  </div>
+                </form>
+
+                {wordTypeFeedback && (
+                  <div
+                    role="status"
+                    data-testid="modal-word-type-feedback"
+                    style={{
+                      fontSize: 10,
+                      color: "var(--gold2)",
+                      padding: "4px 8px",
+                      borderRadius: 6,
+                      background: "rgba(201,168,76,0.12)",
+                      border: "1px solid rgba(201,168,76,0.3)",
+                    }}
+                  >
+                    {wordTypeFeedback}
+                  </div>
+                )}
+              </section>
+
+              {/* Load Word Types From Server File */}
+              <section
+                data-testid="modal-load-word-types-server-section"
+                aria-label="Charger des types de mots depuis un fichier sur le serveur"
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 9,
+                  padding: 12,
+                  borderRadius: 10,
+                  border: "1px solid var(--border)",
+                  background: "var(--surface2)",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                  <strong style={{ fontSize: 10, letterSpacing: 0.7, color: "var(--gold2)", fontFamily: "'Cinzel', serif" }}>
+                    📂 CHARGER DEPUIS UN FICHIER SERVEUR
+                  </strong>
+                  <span style={{ fontSize: 9.5, color: "var(--text3)" }}>
+                    JSON hébergé dans <code style={{ fontSize: 9 }}>/word-types/</code> ou chemin personnalisé
+                  </span>
+                </div>
+
+                <form
+                  data-testid="modal-load-word-types-server-form"
+                  onSubmit={handleLoadWordTypesFromServerSubmit}
+                  style={{ display: "flex", flexDirection: "column", gap: 8 }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <select
+                      data-testid="modal-server-word-types-select"
+                      aria-label="Choisir un fichier de types présent sur le serveur"
+                      value={
+                        serverWordTypeFiles.some((item) => item.path === selectedServerFilePath)
+                          ? selectedServerFilePath
+                          : "__custom__"
+                      }
+                      onChange={(event) => {
+                        const val = event.target.value;
+                        setServerWordTypeError(null);
+                        if (val !== "__custom__") {
+                          setSelectedServerFilePath(val);
+                        }
+                      }}
+                      style={{
+                        flex: "1 1 220px",
+                        minWidth: 0,
+                        boxSizing: "border-box",
+                        background: "var(--surface)",
+                        color: "var(--text)",
+                        border: "1px solid var(--border2)",
+                        borderRadius: 7,
+                        padding: "6px 9px",
+                        fontSize: 11,
+                      }}
+                    >
+                      {serverWordTypeFiles.map((fileItem) => (
+                        <option key={fileItem.id || fileItem.path} value={fileItem.path}>
+                          {fileItem.name} ({fileItem.path})
+                        </option>
+                      ))}
+                      <option value="__custom__">Chemin personnalisé sur le serveur…</option>
+                    </select>
+
+                    <select
+                      data-testid="modal-server-word-types-mode"
+                      aria-label="Mode d’importation des types"
+                      value={serverImportMode}
+                      onChange={(event) => setServerImportMode(event.target.value)}
+                      style={{
+                        flex: "0 1 190px",
+                        minWidth: 0,
+                        boxSizing: "border-box",
+                        background: "var(--surface)",
+                        color: "var(--text)",
+                        border: "1px solid var(--border2)",
+                        borderRadius: 7,
+                        padding: "6px 8px",
+                        fontSize: 10.5,
+                      }}
+                    >
+                      <option value="merge">Fusionner avec l’existant</option>
+                      <option value="replace">Remplacer les types actuels</option>
+                    </select>
+                  </div>
+
+                  {(() => {
+                    const matchedCatalog = serverWordTypeFiles.find((item) => item.path === selectedServerFilePath);
+                    return matchedCatalog?.description ? (
+                      <div style={{ fontSize: 9.5, color: "var(--text3)", lineHeight: 1.35 }}>
+                        {matchedCatalog.description}
+                      </div>
+                    ) : null;
+                  })()}
+
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <input
+                      type="text"
+                      data-testid="modal-server-word-types-path"
+                      aria-label="Chemin du fichier serveur JSON"
+                      value={selectedServerFilePath}
+                      onChange={(event) => {
+                        setSelectedServerFilePath(event.target.value);
+                        if (serverWordTypeError) setServerWordTypeError(null);
+                      }}
+                      placeholder="/word-types/mon-fichier.json"
+                      style={{
+                        flex: "1 1 220px",
+                        minWidth: 0,
+                        boxSizing: "border-box",
+                        background: "var(--surface)",
+                        color: "var(--text)",
+                        border: "1px solid var(--border2)",
+                        borderRadius: 7,
+                        padding: "6px 10px",
+                        fontSize: 11,
+                        fontFamily: "monospace",
+                      }}
+                    />
+                    <button
+                      type="submit"
+                      className="btn-small"
+                      data-testid="modal-load-word-types-server-btn"
+                      disabled={isLoadingServerWordTypes || !selectedServerFilePath.trim()}
+                      style={{
+                        padding: "7px 12px",
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        borderColor: "var(--gold)",
+                        color: "var(--gold2)",
+                        background: "rgba(201,168,76,0.16)",
+                        opacity: isLoadingServerWordTypes || !selectedServerFilePath.trim() ? 0.55 : 1,
+                      }}
+                    >
+                      {isLoadingServerWordTypes ? "⏳ Chargement…" : "📥 Charger le fichier"}
+                    </button>
+                  </div>
+                </form>
+
+                {serverWordTypeError && (
+                  <div
+                    role="alert"
+                    data-testid="modal-server-word-types-error"
+                    style={{
+                      fontSize: 10,
+                      color: "var(--red)",
+                      padding: "5px 8px",
+                      borderRadius: 6,
+                      background: "rgba(224,90,90,0.12)",
+                      border: "1px solid rgba(224,90,90,0.35)",
+                    }}
+                  >
+                    {serverWordTypeError}
+                  </div>
+                )}
+              </section>
+
+              {/* Word Types Manager */}
+              <section
+                data-testid="modal-word-types-manager"
+                aria-label="Gestion des types de mots et de leurs mots"
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 9,
+                  padding: 12,
+                  borderRadius: 10,
+                  border: "1px solid var(--border)",
+                  background: "var(--surface2)",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <strong style={{ fontSize: 10, letterSpacing: 0.7, color: "var(--gold2)", fontFamily: "'Cinzel', serif" }}>
+                    TYPES DE MOTS ({safeWordTypes.length})
+                  </strong>
+                  <span style={{ fontSize: 9.5, color: "var(--text3)" }}>
+                    {filteredWordTypes.length} affiché{filteredWordTypes.length > 1 ? "s" : ""} / {safeWordTypes.length}
+                  </span>
+                </div>
+
+                <input
+                  type="search"
+                  data-testid="modal-word-types-search"
+                  aria-label="Rechercher un type de mot ou un mot arabe"
+                  value={wordTypeSearch}
+                  onChange={(event) => setWordTypeSearch(event.target.value)}
+                  placeholder="Rechercher un type ou un mot arabe…"
+                  style={{
+                    width: "100%",
+                    boxSizing: "border-box",
+                    background: "var(--surface)",
+                    color: "var(--text)",
+                    border: "1px solid var(--border2)",
+                    borderRadius: 7,
+                    padding: "7px 10px",
+                    fontSize: 11.5,
+                  }}
+                />
+
+                {filteredWordTypes.length === 0 ? (
+                  <div role="status" style={{ color: "var(--text3)", fontSize: 10.5, padding: "14px 8px", textAlign: "center" }}>
+                    {safeWordTypes.length > 0
+                      ? "Aucun type ne correspond à la recherche."
+                      : "Aucun type de mot configuré. Créez-en un ci-dessus (Sujet, Verbe, Liaison…)."}
+                  </div>
+                ) : (
+                  <div data-testid="modal-word-types-list" style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 370, overflowY: "auto" }}>
+                    {filteredWordTypes.map((wordType) => {
+                      const typeHex = /^#[0-9a-f]{6}$/i.test(wordType.color) ? wordType.color : "#5bc8f5";
+                      const wordsList = Array.isArray(wordType.words) ? wordType.words : [];
+                      const isConfirming = confirmDeleteWordTypeId === wordType.id;
+                      const isEditingStyle = editingWordTypeStyleId === wordType.id;
+                      const isPickingAyat = pickingAyatWordsTypeId === wordType.id;
+                      const draftName = wordTypeDraftNames[wordType.id] ?? (wordType.name || "");
+                      const typeStyle = normalizeWordStyle({ ...wordType, color: typeHex, label: wordType.name }, typeHex);
+                      const addValue = wordTypeAddInputs[wordType.id] || "";
+
+                      return (
+                        <div
+                          key={wordType.id}
+                          data-testid={`modal-word-type-${wordType.id}`}
+                          style={{
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: 8,
+                            padding: "9px 10px",
+                            borderRadius: 8,
+                            background: "var(--surface)",
+                            border: `1px solid ${typeHex}66`,
+                          }}
+                        >
+                          <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
+                            <input
+                              type="color"
+                              data-testid={`modal-edit-word-type-color-${wordType.id}`}
+                              aria-label={`Modifier la couleur du type ${wordType.name}`}
+                              value={typeHex}
+                              onChange={(event) => onUpdateWordType?.(wordType.id, { color: event.target.value })}
+                              style={{ width: 28, height: 24, border: "none", background: "transparent", cursor: "pointer", padding: 0 }}
+                            />
+                            <input
+                              type="text"
+                              maxLength={60}
+                              data-testid={`modal-edit-word-type-name-${wordType.id}`}
+                              aria-label={`Modifier le nom du type ${wordType.name}`}
+                              value={draftName}
+                              onChange={(event) => handleWordTypeNameChange(wordType.id, event.target.value)}
+                              onBlur={() => handleWordTypeNameBlur(wordType.id)}
+                              style={{
+                                flex: "1 1 130px",
+                                minWidth: 0,
+                                boxSizing: "border-box",
+                                background: "var(--surface2)",
+                                color: typeHex,
+                                fontWeight: 700,
+                                border: "1px solid var(--border)",
+                                borderRadius: 6,
+                                padding: "5px 8px",
+                                fontSize: 11.5,
+                              }}
+                            />
+                            <span style={{ fontSize: 9.5, color: "var(--text3)", fontVariantNumeric: "tabular-nums" }}>
+                              {wordsList.length} mot{wordsList.length > 1 ? "s" : ""}
+                            </span>
+                            <button
+                              type="button"
+                              className="btn-small"
+                              data-testid={`modal-edit-word-type-style-${wordType.id}`}
+                              aria-label={`Style avancé du type ${wordType.name}`}
+                              aria-expanded={isEditingStyle}
+                              onClick={() => setEditingWordTypeStyleId(isEditingStyle ? null : wordType.id)}
+                              style={{ padding: "3px 7px", fontSize: 10, color: isEditingStyle ? typeHex : "var(--text2)" }}
+                            >
+                              ⚙
+                            </button>
+                            {displayedAyatWords.length > 0 && (
+                              <button
+                                type="button"
+                                className="btn-small"
+                                data-testid={`modal-word-type-pick-ayat-${wordType.id}`}
+                                aria-expanded={isPickingAyat}
+                                onClick={() => setPickingAyatWordsTypeId(isPickingAyat ? null : wordType.id)}
+                                style={{
+                                  padding: "3px 7px",
+                                  fontSize: 9.5,
+                                  borderColor: isPickingAyat ? typeHex : "var(--border2)",
+                                  color: isPickingAyat ? typeHex : "var(--text2)",
+                                }}
+                              >
+                                ＋ Ayat
+                              </button>
+                            )}
+                            {hasAyatTarget && onToggleWordColorMode && (
+                              <button
+                                type="button"
+                                className="btn-small"
+                                data-testid={`modal-activate-word-type-mode-${wordType.id}`}
+                                onClick={() => {
+                                  setEffectiveSelectedWordTypeId(wordType.id);
+                                  onToggleWordColorMode(true);
+                                }}
+                                style={{
+                                  fontSize: 9.5,
+                                  padding: "4px 8px",
+                                  borderColor: typeHex,
+                                  color: typeHex,
+                                  background: `${typeHex}18`,
+                                  fontWeight: 600,
+                                }}
+                              >
+                                🎨 Cliquer sur l’ayat
+                              </button>
+                            )}
+                            {!isConfirming && (
+                              <button
+                                type="button"
+                                className="btn-small"
+                                data-testid={`modal-delete-word-type-${wordType.id}`}
+                                aria-label={`Supprimer le type ${wordType.name}`}
+                                onClick={() => setConfirmDeleteWordTypeId(wordType.id)}
+                                style={{ padding: "4px 8px", fontSize: 10, color: "var(--red)" }}
+                              >
+                                🗑
+                              </button>
+                            )}
+                          </div>
+
+                          {isConfirming && (
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
+                              <span style={{ fontSize: 10, color: "var(--red)", marginRight: "auto" }}>
+                                Supprimer « {wordType.name} » et décolorer ses {wordsList.length} mot{wordsList.length > 1 ? "s" : ""} ?
+                              </span>
+                              <button
+                                type="button"
+                                className="btn-small"
+                                data-testid={`modal-cancel-delete-word-type-${wordType.id}`}
+                                onClick={() => setConfirmDeleteWordTypeId(null)}
+                                style={{ fontSize: 9.5, padding: "3px 8px" }}
+                              >
+                                Annuler
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-small"
+                                data-testid={`modal-confirm-delete-word-type-${wordType.id}`}
+                                onClick={() => {
+                                  if (effectiveSelectedWordTypeId === wordType.id) {
+                                    setEffectiveSelectedWordTypeId(null);
+                                  }
+                                  onDeleteWordType?.(wordType.id);
+                                  setConfirmDeleteWordTypeId(null);
+                                  setWordTypeFeedback(`Type « ${wordType.name} » supprimé.`);
+                                }}
+                                style={{ fontSize: 9.5, padding: "3px 8px", borderColor: "var(--red)", color: "var(--red)", fontWeight: 700 }}
+                              >
+                                Confirmer
+                              </button>
+                            </div>
+                          )}
+
+                          {isEditingStyle && (
+                            <div style={{ paddingTop: 6, borderTop: "1px solid var(--border)" }}>
+                              <WordStyleFields
+                                value={typeStyle}
+                                color={typeHex}
+                                groups={safeGroups}
+                                prefix={`modal-word-type-style-${wordType.id}`}
+                                showLabel={false}
+                                previewText={wordsList[0] || "بِسْمِ"}
+                                onChange={(nextStyle) => onUpdateWordType?.(wordType.id, {
+                                  bgMode: nextStyle.bgMode,
+                                  underline: nextStyle.underline,
+                                  border: nextStyle.border,
+                                  bold: nextStyle.bold,
+                                  scale: nextStyle.scale,
+                                  dim: nextStyle.dim,
+                                  glow: nextStyle.glow,
+                                  icon: nextStyle.icon,
+                                  hideMode: nextStyle.hideMode,
+                                  groupId: nextStyle.groupId,
+                                })}
+                              />
+                            </div>
+                          )}
+
+                          {/* Assigned Words List */}
+                          {wordsList.length > 0 ? (
+                            <div
+                              dir="rtl"
+                              data-testid={`modal-word-type-words-${wordType.id}`}
+                              style={{ display: "flex", flexWrap: "wrap", gap: 6, paddingTop: 4 }}
+                            >
+                              {wordsList.map((word) => {
+                                const enc = encodeURIComponent(word);
+                                return (
+                                  <span
+                                    key={word}
+                                    data-testid={`modal-word-type-word-${wordType.id}-${enc}`}
+                                    style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      gap: 5,
+                                      padding: "2px 7px",
+                                      borderRadius: 6,
+                                      border: `1px solid ${typeHex}88`,
+                                      background: `${typeHex}20`,
+                                      color: typeHex,
+                                      fontFamily: "'Amiri Quran', serif",
+                                      fontSize: 16,
+                                    }}
+                                  >
+                                    <span lang="ar">{word}</span>
+                                    <button
+                                      type="button"
+                                      data-testid={`modal-word-type-remove-word-${wordType.id}-${enc}`}
+                                      aria-label={`Retirer ${word} du type ${wordType.name}`}
+                                      onClick={() => onRemoveWordFromWordType?.(wordType.id, word)}
+                                      style={{
+                                        border: "none",
+                                        background: "transparent",
+                                        color: "var(--text2)",
+                                        cursor: "pointer",
+                                        fontSize: 11,
+                                        padding: "0 2px",
+                                        lineHeight: 1,
+                                        fontFamily: "system-ui, sans-serif",
+                                      }}
+                                    >
+                                      ✕
+                                    </button>
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <div style={{ fontSize: 10, color: "var(--text3)" }}>
+                              Aucun mot associé pour le moment.
+                            </div>
+                          )}
+
+                          {/* Quick Ayat Word Picker for this Type */}
+                          {isPickingAyat && displayedAyatWords.length > 0 && (
+                            <div
+                              data-testid={`modal-word-type-ayat-picker-${wordType.id}`}
+                              style={{
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: 5,
+                                padding: 7,
+                                borderRadius: 7,
+                                background: "var(--surface2)",
+                                border: "1px solid var(--border)",
+                              }}
+                            >
+                              <span style={{ fontSize: 9.5, color: "var(--text3)" }}>
+                                Cliquer un mot de {ayatLabel || "l’ayat"} pour l’ajouter ou le retirer de « {wordType.name} » :
+                              </span>
+                              <div dir="rtl" style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                                {displayedAyatWords.map((w, idx) => {
+                                  const normW = normalizeWord(w);
+                                  const inThisType = Boolean(normW && wordsList.includes(normW));
+                                  return (
+                                    <button
+                                      key={`${wordType.id}-ayat-${idx}`}
+                                      type="button"
+                                      lang="ar"
+                                      data-testid={`modal-word-type-ayat-word-${wordType.id}-${idx}`}
+                                      aria-pressed={inThisType}
+                                      onClick={() => onToggleWordInWordType?.(wordType.id, w)}
+                                      style={{
+                                        fontFamily: "'Amiri Quran', serif",
+                                        fontSize: 17,
+                                        padding: "2px 8px",
+                                        borderRadius: 6,
+                                        cursor: "pointer",
+                                        border: inThisType ? `1.5px solid ${typeHex}` : "1px solid var(--border2)",
+                                        background: inThisType ? `${typeHex}24` : "var(--surface)",
+                                        color: inThisType ? typeHex : "var(--text)",
+                                      }}
+                                    >
+                                      {inThisType ? "✓ " : ""}{w}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Add Word(s) Form */}
+                          <form
+                            data-testid={`modal-word-type-add-word-form-${wordType.id}`}
+                            onSubmit={(event) => handleAddWordsToTypeSubmit(event, wordType)}
+                            style={{ display: "flex", alignItems: "center", gap: 6, paddingTop: 2 }}
+                          >
+                            <input
+                              type="text"
+                              dir="rtl"
+                              data-testid={`modal-word-type-add-word-input-${wordType.id}`}
+                              aria-label={`Ajouter des mots au type ${wordType.name}`}
+                              value={addValue}
+                              onChange={(event) => setWordTypeAddInputs((prev) => ({ ...prev, [wordType.id]: event.target.value }))}
+                              placeholder={`Ajouter un mot dans « ${wordType.name} »…`}
+                              style={{
+                                flex: 1,
+                                minWidth: 0,
+                                boxSizing: "border-box",
+                                background: "var(--surface2)",
+                                color: "var(--text)",
+                                border: "1px solid var(--border2)",
+                                borderRadius: 6,
+                                padding: "5px 9px",
+                                fontSize: 13.5,
+                                fontFamily: "'Amiri Quran', serif",
+                              }}
+                            />
+                            <button
+                              type="submit"
+                              className="btn-small"
+                              data-testid={`modal-word-type-add-word-submit-${wordType.id}`}
+                              disabled={!addValue.trim()}
+                              style={{
+                                padding: "5px 10px",
+                                fontSize: 10,
+                                fontWeight: 700,
+                                borderColor: typeHex,
+                                color: typeHex,
+                                background: `${typeHex}1c`,
+                                opacity: addValue.trim() ? 1 : 0.5,
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              ＋ Ajouter
+                            </button>
+                          </form>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
             </div>
           )}
 

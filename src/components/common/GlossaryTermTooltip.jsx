@@ -6,6 +6,7 @@ import { glossaryActions } from "../../store.js";
 import { getGlossaryTerm, getGlossaryCategoryMeta, TAJWEED_GLOSSARY } from "../../utils/tajweedGlossary.js";
 import { buildGlossaryRoute } from "../../utils/routeManager.js";
 import { ERROR_CODES, createAppError, trySync } from "../../utils/errorManager.js";
+import { areTooltipsEnabled, TOOLTIPS_CHANGED_EVENT } from "../../utils/tooltipManager.js";
 
 /**
  * Helper to safely invoke Web Speech API for glossary examples with errorManager protection.
@@ -98,6 +99,10 @@ export function GlossaryTermTooltip({
   };
 
   const handleOpen = () => {
+    if (!areTooltipsEnabled()) {
+      setOpen(false);
+      return;
+    }
     clearCloseTimer();
     updatePosition();
     setOpen(true);
@@ -135,7 +140,18 @@ export function GlossaryTermTooltip({
     };
   }, [open]);
 
-  useEffect(() => () => clearCloseTimer(), []);
+  useEffect(() => {
+    const onTooltipsChanged = (e) => {
+      if (e?.detail?.enabled === false) {
+        setOpen(false);
+      }
+    };
+    window.addEventListener(TOOLTIPS_CHANGED_EVENT, onTooltipsChanged);
+    return () => {
+      window.removeEventListener(TOOLTIPS_CHANGED_EVENT, onTooltipsChanged);
+      clearCloseTimer();
+    };
+  }, []);
 
   if (!resolvedTerm) {
     return <span>{children || term || termId}</span>;

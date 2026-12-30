@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "title": "Particules, prépositions & négations",
+  "description": "Mots-outils fréquents pour repérer la structure syntaxique des versets.",
+  "wordTypes": [
+    {
+      "id": "word-type-preposition",
+      "name": "Préposition",
+      "color": "#f6ad55",
+      "words": ["في", "من", "على", "الي", "عن", "مع", "عند", "بين", "فوق", "تحت", "بعد", "قبل", "غير", "دون"]
+    },
+    {
+      "id": "word-type-conjonction",
+      "name": "Conjonction",
+      "color": "#ffd166",
+      "words": ["ثم", "او", "ام", "بل", "لكن", "اذا", "اذ", "لما", "حتى", "لو", "لولا", "اما", "فان"]
+    },
+    {
+      "id": "word-type-negation",
+      "name": "Négation & Exception",
+      "color": "#fc8181",
+      "words": ["لا", "لم", "لن", "ما", "ليس", "الا", "كلا", "انما"]
+    },
+    {
+      "id": "word-type-interpellation",
+      "name": "Interpellation",
+      "color": "#63b3ed",
+      "words": ["يا", "ايها", "يايها"]
+    }
+  ]
+}

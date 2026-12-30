@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "title": "Noms d’Allah & notions clés",
+  "description": "Regroupement thématique des Noms divins et concepts essentiels du Coran.",
+  "wordTypes": [
+    {
+      "id": "word-type-noms-divins",
+      "name": "Noms d’Allah",
+      "color": "#e8c96e",
+      "bold": true,
+      "glow": true,
+      "words": ["الله", "الرحمن", "الرحيم", "رب", "الملك", "القدوس", "السلام", "العزيز", "الحكيم", "العليم", "الغفور", "السميع", "البصير", "الكريم", "اللطيف", "الخبير"]
+    },
+    {
+      "id": "word-type-foi-guidance",
+      "name": "Foi & Guidance",
+      "color": "#6fcf9a",
+      "words": ["الايمان", "ايمان", "الهدى", "هدى", "النور", "الصراط", "المستقيم", "التقوى", "الكتاب", "القران", "الحق", "البر", "الاحسان"]
+    },
+    {
+      "id": "word-type-adoration",
+      "name": "Adoration & Actes",
+      "color": "#90cdf4",
+      "words": ["الصلاة", "الزكاة", "الصبر", "الشكر", "الدعاء", "الذكر", "التوبة", "الاستغفار", "السجود", "الركوع"]
+    }
+  ]
+}

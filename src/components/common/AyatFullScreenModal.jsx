@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import { useDispatch, useSelector } from "react-redux";
 import { ArabicHighlighted, PlayingArabicHighlighted } from "./ArabicHighlighted.jsx";
 import { Submenu } from "../modes/Submenu.jsx";
-import { isQalqala, getMaddType, isIzhar, isIdgham, isTafkhim, isTarqiq, getTajweedStyleForChar, resolveTajweedRenderOptions, buildAyatTajweedContext } from "../../utils/tajweedRules.js";
+import { isQalqala, getMaddType, isIzhar, isIdgham, isTafkhim, isTarqiq, getTajweedStyleForChar, resolveTajweedRenderOptions, buildAyatTajweedContext, getTajweedWordCharEntries } from "../../utils/tajweedRules.js";
 import { uiActions, sel } from "../../store.js";
 import { arabicRoot } from "../../utils/arabicUtils.js";
 import { segmentAyatTranslation } from "../../utils/translationUtils.js";
@@ -15,15 +15,27 @@ import { DEFAULT_AYAT_FONT_SIZE, MAX_AYAT_FONT_SIZE } from "../../utils/readingP
 import { calculateTouchDistance, detectPinchGesture, detectSheetDismissGesture } from "../../utils/swipeNavigation.js";
 import { getQuarterHizbForSurahAyah, getQuarterFractionMeta } from "../../utils/quarterHizbUtils.js";
 import { getStudyRecencyInfo } from "../../utils/studyRecency.js";
+import { getReviseTimeColor, getWordReviseDate } from "../../utils/reviseColorGradient.js";
 import { PlaybackSpeedControl } from "../audio/PlaybackSpeedControl.jsx";
 import { EditableUiSlot } from "./EditableUiSlot.jsx";
+import { InlineWordDiscovery } from "./InlineWordDiscovery.jsx";
+import {
+  AnimatedCollapsible,
+  AnimatedSubmenu,
+  INLINE_COLLAPSIBLE_CLOSE_MS,
+  getPostAnimationScrollBehavior,
+  getSubmenuAnimationDelayMs,
+  prefersReducedMotion,
+} from "./AnimatedWrappers.jsx";
 import { buildFullscreenPartGroups, buildFullscreenPartIndex, buildFullscreenPartSegments } from "../../utils/fullscreenLearning.js";
 import {
   ROOT_HIGHLIGHT_SCOPES,
   buildGlobalPhraseWordMap,
   buildGlobalWordVisualStyle,
+  buildWordTypeLookupMap,
   computeRootHighlightMap,
   getAyatsForRootHighlightScope,
+  resolveEffectivePartColor,
   resolveGlobalWordStyle,
   resolveWordRootHighlight,
 } from "../../utils/partGroupSelection.js";
@@ -40,8 +52,11 @@ const normalizeAr = (s) => (s ? s.replace(/[ً-ٰٟ]/g, "").replace(/آ|أ|إ|ٱ
 const PART_COLORS  = ["rgba(201,168,76,.22)","rgba(62,184,160,.18)","rgba(111,207,154,.18)","rgba(224,90,90,.15)","rgba(200,120,255,.15)"];
 const PART_BORDERS = ["var(--gold)","var(--teal)","var(--green)","var(--red)","#c878ff"];
 
-const FullscreenPartGroups = React.memo(function FullscreenPartGroups({ groups = [], ayatWords = [] }) {
+const FullscreenPartGroups = React.memo(function FullscreenPartGroups({ groups = [], ayatWords = [], partTemplates = [] }) {
   if (!groups.length) return null;
+  const templateById = new Map(
+    (Array.isArray(partTemplates) ? partTemplates : []).filter(t => t && t.id).map(t => [t.id, t])
+  );
   return (
     <section id="fs-part-groups" data-testid="fullscreen-part-groups" aria-label="Blocs d’apprentissage de l’ayat"
       style={{ width:"100%", maxWidth:960, display:"flex", flexDirection:"column", gap:8, padding:"2px 0", contain:"layout paint" }}>
@@ -61,7 +76,8 @@ const FullscreenPartGroups = React.memo(function FullscreenPartGroups({ groups =
               <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
                 {group.parts.map(({ part, index }) => {
                   const partText = part.text || (Array.isArray(part.wordIndices) ? part.wordIndices.map(wordIndex => ayatWords[wordIndex]).filter(Boolean).join(" ") : "");
-                  const partColor = part.color || group.color;
+                  const assignedTemplate = part?.templateId ? templateById.get(part.templateId) || null : null;
+                  const partColor = resolveEffectivePartColor(part, { template: assignedTemplate, group });
                   return (
                     <div key={part.id ?? index} data-testid={"fullscreen-group-part-" + part.id}
                       style={{ minWidth:0, padding:"7px 9px", borderRadius:7, border:"1px solid " + (partColor || "rgba(255,255,255,0.09)"), background:partColor ? partColor + "12" : "rgba(255,255,255,0.035)" }}>
@@ -138,9 +154,14 @@ export function AyatFullScreenModal({
   globalWordColors = {},
   globalWordStyles = {},
   globalWordRules = [],
+  globalWordTypes = [],
   selectedGlobalWordColor = "#ffd166",
+  selectedGlobalWordTypeId = null,
   onSetGlobalWordColor,
   onSelectedGlobalWordColorChange,
+  onSelectedGlobalWordTypeIdChange,
+  onToggleWordInGlobalWordType,
+  onOpenGlobalWordColorsModal,
   onCreateGlobalPartGroup,
   onUpdateGlobalPartGroup,
   onDeleteGlobalPartGroup,
@@ -175,6 +196,21 @@ export function AyatFullScreenModal({
   spellCheck,
   wbwWords,
   onOpenBook3D,
+  isDiscoveryActive = false,
+  discoveryRevealedIndices = null,
+  discoveryShowParts = true,
+  onToggleDiscoveryShowParts = null,
+  minimalistGroupsMode = false,
+  isInlineReviseMode = false,
+  onToggleInlineReviseMode,
+  onToggleInlineReviseWord,
+  onToggleDiscovery,
+  onDiscoveryToggleWord,
+  onDiscoveryRevealNext,
+  onDiscoveryHideLast,
+  onDiscoveryRevealAll,
+  onDiscoveryHideAll,
+  onDiscoveryClose,
 }) {
   // Detect mobile screen width
   const [isMobile, setIsMobile] = useState(() => (typeof window !== "undefined" ? window.innerWidth <= 640 : false));
@@ -183,6 +219,11 @@ export function AyatFullScreenModal({
   const isBeginner = uxMode === "beginner";
   const isLowVision = uxMode === "low_vision";
   const isPriorityListLabels = isChild || isBeginner;
+  const wordTypeMap = useMemo(() => buildWordTypeLookupMap(globalWordTypes, normalizeAr), [globalWordTypes]);
+  const activeGlobalWordType = useMemo(
+    () => (Array.isArray(globalWordTypes) ? globalWordTypes.find((item) => item && item.id === selectedGlobalWordTypeId) || null : null),
+    [globalWordTypes, selectedGlobalWordTypeId]
+  );
 
   useEffect(() => {
     const handleResize = () => {
@@ -252,6 +293,33 @@ export function AyatFullScreenModal({
   const storeTajweedMode = useSelector(sel.tajweedMode);
   const storeTajweedPalette = useSelector(sel.tajweedPalette);
   const storeTajweedCustomColors = useSelector(sel.tajweedCustomColors);
+  const storeSubmenuAnimEnabled = useSelector(sel.submenuAnimationEnabled);
+  const [closingDiscoveryIndices, setClosingDiscoveryIndices] = useState(null);
+  const prevDiscoveryActiveRef = useRef(Boolean(isDiscoveryActive));
+  const lastDiscoveryIndicesRef = useRef(discoveryRevealedIndices);
+  if (isDiscoveryActive) {
+    lastDiscoveryIndicesRef.current = discoveryRevealedIndices;
+  }
+  useEffect(() => {
+    setClosingDiscoveryIndices(null);
+  }, [ayat?.numberInSurah]);
+  useEffect(() => {
+    const wasActive = prevDiscoveryActiveRef.current;
+    prevDiscoveryActiveRef.current = Boolean(isDiscoveryActive);
+    if (isDiscoveryActive) {
+      setClosingDiscoveryIndices(null);
+      return undefined;
+    }
+    if (wasActive && storeSubmenuAnimEnabled && !prefersReducedMotion()) {
+      setClosingDiscoveryIndices(Array.isArray(lastDiscoveryIndicesRef.current) ? lastDiscoveryIndicesRef.current : []);
+      const timer = setTimeout(() => {
+        setClosingDiscoveryIndices(null);
+      }, INLINE_COLLAPSIBLE_CLOSE_MS);
+      return () => clearTimeout(timer);
+    }
+    setClosingDiscoveryIndices(null);
+    return undefined;
+  }, [isDiscoveryActive, storeSubmenuAnimEnabled]);
 
   const tjQalqala = showQalqala !== undefined ? showQalqala : storeShowQalqala;
   const tjMadd = showMadd !== undefined ? showMadd : storeShowMadd;
@@ -329,7 +397,7 @@ export function AyatFullScreenModal({
     return !!(
       target.closest &&
       target.closest(
-        '#fs-submenu-section, .submenu, .submenu-header, .mode-btn, .submenu-content, button, input, textarea, select, [data-no-swipe], .horizontal-scroll, audio, .scrubber, .tajweed-badge, .word-badge'
+        '#fs-submenu-section, .submenu, .submenu-header, .mode-btn, .submenu-content, .inline-discovery-wrap, button, input, textarea, select, [data-no-swipe], .horizontal-scroll, audio, .scrubber, .tajweed-badge, .word-badge'
       )
     );
   };
@@ -518,7 +586,7 @@ export function AyatFullScreenModal({
   // Scroll to top when ayat changes
   useEffect(() => {
     if (scrollContainerRef.current && typeof scrollContainerRef.current.scrollTo === 'function') {
-      scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollContainerRef.current.scrollTo({ top: 0, behavior: getPostAnimationScrollBehavior() });
     }
   }, [ayat?.numberInSurah]);
 
@@ -566,6 +634,10 @@ export function AyatFullScreenModal({
   const handleInlineWordClick = (e, wi) => {
     e.stopPropagation();
     if (aideMemoireClickMode === "wordColor") {
+      if (selectedGlobalWordTypeId && onToggleWordInGlobalWordType) {
+        onToggleWordInGlobalWordType(selectedGlobalWordTypeId, ayatWords[wi]);
+        return;
+      }
       onSetGlobalWordColor?.(ayatWords[wi], selectedGlobalWordColor);
       return;
     }
@@ -701,6 +773,8 @@ export function AyatFullScreenModal({
 
     const hasPartsInline = showParts && Object.keys(wordPartMap).length > 0;
     const hasInteractiveAideMemoire = !isSelecting && (aideMemoireClickMode === 'highlight' || aideMemoireClickMode === 'unknown');
+    const isWordColorClickMode = !isSelecting && aideMemoireClickMode === 'wordColor';
+    const hasAnyInteractiveAideMemoire = hasInteractiveAideMemoire || isWordColorClickMode;
     const showWordButtons = isSelecting || aideMemoireClickMode !== null;
     const phraseWordMap = !isSelecting && globalPhrasePatterns.length > 0
       ? buildGlobalPhraseWordMap(ayatWords, globalPhrasePatterns, normalizeAr)
@@ -721,6 +795,7 @@ export function AyatFullScreenModal({
         focusRoot: selectedHighlightRoot,
       })
       : null;
+    const hasWordTypeMatch = !isSelecting && wordTypeMap.size > 0 && ayatWords.some(word => wordTypeMap.has(normalizeAr(word)));
     const hasWordRuleMatch = !isSelecting && globalWordRules.length > 0 && ayatWords.some((word, idx) => Boolean(
       resolveGlobalWordStyle({
         word,
@@ -728,13 +803,174 @@ export function AyatFullScreenModal({
         globalWordColors,
         globalWordStyles,
         globalWordRules,
+        globalWordTypes,
+        wordTypeMap,
         normalizeWord: normalizeAr,
         getRoot: arabicRoot,
       })
     ));
-    const showPartColors  = !isSelecting && (hasPartsInline || ayatWords.some(word => globalWordColors[normalizeAr(word)]) || Boolean(phraseWordMap && phraseWordMap.size > 0) || hasWordRuleMatch || Boolean(rootHighlightMap && rootHighlightMap.size > 0));
+    const showPartColors  = !isSelecting && (hasPartsInline || ayatWords.some(word => globalWordColors[normalizeAr(word)]) || hasWordTypeMatch || Boolean(phraseWordMap && phraseWordMap.size > 0) || hasWordRuleMatch || Boolean(rootHighlightMap && rootHighlightMap.size > 0));
+    const isDiscoveryClosingHere = !isDiscoveryActive && closingDiscoveryIndices !== null;
+    if ((isDiscoveryActive || isDiscoveryClosingHere) && onDiscoveryToggleWord) {
+      const revealedSet = new Set(
+        isDiscoveryActive
+          ? (Array.isArray(discoveryRevealedIndices) ? discoveryRevealedIndices : [])
+          : (Array.isArray(closingDiscoveryIndices) ? closingDiscoveryIndices : [])
+      );
+      const localPartGroupsForAyat = Array.isArray(ld?.partGroups) ? ld.partGroups.filter((g) => g && g.id) : [];
+      const partGroupCatalog = new Map(
+        [
+          ...(Array.isArray(ld?.partGroups) ? ld.partGroups : []),
+          ...(Array.isArray(globalPartGroups) ? globalPartGroups : []),
+        ].map((group) => [group.id, group])
+      );
+      const partTemplateCatalog = new Map(
+        (Array.isArray(globalPartTemplates) ? globalPartTemplates : [])
+          .filter((tpl) => tpl && tpl.id)
+          .map((tpl) => [tpl.id, tpl])
+      );
+      const discoveryWordDecorations = ayatWords.map((w, wi) => {
+        const isUnk = unknownWordSet.has(wi);
+        const isHl = highlightWordSet.has(wi);
+        const isRevW = revWordSet === "all" || Boolean(revWordSet && revWordSet.has(wi));
+        const wRevChars = isRevW ? revChars[wi] : null;
+        const wRevDate = isRevW ? getWordReviseDate(ld, wi) : null;
+        const timeColor = isRevW ? getReviseTimeColor(wRevDate) : null;
+        const globalWordColor = globalWordColors[normalizeAr(w)] || null;
+        const phraseMatch = phraseWordMap?.get(wi) || null;
+        const rootHighlight = resolveWordRootHighlight({ word: w, rootMap: rootHighlightMap, getRoot: arabicRoot });
+        const resolvedStyle = resolveGlobalWordStyle({
+          word: w,
+          wbwWord: Array.isArray(wbwWords) ? wbwWords[wi] : wbwWords?.[wi],
+          globalWordColors,
+          globalWordStyles,
+          globalWordRules,
+          globalWordTypes,
+          wordTypeMap,
+          phraseMatch,
+          rootHighlight,
+          normalizeWord: normalizeAr,
+          getRoot: arabicRoot,
+        });
+        const visual = buildGlobalWordVisualStyle(resolvedStyle, {
+          isUnk,
+          isHl,
+          isRevW,
+          hasRevChars: Boolean(wRevChars?.length),
+          timeColor,
+          isRevealed: true,
+        });
+        const accentColor = resolvedStyle?.color || null;
+        const tajweedChars = anyTajweedActive && (effectiveTajweed.priority || (!isUnk && !isHl && !accentColor))
+          ? getTajweedWordCharEntries(w, wi, fsAyatTajweedCtx, effectiveTajweed)
+          : null;
+        const pi = wordPartMap[wi];
+        const partObj = pi !== undefined ? (ld?.parts || [])[pi] : null;
+        const groupObj = partObj?.groupId ? partGroupCatalog.get(partObj.groupId) : null;
+        const tplObj = partObj?.templateId ? partTemplateCatalog.get(partObj.templateId) || null : null;
+        const effectivePartColor = resolveEffectivePartColor(partObj, { template: tplObj, group: groupObj });
+        const partMeta = partObj ? {
+          index: pi,
+          id: partObj.id ?? pi,
+          name: partObj.name || null,
+          learned: Boolean(partObj.learned),
+          color: effectivePartColor,
+          bg: partObj.learned
+            ? "rgba(76,175,129,.18)"
+            : (effectivePartColor ? `${effectivePartColor}24` : PART_COLORS[pi % PART_COLORS.length]),
+          borderColor: partObj.learned
+            ? "var(--green)"
+            : (effectivePartColor || PART_BORDERS[pi % PART_BORDERS.length]),
+          groupId: partObj.groupId || null,
+          groupName: groupObj?.name || null,
+          groupColor: groupObj?.color || null,
+          templateName: tplObj?.name || null,
+          templateColor: tplObj?.color || null,
+        } : null;
+        return {
+          wbwHint: Array.isArray(wbwWords) ? wbwWords[wi] : wbwWords?.[wi],
+          isUnk,
+          isHl,
+          isRevW,
+          timeColor,
+          globalWordColor,
+          resolvedStyle,
+          visual,
+          tajweedChars,
+          part: partMeta,
+        };
+      });
+      return (
+        <InlineWordDiscovery
+          ayatNum={currentAyatNum}
+          words={ayatWords}
+          revealedSet={revealedSet}
+          wbwWords={wbwWords}
+          wordDecorations={discoveryWordDecorations}
+          partGroups={localPartGroupsForAyat}
+          groupCatalog={[...partGroupCatalog.values()]}
+          showParts={showParts}
+          discoveryShowParts={discoveryShowParts}
+          onToggleDiscoveryShowParts={onToggleDiscoveryShowParts}
+          minimalistGroupsMode={minimalistGroupsMode}
+          animEnabled={storeSubmenuAnimEnabled}
+          isClosing={isDiscoveryClosingHere}
+          reviseMode={isInlineReviseMode}
+          onToggleReviseMode={onToggleInlineReviseMode}
+          onToggleReviseWord={onToggleInlineReviseWord}
+          onToggleWord={onDiscoveryToggleWord}
+          onRevealNext={onDiscoveryRevealNext}
+          onHideLast={onDiscoveryHideLast}
+          onRevealAll={onDiscoveryRevealAll}
+          onHideAll={onDiscoveryHideAll}
+          onClose={onDiscoveryClose}
+          selectedGlobalWordColor={selectedGlobalWordColor}
+          activeWordType={activeGlobalWordType}
+        />
+      );
+    }
 
     const renderFsInteractiveAideMemoireWord = (w, wi, trailingSpace = '') => {
+      if (aideMemoireClickMode === 'wordColor') {
+        const normKey = normalizeAr(w);
+        const directColor = globalWordColors[normKey] || null;
+        const matchedType = wordTypeMap.get(normKey) || null;
+        const appliedColor = directColor || matchedType?.color || null;
+        const activeAccent = activeGlobalWordType?.color || selectedGlobalWordColor;
+        return (
+          <span
+            key={wi}
+            data-testid={`fullscreen-word-color-word-${wi}`}
+            data-global-word-type-id={(!directColor && matchedType?.id) || undefined}
+            data-global-word-type-name={(!directColor && matchedType?.name) || undefined}
+            title={appliedColor
+              ? ((!directColor && matchedType)
+                ? `Type « ${matchedType.name} »`
+                : `Couleur globale appliquée : ${appliedColor}`)
+              : (activeGlobalWordType
+                ? `Cliquer pour classer dans « ${activeGlobalWordType.name} »`
+                : "Cliquer pour colorer toutes les occurrences de ce mot")}
+            onClick={(e) => handleInlineWordClick(e, wi)}
+            style={{
+              display: 'inline-block',
+              cursor: 'pointer',
+              padding: '1px 6px',
+              margin: '2px',
+              borderRadius: 6,
+              transition: 'background-color .15s ease, border-color .15s ease, color .15s ease',
+              userSelect: 'none',
+              background: appliedColor ? `${appliedColor}28` : `${activeAccent}12`,
+              border: appliedColor ? `2px solid ${appliedColor}` : `1px dashed ${activeAccent}`,
+              color: appliedColor || 'var(--text2)',
+              boxShadow: appliedColor ? `0 0 0 2px ${appliedColor}22` : 'none',
+            }}
+          >
+            {w}
+            {trailingSpace}
+          </span>
+        );
+      }
+
       if (aideMemoireClickMode === 'highlight') {
         const normW = normalizeAr(w);
         const isHl = ld?.highlight?.trim()?.split(/\s+/).some(hw => normalizeAr(hw) === normW);
@@ -748,7 +984,7 @@ export function AyatFullScreenModal({
               padding: '1px 6px',
               margin: '2px',
               borderRadius: 6,
-              transition: 'all .15s',
+              transition: 'background-color .15s ease, border-color .15s ease, color .15s ease',
               userSelect: 'none',
               background: isHl ? 'rgba(255,209,102,.25)' : 'transparent',
               border: `1px solid ${isHl ? 'var(--gold)' : 'rgba(255,255,255,0.1)'}`,
@@ -774,7 +1010,7 @@ export function AyatFullScreenModal({
               padding: '1px 6px',
               margin: '2px',
               borderRadius: 6,
-              transition: 'all .15s',
+              transition: 'background-color .15s ease, border-color .15s ease, color .15s ease',
               userSelect: 'none',
               background: isUnk ? 'rgba(255,126,179,.22)' : 'transparent',
               border: `1px solid ${isUnk ? '#ff7eb3' : 'rgba(255,255,255,0.1)'}`,
@@ -792,9 +1028,12 @@ export function AyatFullScreenModal({
 
     if (showWordButtons && (isSelecting || !hasPartsInline)) {
       return (
-        <div style={{ cursor: aideMemoireClickMode ? "pointer" : "default", display: "inline" }}>
+        <div
+          className={storeSubmenuAnimEnabled ? "inline-mode-transition" : undefined}
+          style={{ cursor: aideMemoireClickMode ? "pointer" : "default", display: "inline" }}
+        >
           {ayatWords.map((w, wi) => {
-            if (aideMemoireClickMode === 'highlight' || aideMemoireClickMode === 'unknown') {
+            if (aideMemoireClickMode === 'highlight' || aideMemoireClickMode === 'unknown' || aideMemoireClickMode === 'wordColor') {
               return renderFsInteractiveAideMemoireWord(w, wi, wi < ayatWords.length - 1 ? ' ' : '');
             }
 
@@ -840,7 +1079,7 @@ export function AyatFullScreenModal({
                   background: bg,
                   color,
                   cursor,
-                  transition: "all .12s",
+                  transition: "background-color .15s ease, border-color .15s ease, color .15s ease",
                   fontFamily: "'Amiri Quran',serif",
                 }}
               >
@@ -856,7 +1095,7 @@ export function AyatFullScreenModal({
       const segments = fullscreenPartSegments;
 
       return (
-        <div style={{ display: "inline" }}>
+        <div className={storeSubmenuAnimEnabled ? "inline-mode-transition" : undefined} style={{ display: "inline" }}>
           {segments.map((seg, si) => {
             const pi            = seg.pi;
             const hasPart       = pi !== undefined;
@@ -884,12 +1123,12 @@ export function AyatFullScreenModal({
                     }));
                     return;
                   }
-                  if (hasInteractiveAideMemoire) return;
+                  if (hasAnyInteractiveAideMemoire) return;
                   if (canPlay && part) onPlayPartInline?.(part, false);
                 }}
                 title={partGroupSelectionId
                   ? (part ? (part.groupId === partGroupSelectionId ? "Déjà dans ce bloc" : "Ajouter cette partie au bloc") : "Aucune partie")
-                  : (hasInteractiveAideMemoire ? undefined : (canPlay ? (isPartPlaying ? "Arrêter" : "Écouter cette partie") : undefined))}
+                  : (hasAnyInteractiveAideMemoire ? undefined : (canPlay ? (isPartPlaying ? "Arrêter" : "Écouter cette partie") : undefined))}
                 style={{
                   display: "inline-block",
                   background: partGroupSelectionId && part ? "rgba(201,168,76,.12)" : segBg,
@@ -897,7 +1136,7 @@ export function AyatFullScreenModal({
                   borderRadius: 8,
                   padding: "2px 8px",
                   margin: "3px 4px",
-                  cursor: partGroupSelectionId && part ? "pointer" : (hasInteractiveAideMemoire ? "pointer" : (canPlay ? "pointer" : "default")),
+                  cursor: partGroupSelectionId && part ? "pointer" : (hasAnyInteractiveAideMemoire ? "pointer" : (canPlay ? "pointer" : "default")),
                   outline: partGroupSelectionId && part?.groupId === partGroupSelectionId ? "2px solid rgba(201,168,76,.35)" : "none",
                   transition: "background .12s, border-color .12s",
                   boxShadow: isPartPlaying ? "0 0 14px rgba(62,184,160,0.4)" : "none",
@@ -905,6 +1144,9 @@ export function AyatFullScreenModal({
               >
                 {seg.words.map(({ w, wi }, wii) => {
                   if (hasInteractiveAideMemoire && !partGroupSelectionId) {
+                    return renderFsInteractiveAideMemoireWord(w, wi, wii < seg.words.length - 1 ? ' ' : '');
+                  }
+                  if (isWordColorClickMode && !partGroupSelectionId) {
                     return renderFsInteractiveAideMemoireWord(w, wi, wii < seg.words.length - 1 ? ' ' : '');
                   }
                   const isUnk     = unknownWordSet.has(wi);
@@ -920,6 +1162,8 @@ export function AyatFullScreenModal({
                     globalWordColors,
                     globalWordStyles,
                     globalWordRules,
+                    globalWordTypes,
+                    wordTypeMap,
                     phraseMatch,
                     rootHighlight,
                     normalizeWord: normalizeAr,
@@ -943,6 +1187,8 @@ export function AyatFullScreenModal({
                     <span
                       key={wii}
                       data-global-word-color={globalWordColor || undefined}
+                      data-global-word-type-id={resolvedStyle?.typeId || undefined}
+                      data-global-word-type-name={resolvedStyle?.typeName || undefined}
                       data-global-phrase-id={resolvedStyle?.phraseId || undefined}
                       data-global-rule-id={resolvedStyle?.ruleId || undefined}
                       data-shared-root={resolvedStyle?.sharedRoot || undefined}
@@ -2846,7 +3092,8 @@ export function AyatFullScreenModal({
           </div>
 
           {/* Active Selection / Aide-Mémoire Mode Banner */}
-          {(isSelecting || partGroupSelectionId) && (
+          <AnimatedCollapsible isOpen={Boolean(isSelecting || partGroupSelectionId)} testId="fullscreen-selection-collapsible">
+          {(isSelecting || partGroupSelectionId) ? (
             <div
               data-testid="fullscreen-selection-banner"
               style={{
@@ -2896,51 +3143,138 @@ export function AyatFullScreenModal({
                 ANNULER
               </button>
             </div>
-          )}
+          ) : null}
+          </AnimatedCollapsible>
 
-          {aideMemoireClickMode && (
+          <AnimatedCollapsible isOpen={Boolean(aideMemoireClickMode)} testId="fullscreen-aidememoire-collapsible">
+          {aideMemoireClickMode ? (() => {
+            const activeTypeAccent = activeGlobalWordType?.color || selectedGlobalWordColor;
+            const bannerColor = aideMemoireClickMode === 'highlight'
+              ? "#ffd166"
+              : (aideMemoireClickMode === 'wordColor' ? activeTypeAccent : "#ff7eb3");
+            const bannerBorder = aideMemoireClickMode === 'highlight'
+              ? "var(--gold)"
+              : (aideMemoireClickMode === 'wordColor' ? activeTypeAccent : "#ff7eb3");
+            return (
             <div
               style={{
                 display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
+                flexDirection: "column",
                 width: "100%",
                 maxWidth: 750,
                 padding: "8px 12px",
                 borderRadius: 8,
-                background: aideMemoireClickMode === 'highlight' ? "rgba(255,209,102,0.15)" : "rgba(255,126,179,0.15)",
-                border: `1px solid ${aideMemoireClickMode === 'highlight' ? "var(--gold)" : "#ff7eb3"}`,
-                color: aideMemoireClickMode === 'highlight' ? "#ffd166" : "#ff7eb3",
+                background: `${bannerColor}22`,
+                border: `1px solid ${bannerBorder}`,
+                color: bannerColor,
                 fontSize: 10,
                 fontFamily: "'Cinzel',serif",
                 letterSpacing: 0.5,
                 fontWeight: 700,
-                gap: 6,
+                gap: 8,
               }}
             >
-              <span>
-                {aideMemoireClickMode === 'highlight'
-                  ? "CLIQUEZ SUR UN MOT POUR MODIFIER LE SURLIGNAGE"
-                  : "CLIQUEZ SUR UN MOT POUR MARQUER LE RADICAL"}
-              </span>
-              <button
-                onClick={() => setAideMemoireClickMode?.(null)}
-                style={{
-                  background: "rgba(255,255,255,0.1)",
-                  border: "none",
-                  color: "#fff",
-                  borderRadius: 4,
-                  padding: "4px 8px",
-                  cursor: "pointer",
-                  fontSize: 9,
-                  fontFamily: "'Cinzel',serif",
-                  flexShrink: 0,
-                }}
-              >
-                FERMER
-              </button>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                <span>
+                  {aideMemoireClickMode === 'highlight'
+                    ? "CLIQUEZ SUR UN MOT POUR MODIFIER LE SURLIGNAGE"
+                    : (aideMemoireClickMode === 'wordColor'
+                      ? (activeGlobalWordType
+                        ? `TYPE « ${activeGlobalWordType.name.toUpperCase()} » — CLIQUEZ UN MOT POUR L’AJOUTER OU LE RETIRER`
+                        : "CLIQUEZ SUR UN MOT POUR LUI APPLIQUER LA COULEUR GLOBALE")
+                      : "CLIQUEZ SUR UN MOT POUR MARQUER LE RADICAL")}
+                </span>
+                <button
+                  onClick={() => setAideMemoireClickMode?.(null)}
+                  style={{
+                    background: "rgba(255,255,255,0.1)",
+                    border: "none",
+                    color: "#fff",
+                    borderRadius: 4,
+                    padding: "4px 8px",
+                    cursor: "pointer",
+                    fontSize: 9,
+                    fontFamily: "'Cinzel',serif",
+                    flexShrink: 0,
+                  }}
+                >
+                  FERMER
+                </button>
+              </div>
+              {aideMemoireClickMode === 'wordColor' && (
+                <EditableUiSlot elementId="wordTypesColoring" inline={true}>
+                  <div
+                    data-testid="fullscreen-word-types-bar"
+                    style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", fontFamily: "inherit" }}
+                  >
+                    <button
+                      type="button"
+                      data-testid="fs-word-type-chip-free"
+                      aria-pressed={!selectedGlobalWordTypeId}
+                      onClick={() => onSelectedGlobalWordTypeIdChange?.(null)}
+                      style={{
+                        fontSize: 9.5, padding: "3px 8px", borderRadius: 5, cursor: "pointer",
+                        border: `1px solid ${!selectedGlobalWordTypeId ? selectedGlobalWordColor : "rgba(255,255,255,0.2)"}`,
+                        background: !selectedGlobalWordTypeId ? `${selectedGlobalWordColor}28` : "rgba(0,0,0,0.25)",
+                        color: !selectedGlobalWordTypeId ? selectedGlobalWordColor : "var(--text2)",
+                        fontWeight: !selectedGlobalWordTypeId ? 700 : 500,
+                      }}
+                    >🎨 Libre</button>
+                    {(Array.isArray(globalWordTypes) ? globalWordTypes : []).map((typeItem) => {
+                      const activeChip = selectedGlobalWordTypeId === typeItem.id;
+                      return (
+                        <button
+                          key={typeItem.id}
+                          type="button"
+                          data-testid={`fs-word-type-chip-${typeItem.id}`}
+                          aria-pressed={activeChip}
+                          onClick={() => onSelectedGlobalWordTypeIdChange?.(typeItem.id)}
+                          style={{
+                            display: "inline-flex", alignItems: "center", gap: 5,
+                            fontSize: 9.5, padding: "3px 8px", borderRadius: 5, cursor: "pointer",
+                            border: `1px solid ${activeChip ? typeItem.color : `${typeItem.color}55`}`,
+                            background: activeChip ? `${typeItem.color}38` : `${typeItem.color}14`,
+                            color: activeChip ? "#fff" : typeItem.color,
+                            fontWeight: activeChip ? 700 : 500,
+                          }}
+                        >
+                          <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 2, background: typeItem.color }} />
+                          <span>{typeItem.name}</span>
+                          <span style={{ opacity: 0.75, fontSize: 8.5 }}>{Array.isArray(typeItem.words) ? typeItem.words.length : 0}</span>
+                        </button>
+                      );
+                    })}
+                    {onOpenGlobalWordColorsModal && (
+                      <>
+                        <button
+                          type="button"
+                          data-testid="fs-manage-word-types-btn"
+                          onClick={() => onOpenGlobalWordColorsModal("types")}
+                          style={{
+                            fontSize: 9.5, padding: "3px 8px", borderRadius: 5, cursor: "pointer",
+                            border: "1px solid rgba(255,255,255,0.22)",
+                            background: "rgba(0,0,0,0.28)", color: "var(--text2)",
+                          }}
+                        >⚙ Gérer les types</button>
+                        <button
+                          type="button"
+                          data-testid="fs-load-word-types-server-btn"
+                          onClick={() => onOpenGlobalWordColorsModal("types")}
+                          style={{
+                            fontSize: 9.5, padding: "3px 8px", borderRadius: 5, cursor: "pointer",
+                            border: "1px solid rgba(201,168,76,0.35)",
+                            background: "rgba(201,168,76,0.12)", color: "var(--gold2)",
+                          }}
+                        >📂 Charger fichier</button>
+                      </>
+                    )}
+                  </div>
+                </EditableUiSlot>
+              )}
             </div>
-          )}
+            );
+          })() : null}
+          </AnimatedCollapsible>
 
           {/* Arabic Text Display with Complete Rendering */}
           <div
@@ -2964,6 +3298,7 @@ export function AyatFullScreenModal({
             {renderFullAyatText()}
 
             {/* End of Ayah Quranic Ornament Medallion with Eastern Arabic verse number */}
+            {!(isDiscoveryActive || closingDiscoveryIndices !== null) && (
             <span
               style={{
                 display: "inline-flex",
@@ -2997,10 +3332,11 @@ export function AyatFullScreenModal({
                 </span>
               </span>
             </span>
+            )}
           </div>
 
           {/* Keep learning blocks visible even when the fullscreen submenu is on another tab. */}
-          <FullscreenPartGroups groups={fullscreenPartGroups} ayatWords={ayatWords} />
+          <FullscreenPartGroups groups={fullscreenPartGroups} ayatWords={ayatWords} partTemplates={globalPartTemplates} />
 
           {/* Translation Display */}
           {showTranslation && translationText && (
@@ -3114,7 +3450,7 @@ export function AyatFullScreenModal({
                   fontWeight: 600,
                   letterSpacing: 0.5,
                   cursor: "pointer",
-                  transition: "all .15s",
+                  transition: "background-color .15s ease, border-color .15s ease, color .15s ease",
                   minHeight: 34,
                 }}
               >
@@ -3127,11 +3463,16 @@ export function AyatFullScreenModal({
                 onClick={() => {
                   if (!isToRevise) toggleToRevise();
                   if (setSubmenuMode) {
+                    const wasClosed = !showSubmenu;
                     setSubmenuMode("reviser");
                     setShowSubmenu(true);
+                    const delayMs = wasClosed ? getSubmenuAnimationDelayMs(storeSubmenuAnimEnabled) : 0;
                     setTimeout(() => {
-                      document.getElementById("fs-submenu-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                    }, 50);
+                      document.getElementById("fs-submenu-section")?.scrollIntoView({
+                        behavior: getPostAnimationScrollBehavior(),
+                        block: "start",
+                      });
+                    }, delayMs);
                   }
                 }}
                 style={{
@@ -3148,7 +3489,7 @@ export function AyatFullScreenModal({
                   fontWeight: 600,
                   letterSpacing: 0.5,
                   cursor: "pointer",
-                  transition: "all .15s",
+                  transition: "background-color .15s ease, border-color .15s ease, color .15s ease",
                   minHeight: 34,
                 }}
                 title="Ouvrir le panneau À Réviser pour cibler mots ou lettres"
@@ -3211,6 +3552,77 @@ export function AyatFullScreenModal({
                 </button>
               )}
 
+              {/* Inline Word Discovery Toggle Button (Parity with main Ayat view) */}
+              {onToggleDiscovery && (
+                <EditableUiSlot elementId="ayatInlineDiscoveryToggle" inline={true}>
+                  <button
+                    id="btn-fs-inline-discovery"
+                    type="button"
+                    data-testid={`fs-inline-discovery-toggle-${currentAyatNum}`}
+                    aria-pressed={Boolean(isDiscoveryActive)}
+                    onClick={onToggleDiscovery}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 5,
+                      padding: isMobile ? "6px 11px" : "6px 14px",
+                      borderRadius: 20,
+                      border: `1px solid ${isDiscoveryActive ? "rgba(62,184,160,0.75)" : "rgba(62,184,160,0.35)"}`,
+                      background: isDiscoveryActive ? "rgba(62,184,160,0.22)" : "rgba(62,184,160,0.08)",
+                      color: isDiscoveryActive ? "var(--teal,#56d4bc)" : "var(--teal2)",
+                      fontSize: isMobile ? 9 : 10,
+                      fontFamily: "'Cinzel',serif",
+                      fontWeight: 600,
+                      letterSpacing: 0.5,
+                      cursor: "pointer",
+                      transition: "background-color .15s ease, border-color .15s ease, color .15s ease",
+                      minHeight: 34,
+                    }}
+                    title={isDiscoveryActive ? "Quitter la découverte mot à mot" : "Découvrir ce verset mot à mot"}
+                  >
+                    <span>👁 {isDiscoveryActive ? "DÉCOUVERTE ACTIVE" : "DÉCOUVRIR"}</span>
+                  </button>
+                </EditableUiSlot>
+              )}
+
+              {setAideMemoireClickMode && (
+                <EditableUiSlot elementId="wordTypesColoring" inline={true}>
+                  <button
+                    id="btn-fs-word-types"
+                    type="button"
+                    data-testid={`fs-word-types-toggle-${currentAyatNum}`}
+                    aria-pressed={aideMemoireClickMode === "wordColor"}
+                    onClick={() => {
+                      const nextMode = aideMemoireClickMode === "wordColor" ? null : "wordColor";
+                      if (nextMode === "wordColor" && !selectedGlobalWordTypeId && Array.isArray(globalWordTypes) && globalWordTypes.length > 0) {
+                        onSelectedGlobalWordTypeIdChange?.(globalWordTypes[0].id);
+                      }
+                      setAideMemoireClickMode(nextMode);
+                    }}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 5,
+                      padding: isMobile ? "6px 11px" : "6px 14px",
+                      borderRadius: 20,
+                      border: `1px solid ${aideMemoireClickMode === "wordColor" ? (activeGlobalWordType?.color || selectedGlobalWordColor) : "rgba(91,200,245,0.38)"}`,
+                      background: aideMemoireClickMode === "wordColor" ? `${activeGlobalWordType?.color || selectedGlobalWordColor}28` : "rgba(91,200,245,0.08)",
+                      color: aideMemoireClickMode === "wordColor" ? (activeGlobalWordType?.color || selectedGlobalWordColor) : "#5bc8f5",
+                      fontSize: isMobile ? 9 : 10,
+                      fontFamily: "'Cinzel',serif",
+                      fontWeight: 600,
+                      letterSpacing: 0.5,
+                      cursor: "pointer",
+                      transition: "background-color .15s ease, border-color .15s ease, color .15s ease",
+                      minHeight: 34,
+                    }}
+                    title={aideMemoireClickMode === "wordColor" ? "Quitter le mode coloration par type" : "Colorer les mots selon leur type (Sujet, Verbe, Liaison, Nom…)"}
+                  >
+                    <span>🏷️ {aideMemoireClickMode === "wordColor" ? "TYPES ACTIF" : "TYPES"}</span>
+                  </button>
+                </EditableUiSlot>
+              )}
+
               {masteryPercent != null && (
                 <div
                   style={{
@@ -3238,10 +3650,15 @@ export function AyatFullScreenModal({
                 <button
                   id="btn-fs-jump-submenu"
                   onClick={() => {
+                    const wasClosed = !showSubmenu;
                     setShowSubmenu(true);
+                    const delayMs = wasClosed ? getSubmenuAnimationDelayMs(storeSubmenuAnimEnabled) : 0;
                     setTimeout(() => {
-                      document.getElementById("fs-submenu-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                    }, 50);
+                      document.getElementById("fs-submenu-section")?.scrollIntoView({
+                        behavior: getPostAnimationScrollBehavior(),
+                        block: "start",
+                      });
+                    }, delayMs);
                   }}
                   style={{
                     display: "flex",
@@ -3257,7 +3674,7 @@ export function AyatFullScreenModal({
                     fontWeight: 600,
                     letterSpacing: 0.5,
                     cursor: "pointer",
-                    transition: "all .15s",
+                    transition: "background-color .15s ease, border-color .15s ease, color .15s ease",
                     minHeight: 34,
                   }}
                 >
@@ -3287,7 +3704,7 @@ export function AyatFullScreenModal({
                 marginBottom: 20,
                 backdropFilter: "blur(14px)",
                 WebkitBackdropFilter: "blur(14px)",
-                transition: "all .2s ease",
+                transition: "border-color .2s ease, background-color .2s ease, box-shadow .2s ease",
               }}
             >
               {/* Submenu Top Header Bar */}
@@ -3356,9 +3773,10 @@ export function AyatFullScreenModal({
               </div>
 
               {/* Submenu Tabs and Active Mode Content */}
-              {showSubmenu && (
-                <div style={{ width: "100%", overflowX: "hidden" }}>
-                  <Submenu
+              <AnimatedSubmenu isOpen={showSubmenu}>
+                {showSubmenu ? (
+                  <div style={{ width: "100%", overflowX: "hidden" }}>
+                    <Submenu
                     key={currentAyatNum}
                     ayat={ayat}
                     surahNum={selectedSurah.number}
@@ -3395,9 +3813,10 @@ export function AyatFullScreenModal({
                     translationLang={translationLang}
                     ayatTranslation={translationText}
                     wbwWords={wbwWords}
-                  />
-                </div>
-              )}
+                    />
+                  </div>
+                ) : null}
+              </AnimatedSubmenu>
             </section>
           )}
         </div>

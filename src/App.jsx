@@ -6,17 +6,29 @@ const normalizeAr = (s) => (s ? s.replace(/[ً-ٰٟ]/g, "").replace(/آ|أ|إ|ٱ
 import { masteryColor } from "./components/common/Mastery.jsx";
 import { stopQuranAudioForFullscreen } from "./utils/fullScreenAudio.js";
 import {
+  addWordsToGlobalWordType,
   applyPartTemplate,
   assignPartToGroup,
   buildGlobalPhraseWordMap,
   buildGlobalWordVisualStyle,
+  buildWordTypeLookupMap,
+  clearPartTemplate,
   computeRootHighlightMap,
+  createDefaultGlobalWordTypes,
+  createGlobalWordTypeEntry,
+  deleteGlobalWordTypeEntry,
   getAyatSelectionKey,
+  importGlobalWordTypesFromServerData,
   isPartGroupSelectionForAyat,
+  removeWordFromGlobalWordType,
+  resolveEffectivePartColor,
   resolveGlobalWordStyle,
   resolveWordRootHighlight,
+  restoreDefaultGlobalWordTypes,
+  toggleWordInGlobalWordType,
   unassignGroupParts,
   unassignPartFromGroup,
+  updateGlobalWordTypeEntry,
 } from "./utils/partGroupSelection.js";
 const INLINE_GROUP_PALETTE = ["#5bc8f5", "#ffd166", "#4caf81", "#ff7eb3", "#c878ff", "#f4a261"];
 import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense, lazy } from "react";
@@ -30,7 +42,17 @@ import { activateAccountStorageScope, deactivateAccountStorageScope, getActiveSt
 import { firebaseAuth, browserPopupRedirectResolver } from "./firebase.js";
 import { StyleTag } from "./components/common/StyleTag.jsx";
 import { ArabicKeyboard, ArabicKeyboardContext, useArabicKeyboard } from "./components/common/ArabicKeyboard.jsx";
-import { AnimatedPage, AnimatedSubmenu } from "./components/common/AnimatedWrappers.jsx";
+import {
+  AnimatedPage,
+  AnimatedSubmenu,
+  AnimatedCollapsible,
+  INLINE_COLLAPSIBLE_CLOSE_MS,
+  SUBMENU_OPEN_DURATION_MS,
+  getPostAnimationScrollBehavior,
+  getSubmenuAnimationDelayMs,
+  prefersReducedMotion,
+  smoothScrollElementToContainerTop,
+} from "./components/common/AnimatedWrappers.jsx";
 import { InlineWordDiscovery } from "./components/common/InlineWordDiscovery.jsx";
 import {
   isDiscoveryActive,
@@ -43,6 +65,7 @@ import {
   hideAllDiscoveryWords,
   getDiscoverySnapshot,
 } from "./utils/inlineWordDiscovery.js";
+import { applyTooltipsEnabled } from "./utils/tooltipManager.js";
 import { ArabicHighlightedStatic, PlayingArabicHighlighted } from "./components/common/ArabicHighlighted.jsx";
 import { MasteryBar, MasteryBadge, MasteryDebug, computeMastery, computeDisplayedPartMastery } from "./components/common/Mastery.jsx";
 import { BeginnerGuideBanner } from "./components/common/BeginnerGuideBanner.jsx";
@@ -490,6 +513,10 @@ function AppInner({ currentUser, onSignOut }) {
   const [globalWordColors, setGlobalWordColors] = useState(() => { const value = safeGetItem("quran_global_word_colors", {}); return value && typeof value === "object" && !Array.isArray(value) ? value : {}; });
   const [globalWordStyles, setGlobalWordStyles] = useState(() => { const value = safeGetItem("quran_global_word_styles", {}); return value && typeof value === "object" && !Array.isArray(value) ? value : {}; });
   const [globalWordRules, setGlobalWordRules] = useState(() => { const value = safeGetItem("quran_global_word_rules", []); return Array.isArray(value) ? value : []; });
+  const [globalWordTypes, setGlobalWordTypes] = useState(() => {
+    const value = safeGetItem("quran_global_word_types", null);
+    return Array.isArray(value) ? value : createDefaultGlobalWordTypes();
+  });
   const [rootHighlightScope, setRootHighlightScope] = useState(() => {
     const value = safeGetItem("quran_root_highlight_scope", "none");
     return ["none", "ayat", "page", "hizb"].includes(value) ? value : "none";
@@ -500,11 +527,37 @@ function AppInner({ currentUser, onSignOut }) {
   const [globalPhrasePatterns, setGlobalPhrasePatterns] = useState(() => { const value = safeGetItem("quran_global_phrase_patterns", []); return Array.isArray(value) ? value : []; });
   const [globalPartTemplates, setGlobalPartTemplates] = useState(() => { const value = safeGetItem("quran_global_part_templates", []); return Array.isArray(value) ? value : []; });
   const [selectedGlobalWordColor, setSelectedGlobalWordColor] = useState("#ffd166");
+  const [selectedGlobalWordTypeId, setSelectedGlobalWordTypeId] = useState(null);
+  const globalWordTypeMap = useMemo(() => buildWordTypeLookupMap(globalWordTypes, normalizeAr), [globalWordTypes]);
+  const activeGlobalWordType = useMemo(
+    () => (Array.isArray(globalWordTypes) ? globalWordTypes.find((item) => item && item.id === selectedGlobalWordTypeId) || null : null),
+    [globalWordTypes, selectedGlobalWordTypeId]
+  );
   const [globalWordColorsModalTarget, setGlobalWordColorsModalTarget] = useState(null);
   const [inlineGroupCreate, setInlineGroupCreate] = useState(null);
   const [inlineGroupEdit, setInlineGroupEdit] = useState(null);
   const [showInlineGroupControls, setShowInlineGroupControls] = useState(() => safeGetItem("quran_show_inline_group_controls", true) !== false);
   useEffect(() => { safeSetItem("quran_show_inline_group_controls", showInlineGroupControls); }, [showInlineGroupControls]);
+  const [discoveryShowParts, setDiscoveryShowParts] = useState(() => safeGetItem("quran_discovery_show_parts", true) !== false);
+  useEffect(() => { safeSetItem("quran_discovery_show_parts", discoveryShowParts); }, [discoveryShowParts]);
+  const [tooltipsEnabled, setTooltipsEnabled] = useState(() => safeGetItem("quran_tooltips_enabled", true) !== false);
+  const tooltipsEnabledRef = useRef(tooltipsEnabled);
+  useEffect(() => {
+    tooltipsEnabledRef.current = tooltipsEnabled;
+    safeSetItem("quran_tooltips_enabled", tooltipsEnabled);
+    return applyTooltipsEnabled(tooltipsEnabled);
+  }, [tooltipsEnabled]);
+  const [minimalistGroupsMode, setMinimalistGroupsMode] = useState(() => safeGetItem("quran_minimalist_groups_mode", false) === true);
+  useEffect(() => { safeSetItem("quran_minimalist_groups_mode", minimalistGroupsMode); }, [minimalistGroupsMode]);
+  const [dismissedInlineHints, setDismissedInlineHints] = useState(() => {
+    const saved = safeGetItem("quran_dismissed_inline_hints", {});
+    return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+  });
+  const dismissedInlineHintsRef = useRef(dismissedInlineHints);
+  useEffect(() => {
+    dismissedInlineHintsRef.current = dismissedInlineHints;
+    safeSetItem("quran_dismissed_inline_hints", dismissedInlineHints);
+  }, [dismissedInlineHints]);
   const [inlineGroupFeedback, setInlineGroupFeedback] = useState(null);
   const inlineGroupFeedbackTimerRef = useRef(null);
   useEffect(() => () => {
@@ -515,7 +568,7 @@ function AppInner({ currentUser, onSignOut }) {
       clearTimeout(inlineGroupFeedbackTimerRef.current);
       inlineGroupFeedbackTimerRef.current = null;
     }
-    if (!feedback) {
+    if (!feedback || (feedback.dismissKey && dismissedInlineHintsRef.current?.[feedback.dismissKey]) || (feedback.dismissKey && !tooltipsEnabledRef.current)) {
       setInlineGroupFeedback(null);
       return;
     }
@@ -526,10 +579,21 @@ function AppInner({ currentUser, onSignOut }) {
       }, durationMs);
     }
   }, []);
+  const dismissInlineHint = useCallback((dismissKey, ayatKey) => {
+    if (!dismissKey) return;
+    dismissedInlineHintsRef.current = { ...dismissedInlineHintsRef.current, [dismissKey]: true };
+    setDismissedInlineHints(prev => ({ ...prev, [dismissKey]: true }));
+    if (inlineGroupFeedbackTimerRef.current) {
+      clearTimeout(inlineGroupFeedbackTimerRef.current);
+      inlineGroupFeedbackTimerRef.current = null;
+    }
+    setInlineGroupFeedback(curr => (curr?.ayatKey === ayatKey && curr?.dismissKey === dismissKey ? null : curr));
+  }, []);
   useEffect(() => { safeSetItem("quran_global_part_groups", globalPartGroups); }, [globalPartGroups]);
   useEffect(() => { safeSetItem("quran_global_word_colors", globalWordColors); }, [globalWordColors]);
   useEffect(() => { safeSetItem("quran_global_word_styles", globalWordStyles); }, [globalWordStyles]);
   useEffect(() => { safeSetItem("quran_global_word_rules", globalWordRules); }, [globalWordRules]);
+  useEffect(() => { safeSetItem("quran_global_word_types", globalWordTypes); }, [globalWordTypes]);
   useEffect(() => { safeSetItem("quran_root_highlight_scope", rootHighlightScope); }, [rootHighlightScope]);
   useEffect(() => { safeSetItem("quran_root_info_tab_open", rootInfoTabOpen); }, [rootInfoTabOpen]);
   useEffect(() => { safeSetItem("quran_global_phrase_patterns", globalPhrasePatterns); }, [globalPhrasePatterns]);
@@ -539,10 +603,14 @@ function AppInner({ currentUser, onSignOut }) {
     const snapshot = JSON.stringify({
       disableAyatAutoScroll,
       showInlineGroupControls,
+      discoveryShowParts,
+      tooltipsEnabled,
+      minimalistGroupsMode,
       globalPartGroups,
       globalWordColors,
       globalWordStyles,
       globalWordRules,
+      globalWordTypes,
       rootHighlightScope,
       rootInfoTabOpen,
       globalPhrasePatterns,
@@ -558,10 +626,14 @@ function AppInner({ currentUser, onSignOut }) {
   }, [
     disableAyatAutoScroll,
     showInlineGroupControls,
+    discoveryShowParts,
+    tooltipsEnabled,
+    minimalistGroupsMode,
     globalPartGroups,
     globalWordColors,
     globalWordStyles,
     globalWordRules,
+    globalWordTypes,
     rootHighlightScope,
     rootInfoTabOpen,
     globalPhrasePatterns,
@@ -571,6 +643,9 @@ function AppInner({ currentUser, onSignOut }) {
     const restoreGlobalPreferences = () => {
       const nextDisableAutoScroll = safeGetItem("quran_disable_ayat_auto_scroll", false) === true;
       const nextShowInlineGroupControls = safeGetItem("quran_show_inline_group_controls", true) !== false;
+      const nextDiscoveryShowParts = safeGetItem("quran_discovery_show_parts", true) !== false;
+      const nextTooltipsEnabled = safeGetItem("quran_tooltips_enabled", true) !== false;
+      const nextMinimalistGroupsMode = safeGetItem("quran_minimalist_groups_mode", false) === true;
       const rawGroups = safeGetItem("quran_global_part_groups", []);
       const nextGroups = Array.isArray(rawGroups) ? rawGroups : [];
       const rawColors = safeGetItem("quran_global_word_colors", {});
@@ -579,6 +654,8 @@ function AppInner({ currentUser, onSignOut }) {
       const nextStyles = rawStyles && typeof rawStyles === "object" && !Array.isArray(rawStyles) ? rawStyles : {};
       const rawRules = safeGetItem("quran_global_word_rules", []);
       const nextRules = Array.isArray(rawRules) ? rawRules : [];
+      const rawTypes = safeGetItem("quran_global_word_types", []);
+      const nextTypes = Array.isArray(rawTypes) ? rawTypes : [];
       const rawScope = safeGetItem("quran_root_highlight_scope", "none");
       const nextScope = ["none", "ayat", "page", "hizb"].includes(rawScope) ? rawScope : "none";
       const nextRootInfoTabOpen = safeGetItem("quran_root_info_tab_open", true) !== false;
@@ -589,10 +666,14 @@ function AppInner({ currentUser, onSignOut }) {
       lastGlobalPrefsSnapshotRef.current = JSON.stringify({
         disableAyatAutoScroll: nextDisableAutoScroll,
         showInlineGroupControls: nextShowInlineGroupControls,
+        discoveryShowParts: nextDiscoveryShowParts,
+        tooltipsEnabled: nextTooltipsEnabled,
+        minimalistGroupsMode: nextMinimalistGroupsMode,
         globalPartGroups: nextGroups,
         globalWordColors: nextColors,
         globalWordStyles: nextStyles,
         globalWordRules: nextRules,
+        globalWordTypes: nextTypes,
         rootHighlightScope: nextScope,
         rootInfoTabOpen: nextRootInfoTabOpen,
         globalPhrasePatterns: nextPhrases,
@@ -600,10 +681,14 @@ function AppInner({ currentUser, onSignOut }) {
       });
       setDisableAyatAutoScroll(nextDisableAutoScroll);
       setShowInlineGroupControls(nextShowInlineGroupControls);
+      setDiscoveryShowParts(nextDiscoveryShowParts);
+      setTooltipsEnabled(nextTooltipsEnabled);
+      setMinimalistGroupsMode(nextMinimalistGroupsMode);
       setGlobalPartGroups(nextGroups);
       setGlobalWordColors(nextColors);
       setGlobalWordStyles(nextStyles);
       setGlobalWordRules(nextRules);
+      setGlobalWordTypes(nextTypes);
       setRootHighlightScope(nextScope);
       setRootInfoTabOpen(nextRootInfoTabOpen);
       setGlobalPhrasePatterns(nextPhrases);
@@ -810,6 +895,9 @@ function AppInner({ currentUser, onSignOut }) {
       // Back / Forward and direct links always win over an older pending
       // in-app navigation guard.
       pendingNavTargetRef.current = null;
+      if (navigationType === "POP") {
+        selectionDrivenRouteRef.current = null;
+      }
     }
 
     if (activePage !== "quran") {
@@ -855,10 +943,16 @@ function AppInner({ currentUser, onSignOut }) {
       setOpenAyatNum(targetAyat);
     }
 
-    if (targetAyat != null) {
+    const isSelectionDrivenRoute =
+      navigationType !== "POP" &&
+      selectionDrivenRouteRef.current &&
+      Date.now() < selectionDrivenRouteRef.current.expiresAt &&
+      selectionDrivenRouteRef.current.surahNum === surah.number &&
+      selectionDrivenRouteRef.current.ayatNum === targetAyat;
+    if (targetAyat != null && !isSelectionDrivenRoute) {
       const tryScroll = (attempts = 0) => {
         const element = ayatRefs.current[targetAyat];
-        if (element) element.scrollIntoView({ behavior: "instant", block: "center" });
+        if (element) element.scrollIntoView({ behavior: "instant", block: "start" });
         else if (attempts < 20) requestAnimationFrame(() => tryScroll(attempts + 1));
       };
       requestAnimationFrame(() => tryScroll());
@@ -1295,7 +1389,20 @@ function AppInner({ currentUser, onSignOut }) {
   const playerTouchStartRef = useRef(null);
   const lastPlayerTapRef = useRef(0);
   const pendingSwipeScrollRef = useRef(null);
+  const pendingSelectionScrollRef = useRef(null);
+  const selectionDrivenRouteRef = useRef(null);
+  const selectionSmoothScrollUntilRef = useRef(0);
+  const selectionScrollCancelRef = useRef(null);
+  const selectionScrollTimerRef = useRef(null);
+  const cancelSelectionScrollAnimation = useCallback(() => {
+    if (typeof selectionScrollCancelRef.current === "function") {
+      selectionScrollCancelRef.current();
+      selectionScrollCancelRef.current = null;
+    }
+    selectionSmoothScrollUntilRef.current = 0;
+  }, []);
   const swipeHudTimerRef = useRef(null);
+  const submenuAnimationEnabled = useSelector(sel.submenuAnimationEnabled);
   const [swipeHud, setSwipeHud] = useState(null);
   const mainAudioRef = useRef(null);
   const playbackRate = useSyncedAudioPlaybackRate(mainAudioRef);
@@ -1581,14 +1688,24 @@ function AppInner({ currentUser, onSignOut }) {
     if (lastVirtualRouteScrollRef.current === routeSignature) return;
     lastVirtualRouteScrollRef.current = routeSignature;
 
+    const isSelectionDrivenRoute =
+      navigationType !== "POP" &&
+      selectionDrivenRouteRef.current &&
+      Date.now() < selectionDrivenRouteRef.current.expiresAt &&
+      selectionDrivenRouteRef.current.surahNum === targetSurahNum &&
+      selectionDrivenRouteRef.current.ayatNum === targetAyatNum;
+    if (isSelectionDrivenRoute) return;
+
     const anchor = createVirtualAyatAnchor(targetIndex, targetAyatNum);
-    ayatRefs.current[targetAyatNum] = anchor;
-    anchor.scrollIntoView({ behavior: "auto", block: "center" });
+    if (!ayatRefs.current[targetAyatNum]?.nodeType) {
+      ayatRefs.current[targetAyatNum] = anchor;
+    }
+    anchor.scrollIntoView({ behavior: "auto", block: "start" });
   }, [
     activePage, isBookRoute, urlSurahNum, urlAyatNum, selectedSurah?.number,
     openAyatNum, pageMode, hizbMode, quarterHizbMode, juzMode,
     masteryFilterActive, ayatFilterActive, studyRecencyFilter, ayats,
-    location.key, location.pathname, location.search, createVirtualAyatAnchor,
+    location.key, location.pathname, location.search, navigationType, createVirtualAyatAnchor,
   ]);
 
   useEffect(() => {
@@ -1635,13 +1752,21 @@ function AppInner({ currentUser, onSignOut }) {
         virtualHeightsRef.current[key] = measuredHeight;
         changed = true;
         // Avoid calling getBoundingClientRect() on rows below the viewport.
-        if (container && layout && (listOffset + layout.offsets[index] + previousHeight) <= scrollTop + 120) {
+        if (container && layout && (listOffset + layout.offsets[index]) <= scrollTop + 120) {
           if (!containerRect) containerRect = container.getBoundingClientRect();
           const rowRect = row.getBoundingClientRect();
-          if (rowRect.bottom <= containerRect.top + 1) scrollAdjustment += delta;
+          const viewportTop = containerRect.top + (container.clientTop || 0);
+          if (rowRect.bottom <= viewportTop + 2) {
+            scrollAdjustment += delta;
+          } else if (delta < 0 && rowRect.top < viewportTop && rowRect.bottom <= viewportTop + 48) {
+            // Preserve alignment when a previous submenu collapses right above a row with scroll-margin-top.
+            scrollAdjustment += delta;
+          }
         }
       }
-      if (container && scrollAdjustment) container.scrollTop += scrollAdjustment;
+      if (container && scrollAdjustment && Date.now() >= selectionSmoothScrollUntilRef.current) {
+        container.scrollTop = Math.max(0, container.scrollTop + scrollAdjustment);
+      }
       if (changed && layout) {
         // Update cumulative offsets in-place so scroll calculations stay exact without forcing a synchronous AppInner render mid-scroll.
         let runningOffset = 0;
@@ -1656,10 +1781,11 @@ function AppInner({ currentUser, onSignOut }) {
         offsets[itemCount] = runningOffset;
         layout.totalHeight = runningOffset;
         if (virtualMetricsTimerRef.current) clearTimeout(virtualMetricsTimerRef.current);
+        const smoothRemaining = Math.max(0, selectionSmoothScrollUntilRef.current - Date.now());
         virtualMetricsTimerRef.current = setTimeout(() => {
           virtualMetricsTimerRef.current = 0;
           setVirtualMetricsVersion(version => version + 1);
-        }, 180);
+        }, Math.max(180, smoothRemaining + 60));
       }
     });
     virtualResizeObserverRef.current = observer;
@@ -1865,7 +1991,71 @@ function AppInner({ currentUser, onSignOut }) {
   const [activeReminderToast, setActiveReminderToast] = useState(null);
   const [aideMemoireClickModes, setAideMemoireClickModes] = useState({});
   const [inlineDiscoveryByAyat, setInlineDiscoveryByAyat] = useState({});
+  const [closingDiscoveryByAyat, setClosingDiscoveryByAyat] = useState({});
+  const closingDiscoveryTimersRef = useRef({});
+  const inlineDiscoveryByAyatRef = useRef(inlineDiscoveryByAyat);
+  inlineDiscoveryByAyatRef.current = inlineDiscoveryByAyat;
   const [inlineReviseModeByAyat, setInlineReviseModeByAyat] = useState({});
+
+  useEffect(() => {
+    const timersMap = closingDiscoveryTimersRef.current;
+    return () => {
+      Object.values(timersMap).forEach((timerId) => clearTimeout(timerId));
+    };
+  }, []);
+
+  const clearClosingDiscoveryEntry = useCallback((ayatCompositeKey) => {
+    const existingTimer = closingDiscoveryTimersRef.current[ayatCompositeKey];
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      delete closingDiscoveryTimersRef.current[ayatCompositeKey];
+    }
+    setClosingDiscoveryByAyat((prev) => {
+      if (!prev[ayatCompositeKey]) return prev;
+      const next = { ...prev };
+      delete next[ayatCompositeKey];
+      return next;
+    });
+  }, []);
+
+  const closeDiscoveryWithTransition = useCallback((ayatCompositeKey) => {
+    const snap = inlineDiscoveryByAyatRef.current?.[ayatCompositeKey] || null;
+    const existingTimer = closingDiscoveryTimersRef.current[ayatCompositeKey];
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      delete closingDiscoveryTimersRef.current[ayatCompositeKey];
+    }
+    setInlineDiscoveryByAyat((prev) => closeDiscoveryForAyat(prev, ayatCompositeKey));
+    const canAnimate = Boolean(submenuAnimationEnabled) && !prefersReducedMotion();
+    if (!canAnimate || !snap) {
+      setClosingDiscoveryByAyat((prev) => {
+        if (!prev[ayatCompositeKey]) return prev;
+        const next = { ...prev };
+        delete next[ayatCompositeKey];
+        return next;
+      });
+      return;
+    }
+    setClosingDiscoveryByAyat((prev) => ({ ...prev, [ayatCompositeKey]: snap }));
+    closingDiscoveryTimersRef.current[ayatCompositeKey] = setTimeout(() => {
+      delete closingDiscoveryTimersRef.current[ayatCompositeKey];
+      setClosingDiscoveryByAyat((prev) => {
+        if (!prev[ayatCompositeKey]) return prev;
+        const next = { ...prev };
+        delete next[ayatCompositeKey];
+        return next;
+      });
+    }, INLINE_COLLAPSIBLE_CLOSE_MS);
+  }, [submenuAnimationEnabled]);
+
+  const toggleDiscoveryWithTransition = useCallback((ayatCompositeKey) => {
+    if (isDiscoveryActive(inlineDiscoveryByAyatRef.current, ayatCompositeKey)) {
+      closeDiscoveryWithTransition(ayatCompositeKey);
+      return;
+    }
+    clearClosingDiscoveryEntry(ayatCompositeKey);
+    setInlineDiscoveryByAyat((prev) => toggleDiscoveryForAyat(prev, ayatCompositeKey));
+  }, [clearClosingDiscoveryEntry, closeDiscoveryWithTransition]);
 
   // Background Notification Scheduler loop for daily Quran revisions & memorizations
   useEffect(() => {
@@ -2016,8 +2206,19 @@ function AppInner({ currentUser, onSignOut }) {
   const deleteGlobalPartTemplate = useCallback((templateId) => {
     recordLocalTombstone(TOMBSTONE_SCOPES.GLOBAL_PART_TEMPLATES, String(templateId));
     setGlobalPartTemplates(current => (Array.isArray(current) ? current : []).filter(item => item.id !== templateId));
+    const currentLearnData = store.getState()?.learn?.data || {};
+    for (const [entryKey, entry] of Object.entries(currentLearnData)) {
+      if (!Array.isArray(entry?.parts) || !entry.parts.some(p => p?.templateId === templateId)) continue;
+      dispatch(learnActions.setLearnEntry({
+        key: entryKey,
+        value: {
+          ...entry,
+          parts: entry.parts.map(p => (p?.templateId === templateId ? clearPartTemplate(p) : p)),
+        },
+      }));
+    }
     if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
-  }, []);
+  }, [dispatch]);
   const handleCreateInlineGroup = useCallback((surahNum, ayatNum, ayatKey, { name, color, hasParts, existingCount = 0 }) => {
     const finalColor = color || "#5bc8f5";
     const finalName = String(name || "").trim() || `Bloc ${existingCount + 1}`;
@@ -2039,6 +2240,7 @@ function AppInner({ currentUser, onSignOut }) {
         icon: "✓",
         message: `Groupe local « ${finalName} » créé — cliquez sur des parties de l’ayat pour les y ajouter.`,
         color: finalColor,
+        dismissKey: "local_group_created_select",
       }, 7000);
     } else {
       setPartGroupSelectionId(null);
@@ -2051,6 +2253,7 @@ function AppInner({ currentUser, onSignOut }) {
         icon: "✓",
         message: `Groupe local « ${finalName} » créé — cliquez le 1er puis le dernier mot dans l’ayat.`,
         color: finalColor,
+        dismissKey: "local_group_created_split",
       }, 7000);
     }
     return newGroupId;
@@ -2175,6 +2378,87 @@ function AppInner({ currentUser, onSignOut }) {
     setGlobalWordRules(current => (Array.isArray(current) ? current : []).filter(item => item.id !== ruleId));
     if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
   }, []);
+  const clearManualColorsForWordKeys = useCallback((wordsOrText) => {
+    const tokens = Array.isArray(wordsOrText)
+      ? wordsOrText
+      : String(wordsOrText || "").split(/[\s,،;؛]+/).filter(Boolean);
+    const keys = tokens.map(w => normalizeAr(w)).filter(Boolean);
+    if (keys.length === 0) return;
+    setGlobalWordColors(current => {
+      if (!current || typeof current !== "object") return current;
+      let mutated = false;
+      const next = { ...current };
+      for (const k of keys) {
+        if (Object.prototype.hasOwnProperty.call(next, k)) {
+          delete next[k];
+          mutated = true;
+        }
+      }
+      return mutated ? next : current;
+    });
+  }, []);
+  const createGlobalWordType = useCallback((typeInput) => {
+    const trimmedName = typeof typeInput?.name === "string" ? typeInput.name.trim() : "";
+    if (!trimmedName) return null;
+    const assignedId = typeInput?.id && String(typeInput.id).trim()
+      ? String(typeInput.id).trim()
+      : `word-type-${Date.now()}`;
+    setGlobalWordTypes(current => createGlobalWordTypeEntry(current, { ...typeInput, id: assignedId }, normalizeAr).nextTypes);
+    if (typeInput?.words) clearManualColorsForWordKeys(typeInput.words);
+    return assignedId;
+  }, [clearManualColorsForWordKeys]);
+  const updateGlobalWordType = useCallback((typeId, changes) => {
+    setGlobalWordTypes(current => updateGlobalWordTypeEntry(current, typeId, changes, normalizeAr));
+  }, []);
+  const deleteGlobalWordType = useCallback((typeId) => {
+    if (!typeId) return;
+    recordLocalTombstone(TOMBSTONE_SCOPES.GLOBAL_WORD_TYPES, String(typeId));
+    setGlobalWordTypes(current => deleteGlobalWordTypeEntry(current, typeId));
+    setSelectedGlobalWordTypeId(curr => (curr === typeId ? null : curr));
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
+  }, []);
+  const addWordsToGlobalWordTypeHandler = useCallback((typeId, wordsOrText) => {
+    if (!typeId) return;
+    clearManualColorsForWordKeys(wordsOrText);
+    setGlobalWordTypes(current => addWordsToGlobalWordType(current, typeId, wordsOrText, normalizeAr));
+  }, [clearManualColorsForWordKeys]);
+  const removeWordFromGlobalWordTypeHandler = useCallback((typeId, word) => {
+    setGlobalWordTypes(current => removeWordFromGlobalWordType(current, typeId, word, normalizeAr));
+  }, []);
+  const toggleWordInGlobalWordTypeHandler = useCallback((typeId, word) => {
+    const key = normalizeAr(word);
+    if (!key || !typeId) return;
+    clearManualColorsForWordKeys([key]);
+    setGlobalWordTypes(current => toggleWordInGlobalWordType(current, typeId, key, normalizeAr).nextTypes);
+  }, [clearManualColorsForWordKeys]);
+  const restoreDefaultGlobalWordTypesHandler = useCallback(() => {
+    setGlobalWordTypes(current => restoreDefaultGlobalWordTypes(current));
+  }, []);
+  const importGlobalWordTypesHandler = useCallback((incomingTypes, { mode = "merge" } = {}) => {
+    let summary = {
+      addedTypesCount: 0,
+      updatedTypesCount: 0,
+      importedWordsCount: 0,
+      removedIds: [],
+      importedWords: [],
+    };
+    setGlobalWordTypes(current => {
+      const result = importGlobalWordTypesFromServerData(current, incomingTypes, { mode }, normalizeAr);
+      summary = result;
+      return result.nextTypes;
+    });
+    if (Array.isArray(summary.removedIds) && summary.removedIds.length > 0) {
+      for (const removedId of summary.removedIds) {
+        recordLocalTombstone(TOMBSTONE_SCOPES.GLOBAL_WORD_TYPES, String(removedId));
+      }
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("quran:preferences-updated"));
+      setSelectedGlobalWordTypeId(curr => (curr && summary.removedIds.includes(curr) ? null : curr));
+    }
+    if (Array.isArray(summary.importedWords) && summary.importedWords.length > 0) {
+      clearManualColorsForWordKeys(summary.importedWords);
+    }
+    return summary;
+  }, [clearManualColorsForWordKeys]);
   const handleOpenCollectionModal = useCallback((entry) => {
     dispatch(collectionsActions.setCollModal(entry));
   }, [dispatch]);
@@ -3372,7 +3656,7 @@ function AppInner({ currentUser, onSignOut }) {
         const tryScroll = () => {
           const el = ayatRefs.current[savedAyatNum];
           if (el) {
-            el.scrollIntoView({ behavior: "smooth", block: "center" });
+            el.scrollIntoView({ behavior: getPostAnimationScrollBehavior(), block: "start" });
             if (pendingSwipeScrollRef.current === savedAyatNum) {
               pendingSwipeScrollRef.current = null;
             }
@@ -3426,6 +3710,63 @@ function AppInner({ currentUser, onSignOut }) {
       setLastAyatForSurah(selectedSurah.number, openAyatNum);
     }
   }, [openAyatNum, selectedSurah?.number]);
+
+  // Smoothly scroll to the newly selected ayat only after its open/close animation settles.
+  useEffect(() => {
+    const pending = pendingSelectionScrollRef.current;
+    if (!pending) return undefined;
+    const isTargetOpen = pending.isOtherSurah
+      ? openCrossAyatKey === pending.key
+      : openAyatNum === pending.ayatNum;
+    if (!isTargetOpen) return undefined;
+
+    pendingSelectionScrollRef.current = null;
+    if (selectionScrollTimerRef.current) {
+      clearTimeout(selectionScrollTimerRef.current);
+      selectionScrollTimerRef.current = null;
+    }
+    if (disableAyatAutoScroll) return undefined;
+
+    const delayMs = getSubmenuAnimationDelayMs(submenuAnimationEnabled);
+    let rafId = null;
+    selectionScrollTimerRef.current = setTimeout(() => {
+      selectionScrollTimerRef.current = null;
+      rafId = requestAnimationFrame(() => {
+        const targetEl = ayatRefs.current[pending.key] || ayatRefs.current[pending.ayatNum];
+        cancelSelectionScrollAnimation();
+        if (targetEl?.nodeType === 1 && ayatScrollRef.current?.contains?.(targetEl)) {
+          selectionScrollCancelRef.current = smoothScrollElementToContainerTop(
+            ayatScrollRef.current,
+            targetEl,
+            {
+              behavior: getPostAnimationScrollBehavior(),
+              topOffset: 16,
+              onDuration: (duration) => {
+                selectionSmoothScrollUntilRef.current = Date.now() + duration + 180;
+              },
+            }
+          );
+          return;
+        }
+        if (getPostAnimationScrollBehavior() === "smooth") {
+          selectionSmoothScrollUntilRef.current = Date.now() + 700;
+        }
+        targetEl?.scrollIntoView?.({
+          behavior: getPostAnimationScrollBehavior(),
+          block: "start",
+        });
+      });
+    }, delayMs);
+
+    return () => {
+      if (selectionScrollTimerRef.current) {
+        clearTimeout(selectionScrollTimerRef.current);
+        selectionScrollTimerRef.current = null;
+      }
+      if (rafId != null) cancelAnimationFrame(rafId);
+      cancelSelectionScrollAnimation();
+    };
+  }, [openAyatNum, openCrossAyatKey, submenuAnimationEnabled, disableAyatAutoScroll, cancelSelectionScrollAnimation]);
 
   useEffect(() => {
     if (isMainPlaying) startRaf(); else stopRaf(); // keep mainCurrentMs as-is on pause so playback can resume from the same spot
@@ -3540,18 +3881,84 @@ function AppInner({ currentUser, onSignOut }) {
     if (!n || !selectedSurah) return;
     const target = ayats.find(a => a.numberInSurah === n);
     if (!target) { showToast(`Ayat ${n} introuvable`, 'error'); return; }
-    navigate(`/quran/${selectedSurah.number}/${n}`);
-    setOpenAyatNum(n);
+    const openTarget = () => {
+      selectionScrollCancelRef.current = null;
+      selectionSmoothScrollUntilRef.current = 0;
+      selectionDrivenRouteRef.current = {
+        surahNum: selectedSurah.number,
+        ayatNum: n,
+        expiresAt: Date.now() + 1500,
+      };
+      navigate(`/quran/${selectedSurah.number}/${n}`);
+      setOpenAyatNum(n);
+    };
+    const isSameView =
+      (!pageMode || target.page === activePageCoran) &&
+      (!hizbMode || getAyatHizb(target) === activeHizbCoran) &&
+      (!quarterHizbMode || getAyatQuarterHizb(target) === activeQuarterHizbCoran) &&
+      (!juzMode || getAyatJuz(target) === activeJuzCoran);
+    const mountedEl = ayatRefs.current[n];
+    cancelSelectionScrollAnimation();
+    if (isSameView && !disableAyatAutoScroll && mountedEl?.nodeType === 1 && ayatScrollRef.current?.contains?.(mountedEl)) {
+      openTarget();
+      selectionScrollCancelRef.current = smoothScrollElementToContainerTop(
+        ayatScrollRef.current,
+        mountedEl,
+        {
+          behavior: getPostAnimationScrollBehavior(),
+          topOffset: 16,
+          durationMinMs: submenuAnimationEnabled ? SUBMENU_OPEN_DURATION_MS : 200,
+          onDuration: (duration) => {
+            selectionSmoothScrollUntilRef.current = Date.now() + duration + 180;
+          },
+          onComplete: () => {
+            selectionScrollCancelRef.current = null;
+            selectionSmoothScrollUntilRef.current = 0;
+          },
+        }
+      );
+      return;
+    }
+    openTarget();
     if (pageMode && target.page != null) setactivePageCoran(target.page);
     if (hizbMode && getAyatHizb(target) != null) setActiveHizbCoran(getAyatHizb(target));
     if (quarterHizbMode && getAyatQuarterHizb(target) != null) setActiveQuarterHizbCoran(getAyatQuarterHizb(target));
     if (juzMode && getAyatJuz(target) != null) setActiveJuzCoran(getAyatJuz(target));
-    setTimeout(() => { ayatRefs.current[n]?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, (pageMode || hizbMode || quarterHizbMode || juzMode) ? 250 : 50);
+    const delayMs = Math.max(
+      (pageMode || hizbMode || quarterHizbMode || juzMode) ? 250 : 50,
+      getSubmenuAnimationDelayMs(submenuAnimationEnabled)
+    );
+    setTimeout(() => {
+      const targetEl = ayatRefs.current[n];
+      cancelSelectionScrollAnimation();
+      if (targetEl?.nodeType === 1 && ayatScrollRef.current?.contains?.(targetEl)) {
+        selectionScrollCancelRef.current = smoothScrollElementToContainerTop(
+          ayatScrollRef.current,
+          targetEl,
+          {
+            behavior: getPostAnimationScrollBehavior(),
+            topOffset: 16,
+            onDuration: (duration) => {
+              selectionSmoothScrollUntilRef.current = Date.now() + duration + 180;
+            },
+          }
+        );
+        return;
+      }
+      if (getPostAnimationScrollBehavior() === "smooth") {
+        selectionSmoothScrollUntilRef.current = Date.now() + 700;
+      }
+      targetEl?.scrollIntoView?.({
+        behavior: getPostAnimationScrollBehavior(),
+        block: "start",
+      });
+    }, delayMs);
   };
 
   // ── Swipe navigation entre sourates avec conservation du même numéro de verset ──
   // + Support Pinch-to-zoom sur mobile / tablette
   const handleAyatTouchStart = useCallback((e) => {
+    cancelSelectionScrollAnimation();
     if (!e.touches) return;
     if (e.touches.length === 2) {
       touchStartRef.current = null;
@@ -3677,7 +4084,7 @@ function AppInner({ currentUser, onSignOut }) {
     const tryScrollToTarget = () => {
       const el = ayatRefs.current[targetAyat];
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.scrollIntoView({ behavior: getPostAnimationScrollBehavior(), block: 'start' });
         pendingSwipeScrollRef.current = null;
       } else if (attempts++ < 30) {
         requestAnimationFrame(tryScrollToTarget);
@@ -4533,10 +4940,10 @@ function AppInner({ currentUser, onSignOut }) {
     showGhunnah, showTajweedTone, showShadda, tajweedPalette,
     tajweedCustomColors, tajweedColorsEnabled, tajweedMode, enableTimestamps,
     enableLetterByLetter, showParts, ayatFontSize, translationLang,
-    translations, wbwTranslations, globalWordColors, globalWordStyles, globalWordRules, rootHighlightScope, selectedHighlightRoot, rootHighlightScopeCache, revealedGlobalWords, globalPartGroups, globalPhrasePatterns, globalPartTemplates,
-    aideMemoireClickModes, inlineDiscoveryByAyat, inlineReviseModeByAyat, uiElementsVisibility, uiEditMode, showStudyRecency,
+    translations, wbwTranslations, globalWordColors, globalWordStyles, globalWordRules, globalWordTypes, globalWordTypeMap, rootHighlightScope, selectedHighlightRoot, rootHighlightScopeCache, revealedGlobalWords, globalPartGroups, globalPhrasePatterns, globalPartTemplates,
+    aideMemoireClickModes, inlineDiscoveryByAyat, closingDiscoveryByAyat, inlineReviseModeByAyat, closeDiscoveryWithTransition, toggleDiscoveryWithTransition, uiElementsVisibility, uiEditMode, showStudyRecency,
     pageMode, hizbMode, quarterHizbMode, juzMode, submenuMode, collections,
-    disableAyatAutoScroll, selectedGlobalWordColor, recitatorId, bitrateVersion,
+    disableAyatAutoScroll, selectedGlobalWordColor, selectedGlobalWordTypeId, recitatorId, bitrateVersion,
     virtualViewportWidth, playStateVer, loopStateVer,
     masteryFilterActive, masteryFilterRange, ayatFilterActive, ayatFilterRange,
     studyRecencyFilter, compactMode, uxMode, spellCheck,
@@ -5332,7 +5739,12 @@ function AppInner({ currentUser, onSignOut }) {
                     setSelectedSurah(s);
                     setTimeout(() => {
                       const el = ayatRefs.current[ayatNum];
-                      if (el) { el.scrollIntoView({ behavior:"smooth", block:"center" }); setOpenAyatNum(ayatNum); }
+                      if (el) {
+                        setOpenAyatNum(ayatNum);
+                        setTimeout(() => {
+                          (ayatRefs.current[ayatNum] || el).scrollIntoView?.({ behavior: getPostAnimationScrollBehavior(), block: "start" });
+                        }, getSubmenuAnimationDelayMs(submenuAnimationEnabled));
+                      }
                     }, 1200);
                   }
                 }}
@@ -5348,7 +5760,12 @@ function AppInner({ currentUser, onSignOut }) {
                       setSelectedSurah(s);
                       setTimeout(() => {
                         const el = ayatRefs.current[opts.ayat];
-                        if (el) { el.scrollIntoView({ behavior:"smooth", block:"center" }); setOpenAyatNum(opts.ayat); }
+                        if (el) {
+                          setOpenAyatNum(opts.ayat);
+                          setTimeout(() => {
+                            (ayatRefs.current[opts.ayat] || el).scrollIntoView?.({ behavior: getPostAnimationScrollBehavior(), block: "start" });
+                          }, getSubmenuAnimationDelayMs(submenuAnimationEnabled));
+                        }
                       }, 1200);
                     }
                   } else {
@@ -5376,7 +5793,12 @@ function AppInner({ currentUser, onSignOut }) {
                     setSelectedSurah(s);
                     setTimeout(() => {
                       const el = ayatRefs.current[ayatNum];
-                      if (el) { el.scrollIntoView({ behavior:"smooth", block:"center" }); setOpenAyatNum(ayatNum); }
+                      if (el) {
+                        setOpenAyatNum(ayatNum);
+                        setTimeout(() => {
+                          (ayatRefs.current[ayatNum] || el).scrollIntoView?.({ behavior: getPostAnimationScrollBehavior(), block: "start" });
+                        }, getSubmenuAnimationDelayMs(submenuAnimationEnabled));
+                      }
                     }, 1200);
                   }
                 }}
@@ -5398,7 +5820,12 @@ function AppInner({ currentUser, onSignOut }) {
                     setSelectedSurah(s);
                     setTimeout(() => {
                       const el = ayatRefs.current[ayatNum];
-                      if (el) { el.scrollIntoView({ behavior:"smooth", block:"center" }); setOpenAyatNum(ayatNum); }
+                      if (el) {
+                        setOpenAyatNum(ayatNum);
+                        setTimeout(() => {
+                          (ayatRefs.current[ayatNum] || el).scrollIntoView?.({ behavior: getPostAnimationScrollBehavior(), block: "start" });
+                        }, getSubmenuAnimationDelayMs(submenuAnimationEnabled));
+                      }
                     }, 1200);
                   }
                 }}
@@ -5418,7 +5845,12 @@ function AppInner({ currentUser, onSignOut }) {
                     setSelectedSurah(s);
                     setTimeout(() => {
                       const el = ayatRefs.current[ayatNum];
-                      if (el) { el.scrollIntoView({ behavior:"smooth", block:"center" }); setOpenAyatNum(ayatNum); }
+                      if (el) {
+                        setOpenAyatNum(ayatNum);
+                        setTimeout(() => {
+                          (ayatRefs.current[ayatNum] || el).scrollIntoView?.({ behavior: getPostAnimationScrollBehavior(), block: "start" });
+                        }, getSubmenuAnimationDelayMs(submenuAnimationEnabled));
+                      }
                     }, 1200);
                   }
                 }}
@@ -6803,6 +7235,7 @@ function AppInner({ currentUser, onSignOut }) {
                   onTouchMove={handleAyatTouchMove}
                   onTouchEnd={handleAyatTouchEnd}
                   onTouchCancel={handleAyatTouchCancel}
+                  onWheel={cancelSelectionScrollAnimation}
                   onContextMenu={handleAyatContextMenu}
                   onScroll={handleAyatScroll}
                 >
@@ -7080,6 +7513,10 @@ function AppInner({ currentUser, onSignOut }) {
                         // Aide mémoire click modes
                         const aideMemoireClickMode = aideMemoireClickModes[ayat.numberInSurah]||null;
                         if (aideMemoireClickMode === "wordColor") {
+      if (selectedGlobalWordTypeId && isElementVisible(uiElementsVisibility, "wordTypesColoring")) {
+        toggleWordInGlobalWordTypeHandler(selectedGlobalWordTypeId, ayatWords[wi]);
+        return;
+      }
       setGlobalWordColor(ayatWords[wi], selectedGlobalWordColor);
       return;
     }
@@ -7192,6 +7629,7 @@ function AppInner({ currentUser, onSignOut }) {
                                 ? "Nouvelle partie créée — tout l’ayat est découpé."
                                 : "Nouvelle partie créée — découpez la suite ou cliquez Annuler.",
                               color: "#c9a84c",
+                              dismissKey: allWordsSplit ? undefined : "part_created_continue",
                             }, 5000);
                           }
                           const newNext = to + 1;
@@ -7236,10 +7674,13 @@ function AppInner({ currentUser, onSignOut }) {
 
                         const aideMemoireClickMode = aideMemoireClickModes[ayat.numberInSurah]||null;
                         const isDiscoveryActiveHere = isDiscoveryActive(inlineDiscoveryByAyat, ayatCompositeKey);
+                        const isDiscoveryClosingHere = !isDiscoveryActiveHere && Boolean(closingDiscoveryByAyat[ayatCompositeKey]);
                         const isReviseModeHere = Boolean(inlineReviseModeByAyat[ayatCompositeKey]);
                         const discoverySnap = isDiscoveryActiveHere
                           ? getDiscoverySnapshot(inlineDiscoveryByAyat, ayatCompositeKey, ayatWords.length)
-                          : null;
+                          : (isDiscoveryClosingHere
+                            ? getDiscoverySnapshot({ [ayatCompositeKey]: closingDiscoveryByAyat[ayatCompositeKey] }, ayatCompositeKey, ayatWords.length)
+                            : null);
                         const localPartGroupsForAyat = Array.isArray(ld.partGroups) ? ld.partGroups.filter(g => g && g.id) : [];
                         const hasPartsOrLocalGroupsInline = showParts && (Object.keys(wordPartMap).length > 0 || localPartGroupsForAyat.length > 0);
                         const hasInteractiveClickMode = !isSelecting && (isReviseModeHere || aideMemoireClickMode !== null);
@@ -7260,6 +7701,10 @@ function AppInner({ currentUser, onSignOut }) {
                               ? (rootHighlightScopeCache?.get(`p:${Number(ayat?.page)}`) || null)
                               : (rootHighlightScopeCache?.get(`h:${getAyatHizb(ayat)}`) || null)))
                           : null;
+                        const wordTypesVisible = isElementVisible(uiElementsVisibility, "wordTypesColoring");
+                        const activeWordTypes = wordTypesVisible ? globalWordTypes : [];
+                        const activeWordTypeMap = wordTypesVisible ? globalWordTypeMap : null;
+                        const hasWordTypeMatch = !isSelecting && Boolean(activeWordTypeMap && activeWordTypeMap.size > 0) && ayatWords.some(word => activeWordTypeMap.has(normalizeAr(word)));
                         const hasWordRuleMatch = !isSelecting && globalWordRules.length > 0 && ayatWords.some((word, idx) => Boolean(
                           resolveGlobalWordStyle({
                             word,
@@ -7267,11 +7712,13 @@ function AppInner({ currentUser, onSignOut }) {
                             globalWordColors,
                             globalWordStyles,
                             globalWordRules,
+                            globalWordTypes: activeWordTypes,
+                            wordTypeMap: activeWordTypeMap,
                             normalizeWord: normalizeAr,
                             getRoot: arabicRoot,
                           })
                         ));
-                        const showPartColors  = !isSelecting && (hasPartsOrLocalGroupsInline || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah)) || ayatWords.some(word => globalWordColors[normalizeAr(word)]) || Boolean(phraseWordMap && phraseWordMap.size > 0) || hasWordRuleMatch || Boolean(rootHighlightMap && rootHighlightMap.size > 0));
+                        const showPartColors  = !isSelecting && (hasPartsOrLocalGroupsInline || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah)) || ayatWords.some(word => globalWordColors[normalizeAr(word)]) || hasWordTypeMatch || Boolean(phraseWordMap && phraseWordMap.size > 0) || hasWordRuleMatch || Boolean(rootHighlightMap && rootHighlightMap.size > 0));
                         const hasAnyTajweed = effectiveTajweed.active;
                         const ayatTajweedCtx = hasAnyTajweed ? buildAyatTajweedContext(ayatWords) : null;
                         const renderPriorityTajweedWord = (word, wi) => {
@@ -7310,49 +7757,61 @@ function AppInner({ currentUser, onSignOut }) {
                         const hasFeedbackHere = inlineGroupFeedback?.ayatKey === ayatCompositeKey;
                         const isCreatingGroupHere = inlineGroupCreate?.ayatKey === ayatCompositeKey;
                         const renderInlineGroupFeedbackBanner = () => {
-                          if (!hasFeedbackHere) return null;
-                          const fbColor = inlineGroupFeedback.color || "#3eb8a0";
+                          const fbColor = (hasFeedbackHere && inlineGroupFeedback?.color) || "#3eb8a0";
                           return (
-                            <EditableUiSlot elementId="ayatInlineGroupFeedback" inline={false}>
-                              <div
-                                dir="ltr"
-                                role="status"
-                                aria-live="polite"
-                                data-testid={`inline-group-feedback-${ayat.numberInSurah}`}
-                                onClick={e => e.stopPropagation()}
-                                style={{
-                                  display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap",
-                                  padding: "6px 10px", marginBottom: 6, borderRadius: 8,
-                                  border: `1px solid ${fbColor}88`,
-                                  background: `linear-gradient(90deg, ${fbColor}1f 0%, rgba(19, 22, 31, 0.92) 100%)`,
-                                  color: "var(--text)", fontSize: 10.5, fontFamily: "'Cinzel',serif", lineHeight: 1.4,
-                                  boxShadow: `0 2px 10px ${fbColor}22`,
-                                }}
-                              >
-                                <span style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
-                                  <span aria-hidden="true" style={{ color: fbColor, fontWeight: 700, fontSize: 12 }}>{inlineGroupFeedback.icon || "✓"}</span>
-                                  <span style={{ letterSpacing: 0.3 }}>{inlineGroupFeedback.message}</span>
-                                </span>
-                                <span style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-                                  {inlineGroupFeedback.undoSnapshot && (
-                                    <button
-                                      type="button"
-                                      className="btn-small"
-                                      data-testid={`inline-group-undo-${ayat.numberInSurah}`}
-                                      onClick={e => { e.stopPropagation(); handleUndoInlineGroupDelete(inlineGroupFeedback); }}
-                                      style={{ fontSize: 9, padding: "2px 8px", borderColor: fbColor, color: fbColor }}
-                                    >↺ Annuler</button>
-                                  )}
-                                  <button
-                                    type="button"
-                                    className="btn-small"
-                                    aria-label="Fermer le message"
-                                    onClick={e => { e.stopPropagation(); showInlineGroupFeedback(ayatCompositeKey, null); }}
-                                    style={{ fontSize: 9, padding: "2px 6px", color: "var(--text3)" }}
-                                  >✕</button>
-                                </span>
-                              </div>
-                            </EditableUiSlot>
+                            <AnimatedCollapsible isOpen={hasFeedbackHere}>
+                              {hasFeedbackHere ? (
+                                <EditableUiSlot elementId="ayatInlineGroupFeedback" inline={false}>
+                                  <div
+                                    dir="ltr"
+                                    role="status"
+                                    aria-live="polite"
+                                    data-testid={`inline-group-feedback-${ayat.numberInSurah}`}
+                                    onClick={e => e.stopPropagation()}
+                                    style={{
+                                      display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap",
+                                      padding: "6px 10px", marginBottom: 6, borderRadius: 8,
+                                      border: `1px solid ${fbColor}88`,
+                                      background: `linear-gradient(90deg, ${fbColor}1f 0%, rgba(19, 22, 31, 0.92) 100%)`,
+                                      color: "var(--text)", fontSize: 10.5, fontFamily: "'Cinzel',serif", lineHeight: 1.4,
+                                      boxShadow: `0 2px 10px ${fbColor}22`,
+                                    }}
+                                  >
+                                    <span style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
+                                      <span aria-hidden="true" style={{ color: fbColor, fontWeight: 700, fontSize: 12 }}>{inlineGroupFeedback.icon || "✓"}</span>
+                                      <span style={{ letterSpacing: 0.3 }}>{inlineGroupFeedback.message}</span>
+                                    </span>
+                                    <span style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                                      {inlineGroupFeedback.undoSnapshot && (
+                                        <button
+                                          type="button"
+                                          className="btn-small"
+                                          data-testid={`inline-group-undo-${ayat.numberInSurah}`}
+                                          onClick={e => { e.stopPropagation(); handleUndoInlineGroupDelete(inlineGroupFeedback); }}
+                                          style={{ fontSize: 9, padding: "2px 8px", borderColor: fbColor, color: fbColor }}
+                                        >↺ Annuler</button>
+                                      )}
+                                      {inlineGroupFeedback.dismissKey && !inlineGroupFeedback.undoSnapshot && (
+                                        <button
+                                          type="button"
+                                          className="btn-small"
+                                          data-testid={`inline-group-dismiss-hint-${ayat.numberInSurah}`}
+                                          onClick={e => { e.stopPropagation(); dismissInlineHint(inlineGroupFeedback.dismissKey, ayatCompositeKey); }}
+                                          style={{ fontSize: 9, padding: "2px 8px", color: "var(--text3)", borderColor: "var(--border2)", whiteSpace: "nowrap" }}
+                                        >Ne plus afficher</button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        className="btn-small"
+                                        aria-label="Fermer le message"
+                                        onClick={e => { e.stopPropagation(); showInlineGroupFeedback(ayatCompositeKey, null); }}
+                                        style={{ fontSize: 9, padding: "2px 6px", color: "var(--text3)" }}
+                                      >✕</button>
+                                    </span>
+                                  </div>
+                                </EditableUiSlot>
+                              ) : null}
+                            </AnimatedCollapsible>
                           );
                         };
                         const renderInlineGroupToolbar = (hasPartsForAyat) => {
@@ -7363,15 +7822,17 @@ function AppInner({ currentUser, onSignOut }) {
                             : null;
                           const hasActiveTemplateAssignHere = Boolean(activeAssignTemplate);
                           const catalogEntries = [...partGroupCatalog.values()];
-                          const controlsExpanded = showInlineGroupControls || isCreatingGroupHere || hasActiveSelectionHere || hasActiveTemplateAssignHere || aideMemoireClickModes[ayat.numberInSurah] === "wordColor";
+                          const controlsExpanded = !minimalistGroupsMode && (showInlineGroupControls || isCreatingGroupHere || hasActiveSelectionHere || hasActiveTemplateAssignHere || aideMemoireClickModes[ayat.numberInSurah] === "wordColor");
                           return (
                             <EditableUiSlot elementId="ayatInlineGroupToolbar" inline={false}>
                               <div
                                 dir="ltr"
+                                className="inline-group-toolbar-panel"
                                 data-testid={`ayat-inline-group-toolbar-${ayat.numberInSurah}`}
                                 onClick={e => e.stopPropagation()}
                                 style={{
-                                  display: "flex", flexDirection: "column", gap: 6, marginBottom: 6,
+                                  display: "flex", flexDirection: "column", gap: 5, width: "100%", boxSizing: "border-box",
+                                  marginBottom: 6,
                                   padding: "5px 8px", borderRadius: 8,
                                   border: hasActiveSelectionHere
                                     ? `1px solid ${activeSelGroup?.color || "var(--gold2)"}`
@@ -7381,8 +7842,8 @@ function AppInner({ currentUser, onSignOut }) {
                                   background: (hasActiveSelectionHere || hasActiveTemplateAssignHere) ? "rgba(201,168,76,0.08)" : "rgba(19, 22, 31, 0.55)",
                                 }}
                               >
-                                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                                  <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 9.5, fontFamily: "'Cinzel',serif", color: "var(--text3)", minWidth: 0 }}>
+                                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", width: "100%" }}>
+                                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", fontSize: 9.5, fontFamily: "'Cinzel',serif", color: "var(--text3)", minWidth: 0 }}>
                                     <EditableUiSlot elementId="ayatInlineGroupToggle" inline={true}>
                                       <button
                                         type="button"
@@ -7447,7 +7908,7 @@ function AppInner({ currentUser, onSignOut }) {
                                               handleSetAideMemoireClickMode(ayat.numberInSurah, null);
                                             }
                                           }
-                                          setInlineDiscoveryByAyat(prev => toggleDiscoveryForAyat(prev, ayatCompositeKey));
+                                          toggleDiscoveryWithTransition(ayatCompositeKey);
                                         }}
                                         style={{
                                           fontSize: 12, padding: "2px 8px", minWidth: 28,
@@ -7542,6 +8003,57 @@ function AppInner({ currentUser, onSignOut }) {
                                         <span aria-hidden="true">ت</span>
                                       </button>
                                     </EditableUiSlot>
+                                    <EditableUiSlot elementId="wordTypesColoring" inline={true}>
+                                      <button
+                                        type="button"
+                                        className="btn-small"
+                                        data-testid={`inline-word-types-toggle-${ayat.numberInSurah}`}
+                                        aria-label={aideMemoireClickModes[ayat.numberInSurah] === "wordColor"
+                                          ? "Désactiver la coloration par type ou couleur globale"
+                                          : "Colorer les mots selon leur type (Sujet, Verbe, Liaison, Nom…)"}
+                                        aria-pressed={aideMemoireClickModes[ayat.numberInSurah] === "wordColor"}
+                                        title={aideMemoireClickModes[ayat.numberInSurah] === "wordColor"
+                                          ? "Quitter le mode coloration par type / couleur globale"
+                                          : "Colorer les mots selon leur type grammatical ou par couleur globale"}
+                                        onClick={e => {
+                                          e.stopPropagation();
+                                          const isWordColorActiveHere = aideMemoireClickModes[ayat.numberInSurah] === "wordColor";
+                                          if (!isWordColorActiveHere) {
+                                            setInlineGroupCreate(null);
+                                            setInlineGroupEdit(null);
+                                            setPartGroupSelectionId(null);
+                                            setPartGroupSelectionAyat(null);
+                                            setPartTemplateAssignTarget(null);
+                                            setPartSelectAyat(null);
+                                            setPartSelectStep(null);
+                                            setPartSelectStart(null);
+                                            setPartSelectGroupId(null);
+                                            setInlineReviseModeByAyat(prev => ({ ...prev, [ayatCompositeKey]: false }));
+                                            if (!selectedGlobalWordTypeId && Array.isArray(globalWordTypes) && globalWordTypes.length > 0) {
+                                              setSelectedGlobalWordTypeId(globalWordTypes[0].id);
+                                            }
+                                            handleSetAideMemoireClickMode(ayat.numberInSurah, "wordColor");
+                                          } else {
+                                            handleSetAideMemoireClickMode(ayat.numberInSurah, null);
+                                          }
+                                        }}
+                                        style={{
+                                          fontSize: 12, padding: "2px 8px", minWidth: 28,
+                                          borderColor: aideMemoireClickModes[ayat.numberInSurah] === "wordColor"
+                                            ? (activeGlobalWordType?.color || selectedGlobalWordColor)
+                                            : "rgba(255,255,255,0.18)",
+                                          color: aideMemoireClickModes[ayat.numberInSurah] === "wordColor"
+                                            ? (activeGlobalWordType?.color || selectedGlobalWordColor)
+                                            : "var(--text2)",
+                                          background: aideMemoireClickModes[ayat.numberInSurah] === "wordColor"
+                                            ? `${activeGlobalWordType?.color || selectedGlobalWordColor}22`
+                                            : "transparent",
+                                          fontWeight: 700, lineHeight: 1.2,
+                                        }}
+                                      >
+                                        <span aria-hidden="true">🏷️</span>
+                                      </button>
+                                    </EditableUiSlot>
                                     {selectedHighlightRoot && (
                                       <button
                                         type="button"
@@ -7553,6 +8065,43 @@ function AppInner({ currentUser, onSignOut }) {
                                         ✕ {selectedHighlightRoot}
                                       </button>
                                     )}
+                                    <EditableUiSlot elementId="minimalistGroupsToggle" inline={true}>
+                                      <button
+                                        type="button"
+                                        className="btn-small"
+                                        data-testid={`minimalist-groups-toggle-${ayat.numberInSurah}`}
+                                        aria-label={minimalistGroupsMode
+                                          ? "Désactiver le mode minimaliste des groupes et parties"
+                                          : "Activer le mode minimaliste des groupes et parties"}
+                                        aria-pressed={minimalistGroupsMode}
+                                        title={minimalistGroupsMode
+                                          ? "Mode minimaliste actif : nom et bordure uniquement"
+                                          : "Mode minimaliste : afficher uniquement nom et bordure des groupes et parties"}
+                                        onClick={e => {
+                                          e.stopPropagation();
+                                          setMinimalistGroupsMode(v => {
+                                            const next = !v;
+                                            if (next) {
+                                              setInlineGroupCreate(null);
+                                              setInlineGroupEdit(null);
+                                              setPartTemplateAssignTarget(null);
+                                              setPartGroupSelectionId(null);
+                                              setPartGroupSelectionAyat(null);
+                                            }
+                                            return next;
+                                          });
+                                        }}
+                                        style={{
+                                          fontSize: 12, padding: "2px 8px", minWidth: 28,
+                                          borderColor: minimalistGroupsMode ? "rgba(62,184,160,0.65)" : "rgba(255,255,255,0.18)",
+                                          color: minimalistGroupsMode ? "var(--teal,#56d4bc)" : "var(--text2)",
+                                          background: minimalistGroupsMode ? "rgba(62,184,160,0.14)" : "transparent",
+                                          fontWeight: 700, lineHeight: 1.2,
+                                        }}
+                                      >
+                                        <span aria-hidden="true">▫</span>
+                                      </button>
+                                    </EditableUiSlot>
                                    {hasActiveSelectionHere && (
                                      <>
                                        <span aria-hidden="true">·</span>
@@ -7562,7 +8111,9 @@ function AppInner({ currentUser, onSignOut }) {
                                      </>
                                    )}
                                  </div>
-                                 {hasActiveTemplateAssignHere && (() => {
+                               </div>
+                               <AnimatedCollapsible isOpen={hasActiveTemplateAssignHere}>
+                                    {hasActiveTemplateAssignHere ? (() => {
                                    const tplColor = activeAssignTemplate?.color || "#c878ff";
                                    const linkedPartsCount = (ld.parts || []).filter(p => p?.templateId === activeAssignTemplate.id).length;
                                    return (
@@ -7604,8 +8155,10 @@ function AppInner({ currentUser, onSignOut }) {
                                        >Terminer</button>
                                      </div>
                                    );
-                                 })()}
-                                 {controlsExpanded && (
+                                 })() : null}
+                                 </AnimatedCollapsible>
+                                 <AnimatedCollapsible isOpen={controlsExpanded} testId={`inline-group-controls-collapsible-${ayat.numberInSurah}`}>
+                                 {controlsExpanded ? (
                                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                                    {hasActiveSelectionHere && (
                                      <button
@@ -7659,6 +8212,7 @@ function AppInner({ currentUser, onSignOut }) {
                                                icon: "✓",
                                                message: `Mode association actif pour « ${chosen.name} » — cliquez une partie dans l’ayat.`,
                                                color: chosen.color || "#c878ff",
+                                               dismissKey: "template_assign_active",
                                              }, 5000);
                                            }}
                                            style={{
@@ -7699,7 +8253,7 @@ function AppInner({ currentUser, onSignOut }) {
                                         setPartGroupSelectionAyat(null);
                                         setPartTemplateAssignTarget(null);
                                         setPartSelectGroupId(null);
-                                        setInlineDiscoveryByAyat(prev => closeDiscoveryForAyat(prev, ayatCompositeKey));
+                                        closeDiscoveryWithTransition(ayatCompositeKey);
                                         setInlineReviseModeByAyat(prev => ({ ...prev, [ayatCompositeKey]: false }));
                                         setPartSelectAyat(ayat.numberInSurah);
                                         setPartSelectStep("start");
@@ -7708,6 +8262,7 @@ function AppInner({ currentUser, onSignOut }) {
                                           icon: "✂",
                                           message: "Découpage actif — cliquez le 1er puis le dernier mot dans l’ayat.",
                                           color: "#c9a84c",
+                                          dismissKey: "part_split_active",
                                         }, 6000);
                                       }}
                                       style={{
@@ -7719,21 +8274,93 @@ function AppInner({ currentUser, onSignOut }) {
                                     >＋ Nouvelle partie</button>
                                   )}
                                   {aideMemoireClickModes[ayat.numberInSurah] === "wordColor" && (
-                                    <button
-                                      type="button"
-                                      className="btn-small"
-                                      data-testid={`inline-stop-word-color-mode-${ayat.numberInSurah}`}
-                                      onClick={e => {
-                                        e.stopPropagation();
-                                        handleSetAideMemoireClickMode(ayat.numberInSurah, null);
-                                        showInlineGroupFeedback(ayatCompositeKey, {
-                                          icon: "✓",
-                                          message: "Mode coloration globale des mots terminé.",
-                                          color: selectedGlobalWordColor,
-                                        }, 4000);
-                                      }}
-                                      style={{ fontSize: 9, padding: "2px 8px", borderColor: selectedGlobalWordColor, color: selectedGlobalWordColor }}
-                                    >✓ Fin coloration</button>
+                                    <>
+                                      <EditableUiSlot elementId="wordTypesColoring" inline={true}>
+                                        <div
+                                          data-testid={`inline-word-types-bar-${ayat.numberInSurah}`}
+                                          onClick={e => e.stopPropagation()}
+                                          style={{ display: "inline-flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}
+                                        >
+                                          <button
+                                            type="button"
+                                            className="btn-small"
+                                            data-testid={`inline-word-type-chip-${ayat.numberInSurah}-free`}
+                                            aria-pressed={!selectedGlobalWordTypeId}
+                                            onClick={e => {
+                                              e.stopPropagation();
+                                              setSelectedGlobalWordTypeId(null);
+                                            }}
+                                            style={{
+                                              fontSize: 9, padding: "2px 7px",
+                                              borderColor: !selectedGlobalWordTypeId ? selectedGlobalWordColor : "rgba(255,255,255,0.16)",
+                                              color: !selectedGlobalWordTypeId ? selectedGlobalWordColor : "var(--text3)",
+                                              background: !selectedGlobalWordTypeId ? `${selectedGlobalWordColor}20` : "transparent",
+                                            }}
+                                          >🎨 Libre</button>
+                                          {(Array.isArray(globalWordTypes) ? globalWordTypes : []).map(typeItem => {
+                                            const activeTypeChip = selectedGlobalWordTypeId === typeItem.id;
+                                            return (
+                                              <button
+                                                key={typeItem.id}
+                                                type="button"
+                                                className="btn-small"
+                                                data-testid={`inline-word-type-chip-${ayat.numberInSurah}-${typeItem.id}`}
+                                                aria-pressed={activeTypeChip}
+                                                onClick={e => {
+                                                  e.stopPropagation();
+                                                  setSelectedGlobalWordTypeId(typeItem.id);
+                                                }}
+                                                style={{
+                                                  fontSize: 9, padding: "2px 7px",
+                                                  display: "inline-flex", alignItems: "center", gap: 4,
+                                                  borderColor: activeTypeChip ? typeItem.color : `${typeItem.color}55`,
+                                                  color: activeTypeChip ? "#fff" : typeItem.color,
+                                                  background: activeTypeChip ? `${typeItem.color}36` : `${typeItem.color}12`,
+                                                  fontWeight: activeTypeChip ? 700 : 500,
+                                                }}
+                                              >
+                                                <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 2, background: typeItem.color, flexShrink: 0 }} />
+                                                <span>{typeItem.name}</span>
+                                                <span style={{ opacity: 0.72, fontSize: 8 }}>{Array.isArray(typeItem.words) ? typeItem.words.length : 0}</span>
+                                              </button>
+                                            );
+                                          })}
+                                          <button
+                                            type="button"
+                                            className="btn-small"
+                                            data-testid={`inline-manage-word-types-${ayat.numberInSurah}`}
+                                            title="Créer, modifier ou supprimer des types de mots"
+                                            onClick={e => {
+                                              e.stopPropagation();
+                                              setGlobalWordColorsModalTarget({
+                                                standalone: false,
+                                                tab: "types",
+                                                surahNum: ayatSurahNum,
+                                                ayatNum: ayat.numberInSurah,
+                                                ayatKey: ayatCompositeKey,
+                                                words: ayatWords,
+                                              });
+                                            }}
+                                            style={{ fontSize: 9, padding: "2px 7px", borderColor: "rgba(255,255,255,0.18)", color: "var(--text2)" }}
+                                          >⚙ Types</button>
+                                        </div>
+                                      </EditableUiSlot>
+                                      <button
+                                        type="button"
+                                        className="btn-small"
+                                        data-testid={`inline-stop-word-color-mode-${ayat.numberInSurah}`}
+                                        onClick={e => {
+                                          e.stopPropagation();
+                                          handleSetAideMemoireClickMode(ayat.numberInSurah, null);
+                                          showInlineGroupFeedback(ayatCompositeKey, {
+                                            icon: "✓",
+                                            message: "Mode coloration globale des mots terminé.",
+                                            color: activeGlobalWordType?.color || selectedGlobalWordColor,
+                                          }, 4000);
+                                        }}
+                                        style={{ fontSize: 9, padding: "2px 8px", borderColor: activeGlobalWordType?.color || selectedGlobalWordColor, color: activeGlobalWordType?.color || selectedGlobalWordColor }}
+                                      >✓ Fin coloration</button>
+                                    </>
                                   )}
                                   {!isCreatingGroupHere && (
                                       <button
@@ -7754,9 +8381,10 @@ function AppInner({ currentUser, onSignOut }) {
                                       >＋ Nouveau groupe</button>
                                   )}
                                 </div>
-                                )}
-                              </div>
-                              {isCreatingGroupHere && (
+                                  ) : null}
+                                  </AnimatedCollapsible>
+                              <AnimatedCollapsible isOpen={!minimalistGroupsMode && isCreatingGroupHere}>
+                              {isCreatingGroupHere ? (
                                 <div
                                   data-testid={`inline-create-group-form-${ayat.numberInSurah}`}
                                   style={{
@@ -7853,13 +8481,27 @@ function AppInner({ currentUser, onSignOut }) {
                                     style={{ fontSize: 9.5, padding: "3px 7px" }}
                                   >✕</button>
                                 </div>
-                              )}
+                              ) : null}
+                              </AnimatedCollapsible>
                               </div>
                             </EditableUiSlot>
                           );
                         };
 
-                        if (isDiscoveryActiveHere && discoverySnap) {
+                        let unifiedInlineMode = null;
+                        if ((isDiscoveryActiveHere || isDiscoveryClosingHere) && discoverySnap) {
+                          unifiedInlineMode = "discovery";
+                        } else if (showWordButtons && (isSelecting || !hasPartsOrLocalGroupsInline)) {
+                          unifiedInlineMode = isReviseModeHere
+                            ? "revise"
+                            : (aideMemoireClickMode === "wordColor" || aideMemoireClickMode === "highlight" || aideMemoireClickMode === "unknown")
+                              ? aideMemoireClickMode
+                              : "decoupage";
+                        } else if (!showWordButtons && !showPartColors && !hasAnnotations && (isOpen || hasFeedbackHere || isCreatingGroupHere)) {
+                          unifiedInlineMode = "reading";
+                        }
+
+                        if (unifiedInlineMode) {
                           const discoveryWordDecorations = ayatWords.map((w, wi) => {
                             const isUnk = unkIndices.has(wi);
                             const isHl = hlIndices.has(wi);
@@ -7876,6 +8518,8 @@ function AppInner({ currentUser, onSignOut }) {
                               globalWordColors,
                               globalWordStyles,
                               globalWordRules,
+                              globalWordTypes: activeWordTypes,
+                              wordTypeMap: activeWordTypeMap,
                               phraseMatch,
                               rootHighlight,
                               normalizeWord: normalizeAr,
@@ -7897,7 +8541,7 @@ function AppInner({ currentUser, onSignOut }) {
                             const partObj = pi !== undefined ? (ld.parts || [])[pi] : null;
                             const groupObj = partObj?.groupId ? partGroupCatalog.get(partObj.groupId) : null;
                             const tplObj = partObj?.templateId ? partTemplateCatalog.get(partObj.templateId) || null : null;
-                            const effectivePartColor = partObj?.color || groupObj?.color || null;
+                            const effectivePartColor = resolveEffectivePartColor(partObj, { template: tplObj, group: groupObj });
                             const partMeta = partObj ? {
                               index: pi,
                               id: partObj.id ?? pi,
@@ -7929,17 +8573,37 @@ function AppInner({ currentUser, onSignOut }) {
                               part: partMeta,
                             };
                           });
+                          const unifiedToolbar = unifiedInlineMode === "discovery" || unifiedInlineMode === "wordColor" || unifiedInlineMode === "revise"
+                            ? renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)
+                            : unifiedInlineMode === "reading"
+                              ? ((isOpen || isCreatingGroupHere) ? renderInlineGroupToolbar(false) : null)
+                              : null;
                           return (
                             <InlineWordDiscovery
                               ayatNum={ayat.numberInSurah}
+                              mode={unifiedInlineMode}
                               words={ayatWords}
-                              revealedSet={discoverySnap.revealedSet}
+                              revealedSet={discoverySnap?.revealedSet}
                               wbwWords={ayatWbw}
                               wordDecorations={discoveryWordDecorations}
                               partGroups={localPartGroupsForAyat}
                               groupCatalog={[...partGroupCatalog.values()]}
                               showParts={showParts}
+                              discoveryShowParts={discoveryShowParts}
+                              onToggleDiscoveryShowParts={() => setDiscoveryShowParts(v => !v)}
+                              minimalistGroupsMode={minimalistGroupsMode}
+                              animEnabled={submenuAnimationEnabled}
+                              isClosing={unifiedInlineMode === "discovery" && isDiscoveryClosingHere}
                               reviseMode={isReviseModeHere}
+                              onWordAction={handleInlineWordClick}
+                              isSelecting={isSelecting}
+                              partSelectStep={partSelectStep}
+                              partSelectStart={partSelectStart}
+                              partSelectGroupId={partSelectGroupId}
+                              nextAvail={nextAvail}
+                              wordsInParts={wordsInParts}
+                              selectedGlobalWordColor={selectedGlobalWordColor}
+                              activeWordType={wordTypesVisible ? activeGlobalWordType : null}
                               onToggleReviseMode={() =>
                                 setInlineReviseModeByAyat(prev => ({
                                   ...prev,
@@ -7952,7 +8616,7 @@ function AppInner({ currentUser, onSignOut }) {
                                 )
                               }
                               feedbackBanner={renderInlineGroupFeedbackBanner()}
-                              toolbar={renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}
+                              toolbar={unifiedToolbar}
                               onToggleWord={(wi) =>
                                 setInlineDiscoveryByAyat(prev =>
                                   toggleDiscoveryWordIndex(prev, ayatCompositeKey, wi, ayatWords.length)
@@ -7978,44 +8642,13 @@ function AppInner({ currentUser, onSignOut }) {
                                   hideAllDiscoveryWords(prev, ayatCompositeKey)
                                 )
                               }
-                              onClose={() =>
-                                setInlineDiscoveryByAyat(prev =>
-                                  closeDiscoveryForAyat(prev, ayatCompositeKey)
-                                )
-                              }
+                              onClose={() => closeDiscoveryWithTransition(ayatCompositeKey)}
                             />
                           );
                         }
 
-                        // When not in word-select/aide-memoire/custom annotation mode: use ArabicHighlighted for full Tajweed coloring
+                        // When not in word-select/aide-memoire/custom annotation mode and row is closed: use ArabicHighlightedStatic for fast virtual scrolling
                         if (!showWordButtons && !showPartColors && !hasAnnotations) {
-                          if (isOpen || hasFeedbackHere || isCreatingGroupHere) {
-                            return (
-                              <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-                                {renderInlineGroupFeedbackBanner()}
-                                {(isOpen || isCreatingGroupHere) && renderInlineGroupToolbar(false)}
-                                <ArabicHighlightedStatic
-                                  text={ayat.text}
-                                  timestamps={ts && enableTimestamps ? ts : null}
-                                  currentMs={-1}
-                                  showQalqala={effectiveTajweed.showQalqala}
-                                  showMadd={effectiveTajweed.showMadd}
-                                  showIzhar={effectiveTajweed.showIzhar}
-                                  showIdgham={effectiveTajweed.showIdgham}
-                                  showIkhfa={effectiveTajweed.showIkhfa}
-                                  showIqlab={effectiveTajweed.showIqlab}
-                                  showGhunnah={effectiveTajweed.showGhunnah}
-                                  showTajweedTone={effectiveTajweed.showTajweedTone}
-                                  showShadda={effectiveTajweed.showShadda}
-                                  palette={effectiveTajweed.palette}
-                                  customColors={effectiveTajweed.customColors}
-                                  colors={effectiveTajweed.colors}
-                                  tajweedColorsEnabled={effectiveTajweed.enabled}
-                                  deferTajweedUntilVisible={!isVirtualized}
-                                />
-                              </div>
-                            );
-                          }
                           return (
                             <ArabicHighlightedStatic
                               text={ayat.text}
@@ -8070,7 +8703,7 @@ function AppInner({ currentUser, onSignOut }) {
                                   margin: "2px 2px",
                                   borderRadius: 6,
                                   userSelect: "none",
-                                  transition: "all .15s",
+                                  transition: "background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease",
                                   background: isRevWordHere
                                     ? (timeColorHere?.rgbaBg || "rgba(255,159,67,.18)")
                                     : (gColorHere ? `${gColorHere}22` : "transparent"),
@@ -8089,17 +8722,31 @@ function AppInner({ currentUser, onSignOut }) {
                             );
                           }
                           if (aideMemoireClickMode === "wordColor") {
-                            const appliedColor = globalWordColors[normalizeAr(w)] || null;
+                            const normWordKey = normalizeAr(w);
+                            const wordTypeEntry = wordTypesVisible && activeWordTypeMap ? activeWordTypeMap.get(normWordKey) || null : null;
+                            const directColor = globalWordColors[normWordKey] || null;
+                            const appliedColor = directColor || wordTypeEntry?.color || null;
+                            const activeAccentColor = (wordTypesVisible ? activeGlobalWordType?.color : null) || selectedGlobalWordColor;
                             return (
                               <span
                                 key={`wordcolor-${wi}`}
                                 data-testid={`global-word-color-word-${wi}`}
-                                aria-label={appliedColor
-                                  ? `Mot coloré globalement en ${appliedColor}`
-                                  : `Appliquer la couleur ${selectedGlobalWordColor} à toutes les occurrences de ce mot`}
+                                data-global-word-type-id={(!directColor && wordTypeEntry?.id) || undefined}
+                                data-global-word-type-name={(!directColor && wordTypeEntry?.name) || undefined}
+                                aria-label={(!directColor && wordTypeEntry)
+                                  ? `Mot associé au type ${wordTypeEntry.name}`
+                                  : (appliedColor
+                                    ? `Mot coloré globalement en ${appliedColor}`
+                                    : (wordTypesVisible && activeGlobalWordType
+                                      ? `Ajouter ce mot au type ${activeGlobalWordType.name}`
+                                      : `Appliquer la couleur ${selectedGlobalWordColor} à toutes les occurrences de ce mot`))}
                                 title={appliedColor
-                                  ? `Couleur globale appliquée : ${appliedColor}`
-                                  : "Cliquer pour colorer toutes les occurrences de ce mot"}
+                                  ? ((!directColor && wordTypeEntry)
+                                    ? `Type « ${wordTypeEntry.name} »`
+                                    : `Couleur globale appliquée : ${appliedColor}`)
+                                  : (wordTypesVisible && activeGlobalWordType
+                                    ? `Cliquer pour classer dans « ${activeGlobalWordType.name} »`
+                                    : "Cliquer pour colorer toutes les occurrences de ce mot")}
                                 onClick={e => handleInlineWordClick(e, wi)}
                                 style={{
                                   display:"inline-block",
@@ -8107,11 +8754,11 @@ function AppInner({ currentUser, onSignOut }) {
                                   padding:"2px 5px",
                                   margin:"2px 3px",
                                   borderRadius:5,
-                                  border: appliedColor ? `2px solid ${appliedColor}` : `1px dashed ${selectedGlobalWordColor}`,
+                                  border: appliedColor ? `2px solid ${appliedColor}` : `1px dashed ${activeAccentColor}`,
                                   background: appliedColor ? appliedColor + "24" : selectedGlobalWordColor + "12",
                                   color: appliedColor || "var(--text2)",
                                   boxShadow: appliedColor ? `0 0 0 2px ${appliedColor}22` : "none",
-                                  transition:"all .15s",
+                                  transition:"background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease",
                                   fontFamily:"'Amiri Quran',serif",
                                 }}>{effectiveTajweed.priority ? renderPriorityTajweedWord(w, wi) : w}{trailingSpace}</span>
                             );
@@ -8122,7 +8769,7 @@ function AppInner({ currentUser, onSignOut }) {
                             return (
                               <span key={`hl-${wi}`} onClick={e => handleInlineWordClick(e, wi)} style={{
                                 display:'inline-block', cursor:'pointer', padding:'1px 4px', margin:'1px',
-                                borderRadius:5, transition:'all .15s', userSelect:'none',
+                                borderRadius:5, transition:'background-color .15s ease, border-color .15s ease, color .15s ease', userSelect:'none',
                                 background: isHl ? 'rgba(255,209,102,.2)' : 'transparent',
                                 border: `1px solid ${isHl ? 'var(--gold)' : 'transparent'}`,
                                 color: isHl ? '#ffd166' : undefined,
@@ -8135,7 +8782,7 @@ function AppInner({ currentUser, onSignOut }) {
                             return (
                               <span key={`unk-${wi}`} onClick={e => handleInlineWordClick(e, wi)} style={{
                                 display:'inline-block', cursor:'pointer', padding:'1px 4px', margin:'1px',
-                                borderRadius:5, transition:'all .15s', userSelect:'none',
+                                borderRadius:5, transition:'background-color .15s ease, border-color .15s ease, color .15s ease', userSelect:'none',
                                 background: isUnk ? 'rgba(255,126,179,.18)' : 'transparent',
                                 border: `1px solid ${isUnk ? '#ff7eb3' : 'transparent'}`,
                                 color: isUnk ? '#ff7eb3' : undefined,
@@ -8146,52 +8793,7 @@ function AppInner({ currentUser, onSignOut }) {
                           return null;
                         };
 
-                        if (showWordButtons && (isSelecting || !hasPartsOrLocalGroupsInline)) {
-                          return (
-                            <div className="ayat-arabic" style={{ cursor: (aideMemoireClickMode || isReviseModeHere) ? "pointer" : "default" }}>
-                              {renderInlineGroupFeedbackBanner()}
-                              {(aideMemoireClickMode === "wordColor" || isReviseModeHere) && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}
-                              {ayatWords.map((w, wi) => {
-                                if (isReviseModeHere || aideMemoireClickMode === "wordColor" || aideMemoireClickMode === 'highlight' || aideMemoireClickMode === 'unknown') {
-                                  return renderInteractiveWordSpan(w, wi, wi < ayatWords.length - 1 ? " " : "");
-                                }
-                                const inExistingPart = wordsInParts.has(wi);
-                                const pi             = wordPartMap[wi];
-                                const isLearned      = pi !== undefined && (ld.parts || [])[pi]?.learned;
-                                const isPast         = !partSelectGroupId && wi < nextAvail;
-                                const isStart        = partSelectStep === 'end' && wi === partSelectStart;
-                                const isInPreview    = partSelectStep === 'end' && partSelectStart !== null && wi >= Math.min(partSelectStart, wi) && wi >= nextAvail && wi <= Math.max(partSelectStart, wi);
-                                // preview: between startIdx and current (we can't hover in React without extra state,
-                                // so we just highlight the chosen start word)
-                                let bg = "transparent", border = "var(--border)", color = "var(--text2)", cursor = "pointer";
-                                const globalWordColor = globalWordColors[normalizeAr(w)] || null;
-                                if (globalWordColor && !partSelectStep) {
-                                  bg = globalWordColor + "24"; border = globalWordColor; color = globalWordColor;
-                                }
-                                if (isPast || (inExistingPart && !partSelectGroupId)) {
-                                  bg = isLearned ? "rgba(76,175,129,.15)" : PART_COLORS[pi % PART_COLORS.length] ?? "rgba(62,184,160,.1)";
-                                  border = isLearned ? "var(--green)" : PART_BORDERS[pi % PART_BORDERS.length] ?? "var(--teal)";
-                                  color  = globalWordColor || "var(--text2)"; cursor = "default";
-                                } else if (isStart) {
-                                  bg = "rgba(201,168,76,.25)"; border = "var(--gold2)"; color = "var(--gold2)";
-                                } else if (partSelectStep === 'start') {
-                                  bg = "rgba(201,168,76,.04)"; border = "rgba(201,168,76,.5)"; color = "var(--gold)";
-                                } else if (partSelectStep === 'end') {
-                                  bg = "rgba(62,184,160,.05)"; border = "rgba(62,184,160,.5)"; color = "var(--teal2)";
-                                }
-                                return (
-                                  <span key={wi} onClick={e => handleInlineWordClick(e, wi)} style={{
-                                    display: "inline-block", margin: "2px 3px", padding: "2px 5px",
-                                    borderRadius: 5, border: `1px solid ${border}`,
-                                    background: bg, color, cursor,
-                                    transition: "all .12s",
-                                    fontFamily: "'Amiri Quran',serif",
-                                  }}>{w}</span>
-                                );
-                              })}
-                            </div>
-                          );
-                        }
+                        // Interactive word-button modes are rendered via unified <InlineWordDiscovery mode={unifiedInlineMode}> above.
 
                         if (showPartColors) {
                           // Render the partGroupCatalog once (moved up cleanly)
@@ -8233,7 +8835,7 @@ function AppInner({ currentUser, onSignOut }) {
                                     boxShadow:isActiveTargetGroup ? "0 0 0 2px rgba(201,168,76,0.28), 0 4px 12px rgba(0,0,0,0.3)" : "0 2px 8px rgba(0,0,0,0.2)",
                                     transition:"border-color .15s, box-shadow .15s",
                                   }}>
-                                  {isEditingThisGroup ? (
+                                  {isEditingThisGroup && !minimalistGroupsMode ? (
                                     <div
                                       dir="ltr"
                                       data-testid={`inline-edit-group-form-${group.id}`}
@@ -8338,6 +8940,22 @@ function AppInner({ currentUser, onSignOut }) {
                                         borderBottom:`1px solid ${groupAccent}45`,
                                       }}
                                     >
+                                      {minimalistGroupsMode ? (
+                                        <div
+                                          data-testid={`inline-part-group-name-${group.id}`}
+                                          style={{
+                                            display:"flex", alignItems:"center", gap:6,
+                                            flex:1, minWidth:0, textAlign:"start", padding:"2px 0",
+                                            color:groupAccent,
+                                            fontSize:9.5, lineHeight:1.35, letterSpacing:0.7, fontFamily:"'Cinzel',serif",
+                                            fontWeight:700,
+                                          }}
+                                        >
+                                          <span aria-hidden="true" style={{ width:8, height:8, borderRadius:2, background:groupAccent, flexShrink:0 }} />
+                                          <span>{group.name || "Bloc"}</span>
+                                        </div>
+                                      ) : (
+                                        <>
                                       <button
                                         type="button"
                                         data-testid={`inline-part-group-name-${group.id}`}
@@ -8367,6 +8985,7 @@ function AppInner({ currentUser, onSignOut }) {
                                               icon: "✂",
                                               message: `Découpage dans « ${group.name || "Bloc"} » — cliquez le 1er puis le dernier mot dans l’ayat.`,
                                               color: groupAccent,
+                                              dismissKey: "group_split_active",
                                             }, 6000);
                                             return;
                                           }
@@ -8375,6 +8994,7 @@ function AppInner({ currentUser, onSignOut }) {
                                             icon: "＋",
                                             message: `Mode sélection actif pour « ${group.name || "Bloc"} » — cliquez une partie dans l’ayat.`,
                                             color: groupAccent,
+                                            dismissKey: "group_selection_active",
                                           }, 6000);
                                         }}
                                         style={{
@@ -8430,6 +9050,8 @@ function AppInner({ currentUser, onSignOut }) {
                                           >🗑</button>
                                         </div>
                                       )}
+                                        </>
+                                      )}
                                     </div>
                                   )}
                                   {bodyContent}
@@ -8471,7 +9093,7 @@ function AppInner({ currentUser, onSignOut }) {
                                 const segBorder = hasPart ? `1px solid ${isPlaying ? "var(--teal2)" : isLearned ? "var(--green)" : PART_BORDERS[pi%PART_BORDERS.length]}` : "none";
                                 const group = part?.groupId ? partGroupCatalog.get(part.groupId) : null;
                                 const assignedTemplate = part?.templateId ? partTemplateCatalog.get(part.templateId) || null : null;
-                                const effectivePartColor = part?.color || group?.color;
+                                const effectivePartColor = resolveEffectivePartColor(part, { template: assignedTemplate, group });
                                 const isGroupTarget = isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah));
                                 const isInTargetGroup = isGroupTarget && part?.groupId === partGroupSelectionId;
                                 const activeTargetGroupObj = isGroupTarget ? partGroupCatalog.get(partGroupSelectionId) : null;
@@ -8494,7 +9116,7 @@ function AppInner({ currentUser, onSignOut }) {
                                         if (isInTargetTemplate) {
                                           setLData(ayatSurahNum, ayat.numberInSurah, d => ({
                                             ...d,
-                                            parts: (d.parts || []).map(p => p.id === part.id ? { ...p, templateId: null } : p),
+                                            parts: (d.parts || []).map(p => p.id === part.id ? clearPartTemplate(p) : p),
                                           }));
                                           showInlineGroupFeedback(ayatCompositeKey, {
                                             icon: "↺",
@@ -8570,7 +9192,7 @@ function AppInner({ currentUser, onSignOut }) {
                                       cursor:(isGroupTarget || isTemplateAssignTarget) && part ? "pointer" : (hasInteractiveClickMode ? "pointer" : (canPlay?"pointer":"default")),
                                       outline:(isInTargetGroup || isInTargetTemplate) ? "2px solid var(--gold2)" : "none",
                                       boxShadow: (isInTargetGroup || isInTargetTemplate) ? "0 0 8px rgba(201,168,76,0.28)" : "none",
-                                      transition:"all .15s",
+                                      transition:"background-color .15s ease, border-color .15s ease, box-shadow .15s ease",
                                     }}>
                                     {showInlineTemplateBadge && (
                                       <span
@@ -8624,6 +9246,8 @@ function AppInner({ currentUser, onSignOut }) {
                                         globalWordColors,
                                         globalWordStyles,
                                         globalWordRules,
+                                        globalWordTypes: activeWordTypes,
+                                        wordTypeMap: activeWordTypeMap,
                                         phraseMatch,
                                         rootHighlight,
                                         normalizeWord: normalizeAr,
@@ -8653,6 +9277,8 @@ function AppInner({ currentUser, onSignOut }) {
                                       return (
                                         <span key={wii}
                                           data-global-word-color={globalWordColor || undefined}
+                                          data-global-word-type-id={resolvedStyle?.typeId || undefined}
+                                          data-global-word-type-name={resolvedStyle?.typeName || undefined}
                                           data-global-phrase-id={resolvedStyle?.phraseId || undefined}
                                           data-global-rule-id={resolvedStyle?.ruleId || undefined}
                                           data-shared-root={resolvedStyle?.sharedRoot || undefined}
@@ -8690,7 +9316,7 @@ function AppInner({ currentUser, onSignOut }) {
                                         </span>
                                       );
                                     })}
-                                    {isEditingThisPartsGroup && part && (
+                                    {isEditingThisPartsGroup && !minimalistGroupsMode && part && (
                                       <button
                                         type="button"
                                         data-testid={`inline-remove-part-from-group-${part.id}`}
@@ -8720,7 +9346,7 @@ function AppInner({ currentUser, onSignOut }) {
                                 );
                             };
 return (
-                            <div className="ayat-arabic">
+                            <div className={`ayat-arabic${submenuAnimationEnabled ? " inline-mode-transition" : ""}`}>
                               {renderInlineGroupFeedbackBanner()}
                               {(isOpen || isCreatingGroupHere) && showParts && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}
                               {!(isOpen || isCreatingGroupHere) && (aideMemoireClickMode === "wordColor" || isReviseModeHere) && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}
@@ -8742,7 +9368,7 @@ return (
                                 group,
                                 [],
                                 `ayat-empty-group-${group.id}`,
-                                (
+                                minimalistGroupsMode ? null : (
                                   <div dir="ltr" style={{ fontSize: 10, color: "var(--text3)", fontStyle: "italic", padding: "2px 0" }}>
                                     {(ld.parts || []).length > 0
                                       ? "Aucune partie assignée — cliquez le nom du groupe puis une partie de l’ayat."
@@ -8756,7 +9382,7 @@ return (
 
                         if (hasAnnotations) {
                           return (
-                            <div className="ayat-arabic">
+                            <div className={`ayat-arabic${submenuAnimationEnabled ? " inline-mode-transition" : ""}`}>
                               {renderInlineGroupFeedbackBanner()}
                               {(isOpen || isCreatingGroupHere) && renderInlineGroupToolbar(false)}
                               {ayatWords.map((w, wi) => {
@@ -9007,8 +9633,9 @@ return (
                           </FastUiSlot>
 
                           {/* Selection hint bar shown above the ayat when selecting */}
+                          <AnimatedCollapsible isOpen={isSelecting || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah))}>
                           {(isSelecting || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah))) && (
-                            <div data-testid="part-group-selection-hint" data-ayat-number={ayat.numberInSurah} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "6px 22px 2px", background: "rgba(201,168,76,.05)" }}>
+                            <div className={`part-selection-hint-anim${submenuAnimationEnabled ? "" : " no-anim"}`} data-testid="part-group-selection-hint" data-ayat-number={ayat.numberInSurah} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "6px 22px 2px", background: "rgba(201,168,76,.05)" }}>
                               <span style={{ fontSize: 9, letterSpacing: 1.5, color: partSelectStep === 'start' ? "var(--gold2)" : "var(--teal2)", fontFamily: "'Cinzel',serif" }}>
                                 {partGroupSelectionId ? "AJOUT AU BLOC — CLIQUEZ UNE PARTIE EXISTANTE DANS L’AYAT" : (partSelectStep === 'start' ? "① CLIQUEZ LE PREMIER MOT" : `② CLIQUEZ LE DERNIER MOT — début : `)}
                                 {partSelectStep === 'end' && partSelectStart !== null && (
@@ -9067,27 +9694,70 @@ return (
                               </button>
                             </div>
                           )}
+                          </AnimatedCollapsible>
 
                           <div className={`ayat-main${isPlaying ? " ayat-playing" : ""}`}
                             ref={el => {
                               ayatBodyRefs.current[ayatCompositeKey] = el;
                               if (!isOtherSurah) ayatBodyRefs.current[ayat.numberInSurah] = el;
                             }}
-                            onClick={() => {
+                            onClick={(e) => {
                               if (isSelecting) return; // don't open/close while selecting
-                              if (isOtherSurah) {
-                                setOpenCrossAyatKey(isOpen ? null : ayatCompositeKey);
-                                if (!isOpen) setOpenAyatNum(null);
-                              } else {
-                                setOpenAyatNum(isOpen ? null : ayat.numberInSurah);
-                                if (!isOpen) setOpenCrossAyatKey(null);
+                              if (selectionScrollTimerRef.current) {
+                                clearTimeout(selectionScrollTimerRef.current);
+                                selectionScrollTimerRef.current = null;
                               }
+                              cancelSelectionScrollAnimation();
+                              pendingSelectionScrollRef.current = null;
                               if (isOpen) {
+                                if (isOtherSurah) {
+                                  setOpenCrossAyatKey(null);
+                                } else {
+                                  setOpenAyatNum(null);
+                                }
+                                selectionDrivenRouteRef.current = null;
                                 setAideMemoireClickModes(prev => { const n={...prev}; delete n[ayat.numberInSurah]; return n; });
                                 setInlineGroupCreate(curr => curr?.ayatKey === ayatCompositeKey ? null : curr);
                                 setInlineGroupEdit(curr => curr?.ayatKey === ayatCompositeKey ? null : curr);
+                                return;
                               }
-                              if (!isOpen) setSubmenuMode("lecture");
+                              const openSubmenuNow = () => {
+                                selectionScrollCancelRef.current = null;
+                                selectionSmoothScrollUntilRef.current = 0;
+                                selectionDrivenRouteRef.current = {
+                                  surahNum: ayatSurahNum,
+                                  ayatNum: ayat.numberInSurah,
+                                  expiresAt: Date.now() + 1500,
+                                };
+                                if (isOtherSurah) {
+                                  setOpenCrossAyatKey(ayatCompositeKey);
+                                  setOpenAyatNum(null);
+                                } else {
+                                  setOpenAyatNum(ayat.numberInSurah);
+                                  setOpenCrossAyatKey(null);
+                                }
+                                setSubmenuMode("lecture");
+                              };
+                              const targetEl = e?.currentTarget?.closest?.(".ayat-row") || ayatRefs.current[ayatCompositeKey] || ayatRefs.current[ayat.numberInSurah];
+                              openSubmenuNow();
+                              if (!disableAyatAutoScroll && targetEl?.nodeType === 1 && ayatScrollRef.current?.contains?.(targetEl)) {
+                                selectionScrollCancelRef.current = smoothScrollElementToContainerTop(
+                                  ayatScrollRef.current,
+                                  targetEl,
+                                  {
+                                    behavior: getPostAnimationScrollBehavior(),
+                                    topOffset: 16,
+                                    durationMinMs: submenuAnimationEnabled ? SUBMENU_OPEN_DURATION_MS : 200,
+                                    onDuration: (duration) => {
+                                      selectionSmoothScrollUntilRef.current = Date.now() + duration + 180;
+                                    },
+                                    onComplete: () => {
+                                      selectionScrollCancelRef.current = null;
+                                      selectionSmoothScrollUntilRef.current = 0;
+                                    },
+                                  }
+                                );
+                              }
                             }}>
                             <div className="ayat-left-col" style={{ display:"flex", flexDirection:"column", alignItems:"center", gap: uiEditMode ? 14 : 5, flexShrink:0 }}>
                               {isOtherSurah && (
@@ -9576,7 +10246,7 @@ return (
             onOpenOptionsModal={() => setShowOptionsModal(true)}
             onOpenGlobalWordColorsModal={(tab = "colors") => setGlobalWordColorsModalTarget({
               standalone: true,
-              tab: tab === "groups" ? "groups" : "colors",
+              tab: ["groups", "types", "phrases", "templates", "rules", "roots"].includes(tab) ? tab : "colors",
               surahNum: null,
               ayatNum: null,
               ayatKey: null,
@@ -9589,6 +10259,10 @@ return (
             selectedSurah={selectedSurah}
             activeHizb={resolvedActiveHizb || activeHizbCoran}
             initialTab={headerToolsInitialTab}
+            tooltipsEnabled={tooltipsEnabled}
+            onToggleTooltips={() => setTooltipsEnabled(v => !v)}
+            minimalistGroupsMode={minimalistGroupsMode}
+            onToggleMinimalistGroups={() => setMinimalistGroupsMode(v => !v)}
           /></Suspense>
         )}
 
@@ -9730,7 +10404,7 @@ return (
             const targetAyat = openAyatNum;
             if (targetAyat != null) {
               requestAnimationFrame(() => {
-                ayatRefs.current[targetAyat]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                ayatRefs.current[targetAyat]?.scrollIntoView({ behavior: getPostAnimationScrollBehavior(), block: 'start' });
               });
             }
             showToast(isPriority3DProfile(uxMode) ? "Liste des versets affichée" : "Mode de lecture normal rétabli", "info");
@@ -9856,9 +10530,21 @@ return (
               globalWordColors={globalWordColors}
               globalWordStyles={globalWordStyles}
               globalWordRules={globalWordRules}
+              globalWordTypes={isElementVisible(uiElementsVisibility, "wordTypesColoring") ? globalWordTypes : []}
               selectedGlobalWordColor={selectedGlobalWordColor}
+              selectedGlobalWordTypeId={isElementVisible(uiElementsVisibility, "wordTypesColoring") ? selectedGlobalWordTypeId : null}
               onSetGlobalWordColor={setGlobalWordColor}
               onSelectedGlobalWordColorChange={setSelectedGlobalWordColor}
+              onSelectedGlobalWordTypeIdChange={setSelectedGlobalWordTypeId}
+              onToggleWordInGlobalWordType={toggleWordInGlobalWordTypeHandler}
+              onOpenGlobalWordColorsModal={(tab = "types") => setGlobalWordColorsModalTarget({
+                standalone: false,
+                tab,
+                surahNum: selectedSurah.number,
+                ayatNum: currentAyat.numberInSurah,
+                ayatKey: getAyatSelectionKey(selectedSurah.number, currentAyat.numberInSurah),
+                words: (currentAyat.text || "").split(" ").filter(Boolean),
+              })}
               onCreateGlobalPartGroup={createGlobalPartGroup}
               onUpdateGlobalPartGroup={updateGlobalPartGroup}
               onDeleteGlobalPartGroup={deleteGlobalPartGroup}
@@ -9875,6 +10561,7 @@ return (
 
 
               onStartPartCreate={(groupId = null) => {
+                closeDiscoveryWithTransition(getAyatSelectionKey(selectedSurah.number, currentAyat.numberInSurah));
                 setPartSelectGroupId(null);
                 setPartGroupSelectionId(null);
                 setPartGroupSelectionAyat(null);
@@ -9897,6 +10584,67 @@ return (
               setAideMemoireClickMode={(m)=>setAideMemoireClickModes(prev=>({...prev,[currentAyat.numberInSurah]:m}))}
               spellCheck={spellCheck}
               wbwWords={wbwTranslations[`${translationLang}:${selectedSurah.number}`]?.[currentAyat.numberInSurah] || null}
+              isDiscoveryActive={isDiscoveryActive(inlineDiscoveryByAyat, getAyatSelectionKey(selectedSurah.number, currentAyat.numberInSurah))}
+              discoveryRevealedIndices={inlineDiscoveryByAyat[getAyatSelectionKey(selectedSurah.number, currentAyat.numberInSurah)]?.revealedIndices || null}
+              discoveryShowParts={discoveryShowParts}
+              onToggleDiscoveryShowParts={() => setDiscoveryShowParts(v => !v)}
+              minimalistGroupsMode={minimalistGroupsMode}
+              isInlineReviseMode={Boolean(inlineReviseModeByAyat[getAyatSelectionKey(selectedSurah.number, currentAyat.numberInSurah)])}
+              onToggleInlineReviseMode={() => {
+                const key = getAyatSelectionKey(selectedSurah.number, currentAyat.numberInSurah);
+                setInlineReviseModeByAyat((prev) => ({ ...prev, [key]: !prev[key] }));
+              }}
+              onToggleInlineReviseWord={(wi) => {
+                const totalW = (currentAyat?.text || "").split(" ").filter(Boolean).length;
+                setLData(selectedSurah.number, currentAyat.numberInSurah, (d) =>
+                  toggleWordInRevision(d, wi, totalW)
+                );
+              }}
+              onToggleDiscovery={() => {
+                const key = getAyatSelectionKey(selectedSurah.number, currentAyat.numberInSurah);
+                if (aideMemoireClickModes[currentAyat.numberInSurah]) {
+                  handleSetAideMemoireClickMode(currentAyat.numberInSurah, null);
+                }
+                toggleDiscoveryWithTransition(key);
+              }}
+              onDiscoveryToggleWord={(wi) => {
+                const key = getAyatSelectionKey(selectedSurah.number, currentAyat.numberInSurah);
+                const totalW = (currentAyat?.text || "").split(" ").filter(Boolean).length;
+                setInlineDiscoveryByAyat((prev) =>
+                  toggleDiscoveryWordIndex(prev, key, wi, totalW)
+                );
+              }}
+              onDiscoveryRevealNext={() => {
+                const key = getAyatSelectionKey(selectedSurah.number, currentAyat.numberInSurah);
+                const totalW = (currentAyat?.text || "").split(" ").filter(Boolean).length;
+                setInlineDiscoveryByAyat((prev) =>
+                  revealNextDiscoveryWord(prev, key, totalW)
+                );
+              }}
+              onDiscoveryHideLast={() => {
+                const key = getAyatSelectionKey(selectedSurah.number, currentAyat.numberInSurah);
+                const totalW = (currentAyat?.text || "").split(" ").filter(Boolean).length;
+                setInlineDiscoveryByAyat((prev) =>
+                  hideLastDiscoveryWord(prev, key, totalW)
+                );
+              }}
+              onDiscoveryRevealAll={() => {
+                const key = getAyatSelectionKey(selectedSurah.number, currentAyat.numberInSurah);
+                const totalW = (currentAyat?.text || "").split(" ").filter(Boolean).length;
+                setInlineDiscoveryByAyat((prev) =>
+                  revealAllDiscoveryWords(prev, key, totalW)
+                );
+              }}
+              onDiscoveryHideAll={() => {
+                const key = getAyatSelectionKey(selectedSurah.number, currentAyat.numberInSurah);
+                setInlineDiscoveryByAyat((prev) =>
+                  hideAllDiscoveryWords(prev, key)
+                );
+              }}
+              onDiscoveryClose={() => {
+                const key = getAyatSelectionKey(selectedSurah.number, currentAyat.numberInSurah);
+                closeDiscoveryWithTransition(key);
+              }}
             /></Suspense>
           );
         })()}
@@ -9920,6 +10668,18 @@ return (
               onCreateWordRule={createGlobalWordRule}
               onUpdateWordRule={updateGlobalWordRule}
               onDeleteWordRule={deleteGlobalWordRule}
+              showWordTypes={isElementVisible(uiElementsVisibility, "wordTypesColoring")}
+              globalWordTypes={globalWordTypes}
+              selectedWordTypeId={selectedGlobalWordTypeId}
+              onSelectedWordTypeIdChange={setSelectedGlobalWordTypeId}
+              onCreateWordType={createGlobalWordType}
+              onUpdateWordType={updateGlobalWordType}
+              onDeleteWordType={deleteGlobalWordType}
+              onAddWordsToWordType={addWordsToGlobalWordTypeHandler}
+              onRemoveWordFromWordType={removeWordFromGlobalWordTypeHandler}
+              onToggleWordInWordType={toggleWordInGlobalWordTypeHandler}
+              onRestoreDefaultWordTypes={restoreDefaultGlobalWordTypesHandler}
+              onImportWordTypes={importGlobalWordTypesHandler}
               rootHighlightScope={rootHighlightScope}
               onRootHighlightScopeChange={(nextScope) => {
                 setRootHighlightScope(nextScope);
@@ -9963,6 +10723,7 @@ return (
                   icon: "▦",
                   message: "Mode ajout au groupe actif — cliquez sur des parties de l’ayat.",
                   color: groupColor,
+                  dismissKey: "group_add_mode_active",
                 }, 6000);
               }}
               isWordColorModeActive={Boolean(!globalWordColorsModalTarget.standalone && aideMemoireClickModes[globalWordColorsModalTarget.ayatNum] === "wordColor")}
@@ -9995,6 +10756,7 @@ return (
                     icon: "🎨",
                     message: `Mode coloration actif (${selectedGlobalWordColor}) — cliquez sur les mots de l’ayat.`,
                     color: selectedGlobalWordColor,
+                    dismissKey: "word_color_mode_active",
                   }, 6000);
                 } else {
                   showInlineGroupFeedback(target.ayatKey, {

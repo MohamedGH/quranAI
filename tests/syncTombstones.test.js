@@ -205,6 +205,9 @@ describe("synchronized deletions via versioned tombstones", () => {
       [TOMBSTONE_SCOPES.GLOBAL_WORD_STYLES]: {
         "الله": createTombstone({ id: "الله", deletedBy: "dev-1", version: 1, deletedAt: deleteAt }),
       },
+      [TOMBSTONE_SCOPES.GLOBAL_WORD_TYPES]: {
+        "wt-old": createTombstone({ id: "wt-old", deletedBy: "dev-1", version: 1, deletedAt: deleteAt }),
+      },
     };
 
     const staleRemotePrefs = {
@@ -216,6 +219,10 @@ describe("synchronized deletions via versioned tombstones", () => {
             { id: "g-live", name: "Live", updatedAt: "2026-12-01T00:00:00.000Z" },
           ],
           globalWordRules: [{ id: "r-old", updatedAt: "2026-12-01T00:00:00.000Z" }],
+          globalWordTypes: [
+            { id: "wt-old", name: "OldType", color: "#5bc8f5", words: ["رب"], updatedAt: "2026-12-01T00:00:00.000Z" },
+            { id: "wt-live", name: "Verbe", color: "#6fcf9a", words: ["قال"], updatedAt: "2026-12-01T00:00:00.000Z" },
+          ],
           globalPhrasePatterns: [{ id: "p-old", updatedAt: "2026-12-01T00:00:00.000Z" }],
           globalPartTemplates: [{ id: "t-old", updatedAt: "2026-12-01T00:00:00.000Z" }],
           concordanceLinks: [{ key: "link-old", updatedAt: "2026-12-01T00:00:00.000Z" }],
@@ -230,6 +237,7 @@ describe("synchronized deletions via versioned tombstones", () => {
     const q = mergedPrefs[DATA_KEYS.OPTIONS].quran;
     expect(q.globalPartGroups.map((g) => g.id)).toEqual(["g-live"]);
     expect(q.globalWordRules).toEqual([]);
+    expect(q.globalWordTypes.map((t) => t.id)).toEqual(["wt-live"]);
     expect(q.globalPhrasePatterns).toEqual([]);
     expect(q.globalPartTemplates).toEqual([]);
     expect(q.concordanceLinks).toEqual([]);

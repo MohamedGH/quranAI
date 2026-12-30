@@ -729,6 +729,12 @@ export function mergePreferencesDomain(localData = {}, remoteData = {}, { prefer
     idKey,
     ts[TOMBSTONE_SCOPES.GLOBAL_WORD_RULES]
   );
+  mergedQuran.globalWordTypes = mergeArrayByIdOrKey(
+    localQuran.globalWordTypes,
+    remoteQuran.globalWordTypes,
+    idKey,
+    ts[TOMBSTONE_SCOPES.GLOBAL_WORD_TYPES]
+  );
   mergedQuran.globalPhrasePatterns = mergeArrayByIdOrKey(
     localQuran.globalPhrasePatterns,
     remoteQuran.globalPhrasePatterns,

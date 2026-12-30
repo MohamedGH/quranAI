@@ -516,7 +516,8 @@
         "src/components/questions/ReconstructQuestion.jsx",
         "src/components/questions/CompareVerseQuestion.jsx",
         "src/components/questions/MatchAyatNumberQuestion.jsx",
-        "src/components/questions/SequenceReconstructionQuestion.jsx"
+        "src/components/questions/SequenceReconstructionQuestion.jsx",
+        "src/components/common/app.css"
       ],
       "testFiles": [
         "e2e/specialized-exercises.spec.js",
@@ -550,7 +551,8 @@
         "tests/persistenceRepository.test.js",
         "tests/fullScreenPlayback.test.jsx",
         "tests/globalAyatGroupsAndColors.test.jsx",
-        "tests/globalWordColorsModal.test.jsx"
+        "tests/globalWordColorsModal.test.jsx",
+        "tests/globalWordTypes.test.jsx"
       ],
       "layers": [
         "unit",
@@ -563,8 +565,7 @@
       "feature": "Cycle de vie de l'application : démarrage, restauration directe de la dernière route et performances du lecteur Coran. La liste virtualisée monte au plus 60 lignes et vérifie que les 286 Ayat visités reçoivent leur rendu Tajwid complet.",
       "sourceFiles": [
         "src/utils/readingPerformance.js",
-        "src/App.jsx",
-        "src/components/common/app.css"
+        "src/App.jsx"
       ],
       "testFiles": [
         "e2e/auth-session.spec.js",
@@ -572,8 +573,8 @@
         "tests/authBootstrap.test.js",
         "tests/readingPerformance.test.js",
         "tests/globalAyatGroupsAndColors.test.jsx",
-        "tests/accountIsolation.test.js",
-        "e2e/quran-interaction-performance.spec.js"
+        "tests/globalWordTypes.test.jsx",
+        "tests/accountIsolation.test.js"
       ],
       "layers": [
         "unit",
@@ -673,13 +674,11 @@
         "src/components/common/VersePresentationPicker.jsx"
       ],
       "testFiles": [
-        "tests/versePresentationModes.test.jsx",
-        "e2e/quran-interaction-performance.spec.js"
+        "tests/versePresentationModes.test.jsx"
       ],
       "layers": [
         "unit",
-        "component",
-        "e2e"
+        "component"
       ]
     },
     {
@@ -689,13 +688,11 @@
         "src/components/common/AnimatedWrappers.jsx"
       ],
       "testFiles": [
-        "tests/submenuAnimation.test.jsx",
-        "e2e/quran-interaction-performance.spec.js"
+        "tests/submenuAnimation.test.jsx"
       ],
       "layers": [
         "unit",
-        "component",
-        "e2e"
+        "component"
       ]
     },
     {
@@ -706,7 +703,8 @@
         "src/components/common/InlineWordDiscovery.jsx"
       ],
       "testFiles": [
-        "tests/inlineWordDiscovery.test.jsx"
+        "tests/inlineWordDiscovery.test.jsx",
+        "tests/globalWordTypes.test.jsx"
       ],
       "layers": [
         "unit",
@@ -714,15 +712,19 @@
       ]
     },
     {
-      "id": "learning.aide-memoire-subject-editor",
-      "feature": "Édition du sujet d'un Ayat dans le mode Aide-mémoire, avec préservation du brouillon local pendant l'hydratation cloud et actualisation lors d'un changement d'Ayat.",
+      "id": "quran.ux-controls-and-layout",
+      "feature": "Masquage des parties/groupes uniquement en découverte inline, désactivation globale des infobulles, décalage de scroll à l'ouverture d'ayat, barre d'outils inline empilée, mode minimaliste groupes/parties et sous-menu lecture compact",
       "sourceFiles": [
-        "src/components/modes/AideMemoireMode.jsx"
+        "src/utils/tooltipManager.js"
       ],
       "testFiles": [
-        "tests/aideMemoireMode.test.jsx"
+        "tests/uxControlsAndFixes.test.jsx",
+        "tests/inlineWordDiscovery.test.jsx",
+        "tests/submenuAnimation.test.jsx",
+        "tests/uiVisibilityManager.test.js"
       ],
       "layers": [
+        "unit",
         "component"
       ]
     }

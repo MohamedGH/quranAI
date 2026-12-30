@@ -88,6 +88,9 @@ const applyPreferenceTombstones = (quranPrefs, tombstones) => {
   if (Array.isArray(next.globalWordRules) && tombstones[TOMBSTONE_SCOPES.GLOBAL_WORD_RULES]) {
     next.globalWordRules = filterArrayWithTombstones(next.globalWordRules, tombstones[TOMBSTONE_SCOPES.GLOBAL_WORD_RULES], idKey);
   }
+  if (Array.isArray(next.globalWordTypes) && tombstones[TOMBSTONE_SCOPES.GLOBAL_WORD_TYPES]) {
+    next.globalWordTypes = filterArrayWithTombstones(next.globalWordTypes, tombstones[TOMBSTONE_SCOPES.GLOBAL_WORD_TYPES], idKey);
+  }
   if (Array.isArray(next.globalPhrasePatterns) && tombstones[TOMBSTONE_SCOPES.GLOBAL_PHRASE_PATTERNS]) {
     next.globalPhrasePatterns = filterArrayWithTombstones(next.globalPhrasePatterns, tombstones[TOMBSTONE_SCOPES.GLOBAL_PHRASE_PATTERNS], idKey);
   }
@@ -257,13 +260,47 @@ export const PersistenceRepository = {
         if (!isRecord(incoming)) continue;
         const localOptions = asRecord(local);
         let mergedQuran = { ...asRecord(localOptions.quran) };
+        const localGlobalWordTypes = normalizeQuranPreferenceValue(
+          "globalWordTypes",
+          Array.isArray(mergedQuran.globalWordTypes)
+            ? mergedQuran.globalWordTypes
+            : readLocal(QURAN_PREFERENCE_STORAGE_KEYS.globalWordTypes, undefined)
+        );
         for (const [field, value] of Object.entries(asRecord(incoming.quran))) {
-          if (Object.prototype.hasOwnProperty.call(QURAN_PREFERENCE_STORAGE_KEYS, field)) {
+          if (field === "globalWordTypes") {
+            const incomingWordTypes = normalizeQuranPreferenceValue(field, value);
+            if (incomingWordTypes !== undefined) {
+              const byId = new Map();
+              const order = [];
+              const ingestWordTypes = (list, preferIncoming) => {
+                for (const item of list) {
+                  if (!isRecord(item) || item.id == null) continue;
+                  const id = String(item.id);
+                  if (!byId.has(id)) {
+                    byId.set(id, item);
+                    order.push(id);
+                  } else {
+                    const existing = byId.get(id);
+                    const incomingNewer = String(item.updatedAt || "") >= String(existing.updatedAt || "");
+                    if (incomingNewer && (String(item.updatedAt || "") > String(existing.updatedAt || "") || preferIncoming)) {
+                      byId.set(id, { ...existing, ...item });
+                    }
+                  }
+                }
+              };
+              ingestWordTypes(Array.isArray(localGlobalWordTypes) ? localGlobalWordTypes : [], false);
+              ingestWordTypes(incomingWordTypes, true);
+              mergedQuran.globalWordTypes = order.map((id) => byId.get(id));
+            }
+          } else if (Object.prototype.hasOwnProperty.call(QURAN_PREFERENCE_STORAGE_KEYS, field)) {
             const normalized = normalizeQuranPreferenceValue(field, value);
             if (normalized !== undefined) mergedQuran[field] = normalized;
           } else {
             mergedQuran[field] = value;
           }
+        }
+        if (mergedQuran.globalWordTypes === undefined && Array.isArray(localGlobalWordTypes)) {
+          mergedQuran.globalWordTypes = localGlobalWordTypes;
         }
         mergedQuran = applyPreferenceTombstones(mergedQuran, mergedTombstones);
         const mergedUi = {

@@ -65,7 +65,11 @@ export function HeaderToolsModal({
   listening,
   selectedSurah,
   activeHizb,
-  initialTab = 'tools'
+  initialTab = 'tools',
+  tooltipsEnabled = true,
+  onToggleTooltips,
+  minimalistGroupsMode = false,
+  onToggleMinimalistGroups,
 }) {
   const [activeTab, setActiveTab] = useState(initialTab);
   const isOnline = useOnlineStatus();
@@ -412,12 +416,13 @@ export function HeaderToolsModal({
                     style={{
                       position: 'absolute',
                       top: 3,
-                      left: compactMode ? 23 : 3,
+                      left: 3,
                       width: 18,
                       height: 18,
                       borderRadius: '50%',
                       background: '#fff',
-                      transition: 'left .2s',
+                      transform: compactMode ? 'translateX(20px)' : 'translateX(0)',
+                      transition: 'transform .2s cubic-bezier(.16,1,.3,1)',
                       boxShadow: '0 1px 3px rgba(0,0,0,0.3)',
                     }}
                   />
@@ -488,17 +493,173 @@ export function HeaderToolsModal({
                     style={{
                       position: 'absolute',
                       top: 3,
-                      left: uxMode === UX_MODES.LOW_VISION ? 23 : 3,
+                      left: 3,
                       width: 18,
                       height: 18,
                       borderRadius: '50%',
                       background: uxMode === UX_MODES.LOW_VISION ? '#020306' : '#fff',
-                      transition: 'left .2s',
+                      transform: uxMode === UX_MODES.LOW_VISION ? 'translateX(20px)' : 'translateX(0)',
+                      transition: 'transform .2s cubic-bezier(.16,1,.3,1), background-color .2s ease',
                       boxShadow: '0 1px 3px rgba(0,0,0,0.3)',
                     }}
                   />
                 </button>
               </div>
+
+              {/* Infobulles globales */}
+              <EditableUiSlot elementId="tooltipsToggle" inline={false}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '12px 14px',
+                    borderRadius: 10,
+                    background: 'var(--surface2)',
+                    border: `1px solid ${!tooltipsEnabled ? 'rgba(201, 168, 76, 0.45)' : 'rgba(255, 255, 255, 0.07)'}`,
+                    transition: 'all .2s',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <div
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 8,
+                        background: tooltipsEnabled ? 'rgba(91, 200, 245, 0.14)' : 'rgba(255, 255, 255, 0.04)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: 18,
+                      }}
+                    >
+                      💬
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text)' }}>
+                        Infobulles {!tooltipsEnabled && <span style={{ color: 'var(--gold2)', fontSize: 9, fontWeight: 700, marginLeft: 4 }}>· DÉSACTIVÉES</span>}
+                      </div>
+                      <div style={{ fontSize: 9, color: 'var(--text3)', marginTop: 2 }}>
+                        Afficher ou masquer toutes les infobulles (natives, glossaire et aides rapides)
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    id="toggle-tooltips-switch"
+                    data-testid="tools-toggle-tooltips"
+                    role="switch"
+                    aria-checked={Boolean(tooltipsEnabled)}
+                    aria-label="Activer ou désactiver toutes les infobulles"
+                    onClick={() => onToggleTooltips?.()}
+                    style={{
+                      width: 44,
+                      height: 24,
+                      borderRadius: 12,
+                      border: 'none',
+                      padding: 0,
+                      background: tooltipsEnabled ? 'var(--teal)' : 'rgba(255, 255, 255, 0.15)',
+                      position: 'relative',
+                      cursor: 'pointer',
+                      transition: 'background .2s',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <div
+                      style={{
+                        position: 'absolute',
+                        top: 3,
+                        left: 3,
+                        width: 18,
+                        height: 18,
+                        borderRadius: '50%',
+                        background: '#fff',
+                        transform: tooltipsEnabled ? 'translateX(20px)' : 'translateX(0)',
+                        transition: 'transform .2s cubic-bezier(.16,1,.3,1)',
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.3)',
+                      }}
+                    />
+                  </button>
+                </div>
+              </EditableUiSlot>
+
+              {/* Mode minimaliste groupes & parties */}
+              <EditableUiSlot elementId="minimalistGroupsToggle" inline={false}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '12px 14px',
+                    borderRadius: 10,
+                    background: 'var(--surface2)',
+                    border: `1px solid ${minimalistGroupsMode ? 'rgba(62, 184, 160, 0.45)' : 'rgba(255, 255, 255, 0.07)'}`,
+                    transition: 'all .2s',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <div
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 8,
+                        background: minimalistGroupsMode ? 'rgba(62, 184, 160, 0.16)' : 'rgba(255, 255, 255, 0.04)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: 18,
+                        color: minimalistGroupsMode ? 'var(--teal2)' : 'var(--text2)',
+                      }}
+                    >
+                      ▫
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text)' }}>
+                        Groupes & Parties Minimalistes {minimalistGroupsMode && <span style={{ color: 'var(--teal2)', fontSize: 9, fontWeight: 700, marginLeft: 4 }}>· ACTIF</span>}
+                      </div>
+                      <div style={{ fontSize: 9, color: 'var(--text3)', marginTop: 2 }}>
+                        Affiche uniquement le nom et la bordure, sans boutons d'édition ni compteurs
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    id="toggle-minimalist-groups-switch"
+                    data-testid="tools-toggle-minimalist-groups"
+                    role="switch"
+                    aria-checked={Boolean(minimalistGroupsMode)}
+                    aria-label="Activer ou désactiver le mode minimaliste des groupes et parties"
+                    onClick={() => onToggleMinimalistGroups?.()}
+                    style={{
+                      width: 44,
+                      height: 24,
+                      borderRadius: 12,
+                      border: 'none',
+                      padding: 0,
+                      background: minimalistGroupsMode ? 'var(--teal)' : 'rgba(255, 255, 255, 0.15)',
+                      position: 'relative',
+                      cursor: 'pointer',
+                      transition: 'background .2s',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <div
+                      style={{
+                        position: 'absolute',
+                        top: 3,
+                        left: 3,
+                        width: 18,
+                        height: 18,
+                        borderRadius: '50%',
+                        background: '#fff',
+                        transform: minimalistGroupsMode ? 'translateX(20px)' : 'translateX(0)',
+                        transition: 'transform .2s cubic-bezier(.16,1,.3,1)',
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.3)',
+                      }}
+                    />
+                  </button>
+                </div>
+              </EditableUiSlot>
 
               {/* Couleurs globales des mots & Groupes communs à tous les ayats */}
               <div
@@ -967,12 +1128,13 @@ export function HeaderToolsModal({
                     style={{
                       position: 'absolute',
                       top: 3,
-                      left: showArabicKeyboard ? 23 : 3,
+                      left: 3,
                       width: 18,
                       height: 18,
                       borderRadius: '50%',
                       background: '#fff',
-                      transition: 'left .2s',
+                      transform: showArabicKeyboard ? 'translateX(20px)' : 'translateX(0)',
+                      transition: 'transform .2s cubic-bezier(.16,1,.3,1)',
                       boxShadow: '0 1px 3px rgba(0,0,0,0.3)'
                     }}
                   />
@@ -989,7 +1151,7 @@ export function HeaderToolsModal({
                   borderRadius: 10,
                   background: 'var(--surface2)',
                   border: `1px solid ${fullScreenSelectedAyat ? 'rgba(201, 168, 76, 0.4)' : 'rgba(255, 255, 255, 0.07)'}`,
-                  transition: 'all .2s'
+                  transition: 'border-color .2s ease, background-color .2s ease'
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -1035,12 +1197,13 @@ export function HeaderToolsModal({
                     style={{
                       position: 'absolute',
                       top: 3,
-                      left: fullScreenSelectedAyat ? 23 : 3,
+                      left: 3,
                       width: 18,
                       height: 18,
                       borderRadius: '50%',
                       background: '#fff',
-                      transition: 'left .2s',
+                      transform: fullScreenSelectedAyat ? 'translateX(20px)' : 'translateX(0)',
+                      transition: 'transform .2s cubic-bezier(.16,1,.3,1)',
                       boxShadow: '0 1px 3px rgba(0,0,0,0.3)'
                     }}
                   />
@@ -1165,12 +1328,13 @@ export function HeaderToolsModal({
                     style={{
                       position: 'absolute',
                       top: 3,
-                      left: showRappel ? 23 : 3,
+                      left: 3,
                       width: 18,
                       height: 18,
                       borderRadius: '50%',
                       background: '#fff',
-                      transition: 'left .2s',
+                      transform: showRappel ? 'translateX(20px)' : 'translateX(0)',
+                      transition: 'transform .2s cubic-bezier(.16,1,.3,1)',
                       boxShadow: '0 1px 3px rgba(0,0,0,0.3)'
                     }}
                   />
@@ -1503,12 +1667,13 @@ export function HeaderToolsModal({
                       style={{
                         position: 'absolute',
                         top: 2,
-                        left: showBeginnerGuides ? 20 : 2,
+                        left: 2,
                         width: 18,
                         height: 18,
                         borderRadius: '50%',
                         background: '#fff',
-                        transition: 'left .2s',
+                        transform: showBeginnerGuides ? 'translateX(18px)' : 'translateX(0)',
+                        transition: 'transform .2s cubic-bezier(.16,1,.3,1)',
                       }}
                     />
                   </button>
@@ -1558,12 +1723,13 @@ export function HeaderToolsModal({
                     style={{
                       position: 'absolute',
                       top: 2,
-                      left: compactMode ? 20 : 2,
+                      left: 2,
                       width: 18,
                       height: 18,
                       borderRadius: '50%',
                       background: '#fff',
-                      transition: 'left .2s',
+                      transform: compactMode ? 'translateX(18px)' : 'translateX(0)',
+                      transition: 'transform .2s cubic-bezier(.16,1,.3,1)',
                     }}
                   />
                 </button>

@@ -774,4 +774,33 @@ describe("Unified Persistence Repository", () => {
     });
   });
 
+  it("serializes and merges globalWordTypes through quran_global_word_types and cloud options", () => {
+    const localTypes = [
+      { id: "word-type-sujet", name: "Sujet", color: "#5bc8f5", words: ["الله"], updatedAt: "2026-12-28T10:00:00.000Z" },
+    ];
+    PersistenceRepository.setLocal("quran_global_word_types", localTypes);
+    const serialized = serializeCloudPreferences();
+    expect(serialized.quran.globalWordTypes).toEqual(localTypes);
+
+    const remoteTypes = [
+      { id: "word-type-verbe", name: "Verbe", color: "#6fcf9a", words: ["قال"], updatedAt: "2026-12-28T11:00:00.000Z" },
+    ];
+    const merged = PersistenceRepository.mergeCloudData({
+      [DATA_KEYS.OPTIONS]: {
+        schemaVersion: 1,
+        ui: {},
+        player: {},
+        quran: { globalWordTypes: remoteTypes },
+      },
+    });
+    expect(merged.options.quran.globalWordTypes.map((t) => t.id).sort()).toEqual([
+      "word-type-sujet",
+      "word-type-verbe",
+    ]);
+    expect(PersistenceRepository.getLocal("quran_global_word_types").map((t) => t.id).sort()).toEqual([
+      "word-type-sujet",
+      "word-type-verbe",
+    ]);
+  });
+
 });

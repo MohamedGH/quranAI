@@ -2,7 +2,7 @@ import { RecitationChecker } from "../modes/RecitationChecker.jsx";
 import React, { useState, useMemo } from "react";
 import { PartAudioPlayer } from "./PartAudioPlayer.jsx";
 import { getPartTranslation } from "../../utils/translationUtils.js";
-import { applyPartTemplate } from "../../utils/partGroupSelection.js";
+import { applyPartTemplate, clearPartTemplate, resolveEffectivePartColor } from "../../utils/partGroupSelection.js";
 import { EditableUiSlot } from "../common/EditableUiSlot.jsx";
 import { TOMBSTONE_SCOPES, recordLocalTombstone } from "../../utils/syncTombstones.js";
 
@@ -31,9 +31,9 @@ export function PartItem({
   const [editPartName, setEditPartName] = useState(part.name || "");
 
   const [editTransText, setEditTransText] = useState("");
-  const inheritedGroupColor = groups.find(group => group.id === part.groupId)?.color;
+  const inheritedGroup = groups.find(group => group.id === part.groupId) || null;
   const assignedTemplate = part.templateId ? partTemplates.find(t => t.id === part.templateId) || null : null;
-  const effectivePartColor = part.color || inheritedGroupColor || null;
+  const effectivePartColor = resolveEffectivePartColor(part, { template: assignedTemplate, group: inheritedGroup });
 
   const fakeAyat = useMemo(() => ({ text: part.text, numberInSurah: part.id }), [part.text, part.id]);
 
@@ -159,7 +159,7 @@ export function PartItem({
                     if (!nextId) {
                       update(d => ({
                         ...d,
-                        parts: (d.parts || []).map(p => p.id === part.id ? { ...p, templateId: null } : p),
+                        parts: (d.parts || []).map(p => p.id === part.id ? clearPartTemplate(p) : p),
                       }));
                       return;
                     }
@@ -191,7 +191,7 @@ export function PartItem({
                     title={`Dissocier le modèle « ${assignedTemplate.name} »`}
                     onClick={() => update(d => ({
                       ...d,
-                      parts: (d.parts || []).map(p => p.id === part.id ? { ...p, templateId: null } : p),
+                      parts: (d.parts || []).map(p => p.id === part.id ? clearPartTemplate(p) : p),
                     }))}
                     style={{ fontSize: 9.5, padding: "3px 6px", color: "var(--text3)", borderColor: "var(--border2)" }}
                   >✕</button>

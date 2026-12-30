@@ -1,6 +1,8 @@
 import { fixChars } from "../../utils/reciterAudio.js";
 import React, { useState, useRef, useEffect, useCallback, Suspense, lazy } from "react";
-import { AnimatedSubmenu } from "../common/AnimatedWrappers.jsx";
+import { useSelector } from "react-redux";
+import { sel } from "../../store.js";
+import { AnimatedSubmenu, prefersReducedMotion } from "../common/AnimatedWrappers.jsx";
 import { LectureMode } from "./LectureMode.jsx";
 import { ErrorBoundary } from "../common/ErrorBoundary.jsx";
 import { computeMastery, masteryColor } from "../common/Mastery.jsx";
@@ -48,6 +50,8 @@ export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLDat
   const moreMenuRef = useRef(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
+  const submenuAnimationEnabled = useSelector(sel.submenuAnimationEnabled);
+  const modeTransitionEnabled = Boolean(submenuAnimationEnabled) && !prefersReducedMotion();
 
   const ayatTajweedCount = React.useMemo(() => {
     return scanAyatTajweed(ayat?.text || "").length;
@@ -142,6 +146,7 @@ export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLDat
   return (
     <div
       className="submenu"
+      data-submenu-mode={submenuMode}
       data-no-swipe="true"
       onClick={e => e.stopPropagation()}
       onTouchStart={e => e.stopPropagation()}
@@ -346,6 +351,13 @@ export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLDat
       <div className="submenu-content">
         <ErrorBoundary>
           <Suspense fallback={<div className="submenu-mode-loading" role="status">CHARGEMENT DU MODE...</div>}>
+          <div
+            key={submenuMode}
+            className={modeTransitionEnabled ? "inline-mode-transition" : undefined}
+            data-testid="submenu-mode-stage"
+            data-submenu-mode={submenuMode}
+            data-mode-anim={modeTransitionEnabled ? "on" : "off"}
+          >
           {submenuMode === "lecture"
             ? <LectureMode ayat={ayat} surahNum={surahNum} audioUrl={audioUrl} isMainPlaying={isMainPlaying} timestamps={timestamps} onLoadTimestamps={onLoadTimestamps} onUpdateTimestamps={onUpdateTimestamps} onLocalPlay={onLocalPlay} />
             : submenuMode === "decouverte"
@@ -399,6 +411,7 @@ export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLDat
                 onOpenModal={(entry) => onOpenCollModal?.(entry)}
               />
           }
+          </div>
           </Suspense>
         </ErrorBoundary>
       </div>

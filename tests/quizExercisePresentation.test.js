@@ -101,14 +101,45 @@ describe("Specialized quiz exercise presentation", () => {
 
   it("defines inline word-by-word discovery styles with reduced-motion fallback", () => {
     expect(appCss).toContain(".inline-discovery-wrap{");
+    expect(appCss).toContain(".inline-discovery-wrap.is-animated.is-closing{");
+    expect(appCss).toContain(".inline-discovery-wrap.no-anim .inline-discovery-word--revealed");
     expect(appCss).toContain(".inline-discovery-bar{");
     expect(appCss).toContain(".inline-discovery-word--hidden{");
     expect(appCss).toContain(".inline-discovery-word--revealed{");
+    expect(appCss).toContain("min-height:max(42px,1.9em)");
     expect(appCss).toContain(".inline-discovery-part-group{");
     expect(appCss).toContain(".inline-discovery-hint-dot{");
     expect(appCss).toContain(".inline-discovery-btn--hints.is-active{");
     expect(appCss).toContain(".inline-discovery-btn--revise.is-active{");
     expect(appCss).toContain(".inline-discovery-revise-badge{");
-    expect(appCss).toContain(".inline-discovery-word--revealed{animation:none !important;}");
+    expect(appCss).toContain(".inline-discovery-word--revealed,");
+  });
+
+  it("defines Decouverte mode transitions with reduced-motion fallback and no transition:all", () => {
+    expect(appCss).toContain(".decouverte-wrap{");
+    expect(appCss).toContain(".decouverte-wrap.is-animated{");
+    expect(appCss).toContain(".decouverte-word-chip{");
+    expect(appCss).toContain(".decouverte-progress-fill{");
+    expect(appCss).toContain(".decouverte-wrap.no-anim .decouverte-progress-fill{transition:none !important;}");
+    expect(appCss).not.toMatch(/\.decouverte-(?:btn|tajweed-char|tajweed-pill|tajweed-card|word-chip|word-tajweed-badge|char-btn|part-btn|progress-fill)\{[^}]*transition:\s*all/);
+  });
+
+  it("enforces optimized compositor-friendly motion rules across app.css", () => {
+    expect(appCss).not.toMatch(/transition\s*:\s*all\b/);
+    expect(appCss).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\*,\s*\*::before,\s*\*::after\s*\{/);
+    expect(appCss).toContain("@keyframes fadeIn{");
+    expect(appCss).toContain("@keyframes toastPopIn{");
+    expect(appCss).toMatch(/\.voice-toast\{[^}]*animation:toastPopIn/);
+    expect(appCss).toMatch(/\.voice-help\{[^}]*animation:panelDropdownIn/);
+    expect(appCss).toMatch(/\.coll-modal-overlay\{[^}]*animation:fadeIn/);
+    expect(appCss).toMatch(/\.coll-modal\{[^}]*animation:panelDropdownIn/);
+
+    const idleSubmenuRule = appCss.match(/\.submenu-anim-wrap\{([^}]*)\}/)?.[1] || "";
+    expect(idleSubmenuRule).not.toContain("will-change");
+    expect(appCss).toMatch(/\.submenu-anim-wrap\.opening\{[^}]*will-change:opacity,transform/);
+    expect(appCss).toMatch(/\.submenu-anim-wrap\.closing\{[^}]*will-change:opacity,transform/);
+    expect(appCss).toMatch(/\.submenu-anim-wrap\.open\{[^}]*will-change:auto/);
+    expect(appCss).toMatch(/\.inline-collapsible-wrap\.opening\{[^}]*will-change:opacity,transform/);
+    expect(appCss).toMatch(/\.inline-collapsible-wrap\.open\{[^}]*will-change:auto/);
   });
 });

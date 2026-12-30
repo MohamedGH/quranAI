@@ -1,5 +1,5 @@
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
-import { collection, doc, setDoc, getDocs, deleteDoc, query, orderBy } from "firebase/firestore";
+import { collection, doc, setDoc, getDocs, deleteDoc } from "firebase/firestore";
 import { firebaseAuth, firebaseDb, firebaseStorage, isFirebaseConfigured } from "../firebase.js";
 import { ERROR_CODES, createAppError, normalizeError } from "./errorManager.js";
 import { stripUndefinedDeep } from "./syncUtils.js";
@@ -150,9 +150,16 @@ export async function fetchCloudRecordingsMeta() {
   if (!canSyncRecordingsToCloud()) return { ok: true, items: [], skipped: true };
   try {
     const uid = firebaseAuth.currentUser.uid;
-    const q = query(collection(firebaseDb, "users", uid, "recordings"), orderBy("timestamp", "desc"));
-    const snap = await getDocs(q);
-    const items = snap.docs.map((d) => normalizeRecordingRecord(d.data()));
+    const colRef = collection(firebaseDb, "users", uid, "recordings");
+    const snap = await getDocs(colRef);
+    const items = snap.docs
+      .map((d) => {
+        const data = d.data() || {};
+        return normalizeRecordingRecord(
+          data.id != null ? data : { ...data, id: d.id }
+        );
+      })
+      .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
     return { ok: true, items };
   } catch (err) {
     return {

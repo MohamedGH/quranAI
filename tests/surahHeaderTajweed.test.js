@@ -313,4 +313,11 @@ describe("Font scale 16-72px and Mode Malvoyant controls across header/options U
     expect(optsAyat3.priority).toBe(false);
     expect(optsAyat3.active).toBe(false);
   });
+
+  it("animates OptionsModal toggle thumbs with GPU transform instead of layout left transitions", () => {
+    const optionsModal = readFileSync(new URL("../src/components/sync/OptionsModal.jsx", import.meta.url), "utf8");
+    expect(optionsModal).toContain('transform: on ? "translateX(18px)" : "translateX(0)"');
+    expect(optionsModal).toContain('transition:"transform .2s cubic-bezier(.16,1,.3,1), background-color .2s ease"');
+    expect(optionsModal).not.toMatch(/transition:\s*["']left\b/);
+  });
 });

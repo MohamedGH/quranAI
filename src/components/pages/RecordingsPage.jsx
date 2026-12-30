@@ -11,12 +11,12 @@ import {
   getStoragePersistenceInfo,
 } from "../../utils/recordingsDb.js";
 import { formatFileSize } from "../../utils/audioRecorder.js";
+import { firebaseAuth } from "../../firebase.js";
 import {
   canSyncRecordingsToCloud,
   uploadRecordingToCloud,
   deleteRecordingFromCloud,
-  fetchCloudRecordingsMeta,
-  restoreCloudRecordingToLocal,
+  restoreMissingCloudRecordings,
 } from "../../utils/recordingsCloudSync.js";
 import { SURAH_NAMES } from "../../utils/voiceCommand.js";
 import { safePlayAudio, safePauseAudio } from "../../utils/safeAudioPlayer.js";
@@ -41,13 +41,16 @@ export function RecordingsPage({ onNavigate }) {
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [storageInfo, setStorageInfo] = useState(null);
   const [syncingAll, setSyncingAll] = useState(false);
+  const [restoringCloud, setRestoringCloud] = useState(false);
   const [syncingId, setSyncingId] = useState(null);
   const [statusMessage, setStatusMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState(null);
 
   const audioRefs = useRef({});
   const blobUrlCacheRef = useRef(new Map());
+  const autoRestoredUidRef = useRef(null);
   const cloudAvailable = canSyncRecordingsToCloud();
+  const currentUid = cloudAvailable ? (firebaseAuth?.currentUser?.uid || null) : null;
 
   const refreshStorageStats = useCallback(async () => {
     const info = await getStoragePersistenceInfo();
@@ -55,9 +58,9 @@ export function RecordingsPage({ onNavigate }) {
     dispatch(uiActions.setStoragePersisted(info.persisted));
   }, [dispatch]);
 
-  const loadAll = useCallback(async () => {
+  const loadAll = useCallback(async ({ clearMessages = true } = {}) => {
     setLoading(true);
-    setErrorMessage(null);
+    if (clearMessages) setErrorMessage(null);
     try {
       const all = await getAllRecordings();
       all.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
@@ -75,6 +78,67 @@ export function RecordingsPage({ onNavigate }) {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    if (!cloudAvailable || !currentUid) {
+      autoRestoredUidRef.current = null;
+      return undefined;
+    }
+    if (autoRestoredUidRef.current === currentUid) {
+      return undefined;
+    }
+
+    autoRestoredUidRef.current = currentUid;
+    let cancelled = false;
+    let completed = false;
+    setRestoringCloud(true);
+
+    restoreMissingCloudRecordings({
+      shouldContinue: () => !cancelled && firebaseAuth?.currentUser?.uid === currentUid,
+    })
+      .then(async (res) => {
+        if (cancelled || res?.cancelled) return;
+        completed = true;
+        if (res.downloadedCount > 0) {
+          setStatusMessage(
+            `${res.downloadedCount} enregistrement${res.downloadedCount > 1 ? "s" : ""} restauré${res.downloadedCount > 1 ? "s" : ""} depuis Firebase Storage.`
+          );
+          await loadAll({ clearMessages: false });
+        }
+        if (res.failedCount > 0 || res.error) {
+          const message =
+            res.error?.message ||
+            `Restauration cloud partielle : ${res.failedCount} échec${res.failedCount > 1 ? "s" : ""}.`;
+          setErrorMessage(message);
+          const appErr =
+            res.error?.code
+              ? res.error
+              : normalizeError(res.error || message, ERROR_CODES.CLOUD_STORAGE_ERROR, message);
+          dispatch(errorActions.reportError(appErr));
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        completed = true;
+        const appErr = normalizeError(
+          err,
+          ERROR_CODES.CLOUD_STORAGE_ERROR,
+          "Erreur lors de la restauration cloud des enregistrements"
+        );
+        setErrorMessage(appErr.message);
+        dispatch(errorActions.reportError(appErr));
+      })
+      .finally(() => {
+        if (!cancelled) setRestoringCloud(false);
+      });
+
+    return () => {
+      cancelled = true;
+      if (!completed && autoRestoredUidRef.current === currentUid) {
+        autoRestoredUidRef.current = null;
+      }
+    };
+  }, [cloudAvailable, currentUid, dispatch, loadAll]);
 
   useEffect(() => {
     const cache = blobUrlCacheRef.current;
@@ -121,36 +185,65 @@ export function RecordingsPage({ onNavigate }) {
       return;
     }
     setStatusMessage("Enregistrement sauvegardé sur Firebase Storage.");
-    await loadAll();
+    await loadAll({ clearMessages: false });
   };
 
   const handleSyncAllWithCloud = async () => {
-    if (!cloudAvailable) return;
+    if (!cloudAvailable || !currentUid) return;
     setSyncingAll(true);
     setErrorMessage(null);
+    setStatusMessage("");
     let uploaded = 0;
-    let restored = 0;
+    let uploadFailed = 0;
+    let lastUploadError = null;
     try {
-      for (const rec of recordings) {
+      const localItems = await getAllRecordings();
+      for (const rec of localItems) {
         if (!rec.cloudUrl && rec.blob) {
           const up = await uploadRecordingToCloud(rec);
-          if (up.ok) uploaded++;
-        }
-      }
-      const cloudList = await fetchCloudRecordingsMeta();
-      if (cloudList.ok) {
-        const localIds = new Set(recordings.map((r) => String(r.id)));
-        for (const meta of cloudList.items) {
-          if (!localIds.has(String(meta.id)) && meta.cloudUrl) {
-            const dl = await restoreCloudRecordingToLocal(meta);
-            if (dl.ok) restored++;
+          if (up.ok) {
+            uploaded++;
+          } else {
+            uploadFailed++;
+            lastUploadError = up.error || null;
           }
         }
       }
-      setStatusMessage(
-        `Synchronisation terminée : ${uploaded} envoyé${uploaded > 1 ? "s" : ""}, ${restored} restauré${restored > 1 ? "s" : ""}.`
-      );
-      await loadAll();
+
+      const restoreRes = await restoreMissingCloudRecordings({
+        shouldContinue: () => firebaseAuth?.currentUser?.uid === currentUid,
+      });
+
+      const restored = restoreRes?.downloadedCount || 0;
+      const restoreFailed = restoreRes?.failedCount || 0;
+      const totalFailed = uploadFailed + restoreFailed;
+
+      if (uploaded > 0 || restored > 0 || totalFailed === 0) {
+        setStatusMessage(
+          `Synchronisation terminée : ${uploaded} envoyé${uploaded > 1 ? "s" : ""}, ${restored} restauré${restored > 1 ? "s" : ""}.`
+        );
+      }
+
+      if (totalFailed > 0 || restoreRes?.error) {
+        const details = [];
+        if (uploadFailed > 0) {
+          details.push(`${uploadFailed} envoi${uploadFailed > 1 ? "s" : ""} échoué${uploadFailed > 1 ? "s" : ""}`);
+        }
+        if (restoreFailed > 0) {
+          details.push(`${restoreFailed} restauration${restoreFailed > 1 ? "s" : ""} échouée${restoreFailed > 1 ? "s" : ""}`);
+        }
+        const rawErr = restoreRes?.error || lastUploadError;
+        const message = rawErr?.message
+          ? `${rawErr.message}${details.length ? ` (${details.join(", ")})` : ""}`
+          : `Synchronisation cloud incomplète : ${details.join(", ")}.`;
+        setErrorMessage(message);
+        const appErr = rawErr?.code
+          ? rawErr
+          : normalizeError(rawErr || message, ERROR_CODES.CLOUD_STORAGE_ERROR, message);
+        dispatch(errorActions.reportError(appErr));
+      }
+
+      await loadAll({ clearMessages: false });
     } catch (err) {
       const appErr = normalizeError(err, ERROR_CODES.CLOUD_STORAGE_ERROR, "Erreur lors de la synchronisation cloud");
       setErrorMessage(appErr.message);
@@ -327,7 +420,7 @@ export function RecordingsPage({ onNavigate }) {
             <button
               type="button"
               onClick={handleSyncAllWithCloud}
-              disabled={syncingAll}
+              disabled={syncingAll || restoringCloud}
               style={{
                 padding: "7px 12px",
                 borderRadius: 8,
@@ -336,10 +429,10 @@ export function RecordingsPage({ onNavigate }) {
                 color: "var(--gold2, #e8c96e)",
                 fontSize: "0.8rem",
                 fontWeight: 600,
-                cursor: syncingAll ? "wait" : "pointer",
+                cursor: syncingAll || restoringCloud ? "wait" : "pointer",
               }}
             >
-              {syncingAll ? "⏳ Synchronisation..." : "☁ Synchroniser Firebase"}
+              {syncingAll || restoringCloud ? "⏳ Synchronisation..." : "☁ Synchroniser Firebase"}
             </button>
           )}
         </div>
@@ -418,25 +511,47 @@ export function RecordingsPage({ onNavigate }) {
           </h3>
           <p style={{ fontSize: "0.88rem", color: "var(--text2, #a89f8c)", maxWidth: 450, margin: "0 auto 16px" }}>
             {recordings.length === 0
-              ? "Vous n'avez pas encore effectué d'enregistrements. Rendez-vous dans le mode Lecture d'un verset pour enregistrer votre récitation."
+              ? restoringCloud
+                ? "Vérification des sauvegardes cloud en cours..."
+                : "Vous n'avez pas encore effectué d'enregistrements. Rendez-vous dans le mode Lecture d'un verset pour enregistrer votre récitation."
               : "Aucun enregistrement ne correspond à votre recherche."}
           </p>
           {recordings.length === 0 && (
-            <button
-              type="button"
-              onClick={() => navigateToQuran(1, 1)}
-              style={{
-                padding: "10px 20px",
-                background: "var(--gold, #c9a84c)",
-                color: "#0c0e14",
-                border: "none",
-                borderRadius: 8,
-                fontWeight: 700,
-                cursor: "pointer",
-              }}
-            >
-              Aller au Coran
-            </button>
+            <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+              {cloudAvailable && (
+                <button
+                  type="button"
+                  onClick={handleSyncAllWithCloud}
+                  disabled={syncingAll || restoringCloud}
+                  style={{
+                    padding: "10px 20px",
+                    background: "rgba(201,168,76,.14)",
+                    color: "var(--gold2, #e8c96e)",
+                    border: "1px solid var(--gold, #c9a84c)",
+                    borderRadius: 8,
+                    fontWeight: 700,
+                    cursor: syncingAll || restoringCloud ? "wait" : "pointer",
+                  }}
+                >
+                  {syncingAll || restoringCloud ? "⏳ Restauration..." : "☁ Restaurer depuis le cloud"}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => navigateToQuran(1, 1)}
+                style={{
+                  padding: "10px 20px",
+                  background: "var(--gold, #c9a84c)",
+                  color: "#0c0e14",
+                  border: "none",
+                  borderRadius: 8,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                Aller au Coran
+              </button>
+            </div>
           )}
         </div>
       ) : (
@@ -651,6 +766,7 @@ export function RecordingsPage({ onNavigate }) {
                     <audio
                       ref={(el) => {
                         if (el) audioRefs.current[rec.id] = el;
+                        else delete audioRefs.current[rec.id];
                       }}
                       src={srcUrl}
                       onEnded={() => setPlayingId(null)}

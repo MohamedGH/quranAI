@@ -472,13 +472,15 @@ describe("sections repliables indépendamment dans le mode Apprentissage", () =>
     });
     expect(headerSelect.value).toBe("tpl-1");
     expect(screen.getByTestId("part-template-badge").textContent).toBe("Basmala");
+    const partCard = headerSelect.closest(".part-item");
+    expect(partCard?.style.borderColor).toBeTruthy();
 
     fireEvent.click(screen.getByTestId("part-header-clear-template"));
     expect(readSavedState().parts[0]).toMatchObject({
       id: "part-1",
       templateId: null,
       name: "Basmala",
-      color: "#6fcf9a",
+      color: null,
       groupId: "global-group-2",
       startMs: 120,
       endMs: 450,
@@ -487,6 +489,16 @@ describe("sections repliables indépendamment dans le mode Apprentissage", () =>
     expect(headerSelect.value).toBe("");
     expect(screen.queryByTestId("part-template-badge")).toBeNull();
     expect(screen.queryByTestId("part-header-clear-template")).toBeNull();
+    expect(partCard?.style.borderColor).toBe("");
+
+    // Re-applying then selecting "Sans modèle" in the dropdown also clears the template color back to default
+    fireEvent.change(headerSelect, { target: { value: "tpl-2" } });
+    expect(readSavedState().parts[0].color).toBe("#ffd166");
+    expect(partCard?.style.borderColor).toBeTruthy();
+    fireEvent.change(headerSelect, { target: { value: "" } });
+    expect(readSavedState().parts[0].templateId).toBeNull();
+    expect(readSavedState().parts[0].color).toBeNull();
+    expect(partCard?.style.borderColor).toBe("");
   });
 
   it("applique le modèle sélectionné lors de la création d'une partie via l'audio dans ApprentissageMode", () => {

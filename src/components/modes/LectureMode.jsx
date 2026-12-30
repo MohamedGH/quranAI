@@ -198,33 +198,33 @@ export const LectureMode = React.memo(function LectureMode({ ayat, surahNum, aud
   const pct = localDuration > 0 ? Math.min(1, localCurrentMs / localDuration) : 0;
 
   return (
-    <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+    <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
       {/* Tab bar */}
       <EditableUiSlot elementId="studyModeInnerHeaders" inline={false}>
-        <div style={{ display:"flex", gap:6 }}>
+        <div style={{ display:"flex", gap:5 }}>
           {[["listen","📖 ÉCOUTER"],["record","🎙 ENREGISTRER"]].map(([id,label])=>(
             <button key={id} onClick={() => setLectureTab(id)} style={{
-              fontSize:8, letterSpacing:2, padding:"5px 14px", fontFamily:"'Cinzel',serif",
+              fontSize:7.5, letterSpacing:1.4, padding:"3px 10px", fontFamily:"'Cinzel',serif",
               background: lectureTab===id ? "rgba(201,168,76,.12)" : "transparent",
               border: `1px solid ${lectureTab===id ? "var(--gold)" : "var(--border2)"}`,
               color: lectureTab===id ? "var(--gold2)" : "var(--text3)",
-              borderRadius:6, cursor:"pointer", transition:"all .15s",
+              borderRadius:5, cursor:"pointer", transition:"all .15s", lineHeight:1.3,
             }}>{label}</button>
           ))}
         </div>
       </EditableUiSlot>
 
       {lectureTab === "listen" && (
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+        <div style={{ display:"flex", flexDirection:"column", gap:5 }}>
           {/* Header */}
           <EditableUiSlot elementId="studyModeInnerHeaders" inline={false} showPlaceholder={false}>
             <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-              <div style={{ fontSize:8, letterSpacing:2, color:"var(--text3)", fontFamily:"'Cinzel',serif" }}>
+              <div style={{ fontSize:7.5, letterSpacing:1.6, color:"var(--text3)", fontFamily:"'Cinzel',serif" }}>
                 AYAT {ayat.numberInSurah}
               </div>
               {timestamps && (
                 <button onClick={() => setShowEditor(s => !s)} style={{
-                  fontSize:7, letterSpacing:1, padding:"3px 10px", fontFamily:"'Cinzel',serif",
+                  fontSize:7, letterSpacing:0.8, padding:"2px 8px", fontFamily:"'Cinzel',serif",
                   background: showEditor ? "rgba(201,168,76,.1)" : "transparent",
                   border:`1px solid ${showEditor?"var(--gold)":"var(--border2)"}`,
                   color: showEditor ? "var(--gold2)" : "var(--text3)",
@@ -236,8 +236,8 @@ export const LectureMode = React.memo(function LectureMode({ ayat, surahNum, aud
 
           {/* Custom player */}
           <div style={{
-            background:"var(--surface2)", border:"1px solid var(--border)", borderRadius:10,
-            padding:"12px 14px", display:"flex", flexDirection:"column", gap:10,
+            background:"var(--surface2)", border:"1px solid var(--border)", borderRadius:8,
+            padding:"7px 10px", display:"flex", flexDirection:"column", gap:6,
           }}>
             {/* Hidden native audio */}
             <audio
@@ -262,7 +262,7 @@ export const LectureMode = React.memo(function LectureMode({ ayat, surahNum, aud
 
             {/* Progress bar */}
             <div onClick={seek} style={{
-              height:4, background:"var(--surface3)", borderRadius:2, cursor:"pointer",
+              height:3, background:"var(--surface3)", borderRadius:2, cursor:"pointer",
               position:"relative", overflow:"hidden",
             }}>
               <div style={{
@@ -273,19 +273,19 @@ export const LectureMode = React.memo(function LectureMode({ ayat, surahNum, aud
             </div>
 
             {/* Controls row */}
-            <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+            <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
               {/* Play/pause */}
               <button onClick={togglePlay} style={{
-                width:36, height:36, borderRadius:"50%",
+                width:28, height:28, borderRadius:"50%",
                 background: localPlaying ? "rgba(201,168,76,.15)" : "rgba(62,184,160,.12)",
                 border:`1px solid ${localPlaying ? "var(--gold)" : "var(--teal)"}`,
                 color: localPlaying ? "var(--gold2)" : "var(--teal2)",
-                fontSize:13, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center",
+                fontSize:11, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center",
                 flexShrink:0, transition:"all .15s",
               }}>{localPlaying ? "⏸" : "▶"}</button>
 
               {/* Time */}
-              <div style={{ fontSize:8, letterSpacing:1, color:"var(--text3)", fontFamily:"'Cinzel',serif", flexShrink:0 }}>
+              <div style={{ fontSize:7.5, letterSpacing:0.8, color:"var(--text3)", fontFamily:"'Cinzel',serif", flexShrink:0 }}>
                 {fmt(localCurrentMs)} / {fmt(localDuration)}
               </div>
 
@@ -311,7 +311,7 @@ export const LectureMode = React.memo(function LectureMode({ ayat, surahNum, aud
                   disabled={isFileImporting}
                   style={{ display:"none" }}
                 />
-                <span style={{ fontSize:7, letterSpacing:1, padding:"5px 9px",
+                <span style={{ fontSize:7, letterSpacing:0.8, padding:"3px 7px",
                   border:"1px solid var(--border2)", borderRadius:4,
                   color: timestamps ? "var(--teal2)" : "var(--text3)",
                   background: timestamps ? "rgba(62,184,160,.08)" : "transparent",

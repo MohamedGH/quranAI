@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { cwd } from "node:process";
-import { describe, expect, it, afterEach } from "vitest";
+import { describe, expect, it, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import {
   isDiscoveryActive,
@@ -363,5 +363,222 @@ describe("InlineWordDiscovery interactive component", () => {
     const emptyGroup = screen.getByTestId("inline-discovery-group-g-empty");
     expect(emptyGroup).toBeTruthy();
     expect(emptyGroup.textContent).toContain("Groupe vide");
+  });
+
+  it("applies toggleable transition classes without transition:all and respects reduced motion in CSS", () => {
+    const words = ["بِسْمِ", "اللَّهِ"];
+    const { rerender } = render(
+      <InlineWordDiscovery
+        ayatNum={2}
+        words={words}
+        revealedSet={new Set([0])}
+        animEnabled={true}
+      />
+    );
+    const animatedPanel = screen.getByTestId("inline-discovery-panel-2");
+    expect(animatedPanel.getAttribute("data-discovery-anim")).toBe("on");
+    expect(animatedPanel.className).toContain("is-animated");
+
+    rerender(
+      <InlineWordDiscovery
+        ayatNum={2}
+        words={words}
+        revealedSet={new Set([0])}
+        animEnabled={false}
+      />
+    );
+    const staticPanel = screen.getByTestId("inline-discovery-panel-2");
+    expect(staticPanel.getAttribute("data-discovery-anim")).toBe("off");
+    expect(staticPanel.className).toContain("no-anim");
+
+    rerender(
+      <InlineWordDiscovery
+        ayatNum={2}
+        words={words}
+        revealedSet={new Set([0])}
+        reviseMode={true}
+        animEnabled={true}
+      />
+    );
+    expect(screen.getByTestId("inline-discovery-revise-indicator-2").className).toContain("inline-mode-transition");
+
+    const app = readFileSync(resolve(cwd(), "src/App.jsx"), "utf8");
+    const fsModal = readFileSync(resolve(cwd(), "src/components/common/AyatFullScreenModal.jsx"), "utf8");
+    const appCss = readFileSync(resolve(cwd(), "src/components/common/app.css"), "utf8");
+    expect(app).toContain("animEnabled={submenuAnimationEnabled}");
+    expect(app).toContain('isClosing={unifiedInlineMode === "discovery" && isDiscoveryClosingHere}');
+    expect(app).toContain("closeDiscoveryWithTransition");
+    expect(fsModal).toContain("<InlineWordDiscovery");
+    expect(fsModal).toContain('data-testid={`fs-inline-discovery-toggle-${currentAyatNum}`}');
+    expect(fsModal).toContain("isClosing={isDiscoveryClosingHere}");
+    expect(appCss).toContain(".inline-discovery-wrap.is-animated{");
+    expect(appCss).toContain(".inline-discovery-wrap.is-animated.is-closing{");
+    expect(appCss).toContain(".inline-discovery-wrap.no-anim,");
+    expect(appCss).toContain(".inline-discovery-word{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border-radius:8px;padding:2px 9px;min-height:max(42px,1.9em);");
+    expect(appCss).not.toMatch(/\.inline-discovery-(?:bar|btn|part-group|group-box|word)\{[^}]*transition:\s*all/);
+  });
+
+  it("transitions the discovery bar collapsible cleanly through opening, closing, and reduced-motion states", () => {
+    const words = ["بِسْمِ", "اللَّهِ"];
+    const { rerender } = render(
+      <InlineWordDiscovery
+        ayatNum={3}
+        words={words}
+        revealedSet={new Set()}
+        animEnabled={true}
+        isClosing={false}
+      />
+    );
+    expect(screen.getByTestId("inline-discovery-panel-3").getAttribute("data-discovery-state")).toBe("open");
+    expect(screen.getByTestId("inline-discovery-bar-collapsible-3").getAttribute("data-collapsible-state")).toBe("opening");
+
+    rerender(
+      <InlineWordDiscovery
+        ayatNum={3}
+        words={words}
+        revealedSet={new Set()}
+        animEnabled={true}
+        isClosing={true}
+      />
+    );
+    const closingPanel = screen.getByTestId("inline-discovery-panel-3");
+    expect(closingPanel.getAttribute("data-discovery-state")).toBe("closing");
+    expect(closingPanel.className).toContain("is-closing");
+    expect(screen.getByTestId("inline-discovery-bar-collapsible-3").getAttribute("data-collapsible-state")).toBe("closing");
+
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = () => ({ matches: true, media: "(prefers-reduced-motion: reduce)" });
+    try {
+      rerender(
+        <InlineWordDiscovery
+          ayatNum={3}
+          words={words}
+          revealedSet={new Set([0])}
+          animEnabled={true}
+          isClosing={false}
+        />
+      );
+      const reducedPanel = screen.getByTestId("inline-discovery-panel-3");
+      expect(reducedPanel.getAttribute("data-discovery-anim")).toBe("off");
+      expect(reducedPanel.className).toContain("no-anim");
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
+  });
+
+  it("reuses the exact same text DOM nodes across reading, decoupage, discovery, revise, wordColor, highlight, and unknown modes", () => {
+    const words = ["بِسْمِ", "اللَّهِ", "الرَّحْمَٰنِ"];
+    const wordDecorations = words.map((_, wi) => ({
+      globalWordColor: wi === 1 ? "#10b981" : null,
+      isHl: wi === 2,
+      isUnk: wi === 0,
+      isRevW: wi === 1,
+      part: wi < 2
+        ? { id: "p1", name: "Début", learned: false, bg: "rgba(62,184,160,.12)", borderColor: "#3eb8a0" }
+        : null,
+    }));
+    const onWordAction = vi.fn();
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { container, rerender } = render(
+        <InlineWordDiscovery
+          ayatNum={5}
+          mode="reading"
+          words={words}
+          revealedSet={new Set([0])}
+          wordDecorations={wordDecorations}
+          showParts={true}
+          animEnabled={false}
+          onWordAction={onWordAction}
+        />
+      );
+
+      const getWordNodes = () => Array.from(container.querySelectorAll(".ayat-word-node"));
+      const initialNodes = getWordNodes();
+      expect(initialNodes).toHaveLength(3);
+      initialNodes.forEach((el, wi) => {
+        expect(el.getAttribute("data-ayat-word-index")).toBe(String(wi));
+        expect(el.getAttribute("data-word-mode")).toBe("reading");
+      });
+
+      const modes = ["decoupage", "discovery", "revise", "wordColor", "highlight", "unknown", "discovery", "reading"];
+      for (const nextMode of modes) {
+        rerender(
+          <InlineWordDiscovery
+            ayatNum={5}
+            mode={nextMode}
+            words={words}
+            revealedSet={new Set([0])}
+            wordDecorations={wordDecorations.map((meta, wi) => (
+              wi === 0
+                ? {
+                    ...meta,
+                    visual: {
+                      borderTop: "1px solid #ff7eb3",
+                      borderRight: "1px solid #ff7eb3",
+                      borderBottom: "2px solid #ff7eb3",
+                      borderLeft: "1px solid #ff7eb3",
+                    },
+                  }
+                : meta
+            ))}
+            showParts={true}
+            animEnabled={false}
+            isSelecting={nextMode === "decoupage"}
+            partSelectStep={nextMode === "decoupage" ? "start" : null}
+            onWordAction={onWordAction}
+            onToggleWord={vi.fn()}
+          />
+        );
+        const currentNodes = getWordNodes();
+        expect(currentNodes).toHaveLength(3);
+        currentNodes.forEach((el, wi) => {
+          expect(el).toBe(initialNodes[wi]);
+          expect(el.getAttribute("data-word-mode")).toBe(nextMode);
+        });
+
+        if (nextMode === "discovery") {
+          // Hidden word keeps an invisible ghost copy of the real word text to prevent width/height shifts
+          const hiddenWord = currentNodes[1];
+          expect(hiddenWord.getAttribute("data-revealed")).toBe("false");
+          const ghost = hiddenWord.querySelector(".inline-discovery-word-ghost");
+          expect(ghost).toBeTruthy();
+          expect(ghost.getAttribute("aria-hidden")).toBe("true");
+          expect(ghost.textContent).toBe("اللَّهِ");
+          // Revealed word renders without a ghost duplicate so textContent stays exact
+          const revealedWord = currentNodes[0];
+          expect(revealedWord.getAttribute("data-revealed")).toBe("true");
+          expect(revealedWord.querySelector(".inline-discovery-word-ghost")).toBeNull();
+          expect(revealedWord.textContent).toBe("بِسْمِ");
+        }
+      }
+
+      // Verify zero React shorthand/non-shorthand border conflicts across all mode switches
+      const borderConflicts = errorSpy.mock.calls.filter((args) =>
+        args.some((a) => typeof a === "string" && a.includes("shorthand"))
+      );
+      expect(borderConflicts).toEqual([]);
+
+      // Verify interactive click forwarding on unified non-discovery mode
+      rerender(
+        <InlineWordDiscovery
+          ayatNum={5}
+          mode="decoupage"
+          words={words}
+          revealedSet={new Set([0])}
+          wordDecorations={wordDecorations}
+          showParts={true}
+          animEnabled={false}
+          isSelecting={true}
+          partSelectStep="start"
+          onWordAction={onWordAction}
+        />
+      );
+      fireEvent.click(getWordNodes()[2]);
+      expect(onWordAction).toHaveBeenCalledTimes(1);
+      expect(onWordAction.mock.calls[0][1]).toBe(2);
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

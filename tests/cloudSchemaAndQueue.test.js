@@ -240,7 +240,11 @@ describe("domain-specific conflict resolution", () => {
       {
         data: {
           [DATA_KEYS.OPTIONS]: {
-            quran: { globalWordRules: [{ id: "r1", value: "حمد" }], globalWordColors: { "الله": "#fff" } },
+            quran: {
+              globalWordRules: [{ id: "r1", value: "حمد" }],
+              globalWordTypes: [{ id: "wt-1", name: "Sujet", color: "#5bc8f5", words: ["الله"] }],
+              globalWordColors: { "الله": "#fff" },
+            },
           },
         },
         version: 2,
@@ -249,7 +253,11 @@ describe("domain-specific conflict resolution", () => {
       {
         data: {
           [DATA_KEYS.OPTIONS]: {
-            quran: { globalWordRules: [{ id: "r2", value: "رحم" }], globalWordColors: { "رب": "#0f0" } },
+            quran: {
+              globalWordRules: [{ id: "r2", value: "رحم" }],
+              globalWordTypes: [{ id: "wt-2", name: "Verbe", color: "#6fcf9a", words: ["قال"] }],
+              globalWordColors: { "رب": "#0f0" },
+            },
           },
         },
         version: 3,
@@ -257,6 +265,7 @@ describe("domain-specific conflict resolution", () => {
       }
     );
     expect(res.data[DATA_KEYS.OPTIONS].quran.globalWordRules.map((r) => r.id).sort()).toEqual(["r1", "r2"]);
+    expect(res.data[DATA_KEYS.OPTIONS].quran.globalWordTypes.map((t) => t.id).sort()).toEqual(["wt-1", "wt-2"]);
     expect(res.data[DATA_KEYS.OPTIONS].quran.globalWordColors).toEqual({ "الله": "#fff", "رب": "#0f0" });
   });
 });

@@ -45,10 +45,11 @@ export function OptionsModal({ onClose, onOpenReminders }) {
         position:"relative", transition:"background .2s",
       }}>
         <div style={{
-          position:"absolute", top:3, left: on ? 21 : 3,
+          position:"absolute", top:3, left:3,
           width:16, height:16, borderRadius:"50%",
           background: on ? "#fff" : "var(--text3)",
-          transition:"left .2s",
+          transform: on ? "translateX(18px)" : "translateX(0)",
+          transition:"transform .2s cubic-bezier(.16,1,.3,1), background-color .2s ease",
         }} />
       </div>
     </div>

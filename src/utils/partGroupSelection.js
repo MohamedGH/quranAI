@@ -140,9 +140,10 @@ export function applyPartTemplate(part, template) {
   const nextName = typeof template.name === "string" && template.name.trim()
     ? template.name.trim()
     : part.name;
-  const nextColor = typeof template.color === "string" && template.color.trim()
+  const hasTemplateColor = typeof template.color === "string" && template.color.trim();
+  const nextColor = hasTemplateColor
     ? template.color.trim()
-    : part.color;
+    : (part.templateId && template.id && part.templateId !== template.id ? null : part.color);
   const nextGroupId = template.groupId !== undefined
     ? (template.groupId || null)
     : part.groupId;
@@ -154,6 +155,34 @@ export function applyPartTemplate(part, template) {
     color: nextColor,
     groupId: nextGroupId,
   };
+}
+
+/**
+ * Detach a part from its assigned template so its color reverts to the
+ * default (or group-inherited) color instead of keeping the template's color.
+ */
+export function clearPartTemplate(part) {
+  if (!part || typeof part !== "object") return part;
+  return {
+    ...part,
+    templateId: null,
+    color: null,
+  };
+}
+
+/**
+ * Resolve the effective accent color for a part, preferring an active template's
+ * live color and falling back to the group/default color when detached or orphaned.
+ */
+export function resolveEffectivePartColor(part, { template = null, group = null } = {}) {
+  if (!part || typeof part !== "object") return group?.color || null;
+  if (template) {
+    return template.color || part.color || group?.color || null;
+  }
+  if (part.templateId) {
+    return group?.color || null;
+  }
+  return part.color || group?.color || null;
 }
 
 export const WORD_MATCH_TYPES = [
@@ -353,6 +382,8 @@ export function resolveGlobalWordStyle({
   wbwWord,
   globalWordColors,
   globalWordStyles,
+  globalWordTypes,
+  wordTypeMap,
   globalWordRules,
   phraseMatch,
   rootHighlight = null,
@@ -377,7 +408,43 @@ export function resolveGlobalWordStyle({
       style: { ...style, color: directColor || style.color },
       ruleId: null,
       phraseId: phraseMatch?.pattern?.id || null,
+      typeId: null,
+      typeName: "",
       label: style.label || "",
+      icon: style.icon || "",
+      hideMode: style.hideMode || "none",
+      groupId: style.groupId || null,
+    };
+  }
+
+  let matchedType = null;
+  if (normWord) {
+    if (wordTypeMap instanceof Map) {
+      matchedType = wordTypeMap.get(normWord) || null;
+    } else if (Array.isArray(globalWordTypes) && globalWordTypes.length > 0) {
+      for (const wordType of globalWordTypes) {
+        if (!wordType || !Array.isArray(wordType.words)) continue;
+        if (wordType.words.some((entry) => normalize(entry) === normWord)) {
+          matchedType = wordType;
+          break;
+        }
+      }
+    }
+  }
+  if (matchedType) {
+    const style = normalizeWordStyle(
+      { ...matchedType, label: matchedType.name || matchedType.label || "" },
+      matchedType.color || DEFAULT_WORD_STYLE.color
+    );
+    return {
+      source: "type",
+      color: style.color,
+      style,
+      ruleId: null,
+      phraseId: null,
+      typeId: matchedType.id || null,
+      typeName: matchedType.name || "",
+      label: matchedType.name || style.label || "",
       icon: style.icon || "",
       hideMode: style.hideMode || "none",
       groupId: style.groupId || null,
@@ -971,3 +1038,632 @@ export function computeSavedWordOccurrences({
   const scannedSurahNums = Array.from(scannedSurahSet).sort((a, b) => a - b);
   return { byWord, scannedSurahNums };
 }
+
+export const DEFAULT_GLOBAL_WORD_TYPES = Object.freeze([
+  Object.freeze({ id: "word-type-sujet", name: "Sujet", color: "#5bc8f5", words: [] }),
+  Object.freeze({ id: "word-type-verbe", name: "Verbe", color: "#6fcf9a", words: [] }),
+  Object.freeze({ id: "word-type-liaison", name: "Liaison", color: "#ffd166", words: [] }),
+  Object.freeze({ id: "word-type-nom", name: "Nom", color: "#c878ff", words: [] }),
+]);
+
+export function createDefaultGlobalWordTypes() {
+  return DEFAULT_GLOBAL_WORD_TYPES.map((item) => ({
+    id: item.id,
+    name: item.name,
+    color: item.color,
+    words: [],
+  }));
+}
+
+export function parseWordTypeWordsInput(wordsOrText, normalizeWord) {
+  const normalize = typeof normalizeWord === "function"
+    ? normalizeWord
+    : (value) => String(value || "").trim();
+  const rawList = Array.isArray(wordsOrText)
+    ? wordsOrText
+    : String(wordsOrText || "")
+      .split(/[\s,،;؛]+/)
+      .filter(Boolean);
+  const seen = new Set();
+  const result = [];
+  for (const rawWord of rawList) {
+    const key = normalize(rawWord);
+    if (key && !seen.has(key)) {
+      seen.add(key);
+      result.push(key);
+    }
+  }
+  return result;
+}
+
+export function normalizeWordTypeEntry(entry, normalizeWord) {
+  if (!entry || typeof entry !== "object") return null;
+  const id = String(entry.id || "").trim();
+  const name = typeof entry.name === "string" ? entry.name.trim() : "";
+  if (!id || !name) return null;
+  const color = typeof entry.color === "string" && VALID_HEX.test(entry.color)
+    ? entry.color
+    : "#5bc8f5";
+  const words = parseWordTypeWordsInput(entry.words || [], normalizeWord);
+  const style = normalizeWordStyle({ ...entry, color, label: name }, color);
+  return {
+    id,
+    name,
+    color: style.color,
+    words,
+    bgMode: style.bgMode,
+    underline: style.underline,
+    border: style.border,
+    bold: style.bold,
+    scale: style.scale,
+    dim: style.dim,
+    glow: style.glow,
+    icon: style.icon,
+    hideMode: style.hideMode,
+    groupId: style.groupId,
+    ...(entry.updatedAt ? { updatedAt: entry.updatedAt } : {}),
+  };
+}
+
+export function buildWordTypeLookupMap(wordTypes, normalizeWord) {
+  const map = new Map();
+  if (!Array.isArray(wordTypes) || wordTypes.length === 0) return map;
+  const normalize = typeof normalizeWord === "function"
+    ? normalizeWord
+    : (value) => String(value || "").trim();
+  for (const rawType of wordTypes) {
+    if (!rawType || typeof rawType !== "object" || !Array.isArray(rawType.words)) continue;
+    for (const rawWord of rawType.words) {
+      const key = normalize(rawWord);
+      if (key && !map.has(key)) {
+        map.set(key, rawType);
+      }
+    }
+  }
+  return map;
+}
+
+export function createGlobalWordTypeEntry(wordTypes = [], payload = {}, normalizeWord) {
+  const list = Array.isArray(wordTypes) ? wordTypes : [];
+  const name = typeof payload?.name === "string" ? payload.name.trim() : "";
+  if (!name) return { nextTypes: list, createdType: null };
+
+  const baseId = `word-type-${Date.now()}`;
+  const existingIds = new Set(list.map((t) => String(t?.id || "")));
+  let id = payload?.id && String(payload.id).trim() ? String(payload.id).trim() : baseId;
+  if (existingIds.has(id)) {
+    let suffix = 1;
+    while (existingIds.has(`${id}-${suffix}`)) suffix += 1;
+    id = `${id}-${suffix}`;
+  }
+
+  const nowIso = new Date().toISOString();
+  const initialWords = parseWordTypeWordsInput(payload?.words || [], normalizeWord);
+  const initialSet = new Set(initialWords);
+  const cleanedExisting = initialSet.size > 0
+    ? list.map((item) => {
+      if (!item || !Array.isArray(item.words)) return item;
+      const filtered = item.words.filter((w) => !initialSet.has(parseWordTypeWordsInput([w], normalizeWord)[0]));
+      return filtered.length === item.words.length ? item : { ...item, words: filtered, updatedAt: nowIso };
+    })
+    : list;
+
+  const createdType = normalizeWordTypeEntry(
+    {
+      ...payload,
+      id,
+      name,
+      words: initialWords,
+      updatedAt: nowIso,
+    },
+    normalizeWord
+  );
+  if (!createdType) return { nextTypes: list, createdType: null };
+  return {
+    nextTypes: [...cleanedExisting, createdType],
+    createdType,
+  };
+}
+
+export function updateGlobalWordTypeEntry(wordTypes = [], typeId, changes = {}, normalizeWord) {
+  const list = Array.isArray(wordTypes) ? wordTypes : [];
+  if (!typeId || !list.some((item) => item?.id === typeId)) return list;
+  const nowIso = new Date().toISOString();
+  return list.map((item) => {
+    if (!item || item.id !== typeId) return item;
+    const nextName = typeof changes.name === "string" ? changes.name.trim() : item.name;
+    const nextEntry = {
+      ...item,
+      ...changes,
+      id: item.id,
+      name: nextName || item.name,
+      words: changes.words !== undefined
+        ? parseWordTypeWordsInput(changes.words, normalizeWord)
+        : (Array.isArray(item.words) ? item.words : []),
+      updatedAt: nowIso,
+    };
+    return normalizeWordTypeEntry(nextEntry, normalizeWord) || item;
+  });
+}
+
+export function deleteGlobalWordTypeEntry(wordTypes = [], typeId) {
+  const list = Array.isArray(wordTypes) ? wordTypes : [];
+  if (!typeId) return list;
+  return list.filter((item) => item?.id !== typeId);
+}
+
+export function addWordsToGlobalWordType(wordTypes = [], typeId, wordsOrText, normalizeWord) {
+  const list = Array.isArray(wordTypes) ? wordTypes : [];
+  if (!typeId || !list.some((item) => item?.id === typeId)) return list;
+  const wordsToAdd = parseWordTypeWordsInput(wordsOrText, normalizeWord);
+  if (wordsToAdd.length === 0) return list;
+
+  const normalize = typeof normalizeWord === "function"
+    ? normalizeWord
+    : (value) => String(value || "").trim();
+  const addSet = new Set(wordsToAdd);
+  const nowIso = new Date().toISOString();
+  let changed = false;
+
+  const next = list.map((item) => {
+    if (!item) return item;
+    const currentWords = parseWordTypeWordsInput(item.words || [], normalize);
+    if (item.id === typeId) {
+      const existingSet = new Set(currentWords);
+      const merged = [...currentWords];
+      for (const wordKey of wordsToAdd) {
+        if (!existingSet.has(wordKey)) {
+          existingSet.add(wordKey);
+          merged.push(wordKey);
+          changed = true;
+        }
+      }
+      return merged.length === currentWords.length && merged.every((w, i) => w === item.words?.[i])
+        ? item
+        : { ...item, words: merged, updatedAt: nowIso };
+    }
+    const filtered = currentWords.filter((w) => !addSet.has(w));
+    if (filtered.length !== currentWords.length) {
+      changed = true;
+      return { ...item, words: filtered, updatedAt: nowIso };
+    }
+    return item;
+  });
+
+  return changed ? next : list;
+}
+
+export function removeWordFromGlobalWordType(wordTypes = [], typeId, word, normalizeWord) {
+  const list = Array.isArray(wordTypes) ? wordTypes : [];
+  const normalize = typeof normalizeWord === "function"
+    ? normalizeWord
+    : (value) => String(value || "").trim();
+  const key = normalize(word);
+  if (!key) return list;
+  const nowIso = new Date().toISOString();
+  let changed = false;
+
+  const next = list.map((item) => {
+    if (!item || (typeId && item.id !== typeId) || !Array.isArray(item.words)) return item;
+    const filtered = item.words.filter((w) => normalize(w) !== key);
+    if (filtered.length !== item.words.length) {
+      changed = true;
+      return { ...item, words: filtered, updatedAt: nowIso };
+    }
+    return item;
+  });
+
+  return changed ? next : list;
+}
+
+export function toggleWordInGlobalWordType(wordTypes = [], typeId, word, normalizeWord) {
+  const list = Array.isArray(wordTypes) ? wordTypes : [];
+  const normalize = typeof normalizeWord === "function"
+    ? normalizeWord
+    : (value) => String(value || "").trim();
+  const key = normalize(word);
+  if (!key || !typeId) return { nextTypes: list, action: "noop" };
+
+  const target = list.find((item) => item?.id === typeId);
+  if (!target) return { nextTypes: list, action: "noop" };
+
+  const alreadyInTarget = Array.isArray(target.words) && target.words.some((w) => normalize(w) === key);
+  if (alreadyInTarget) {
+    return {
+      nextTypes: removeWordFromGlobalWordType(list, typeId, key, normalize),
+      action: "removed",
+    };
+  }
+  return {
+    nextTypes: addWordsToGlobalWordType(list, typeId, [key], normalize),
+    action: "added",
+  };
+}
+
+export function restoreDefaultGlobalWordTypes(wordTypes = []) {
+  const list = Array.isArray(wordTypes) ? wordTypes : [];
+  const existingIds = new Set(list.map((item) => String(item?.id || "")));
+  const nowIso = new Date().toISOString();
+  const missing = DEFAULT_GLOBAL_WORD_TYPES
+    .filter((def) => !existingIds.has(def.id))
+    .map((def) => ({
+      id: def.id,
+      name: def.name,
+      color: def.color,
+      words: [],
+      updatedAt: nowIso,
+    }));
+  if (missing.length === 0) return list;
+  return [...list, ...missing];
+}
+
+export const SERVER_WORD_TYPES_MANIFEST_PATH = "/word-types/manifest.json";
+
+export const DEFAULT_SERVER_WORD_TYPE_FILES = Object.freeze([
+  Object.freeze({
+    id: "grammaire-arabe-base",
+    name: "Grammaire arabe de base",
+    description: "Sujets et pronoms, verbes fréquents, liaisons/prépositions et noms coraniques courants.",
+    path: "/word-types/grammaire-arabe-base.json",
+  }),
+  Object.freeze({
+    id: "particules-et-liaisons",
+    name: "Particules, prépositions & négations",
+    description: "Prépositions (حروف الجر), conjonctions, négations et interpellations fréquentes.",
+    path: "/word-types/particules-et-liaisons.json",
+  }),
+  Object.freeze({
+    id: "noms-divins-et-themes",
+    name: "Noms d’Allah & notions clés",
+    description: "Noms divins, foi, prière, guidance et termes spirituels récurrents.",
+    path: "/word-types/noms-divins-et-themes.json",
+  }),
+]);
+
+const SERVER_TYPE_FALLBACK_COLORS = ["#5bc8f5", "#6fcf9a", "#ffd166", "#c878ff", "#ff8a80", "#80cbc4"];
+const RESERVED_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+const slugifyWordTypeId = (name, fallbackIdx = 0) => {
+  const ascii = String(name || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return ascii ? `word-type-server-${ascii}` : `word-type-server-${fallbackIdx + 1}`;
+};
+
+export function normalizeServerWordTypeFilePath(rawPath) {
+  const trimmed = typeof rawPath === "string" ? rawPath.trim() : "";
+  if (!trimmed) return null;
+  if (/^(?:javascript|data|vbscript|file):/i.test(trimmed)) return null;
+  if (/(?:^|[\\/])\.\.(?:[\\/]|$)/.test(trimmed)) return null;
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const url = new URL(trimmed);
+      if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+      return url.toString();
+    } catch {
+      return null;
+    }
+  }
+
+  const cleaned = trimmed.replace(/\\/g, "/").replace(/^\.\//, "");
+  if (cleaned.startsWith("/")) {
+    const normalized = `/${cleaned.replace(/^\/+/, "").replace(/\/{2,}/g, "/")}`;
+    return normalized === "/" ? null : normalized;
+  }
+  if (cleaned.startsWith("word-types/")) {
+    return `/${cleaned.replace(/\/{2,}/g, "/")}`;
+  }
+  return `/word-types/${cleaned.replace(/\/{2,}/g, "/")}`;
+}
+
+export function parseServerWordTypesPayload(payload, normalizeWord) {
+  const parsed = typeof payload === "string" ? JSON.parse(payload) : payload;
+  if (!parsed || typeof parsed !== "object") {
+    return { title: "", description: "", wordTypes: [] };
+  }
+
+  const normalize = typeof normalizeWord === "function"
+    ? normalizeWord
+    : (value) => String(value || "").trim();
+
+  let rawEntries = [];
+  let title = "";
+  let description = "";
+
+  if (Array.isArray(parsed)) {
+    rawEntries = parsed;
+  } else {
+    title = typeof parsed.title === "string" ? parsed.title.trim() : (typeof parsed.name === "string" ? parsed.name.trim() : "");
+    description = typeof parsed.description === "string" ? parsed.description.trim() : "";
+    const candidateArray = Array.isArray(parsed.wordTypes)
+      ? parsed.wordTypes
+      : (Array.isArray(parsed.types)
+        ? parsed.types
+        : (Array.isArray(parsed.categories) ? parsed.categories : null));
+    if (candidateArray) {
+      rawEntries = candidateArray;
+    } else {
+      rawEntries = Object.entries(parsed)
+        .filter(([key, val]) => !RESERVED_OBJECT_KEYS.has(key) && val && (Array.isArray(val) || typeof val === "string" || typeof val === "object"))
+        .map(([key, val]) => {
+          if (Array.isArray(val) || typeof val === "string") {
+            return { name: key, words: val };
+          }
+          return { ...val, name: typeof val.name === "string" && val.name.trim() ? val.name.trim() : key };
+        });
+    }
+  }
+
+  const usedIds = new Set();
+  const seenWords = new Set();
+  const nowIso = new Date().toISOString();
+  const wordTypes = [];
+
+  for (let i = 0; i < rawEntries.length; i += 1) {
+    const raw = rawEntries[i];
+    if (!raw || typeof raw !== "object") continue;
+    const rawName = typeof raw.name === "string"
+      ? raw.name.trim()
+      : (typeof raw.label === "string" ? raw.label.trim() : "");
+    if (!rawName) continue;
+
+    let id = typeof raw.id === "string" && raw.id.trim()
+      ? raw.id.trim()
+      : slugifyWordTypeId(rawName, i);
+    if (usedIds.has(id)) {
+      let suffix = 2;
+      while (usedIds.has(`${id}-${suffix}`)) suffix += 1;
+      id = `${id}-${suffix}`;
+    }
+    usedIds.add(id);
+
+    const fallbackColor = SERVER_TYPE_FALLBACK_COLORS[wordTypes.length % SERVER_TYPE_FALLBACK_COLORS.length];
+    const color = typeof raw.color === "string" && VALID_HEX.test(raw.color)
+      ? raw.color
+      : fallbackColor;
+
+    const dedupedWords = parseWordTypeWordsInput(raw.words || [], normalize).filter((w) => {
+      if (seenWords.has(w)) return false;
+      seenWords.add(w);
+      return true;
+    });
+
+    const normalizedEntry = normalizeWordTypeEntry(
+      {
+        ...raw,
+        id,
+        name: rawName,
+        color,
+        words: dedupedWords,
+        updatedAt: raw.updatedAt || nowIso,
+      },
+      normalize
+    );
+    if (normalizedEntry) wordTypes.push(normalizedEntry);
+  }
+
+  return { title, description, wordTypes };
+}
+
+export function importGlobalWordTypesFromServerData(
+  existingTypes = [],
+  incomingTypes = [],
+  { mode = "merge" } = {},
+  normalizeWord
+) {
+  const normalize = typeof normalizeWord === "function"
+    ? normalizeWord
+    : (value) => String(value || "").trim();
+  const current = Array.isArray(existingTypes)
+    ? existingTypes.map((item) => normalizeWordTypeEntry(item, normalize)).filter(Boolean)
+    : [];
+  const incoming = Array.isArray(incomingTypes)
+    ? incomingTypes.map((item) => normalizeWordTypeEntry(item, normalize)).filter(Boolean)
+    : [];
+
+  if (incoming.length === 0) {
+    return {
+      nextTypes: current,
+      addedTypesCount: 0,
+      updatedTypesCount: 0,
+      importedWordsCount: 0,
+      removedIds: [],
+      importedWords: [],
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  const importedWordSet = new Set();
+  for (const item of incoming) {
+    for (const w of item.words || []) importedWordSet.add(w);
+  }
+  const importedWords = [...importedWordSet];
+
+  if (mode === "replace") {
+    const incomingIds = new Set(incoming.map((t) => t.id));
+    const removedIds = current.filter((t) => !incomingIds.has(t.id)).map((t) => t.id);
+    const stamped = incoming.map((t) => ({ ...t, updatedAt: nowIso }));
+    return {
+      nextTypes: stamped,
+      addedTypesCount: stamped.length,
+      updatedTypesCount: 0,
+      importedWordsCount: importedWords.length,
+      removedIds,
+      importedWords,
+    };
+  }
+
+  // Merge mode: match by id or trimmed case-insensitive name, enrich words cleanly,
+  // and ensure each imported word belongs to its newly assigned type only.
+  const result = current.map((item) => ({
+    ...item,
+    words: Array.isArray(item.words) ? [...item.words] : [],
+  }));
+  const matchedTargetIds = new Set();
+  let addedTypesCount = 0;
+  let updatedTypesCount = 0;
+
+  // Map each imported item to an existing or newly created target id first
+  const assignments = incoming.map((inc) => {
+    const incNameLower = inc.name.trim().toLowerCase();
+    let target = result.find((ex) => ex.id === inc.id)
+      || result.find((ex) => ex.name.trim().toLowerCase() === incNameLower);
+    if (target) {
+      matchedTargetIds.add(target.id);
+      return { inc, targetId: target.id, isNew: false };
+    }
+    const existingIds = new Set(result.map((t) => t.id));
+    let nextId = inc.id;
+    if (existingIds.has(nextId)) {
+      let suffix = 2;
+      while (existingIds.has(`${nextId}-${suffix}`)) suffix += 1;
+      nextId = `${nextId}-${suffix}`;
+    }
+    const newEntry = { ...inc, id: nextId, words: [], updatedAt: nowIso };
+    result.push(newEntry);
+    addedTypesCount += 1;
+    return { inc, targetId: nextId, isNew: true };
+  });
+
+  // Track target ownership for every imported word (last incoming assignment wins on duplicates)
+  const wordOwnerByTarget = new Map();
+  for (const { inc, targetId } of assignments) {
+    for (const word of inc.words || []) {
+      wordOwnerByTarget.set(word, targetId);
+    }
+  }
+
+  // Remove imported words from any type that does not own them anymore
+  for (let i = 0; i < result.length; i += 1) {
+    const typeItem = result[i];
+    const filtered = typeItem.words.filter((w) => !wordOwnerByTarget.has(w) || wordOwnerByTarget.get(w) === typeItem.id);
+    if (filtered.length !== typeItem.words.length) {
+      result[i] = { ...typeItem, words: filtered, updatedAt: nowIso };
+    }
+  }
+
+  // Append imported words into their target types
+  for (const { inc, targetId, isNew } of assignments) {
+    const idx = result.findIndex((t) => t.id === targetId);
+    if (idx < 0) continue;
+    const target = result[idx];
+    const existingSet = new Set(target.words);
+    const mergedWords = [...target.words];
+    let changed = false;
+    for (const word of inc.words || []) {
+      if (wordOwnerByTarget.get(word) !== targetId) continue;
+      if (!existingSet.has(word)) {
+        existingSet.add(word);
+        mergedWords.push(word);
+        changed = true;
+      }
+    }
+    if (!isNew && (changed || (!target.color && inc.color))) {
+      updatedTypesCount += 1;
+    } else if (!isNew && matchedTargetIds.has(targetId) && inc.words.length > 0 && !changed) {
+      // Matched type already contained all incoming words; keep updatedAt stable unless changed
+    }
+    if (isNew || changed) {
+      result[idx] = {
+        ...target,
+        words: mergedWords,
+        updatedAt: nowIso,
+      };
+    }
+  }
+
+  return {
+    nextTypes: result,
+    addedTypesCount,
+    updatedTypesCount,
+    importedWordsCount: importedWords.length,
+    removedIds: [],
+    importedWords,
+  };
+}
+
+export async function fetchServerWordTypeCatalog({
+  fetcher = typeof globalThis.fetch === "function" ? globalThis.fetch.bind(globalThis) : null,
+  manifestPath = SERVER_WORD_TYPES_MANIFEST_PATH,
+} = {}) {
+  const fallback = DEFAULT_SERVER_WORD_TYPE_FILES.map((item) => ({ ...item }));
+  if (typeof fetcher !== "function") {
+    return { files: fallback, fromServer: false };
+  }
+  const resolvedManifest = normalizeServerWordTypeFilePath(manifestPath) || SERVER_WORD_TYPES_MANIFEST_PATH;
+  try {
+    const response = await fetcher(resolvedManifest, { cache: "no-store" });
+    if (!response || !response.ok) {
+      return { files: fallback, fromServer: false };
+    }
+    const data = await response.json();
+    const rawFiles = Array.isArray(data) ? data : (Array.isArray(data?.files) ? data.files : []);
+    const files = rawFiles
+      .map((item, idx) => {
+        if (!item || typeof item !== "object") return null;
+        const path = normalizeServerWordTypeFilePath(item.path || item.url || item.file);
+        const name = typeof item.name === "string" && item.name.trim()
+          ? item.name.trim()
+          : (typeof item.title === "string" ? item.title.trim() : "");
+        if (!path || !name) return null;
+        return {
+          id: typeof item.id === "string" && item.id.trim() ? item.id.trim() : `server-file-${idx + 1}`,
+          name,
+          description: typeof item.description === "string" ? item.description.trim() : "",
+          path,
+        };
+      })
+      .filter(Boolean);
+    if (files.length === 0) {
+      return { files: fallback, fromServer: false };
+    }
+    return { files, fromServer: true };
+  } catch {
+    return { files: fallback, fromServer: false };
+  }
+}
+
+export async function fetchWordTypesFromServerFile(
+  filePath,
+  {
+    fetcher = typeof globalThis.fetch === "function" ? globalThis.fetch.bind(globalThis) : null,
+    normalizeWord,
+  } = {}
+) {
+  const resolvedPath = normalizeServerWordTypeFilePath(filePath);
+  if (!resolvedPath) {
+    throw new Error("Chemin de fichier serveur invalide (ex : /word-types/grammaire-arabe-base.json).");
+  }
+  if (typeof fetcher !== "function") {
+    throw new Error("Chargement réseau indisponible dans cet environnement.");
+  }
+
+  const response = await fetcher(resolvedPath, { cache: "no-store" });
+  if (!response || !response.ok) {
+    throw new Error(`Impossible de charger « ${resolvedPath} » (HTTP ${response?.status ?? "erreur"}).`);
+  }
+
+  let rawJson;
+  try {
+    rawJson = await response.json();
+  } catch {
+    throw new Error(`Le fichier « ${resolvedPath} » ne contient pas un JSON valide.`);
+  }
+
+  const parsed = parseServerWordTypesPayload(rawJson, normalizeWord);
+  if (!parsed.wordTypes || parsed.wordTypes.length === 0) {
+    throw new Error(`Aucun type de mot valide trouvé dans « ${resolvedPath} ».`);
+  }
+
+  return {
+    path: resolvedPath,
+    title: parsed.title,
+    description: parsed.description,
+    wordTypes: parsed.wordTypes,
+  };
+}
+

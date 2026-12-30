@@ -78,4 +78,22 @@ describe("sélection d'un groupe de parties depuis l'Ayat", () => {
     expect(alwaysFailing).toHaveBeenCalledTimes(2);
   });
 
+  it("applique une transition de scène activable et respectant reduced-motion lors du changement d'onglet vers Découverte", () => {
+    const submenu = readSource("../src/components/modes/Submenu.jsx");
+    expect(submenu).toContain('data-testid="submenu-mode-stage"');
+    expect(submenu).toContain("data-submenu-mode={submenuMode}");
+    expect(submenu).toContain('className={modeTransitionEnabled ? "inline-mode-transition" : undefined}');
+    expect(submenu).toContain("prefersReducedMotion()");
+  });
+
+  it("assure la parité de découverte mot à mot dans l'ayat principale en plein écran sans rupture visuelle", () => {
+    const fsModal = readSource("../src/components/common/AyatFullScreenModal.jsx");
+    expect(fsModal).toContain('id="btn-fs-inline-discovery"');
+    expect(fsModal).toContain('data-testid={`fs-inline-discovery-toggle-${currentAyatNum}`}');
+    expect(fsModal).toContain("<InlineWordDiscovery");
+    expect(fsModal).toContain("animEnabled={storeSubmenuAnimEnabled}");
+    expect(fsModal).toContain("isClosing={isDiscoveryClosingHere}");
+    expect(fsModal).toContain("prefersReducedMotion()");
+  });
+
 });

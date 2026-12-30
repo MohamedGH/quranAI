@@ -104,6 +104,14 @@ export function hashSyncValue(value) {
   return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
+/**
+ * Collision-safe equality check for cloud payloads. Unlike comparing hashes,
+ * this compares canonical values directly and ignores object key order.
+ */
+export function areSyncValuesEqual(left, right) {
+  return canonicalizeForHash(stripUndefinedDeep(left)) === canonicalizeForHash(stripUndefinedDeep(right));
+}
+
 function canonicalizeForHash(value) {
   if (value === undefined) return "undefined";
   if (value === null || typeof value !== "object") return JSON.stringify(value);

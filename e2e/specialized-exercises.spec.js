@@ -61,3 +61,14 @@ test("Association Ayat / numéro validates every entry and explains incorrect ma
   await page.getByRole("button",{name:"Vérifier les associations"}).click();
   await expect(page.getByText("3 / 3 bonnes associations")).toBeVisible();
 });
+
+ test("exercise layout styles avoid scroll anchoring and unnecessary row transitions", async ({ page }) => {
+  await page.goto("/e2e/specialized-exercises.fixture.html");
+  const css = await page.evaluate(async () => {
+    const response = await fetch("/src/components/common/app.css");
+    return response.text();
+  });
+  expect(css).toContain("overflow-anchor:none;");
+  expect(css).toContain(".ayat-scroll.is-virtualized .ayat-main{transition:none;}");
+  expect(css).toContain(".ayat-row.playing,.ayat-row.selected,.ayat-row.current{content-visibility:visible;}");
+});

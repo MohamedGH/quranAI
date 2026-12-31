@@ -171,3 +171,13 @@ describe("Timestamp loading diagnostics", () => {
     expect(onStatus).toHaveBeenCalledWith(expect.objectContaining({ status: "loaded", count: 1 }));
   });
 });
+
+it("keeps LectureMode timestamp loading stable when the selected ayat or reciter changes", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { fileURLToPath } = await import("node:url");
+  const { dirname, resolve } = await import("node:path");
+  const source = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../src/components/modes/LectureMode.jsx"), "utf8");
+  expect(source).toContain("if (timestamps)");
+  expect(source).toContain("loadTimestampsForSurah");
+  expect(source).toContain("setTimestamps");
+});

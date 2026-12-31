@@ -904,11 +904,17 @@ describe("expressions et modèles de parties communs", () => {
     const clickBlock = app.slice(clickStart, clickEnd);
     expect(clickBlock).toContain("selectionDrivenRouteRef.current = {");
     expect(clickBlock).toContain("surahNum: ayatSurahNum");
-    expect(clickBlock).toContain('e?.currentTarget?.closest?.(".ayat-row")');
     expect(clickBlock).toContain("openSubmenuNow();");
+    expect(clickBlock).not.toContain("smoothScrollElementToContainerTop(");
     expect(clickBlock).not.toContain("onComplete: openSubmenuNow");
-    expect(clickBlock).toContain("durationMinMs: submenuAnimationEnabled ? SUBMENU_OPEN_DURATION_MS : 200");
-    expect(clickBlock.indexOf("smoothScrollElementToContainerTop(")).toBeGreaterThan(clickBlock.indexOf("openSubmenuNow();"));
+
+    const deferredSelectionScroll = app.indexOf("pendingSelectionScrollRef.current = {", clickStart);
+    const openSubmenuCall = app.indexOf("openSubmenuNow();", deferredSelectionScroll);
+    expect(deferredSelectionScroll).toBeGreaterThan(clickStart);
+    expect(openSubmenuCall).toBeGreaterThan(deferredSelectionScroll);
+    expect(app).toContain("const delayMs = getSubmenuAnimationDelayMs(submenuAnimationEnabled);");
+    expect(app).toContain("Smoothly scroll to the newly selected ayat only after its open/close animation settles.");
+    expect(app).toContain("selectionScrollTimerRef.current = setTimeout(() => {");
 
     const jumpStart = app.indexOf("const jumpToAyatNumber =");
     const jumpEnd = app.indexOf("const handleAyatTouchStart =", jumpStart);

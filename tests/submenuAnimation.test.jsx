@@ -1,4 +1,4 @@
-expect(css).toMatch(/\.submenu-anim-wrap\.opening \.submenu-anim-inner\\*\\*\\*[^\\*]*will-change:opacity,transform/);// @vitest-environment jsdom
+// @vitest-environment jsdom
 import React from "react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";

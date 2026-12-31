@@ -582,3 +582,62 @@ describe("InlineWordDiscovery interactive component", () => {
     }
   });
 });
+
+
+describe("InlineWordDiscovery responsive control dock", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("renders discovery controls in the supplied dock, forwards actions, and removes the portal while closing", () => {
+    const dock = document.createElement("aside");
+    dock.id = "test-inline-discovery-dock";
+    document.body.appendChild(dock);
+    const onRevealNext = vi.fn();
+    const onToggleDiscoveryShowParts = vi.fn();
+    const props = {
+      ayatNum: 7,
+      mode: "discovery",
+      words: ["بِسْمِ", "اللَّهِ"],
+      revealedSet: new Set(),
+      showParts: true,
+      discoveryShowParts: true,
+      onToggleDiscoveryShowParts,
+      onRevealNext,
+      onHideLast: vi.fn(),
+      onRevealAll: vi.fn(),
+      onHideAll: vi.fn(),
+      onClose: vi.fn(),
+      animEnabled: false,
+      dockSubControlsToEl: dock,
+    };
+
+    const { container, rerender, unmount } = render(<InlineWordDiscovery {...props} />);
+
+    expect(container.querySelector('[data-testid="inline-discovery-progress-7"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="inline-discovery-next-7"]')).toBeNull();
+    expect(dock.querySelector('[data-testid="inline-right-dock-discovery-7"]')).not.toBeNull();
+
+    fireEvent.click(dock.querySelector('[data-testid="inline-discovery-next-7"]'));
+    expect(onRevealNext).toHaveBeenCalledTimes(1);
+    fireEvent.click(dock.querySelector('[data-testid="inline-discovery-parts-toggle-7"]'));
+    expect(onToggleDiscoveryShowParts).toHaveBeenCalledTimes(1);
+
+    rerender(<InlineWordDiscovery {...props} isClosing={true} />);
+    expect(dock.querySelector('[data-testid="inline-right-dock-discovery-7"]')).toBeNull();
+    expect(dock.querySelector('[data-testid="inline-discovery-next-7"]')).toBeNull();
+    unmount();
+    dock.remove();
+  });
+
+  it("keeps the responsive control dock fixed, bounded, and hidden when it is occluded", () => {
+    const css = readFileSync(resolve(cwd(), "src/components/common/app.css"), "utf8");
+    expect(css).toContain(".ayat-inline-right-dock.is-active");
+    expect(css).toContain('data-dock-occluded="true"');
+    expect(css).toContain("position: fixed;");
+    expect(css).toContain("max-height: var(--inline-right-dock-max-height");
+    expect(css).toContain(".ayat-scroll.has-inline-right-dock .ayat-main");
+    expect(css).toContain("@media (max-width: 768px)");
+    expect(css).toContain("@media (max-width: 480px)");
+  });
+});

@@ -517,8 +517,7 @@
         "src/components/questions/ReconstructQuestion.jsx",
         "src/components/questions/CompareVerseQuestion.jsx",
         "src/components/questions/MatchAyatNumberQuestion.jsx",
-        "src/components/questions/SequenceReconstructionQuestion.jsx",
-        "src/components/common/app.css"
+        "src/components/questions/SequenceReconstructionQuestion.jsx"
       ],
       "testFiles": [
         "e2e/specialized-exercises.spec.js",
@@ -714,18 +713,20 @@
     },
     {
       "id": "quran.ux-controls-and-layout",
-      "feature": "Masquage des parties/groupes uniquement en découverte inline, désactivation globale des infobulles, décalage de scroll à l'ouverture d'ayat, barre d'outils inline empilée, mode minimaliste groupes/parties et sous-menu lecture compact",
+      "feature": "Contrôles UX du lecteur Coran : découverte inline, groupes/parties, dock mobile fixe, infobulles, transitions et styles de mise en page partagés.",
       "sourceFiles": [
         "src/utils/tooltipManager.js",
         "src/utils/fullscreenTransition.js",
-        "src/utils/animatedMotionFallback.js"
+        "src/utils/animatedMotionFallback.js",
+        "src/components/common/app.css"
       ],
       "testFiles": [
         "tests/uxControlsAndFixes.test.jsx",
         "tests/inlineWordDiscovery.test.jsx",
         "tests/submenuAnimation.test.jsx",
         "tests/uiVisibilityManager.test.js",
-        "tests/fullscreenTransition.test.js"
+        "tests/fullscreenTransition.test.js",
+        "tests/globalAyatGroupsAndColors.test.jsx"
       ],
       "layers": [
         "unit",

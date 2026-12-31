@@ -1406,7 +1406,9 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
     await expect(row2.getByTestId("decouverte-letter-picker")).toBeVisible();
     await row2.getByTestId("decouverte-letter-picker-close").click();
     await expect(row2.getByTestId("decouverte-letter-picker")).toHaveCount(0);
-    await row2.getByTestId("decouverte-quiz-toggle").click();
+    const decouverteQuizToggle = row2.getByTestId("decouverte-quiz-toggle");
+    await decouverteQuizToggle.evaluate((element) => element.scrollIntoView({ block: "center", inline: "nearest", behavior: "auto" }));
+    await decouverteQuizToggle.click();
     await expect(row2.getByTestId("decouverte-quiz-collapsible")).toHaveAttribute("data-collapsible-anim", "on");
     await row2.getByTestId("decouverte-quiz-toggle").click();
     await expect(row2.getByTestId("decouverte-quiz-collapsible")).toHaveCount(0);

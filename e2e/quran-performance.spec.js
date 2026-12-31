@@ -1465,3 +1465,24 @@ test("selection-driven ayat route synchronization waits for the submenu transiti
   expect(appSource).toContain("setTimeout(() => {\n        navigate(syncTarget.targetRoute, { replace });");
   expect(appSource).toContain("return () => clearTimeout(navTimer);");
 });
+
+test("click selection scrolls the Ayat into position only after its submenu expansion", async ({ page }) => {
+  await enterQuranAndWaitForReader(page, { width: 1100, height: 900 });
+  await page.evaluate(() => { window.location.hash = "#/quran/2/1"; });
+  const row = page.locator('.ayat-row[data-ayat-key="2:2"]');
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  await row.locator(".ayat-main").click();
+  await expect(row.getByTestId("animated-submenu")).toHaveAttribute("data-submenu-state", "open");
+  await expect.poll(() => page.evaluate(() => {
+    const scroller = document.querySelector(".ayat-scroll");
+    const target = document.querySelector('.ayat-row[data-ayat-key="2:2"]');
+    if (!scroller || !target) return Number.POSITIVE_INFINITY;
+    const inset = Math.max(
+      parseFloat(getComputedStyle(target).scrollMarginTop) || 0,
+      parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0,
+      16
+    );
+    const visibleTop = scroller.getBoundingClientRect().top + scroller.clientTop;
+    return Math.abs(target.getBoundingClientRect().top - visibleTop - inset);
+  }), { timeout: 8_000 }).toBeLessThanOrEqual(4);
+});

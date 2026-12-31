@@ -75,6 +75,7 @@ import { applyTooltipsEnabled } from "./utils/tooltipManager.js";
 import { ArabicHighlightedStatic, PlayingArabicHighlighted } from "./components/common/ArabicHighlighted.jsx";
 import { MasteryBar, MasteryBadge, MasteryDebug, computeMastery, computeDisplayedPartMastery } from "./components/common/Mastery.jsx";
 import { BeginnerGuideBanner } from "./components/common/BeginnerGuideBanner.jsx";
+import { SwipeActionIndicator } from "./components/common/SwipeActionIndicator.jsx";
 import {
   getUxProfile,
   getUxModeClassName,
@@ -442,6 +443,7 @@ import {
 import {
   detectSwipeGesture,
   resolveQuranSwipeNavigation,
+  computeQuranSwipePreview,
   isInteractiveElement,
   resolveActiveAyatNumber,
   computeSurahSwipeNavigation,
@@ -450,6 +452,10 @@ import {
   detectPinchGesture,
   detectPlayerGesture,
   detectEdgeSwipeGesture,
+  createPendingSwipeScrollTarget,
+  resolvePendingSwipeAyatForSurah,
+  shouldResetVirtualWindowForSurah,
+  resolveSettledSwipeScrollElement,
 } from "./utils/swipeNavigation.js";
 
 function StartupLoadingScreen({ "data-testid": testId = "app-startup-loading", overlay = false }) {
@@ -496,6 +502,8 @@ function StartupRouteReady({ onReady }) {
 function AppInner({ currentUser, onSignOut }) {
   const dispatch = useDispatch();
   const [settledSurahNum, setSettledSurahNum] = useState(null);
+  const settledSurahNumRef = useRef(settledSurahNum);
+  settledSurahNumRef.current = settledSurahNum;
   const [initialRouteReady, setInitialRouteReady] = useState(false);
   const [book3dReady, setBook3dReady] = useState(false);
   const [initialScreenReady, setInitialScreenReady] = useState(false);
@@ -732,6 +740,8 @@ function AppInner({ currentUser, onSignOut }) {
   // ── Selectors ──────────────────────────────────────────────────────
   const surahs          = useSelector(sel.surahs);
   const selectedSurah   = useSelector(sel.selectedSurah);
+  const selectedSurahNumRef = useRef(selectedSurah?.number ?? null);
+  selectedSurahNumRef.current = selectedSurah?.number ?? null;
   const ayats           = useSelector(sel.ayats);
   const loadingSurahs   = useSelector(sel.loadingSurahs);
   const loadingAyats    = useSelector(sel.loadingAyats);
@@ -972,15 +982,26 @@ function AppInner({ currentUser, onSignOut }) {
       Date.now() < selectionDrivenRouteRef.current.expiresAt &&
       selectionDrivenRouteRef.current.surahNum === surah.number &&
       selectionDrivenRouteRef.current.ayatNum === targetAyat;
+    let routeScrollCancelled = false;
     if (targetAyat != null && !isSelectionDrivenRoute) {
       const tryScroll = (attempts = 0) => {
-        const element = ayatRefs.current[targetAyat];
-        if (element) element.scrollIntoView({ behavior: "instant", block: "start" });
-        else if (attempts < 20) requestAnimationFrame(() => tryScroll(attempts + 1));
+        if (routeScrollCancelled) return;
+        const element = resolveSettledSwipeScrollElement({
+          settledSurahNum: settledSurahNumRef.current,
+          targetSurahNum: surah.number,
+          targetAyatNum: targetAyat,
+          ayatRefs: ayatRefs.current,
+        });
+        if (element) {
+          element.scrollIntoView({ behavior: "instant", block: "start" });
+        } else if (attempts < 45) {
+          requestAnimationFrame(() => tryScroll(attempts + 1));
+        }
       };
       requestAnimationFrame(() => tryScroll());
     }
     routeNeedsRestoreRef.current = false;
+    return () => { routeScrollCancelled = true; };
   }, [
     location.key, location.pathname, location.search, navigationType,
     activePage, isBookRoute, urlSurahNum, urlAyatNum, surahs.length,
@@ -1122,6 +1143,8 @@ function AppInner({ currentUser, onSignOut }) {
     [resolvedVersePresentation]
   );
   const [explicitFullScreen, setExplicitFullScreen] = useState(false);
+  const [fsExitAyatKey, setFsExitAyatKey] = useState(null);
+  const fsExitTimerRef = useRef(null);
   const showVoiceInput  = useSelector(sel.showVoiceInput);
   const voiceInputText  = useSelector(sel.voiceInputText);
   const goals           = useSelector(sel.goals, shallowEqual);
@@ -1425,8 +1448,10 @@ function AppInner({ currentUser, onSignOut }) {
     selectionSmoothScrollUntilRef.current = 0;
   }, []);
   const swipeHudTimerRef = useRef(null);
+  const swipePreviewTimerRef = useRef(null);
   const submenuAnimationEnabled = useSelector(sel.submenuAnimationEnabled);
   const [swipeHud, setSwipeHud] = useState(null);
+  const [swipePreview, setSwipePreview] = useState(null);
   const mainAudioRef = useRef(null);
   const playbackRate = useSyncedAudioPlaybackRate(mainAudioRef);
   useSyncedAudioPlaybackRate(partAudioRef);
@@ -1520,6 +1545,19 @@ function AppInner({ currentUser, onSignOut }) {
     const layout = virtualLayoutRef.current;
     if (!container || !layout?.itemCount ||
         pageMode || hizbMode || quarterHizbMode || juzMode) return;
+    // Do not snap the virtual window back to verse 1 while a surah-change
+    // scroll is pending and the scroller is momentarily collapsed at top 0.
+    const activeSurahNum = selectedSurahNumRef.current;
+    if (
+      container.scrollTop < 8 &&
+      !shouldResetVirtualWindowForSurah({
+        surahNum: activeSurahNum,
+        pendingSwipeScroll: pendingSwipeScrollRef.current,
+        pendingExplicitAyat: pendingExplicitAyatRef.current,
+      })
+    ) {
+      return;
+    }
     let listStartOffset = virtualListStartOffsetRef.current;
     if (forceMeasure || !virtualListOffsetMeasuredRef.current) {
       const topSpacer = container.querySelector('[data-quran-virtual-spacer="top"]');
@@ -1559,6 +1597,27 @@ function AppInner({ currentUser, onSignOut }) {
         : nextRange
     ));
   }, [pageMode, hizbMode, quarterHizbMode, juzMode]);
+
+  // Re-measure virtual window whenever the scroll container height changes
+  // (e.g., when a control bar above .ayat-scroll is hidden or restored).
+  useEffect(() => {
+    const scrollEl = ayatScrollRef.current;
+    if (!scrollEl || typeof ResizeObserver !== "function") return undefined;
+    let rafId = 0;
+    const ro = new ResizeObserver(() => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        virtualListOffsetMeasuredRef.current = false;
+        updateAyatVirtualWindow(scrollEl, true);
+      });
+    });
+    ro.observe(scrollEl);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
+  }, [updateAyatVirtualWindow, selectedSurah?.number, loadingAyats]);
 
   // Existing navigation refs remain usable even when the target row is not mounted.
   const createVirtualAyatAnchor = useCallback((index, ayatNumber) => ({
@@ -1735,7 +1794,15 @@ function AppInner({ currentUser, onSignOut }) {
     virtualHeightsRef.current = {};
     virtualListOffsetMeasuredRef.current = false;
     setVirtualMetricsVersion(version => version + 1);
-    setVirtualWindow({ startIndex: 0, endIndex: 18 });
+    if (
+      shouldResetVirtualWindowForSurah({
+        surahNum: selectedSurah?.number,
+        pendingSwipeScroll: pendingSwipeScrollRef.current,
+        pendingExplicitAyat: pendingExplicitAyatRef.current,
+      })
+    ) {
+      setVirtualWindow({ startIndex: 0, endIndex: 18 });
+    }
   }, [
     selectedSurah?.number,
     ayatFontSize,
@@ -2031,6 +2098,195 @@ function AppInner({ currentUser, onSignOut }) {
   const inlineDiscoveryByAyatRef = useRef(inlineDiscoveryByAyat);
   inlineDiscoveryByAyatRef.current = inlineDiscoveryByAyat;
   const [inlineReviseModeByAyat, setInlineReviseModeByAyat] = useState({});
+  const [inlineRightDockEl, setInlineRightDockEl] = useState(null);
+  const isNarrowInlineDock = virtualViewportWidth <= 768;
+  const isInlineDockActive = isNarrowInlineDock && !explicitFullScreen && !fullScreenSelectedAyat && Boolean(selectedSurah);
+
+  const activeInlineDockState = useMemo(() => {
+    if (!isInlineDockActive || !selectedSurah) {
+      return { ayatKey: null, ayatNum: null, hasControls: false };
+    }
+    const discoveryKeys = Object.keys(inlineDiscoveryByAyat || {}).filter((key) =>
+      isDiscoveryActive(inlineDiscoveryByAyat, key)
+    );
+    const wordColorAyatKey = Object.entries(aideMemoireClickModes || {}).find(
+      ([, modeVal]) => modeVal === "wordColor"
+    )?.[0];
+    const openKey = openCrossAyatKey
+      || (openAyatNum != null ? getAyatSelectionKey(selectedSurah.number, openAyatNum) : null);
+    const partSelectKey = partSelectAyat != null
+      ? getAyatSelectionKey(selectedSurah.number, partSelectAyat)
+      : null;
+
+    let ayatKey = null;
+    if (inlineGroupCreate?.ayatKey) ayatKey = inlineGroupCreate.ayatKey;
+    else if (partTemplateAssignTarget?.ayatKey) ayatKey = partTemplateAssignTarget.ayatKey;
+    else if (partGroupSelectionId && partGroupSelectionAyat) ayatKey = partGroupSelectionAyat;
+    else if (partSelectKey) ayatKey = partSelectKey;
+    else if (openKey) ayatKey = openKey;
+    else if (discoveryKeys.length > 0) ayatKey = discoveryKeys[0];
+    else if (wordColorAyatKey != null) ayatKey = getAyatSelectionKey(selectedSurah.number, wordColorAyatKey);
+
+    if (!ayatKey) {
+      return { ayatKey: null, ayatNum: null, hasControls: false };
+    }
+
+    const parsedAyatNum = String(ayatKey).includes(":")
+      ? String(ayatKey).split(":")[1]
+      : String(ayatKey);
+    const hasWordColorHere = wordColorAyatKey != null
+      && getAyatSelectionKey(selectedSurah.number, wordColorAyatKey) === ayatKey;
+    const hasDiscoveryHere = isDiscoveryActive(inlineDiscoveryByAyat, ayatKey);
+    const hasSelectionHere = Boolean(partGroupSelectionId && partGroupSelectionAyat === ayatKey);
+    const hasTemplateHere = partTemplateAssignTarget?.ayatKey === ayatKey;
+    const hasCreateHere = inlineGroupCreate?.ayatKey === ayatKey;
+    const hasControls = Boolean(
+      hasDiscoveryHere
+      || hasWordColorHere
+      || hasSelectionHere
+      || hasTemplateHere
+      || hasCreateHere
+      || (showInlineGroupControls && (openKey === ayatKey || partSelectKey === ayatKey || hasDiscoveryHere || hasWordColorHere))
+    );
+
+    return { ayatKey, ayatNum: parsedAyatNum, hasControls };
+  }, [
+    isInlineDockActive,
+    selectedSurah,
+    inlineDiscoveryByAyat,
+    aideMemoireClickModes,
+    openCrossAyatKey,
+    openAyatNum,
+    partSelectAyat,
+    inlineGroupCreate,
+    partTemplateAssignTarget,
+    partGroupSelectionId,
+    partGroupSelectionAyat,
+    showInlineGroupControls,
+  ]);
+
+  useEffect(() => {
+    if (!inlineRightDockEl || !activeInlineDockState.hasControls || !activeInlineDockState.ayatKey) {
+      if (inlineRightDockEl) {
+        delete inlineRightDockEl.dataset.dockOccluded;
+      }
+      return undefined;
+    }
+    let rafId = 0;
+    let settleTimer = null;
+    let lastTop = -1;
+    let lastRight = -1;
+    let lastMaxH = -1;
+    let lastOccluded = null;
+
+    const updateDockTop = () => {
+      rafId = 0;
+      const scrollEl = ayatScrollRef.current;
+      const scrollRect = scrollEl?.getBoundingClientRect?.();
+      const headerEl = document.querySelector(".header");
+      const headerBottom = headerEl ? headerEl.getBoundingClientRect().bottom : 42;
+      const minTop = Math.round(Math.max(headerBottom + 6, scrollRect ? scrollRect.top + 6 : headerBottom + 6));
+      const rootStyle = window.getComputedStyle(document.documentElement);
+      const playerH = parseFloat(rootStyle.getPropertyValue("--player-h")) || 54;
+      const playerLoopH = parseFloat(rootStyle.getPropertyValue("--player-loop-h")) || 0;
+      const scrollbarW = scrollEl ? Math.max(0, scrollEl.offsetWidth - scrollEl.clientWidth) : 0;
+
+      const bodyEl = ayatBodyRefs.current[activeInlineDockState.ayatKey];
+      const masteryEl = bodyEl?.querySelector?.(".ayat-mastery-col") || null;
+      const masteryRect = masteryEl?.getBoundingClientRect?.();
+      const hasVisibleMastery = Boolean(masteryRect && masteryRect.height > 0 && masteryRect.width > 0);
+      const nextRight = hasVisibleMastery
+        ? Math.max(scrollbarW + 4, 6, Math.round(window.innerWidth - masteryRect.right))
+        : Math.max(scrollbarW + 4, 6);
+
+      const dockRect = inlineRightDockEl.getBoundingClientRect?.();
+      const dockWidth = (dockRect && dockRect.width > 0) ? dockRect.width : (window.innerWidth <= 480 ? 84 : 86);
+      const dockLeft = window.innerWidth - nextRight - dockWidth;
+
+      let safeBottomEdge = Math.round(window.innerHeight - playerH - playerLoopH - 8);
+      const checkBottomObstacle = (el) => {
+        if (!el) return;
+        const rect = el.getBoundingClientRect?.();
+        if (!rect || rect.height <= 0 || rect.width <= 0) return;
+        const horizontallyOverlaps = rect.right > dockLeft - 6 && rect.left < window.innerWidth - nextRight + 6;
+        if (horizontallyOverlaps && rect.top > minTop + 40) {
+          safeBottomEdge = Math.min(safeBottomEdge, Math.round(rect.top - 8));
+        }
+      };
+      checkBottomObstacle(document.querySelector(".player-bar"));
+      checkBottomObstacle(document.querySelector(".surah-floating-nav"));
+      checkBottomObstacle(document.querySelector(".reciter-trigger"));
+
+      const minDockH = Math.min(64, Math.max(40, safeBottomEdge - minTop));
+      const belowMasteryTop = hasVisibleMastery
+        ? Math.round(masteryRect.bottom + 6)
+        : minTop;
+      const isOccludedByBottom = hasVisibleMastery
+        && masteryRect.top < safeBottomEdge
+        && belowMasteryTop + minDockH > safeBottomEdge;
+
+      if (isOccludedByBottom !== lastOccluded) {
+        lastOccluded = isOccludedByBottom;
+        if (isOccludedByBottom) {
+          inlineRightDockEl.dataset.dockOccluded = "true";
+        } else {
+          delete inlineRightDockEl.dataset.dockOccluded;
+        }
+      }
+
+      const maxTop = Math.max(minTop, Math.round(safeBottomEdge - minDockH));
+      const nextTop = isOccludedByBottom
+        ? belowMasteryTop
+        : Math.max(minTop, Math.min(maxTop, belowMasteryTop));
+      const nextMaxH = Math.max(minDockH, Math.round(safeBottomEdge - nextTop));
+
+      if (nextRight !== lastRight) {
+        lastRight = nextRight;
+        inlineRightDockEl.style.setProperty("--inline-right-dock-right", `${nextRight}px`);
+      }
+      if (nextTop !== lastTop) {
+        lastTop = nextTop;
+        inlineRightDockEl.style.setProperty("--inline-right-dock-top", `${nextTop}px`);
+      }
+      if (nextMaxH !== lastMaxH) {
+        lastMaxH = nextMaxH;
+        inlineRightDockEl.style.setProperty("--inline-right-dock-max-height", `${nextMaxH}px`);
+      }
+    };
+
+    const scheduleUpdate = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(updateDockTop);
+    };
+
+    updateDockTop();
+    settleTimer = window.setTimeout(scheduleUpdate, 300);
+    const scrollEl = ayatScrollRef.current;
+    scrollEl?.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate, { passive: true });
+    let resizeObserver = null;
+    if (typeof ResizeObserver === "function") {
+      resizeObserver = new ResizeObserver(scheduleUpdate);
+      resizeObserver.observe(inlineRightDockEl);
+      if (scrollEl) resizeObserver.observe(scrollEl);
+    }
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (settleTimer) window.clearTimeout(settleTimer);
+      scrollEl?.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+      resizeObserver?.disconnect();
+      delete inlineRightDockEl.dataset.dockOccluded;
+    };
+  }, [
+    inlineRightDockEl,
+    activeInlineDockState.hasControls,
+    activeInlineDockState.ayatKey,
+    virtualViewportWidth,
+    virtualMetricsVersion,
+    openAyatNum,
+    openCrossAyatKey,
+  ]);
 
   useEffect(() => {
     const timersMap = closingDiscoveryTimersRef.current;
@@ -2515,6 +2771,24 @@ function AppInner({ currentUser, onSignOut }) {
   }, [fullScreenSelectedAyat, explicitFullScreen, stopPlaybackForFullscreen]);
 
   const fsTransitionOriginRef = useRef(null);
+  const scheduleFsExitAyatKey = useCallback((ayatKey) => {
+    if (fsExitTimerRef.current) {
+      clearTimeout(fsExitTimerRef.current);
+      fsExitTimerRef.current = null;
+    }
+    if (!ayatKey) {
+      setFsExitAyatKey(null);
+      return;
+    }
+    setFsExitAyatKey(ayatKey);
+    fsExitTimerRef.current = setTimeout(() => {
+      fsExitTimerRef.current = null;
+      setFsExitAyatKey((curr) => (curr === ayatKey ? null : curr));
+    }, 450);
+  }, []);
+  useEffect(() => () => {
+    if (fsExitTimerRef.current) clearTimeout(fsExitTimerRef.current);
+  }, []);
   const handleEnterAyatFullscreen = useCallback(() => {
     const sourceEl = typeof document !== "undefined"
       ? document.querySelector(".ayat-main.is-submenu-open")
@@ -3604,7 +3878,11 @@ function AppInner({ currentUser, onSignOut }) {
       const liveOpenValid = liveOpenAyat != null && liveOpenAyat >= 1 && liveOpenAyat <= ayahList.length
         ? liveOpenAyat
         : null;
-      const explicitTarget = pendingSwipeScrollRef.current ?? liveOpenValid ?? pendingTarget;
+      const pendingSwipeAyat = resolvePendingSwipeAyatForSurah(
+        pendingSwipeScrollRef.current,
+        targetSurahNum
+      );
+      const explicitTarget = pendingSwipeAyat ?? liveOpenValid ?? pendingTarget;
       const preservedPageInSurah = liveUi.pageMode && keepPage && targetPreservedPage != null
         ? ayahList.find((a) => Number(a.page) === Number(targetPreservedPage))
         : null;
@@ -3692,18 +3970,31 @@ function AppInner({ currentUser, onSignOut }) {
         setLoopStart(0); setLoopEnd(Math.min(2, ayahList.length - 1));
         setLoopStartInput(1); setLoopEndInput(Math.min(3, ayahList.length));
       }
-      // Scroll to active ayat — retry until ref is mounted (handles progressive render)
+      // Scroll to active ayat — wait until the target surah is settled and prefer
+      // its composite ref key so stale refs from the previous surah are never used.
       if (savedAyatNum != null) {
+        const isSwipeTarget = pendingSwipeAyat != null && pendingSwipeAyat === savedAyatNum;
         let attempts = 0;
         const tryScroll = () => {
-          const el = ayatRefs.current[savedAyatNum];
+          if (cancelled) return;
+          const el = resolveSettledSwipeScrollElement({
+            settledSurahNum: settledSurahNumRef.current,
+            targetSurahNum,
+            targetAyatNum: savedAyatNum,
+            ayatRefs: ayatRefs.current,
+          });
           if (el) {
-            el.scrollIntoView({ behavior: getPostAnimationScrollBehavior(), block: "start" });
-            if (pendingSwipeScrollRef.current === savedAyatNum) {
+            el.scrollIntoView({
+              behavior: isSwipeTarget ? "auto" : getPostAnimationScrollBehavior(),
+              block: "start",
+            });
+            if (resolvePendingSwipeAyatForSurah(pendingSwipeScrollRef.current, targetSurahNum) === savedAyatNum) {
               pendingSwipeScrollRef.current = null;
             }
-          } else if (attempts++ < 30) {
+          } else if (attempts++ < 45) {
             requestAnimationFrame(tryScroll);
+          } else if (resolvePendingSwipeAyatForSurah(pendingSwipeScrollRef.current, targetSurahNum) === savedAyatNum) {
+            pendingSwipeScrollRef.current = null;
           }
         };
         requestAnimationFrame(tryScroll);
@@ -3724,6 +4015,9 @@ function AppInner({ currentUser, onSignOut }) {
       }
     }).catch(() => {
       if (!cancelled) {
+        if (resolvePendingSwipeAyatForSurah(pendingSwipeScrollRef.current, targetSurahNum) != null) {
+          pendingSwipeScrollRef.current = null;
+        }
         setLoadingAyats(false);
         setSettledSurahNum(targetSurahNum);
       }
@@ -4009,11 +4303,53 @@ function AppInner({ currentUser, onSignOut }) {
 
   // ── Swipe navigation entre sourates avec conservation du même numéro de verset ──
   // + Support Pinch-to-zoom sur mobile / tablette
+  const clearSwipePreviewSoon = useCallback((delayMs = 550) => {
+    if (swipePreviewTimerRef.current) clearTimeout(swipePreviewTimerRef.current);
+    swipePreviewTimerRef.current = setTimeout(() => {
+      swipePreviewTimerRef.current = null;
+      setSwipePreview(null);
+    }, delayMs);
+  }, []);
+
+  useEffect(() => () => {
+    if (swipePreviewTimerRef.current) clearTimeout(swipePreviewTimerRef.current);
+  }, []);
+
+  const handleCancelActiveSwipe = useCallback(() => {
+    if (touchStartRef.current) {
+      touchStartRef.current.cancelled = true;
+    }
+    setSwipePreview((prev) => ({
+      visible: true,
+      cancelled: true,
+      armed: false,
+      action: "cancelled",
+      badge: "ANNULÉ",
+      direction: prev?.direction || "left",
+      title: "Swipe annulé",
+      subtitle: "Aucune navigation effectuée",
+      progress: 0,
+      peakAbsX: prev?.peakAbsX || 0,
+      targetPage: null,
+      targetSurahNum: null,
+      nextTierHint: null,
+    }));
+    clearSwipePreviewSoon(650);
+  }, [clearSwipePreviewSoon]);
+
   const handleAyatTouchStart = useCallback((e) => {
     cancelSelectionScrollAnimation();
     if (!e.touches) return;
+    if (swipePreviewTimerRef.current) {
+      clearTimeout(swipePreviewTimerRef.current);
+      swipePreviewTimerRef.current = null;
+    }
     if (e.touches.length === 2) {
+      if (touchStartRef.current) {
+        touchStartRef.current.cancelled = true;
+      }
       touchStartRef.current = null;
+      setSwipePreview(null);
       const dist = calculateTouchDistance(e.touches[0], e.touches[1]);
       pinchStartRef.current = {
         initialDist: dist,
@@ -4023,6 +4359,7 @@ function AppInner({ currentUser, onSignOut }) {
     }
     if (e.touches.length !== 1) {
       touchStartRef.current = null;
+      setSwipePreview(null);
       return;
     }
     const t = e.touches[0];
@@ -4032,6 +4369,8 @@ function AppInner({ currentUser, onSignOut }) {
       y: t.clientY,
       time: Date.now(),
       isInteractive,
+      peakAbsX: 0,
+      cancelled: false,
     };
   }, [ayatFontSize]);
 
@@ -4055,12 +4394,79 @@ function AppInner({ currentUser, onSignOut }) {
         });
         swipeHudTimerRef.current = setTimeout(() => setSwipeHud(null), 1000);
       }
+      return;
     }
-  }, [ayatFontSize, dispatch]);
+
+    if (
+      !e.touches ||
+      e.touches.length !== 1 ||
+      !touchStartRef.current ||
+      touchStartRef.current.isInteractive ||
+      !selectedSurah
+    ) {
+      return;
+    }
+
+    const t = e.touches[0];
+    const deltaX = t.clientX - touchStartRef.current.x;
+    const deltaY = t.clientY - touchStartRef.current.y;
+    const ayatsBelongToSurah = settledSurahNum === selectedSurah.number;
+    const pages = pageMode && ayatsBelongToSurah
+      ? [...new Set((ayats || []).map((a) => Number(a.page)).filter((p) => Number.isFinite(p) && p > 0))].sort((a, b) => a - b)
+      : [];
+    const currentPage = ayatsBelongToSurah ? (activePageCoran ?? ayats?.[mainAyatIdx]?.page ?? null) : null;
+    const activeAyatNum = resolveActiveAyatNumber({
+      openAyatNum,
+      playingAyatNum: playingAyatNumRef.current,
+      mainAyatIdx: mainAyatIdxRef.current,
+      ayats,
+      scrollContainerEl: ayatScrollRef.current,
+      ayatRefs: ayatRefs.current,
+    });
+
+    const preview = computeQuranSwipePreview({
+      deltaX,
+      deltaY,
+      peakAbsX: touchStartRef.current.peakAbsX || 0,
+      cancelled: Boolean(touchStartRef.current.cancelled),
+      pageMode: pageMode && ayatsBelongToSurah,
+      pages,
+      currentPage,
+      currentSurah: selectedSurah,
+      surahs,
+      currentAyatNum: activeAyatNum,
+    });
+
+    touchStartRef.current.peakAbsX = preview.peakAbsX;
+    if (preview.cancelled) {
+      touchStartRef.current.cancelled = true;
+    }
+
+    setSwipePreview((prev) => {
+      if (!preview.visible) return prev ? null : prev;
+      if (
+        prev &&
+        prev.action === preview.action &&
+        prev.armed === preview.armed &&
+        prev.cancelled === preview.cancelled &&
+        prev.direction === preview.direction &&
+        prev.title === preview.title &&
+        Math.abs((prev.progress || 0) - (preview.progress || 0)) < 0.03
+      ) {
+        return prev;
+      }
+      return preview;
+    });
+  }, [ayatFontSize, dispatch, selectedSurah, settledSurahNum, pageMode, ayats, activePageCoran, mainAyatIdx, openAyatNum, surahs]);
 
   const handleAyatTouchCancel = useCallback(() => {
     touchStartRef.current = null;
     pinchStartRef.current = null;
+    if (swipePreviewTimerRef.current) {
+      clearTimeout(swipePreviewTimerRef.current);
+      swipePreviewTimerRef.current = null;
+    }
+    setSwipePreview(null);
   }, []);
 
   // ── Navigation entre sourates (swipe ou bouton) avec conservation du même numéro de verset ──
@@ -4105,8 +4511,18 @@ function AppInner({ currentUser, onSignOut }) {
     }
 
     const targetAyat = navResult.targetAyatNum;
-    pendingSwipeScrollRef.current = targetAyat;
+    pendingSwipeScrollRef.current = createPendingSwipeScrollTarget(navResult.targetSurahNum, targetAyat);
     pendingExplicitAyatRef.current = { surahNum: navResult.targetSurahNum, ayatNum: targetAyat };
+
+    // Réinitialise les positions du mode précédent pour ne pas importer le numéro de page/hizb/quart/juz de l'ancienne sourate
+    preservePageRef.current = null;
+    preserveHizbRef.current = null;
+    preserveQuarterHizbRef.current = null;
+    preserveJuzRef.current = null;
+    dispatch(uiActions.setActivePageCoran(null));
+    dispatch(uiActions.setActiveHizbCoran(null));
+    dispatch(uiActions.setActiveQuarterHizbCoran(null));
+    dispatch(uiActions.setActiveJuzCoran(null));
 
     // Mise à jour de l'état Redux
     if (typeof quranActions?.setLastAyat === 'function') {
@@ -4117,12 +4533,17 @@ function AppInner({ currentUser, onSignOut }) {
     setSelectedSurah(navResult.targetSurah);
     setOpenAyatNum(targetAyat);
 
-    // Mise à jour de la route
+    // Mise à jour de la route sans conserver les anciens paramètres de page/hizb/quart/juz
     const newRoute = buildQuranRoute({
       ...parsedRoute,
       activePage: 'quran',
       surahNum: navResult.targetSurahNum,
       ayatNum: targetAyat,
+      page: null,
+      hizb: null,
+      quarter: null,
+      juz: null,
+      isCrossSurah: false,
       view: parsedRoute.view,
     });
     pendingNavTargetRef.current = {
@@ -4131,19 +4552,10 @@ function AppInner({ currentUser, onSignOut }) {
     };
     navigate(newRoute);
 
-    // Scroll doux vers le même numéro de verset
-    let attempts = 0;
-    const tryScrollToTarget = () => {
-      const el = ayatRefs.current[targetAyat];
-      if (el) {
-        el.scrollIntoView({ behavior: getPostAnimationScrollBehavior(), block: 'start' });
-        pendingSwipeScrollRef.current = null;
-      } else if (attempts++ < 30) {
-        requestAnimationFrame(tryScrollToTarget);
-      }
-    };
-    requestAnimationFrame(tryScrollToTarget);
-  }, [selectedSurah, openAyatNum, ayats, surahs, navigate, dispatch, showToast]);
+    // Scrolling is executed once the destination surah finishes loading and settles
+    // inside the fetchAyats effect, preventing stale previous-surah DOM refs from
+    // firing scrollIntoView and clearing pendingSwipeScrollRef prematurely.
+  }, [selectedSurah, openAyatNum, ayats, surahs, parsedRoute, navigate, dispatch, showToast]);
 
   const handleAyatTouchEnd = useCallback((e) => {
     if (pinchStartRef.current) {
@@ -4151,34 +4563,63 @@ function AppInner({ currentUser, onSignOut }) {
         pinchStartRef.current = null;
       }
     }
-    if (!touchStartRef.current || touchStartRef.current.isInteractive) {
-      touchStartRef.current = null;
+    const startState = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!startState || startState.isInteractive) {
+      setSwipePreview(null);
+      return;
+    }
+    if (startState.cancelled) {
+      clearSwipePreviewSoon(500);
       return;
     }
     const t = e.changedTouches?.[0];
     if (!t || !selectedSurah) {
-      touchStartRef.current = null;
+      setSwipePreview(null);
       return;
     }
 
-    const deltaX = t.clientX - touchStartRef.current.x;
-    const deltaY = t.clientY - touchStartRef.current.y;
+    const ayatsBelongToSurah = settledSurahNum === selectedSurah.number;
+    const deltaX = t.clientX - startState.x;
+    const deltaY = t.clientY - startState.y;
+    const absX = Math.abs(deltaX);
+    const peakAbsX = Math.max(startState.peakAbsX || 0, absX);
+    if (peakAbsX >= 45 && peakAbsX - absX >= 28) {
+      setSwipePreview({
+        visible: true,
+        cancelled: true,
+        armed: false,
+        action: "cancelled",
+        badge: "ANNULÉ",
+        direction: deltaX < 0 ? "left" : "right",
+        title: "Swipe annulé",
+        subtitle: "Aucune navigation effectuée",
+        progress: 0,
+        peakAbsX,
+        targetPage: null,
+        targetSurahNum: null,
+        nextTierHint: null,
+      });
+      clearSwipePreviewSoon(550);
+      return;
+    }
+
+    setSwipePreview(null);
     const navigation = resolveQuranSwipeNavigation({
       deltaX,
       deltaY,
-      pageMode,
-      pages: pageMode ? [...new Set((ayats || []).map((a) => Number(a.page)).filter((p) => Number.isFinite(p) && p > 0))].sort((a, b) => a - b) : [],
-      currentPage: activePageCoran ?? ayats?.[mainAyatIdx]?.page ?? null,
+      pageMode: pageMode && ayatsBelongToSurah,
+      pages: pageMode && ayatsBelongToSurah ? [...new Set((ayats || []).map((a) => Number(a.page)).filter((p) => Number.isFinite(p) && p > 0))].sort((a, b) => a - b) : [],
+      currentPage: ayatsBelongToSurah ? (activePageCoran ?? ayats?.[mainAyatIdx]?.page ?? null) : null,
     });
     const gesture = detectSwipeGesture({
-      startX: touchStartRef.current.x,
-      startY: touchStartRef.current.y,
+      startX: startState.x,
+      startY: startState.y,
       endX: t.clientX,
       endY: t.clientY,
-      startTime: touchStartRef.current.time,
+      startTime: startState.time,
       endTime: Date.now(),
     });
-    touchStartRef.current = null;
 
     if (navigation.action === "page") {
       setactivePageCoran(navigation.targetPage);
@@ -4187,7 +4628,7 @@ function AppInner({ currentUser, onSignOut }) {
     if (navigation.action === "surah" && gesture.isStrongSwipe) {
       handleNavigateSurah(gesture.direction);
     }
-  }, [selectedSurah, handleNavigateSurah, pageMode, ayats, activePageCoran, mainAyatIdx, setactivePageCoran]);
+  }, [selectedSurah, settledSurahNum, handleNavigateSurah, pageMode, ayats, activePageCoran, mainAyatIdx, setactivePageCoran, clearSwipePreviewSoon]);
 
   // ── Gestes tactiles sur la barre de lecture (Player Bar) ──
   const handlePlayerTouchStart = useCallback((e) => {
@@ -6061,7 +6502,7 @@ function AppInner({ currentUser, onSignOut }) {
                   surahs={surahs}
                   setSelectedSurah={setSelectedSurah}
                   setSidebarOpen={setSidebarOpen}
-                  ayats={ayats}
+                  ayats={settledSurahNum === selectedSurah.number ? ayats : []}
                   getLData={getLData}
                   setLData={setLData}
                   surahStats={surahStats}
@@ -6088,8 +6529,8 @@ function AppInner({ currentUser, onSignOut }) {
                   mainAyatIdx={mainAyatIdx}
                   learnData={learnData}
                   lkey={lkey}
-                  pageMeta={pageMeta}
-                  surahMeta={surahMeta}
+                  pageMeta={settledSurahNum === selectedSurah.number ? pageMeta : null}
+                  surahMeta={settledSurahNum === selectedSurah.number ? surahMeta : null}
                   jumpToAyatNumber={jumpToAyatNumber}
                   showQalqala={showQalqala}
                   toggleQalqala={toggleQalqala}
@@ -6111,6 +6552,11 @@ function AppInner({ currentUser, onSignOut }) {
                   toggleTajweedTone={toggleTajweedTone}
                   fullScreenSelectedAyat={fullScreenSelectedAyat}
                   toggleFullScreen={() => {
+                    if (!fullScreenSelectedAyat && typeof document !== "undefined") {
+                      const sourceEl = document.querySelector(".ayat-main.is-submenu-open")
+                        || document.querySelector(".ayat-main");
+                      fsTransitionOriginRef.current = sourceEl ? captureAyatTransitionOrigin(sourceEl) : null;
+                    }
                     dispatch(uiActions.setQuranReadingTier(
                       fullScreenSelectedAyat ? QURAN_READING_TIERS.LIST : QURAN_READING_TIERS.FULLSCREEN
                     ));
@@ -6150,7 +6596,7 @@ function AppInner({ currentUser, onSignOut }) {
                 /> 
 
                 {/* ── Page mode navigator bar ── */}
-                {pageMode && ayats && ayats.length > 0 && (() => {
+                {pageMode && settledSurahNum === selectedSurah.number && ayats && ayats.length > 0 && (() => {
                   const pages = [...new Set(ayats.map(a => a.page).filter(Boolean))].sort((a,b)=>a-b);
                   const curPage = activePageCoran ?? ayats[mainAyatIdx]?.page ?? pages[0];
                   const idx = pages.indexOf(curPage);
@@ -6279,7 +6725,7 @@ function AppInner({ currentUser, onSignOut }) {
                 })()}
 
                 {/* ── Hizb mode navigator bar ── */}
-                {hizbMode && ayats && ayats.length > 0 && (() => {
+                {hizbMode && settledSurahNum === selectedSurah.number && ayats && ayats.length > 0 && (() => {
                   const surahHizbs = [...new Set(ayats.map(a => getAyatHizb(a)).filter(Boolean))].sort((a,b)=>a-b);
                   const curHizb = resolvedActiveHizb ?? surahHizbs[0] ?? 1;
                   const hizbSegments = getHizbSegments(curHizb);
@@ -6404,7 +6850,7 @@ function AppInner({ currentUser, onSignOut }) {
                         numberOfAyahs: targetAyat.segmentTotalInSurah || targetAyatNum,
                       };
                       pendingExplicitAyatRef.current = { surahNum: targetSurahNum, ayatNum: targetAyatNum };
-                      pendingSwipeScrollRef.current = targetAyatNum;
+                      pendingSwipeScrollRef.current = createPendingSwipeScrollTarget(targetSurahNum, targetAyatNum);
                       preserveHizbRef.current = curHizb;
                       setActiveHizbCoran(curHizb);
                       setOpenAyatNum(targetAyatNum);
@@ -6786,7 +7232,7 @@ function AppInner({ currentUser, onSignOut }) {
                 })()}
 
                 {/* ── Quarter-of-Hizb (Quart de Hizb 1..240) mode navigator bar ── */}
-                {quarterHizbMode && ayats && ayats.length > 0 && (() => {
+                {quarterHizbMode && settledSurahNum === selectedSurah.number && ayats && ayats.length > 0 && (() => {
                   const surahQuarters = [...new Set(ayats.map(a => getAyatQuarterHizb(a)).filter(Boolean))].sort((a,b)=>a-b);
                   const curQuarter = resolvedActiveQuarterHizb ?? surahQuarters[0] ?? 1;
                   const quarterMeta = getQuarterFractionMeta(curQuarter);
@@ -7037,7 +7483,7 @@ function AppInner({ currentUser, onSignOut }) {
                 })()}
 
                 {/* ── Juz mode navigator bar ── */}
-                {juzMode && ayats && ayats.length > 0 && (() => {
+                {juzMode && settledSurahNum === selectedSurah.number && ayats && ayats.length > 0 && (() => {
                   const juzs = [...new Set(ayats.map(a => getAyatJuz(a)).filter(Boolean))].sort((a,b)=>a-b);
                   const curJuz = activeJuzCoran ?? getAyatJuz(ayats[mainAyatIdx]) ?? juzs[0];
                   const idx = juzs.indexOf(curJuz);
@@ -7174,6 +7620,11 @@ function AppInner({ currentUser, onSignOut }) {
                   );
                 })()}
 
+                <SwipeActionIndicator
+                  preview={swipePreview}
+                  onCancel={handleCancelActiveSwipe}
+                />
+
                 {swipeHud && (
                   <div
                     className="swipe-hud-toast"
@@ -7277,7 +7728,8 @@ function AppInner({ currentUser, onSignOut }) {
 
                 <div
                   ref={ayatScrollRef}
-                  className={`ayat-scroll${!pageMode && !hizbMode && !quarterHizbMode && !juzMode && !masteryFilterActive && !ayatFilterActive && studyRecencyFilter === "all" ? " is-virtualized" : ""}`}
+                  className={`ayat-scroll${!pageMode && !hizbMode && !quarterHizbMode && !juzMode && !masteryFilterActive && !ayatFilterActive && studyRecencyFilter === "all" ? " is-virtualized" : ""}${activeInlineDockState.hasControls ? " has-inline-right-dock" : ""}`}
+                  data-has-mastery-col={isElementVisible(uiElementsVisibility, "ayatMastery") && uxMode !== "child" ? "true" : "false"}
                   data-verse-presentation={resolvedVersePresentation.id}
                   data-vp-border={resolvedVersePresentation.borderStyle}
                   data-vp-num-shape={resolvedVersePresentation.numberShape}
@@ -7808,6 +8260,7 @@ function AppInner({ currentUser, onSignOut }) {
                         );
                         const hasFeedbackHere = inlineGroupFeedback?.ayatKey === ayatCompositeKey;
                         const isCreatingGroupHere = inlineGroupCreate?.ayatKey === ayatCompositeKey;
+                        const isInlineDockOwner = isInlineDockActive && Boolean(activeInlineDockState.ayatKey) && ayatCompositeKey === activeInlineDockState.ayatKey;
                         const renderInlineGroupFeedbackBanner = () => {
                           const fbColor = (hasFeedbackHere && inlineGroupFeedback?.color) || "#3eb8a0";
                           return (
@@ -7875,6 +8328,7 @@ function AppInner({ currentUser, onSignOut }) {
                           const hasActiveTemplateAssignHere = Boolean(activeAssignTemplate);
                           const catalogEntries = [...partGroupCatalog.values()];
                           const controlsExpanded = showInlineGroupControls || isCreatingGroupHere || hasActiveSelectionHere || hasActiveTemplateAssignHere || aideMemoireClickModes[ayat.numberInSurah] === "wordColor";
+                          const shouldDockSubControlsHere = isInlineDockOwner && Boolean(inlineRightDockEl) && controlsExpanded;
                           return (
                             <EditableUiSlot elementId="ayatInlineGroupToolbar" inline={false}>
                               <div
@@ -8208,9 +8662,9 @@ function AppInner({ currentUser, onSignOut }) {
                                    );
                                  })() : null}
                                  </AnimatedCollapsible>
-                                 <AnimatedCollapsible isOpen={controlsExpanded} testId={`inline-group-controls-collapsible-${ayat.numberInSurah}`}>
-                                 {controlsExpanded ? (
-                                 <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                                 {(() => {
+                                   const inlineSubControlsNode = controlsExpanded ? (
+                                 <div className="inline-group-subcontrols-list" style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                                    {hasActiveSelectionHere && (
                                      <button
                                        type="button"
@@ -8432,8 +8886,28 @@ function AppInner({ currentUser, onSignOut }) {
                                       >＋ Nouveau groupe</button>
                                   )}
                                 </div>
-                                  ) : null}
-                                  </AnimatedCollapsible>
+                                    ) : null;
+                                    return (
+                                      <>
+                                        <AnimatedCollapsible
+                                          isOpen={!shouldDockSubControlsHere && controlsExpanded}
+                                          testId={`inline-group-controls-collapsible-${ayat.numberInSurah}`}
+                                        >
+                                          {!shouldDockSubControlsHere ? inlineSubControlsNode : null}
+                                        </AnimatedCollapsible>
+                                        {shouldDockSubControlsHere && createPortal(
+                                          <div
+                                            className="ayat-inline-right-dock-section ayat-inline-right-dock-section--groups"
+                                            data-testid={`inline-right-dock-controls-${ayat.numberInSurah}`}
+                                            onClick={e => e.stopPropagation()}
+                                          >
+                                            {inlineSubControlsNode}
+                                          </div>,
+                                          inlineRightDockEl
+                                        )}
+                                      </>
+                                    );
+                                  })()}
                               <AnimatedCollapsible isOpen={isCreatingGroupHere}>
                               {isCreatingGroupHere ? (
                                 <div
@@ -8694,6 +9168,7 @@ function AppInner({ currentUser, onSignOut }) {
                                 )
                               }
                               onClose={() => closeDiscoveryWithTransition(ayatCompositeKey)}
+                              dockSubControlsToEl={isInlineDockOwner && isInlineDockActive ? inlineRightDockEl : null}
                             />
                           );
                         }
@@ -8719,6 +9194,7 @@ function AppInner({ currentUser, onSignOut }) {
                               colors={effectiveTajweed.colors}
                               tajweedColorsEnabled={effectiveTajweed.enabled}
                               deferTajweedUntilVisible={!isVirtualized}
+                              wrapWordsWithIndex={fsExitAyatKey === ayatCompositeKey}
                             />
                           );
                         }
@@ -8732,6 +9208,7 @@ function AppInner({ currentUser, onSignOut }) {
                             return (
                               <span
                                 key={`revise-${wi}`}
+                                data-ayat-word-index={wi}
                                 data-testid={`inline-revise-word-${ayat.numberInSurah}-${wi}`}
                                 data-revise-marked={isRevWordHere ? "true" : "false"}
                                 role="button"
@@ -8781,6 +9258,7 @@ function AppInner({ currentUser, onSignOut }) {
                             return (
                               <span
                                 key={`wordcolor-${wi}`}
+                                data-ayat-word-index={wi}
                                 data-testid={`global-word-color-word-${wi}`}
                                 data-global-word-type-id={(!directColor && wordTypeEntry?.id) || undefined}
                                 data-global-word-type-name={(!directColor && wordTypeEntry?.name) || undefined}
@@ -8818,7 +9296,7 @@ function AppInner({ currentUser, onSignOut }) {
                             const normW = normalizeAr(w);
                             const isHl = ld?.highlight?.trim()?.split(/\s+/).some(hw => normalizeAr(hw) === normW);
                             return (
-                              <span key={`hl-${wi}`} onClick={e => handleInlineWordClick(e, wi)} style={{
+                              <span key={`hl-${wi}`} data-ayat-word-index={wi} onClick={e => handleInlineWordClick(e, wi)} style={{
                                 display:'inline-block', cursor:'pointer', padding:'1px 4px', margin:'1px',
                                 borderRadius:5, transition:'background-color .15s ease, border-color .15s ease, color .15s ease', userSelect:'none',
                                 background: isHl ? 'rgba(255,209,102,.2)' : 'transparent',
@@ -8831,7 +9309,7 @@ function AppInner({ currentUser, onSignOut }) {
                           if (aideMemoireClickMode === 'unknown') {
                             const isUnk = (ld?.unknownWords||[]).includes(wi);
                             return (
-                              <span key={`unk-${wi}`} onClick={e => handleInlineWordClick(e, wi)} style={{
+                              <span key={`unk-${wi}`} data-ayat-word-index={wi} onClick={e => handleInlineWordClick(e, wi)} style={{
                                 display:'inline-block', cursor:'pointer', padding:'1px 4px', margin:'1px',
                                 borderRadius:5, transition:'background-color .15s ease, border-color .15s ease, color .15s ease', userSelect:'none',
                                 background: isUnk ? 'rgba(255,126,179,.18)' : 'transparent',
@@ -9474,21 +9952,24 @@ return (
                                   // Highlight whole word (Arabic shaping can't split mid-ligature)
                                   // show char selection as badge count with time elapsed color
                                   return (
-                                    <span key={wi}
-                                      title={`À réviser depuis : ${timeColor.timeLabel} (${timeColor.days}j) · ${wordChars.length} lettre(s)`}
-                                      style={{
-                                      display:'inline', padding:'0 2px',
-                                      background: timeColor.rgbaBg,
-                                      borderBottom:`2px solid ${timeColor.hex}`,
-                                      borderRadius:3,
-                                      color: timeColor.hex,
-                                      textShadow: timeColor.rgbaGlow,
-                                      position:'relative',
-                                    }}>
-                                      {effectiveTajweed.priority ? renderPriorityTajweedWord(w, wi) : w}
-                                      <sup style={{ fontSize:'0.4em', color: timeColor.hex, marginRight:1, verticalAlign:'super', fontWeight:700 }}>{wordChars.length}</sup>
+                                    <React.Fragment key={wi}>
+                                      <span
+                                        data-ayat-word-index={wi}
+                                        title={`À réviser depuis : ${timeColor.timeLabel} (${timeColor.days}j) · ${wordChars.length} lettre(s)`}
+                                        style={{
+                                        display:'inline', padding:'0 2px',
+                                        background: timeColor.rgbaBg,
+                                        borderBottom:`2px solid ${timeColor.hex}`,
+                                        borderRadius:3,
+                                        color: timeColor.hex,
+                                        textShadow: timeColor.rgbaGlow,
+                                        position:'relative',
+                                      }}>
+                                        {effectiveTajweed.priority ? renderPriorityTajweedWord(w, wi) : w}
+                                        <sup style={{ fontSize:'0.4em', color: timeColor.hex, marginRight:1, verticalAlign:'super', fontWeight:700 }}>{wordChars.length}</sup>
+                                      </span>
                                       {wi < ayatWords.length - 1 ? ' ' : ''}
-                                    </span>
+                                    </React.Fragment>
                                   );
                                 }
 
@@ -9501,11 +9982,15 @@ return (
                                   : w;
 
                                 return (
-                                  <span key={wi}
-                                    title={isRevWord ? `À réviser depuis : ${timeColor.timeLabel} (${timeColor.days}j)` : undefined}
-                                    style={baseStyle}>
-                                    {tajContent}{wi < ayatWords.length - 1 ? ' ' : ''}
-                                  </span>
+                                  <React.Fragment key={wi}>
+                                    <span
+                                      data-ayat-word-index={wi}
+                                      title={isRevWord ? `À réviser depuis : ${timeColor.timeLabel} (${timeColor.days}j)` : undefined}
+                                      style={baseStyle}>
+                                      {tajContent}
+                                    </span>
+                                    {wi < ayatWords.length - 1 ? ' ' : ''}
+                                  </React.Fragment>
                                 );
                               })}
                             </div>
@@ -9531,6 +10016,7 @@ return (
                             colors={effectiveTajweed.colors}
                             tajweedColorsEnabled={effectiveTajweed.enabled}
                             deferTajweedUntilVisible={!isVirtualized}
+                            wrapWordsWithIndex={fsExitAyatKey === ayatCompositeKey}
                           />
                         );
                       };
@@ -10048,12 +10534,14 @@ return (
                                 showPlaceholder={visIdx === 0}
                                 showRemove={visIdx === 0}
                               >
-                                <div style={{
-                                  padding: '4px 14px 8px 54px',
-                                  borderTop: '1px solid rgba(91,200,245,.08)',
-                                  background: 'rgba(91,200,245,.03)',
-                                  direction: translationLang === 'ur' ? 'rtl' : 'ltr',
-                                }}>
+                                <div
+                                  className="ayat-translation-block"
+                                  style={{
+                                    padding: '4px 14px 8px 54px',
+                                    borderTop: '1px solid rgba(91,200,245,.08)',
+                                    background: 'rgba(91,200,245,.03)',
+                                    direction: translationLang === 'ur' ? 'rtl' : 'ltr',
+                                  }}>
                                   <div style={{
                                     fontSize: 11,
                                     color: 'rgba(91,200,245,.6)',
@@ -10231,6 +10719,23 @@ return (
                     </div>
                   )}
                 </div>
+
+                <aside
+                  ref={setInlineRightDockEl}
+                  id="ayat-inline-right-dock"
+                  className={`ayat-inline-right-dock${activeInlineDockState.hasControls ? " is-active" : ""}`}
+                  data-dock-active={activeInlineDockState.hasControls ? "true" : "false"}
+                  data-dock-ayat={activeInlineDockState.ayatNum || ""}
+                  dir="ltr"
+                  aria-label="Sous-contrôles inline"
+                  onClick={e => e.stopPropagation()}
+                >
+                  {activeInlineDockState.hasControls && activeInlineDockState.ayatNum && (
+                    <div className="ayat-inline-right-dock-header" data-testid="inline-right-dock-header">
+                      v.{activeInlineDockState.ayatNum}
+                    </div>
+                  )}
+                </aside>
 
                 {/* Floating quick surah navigation buttons */}
                 {selectedSurah && (
@@ -10474,6 +10979,10 @@ return (
               );
             }
             const targetAyat = openAyatNum;
+            const targetAyatKey = selectedSurah && targetAyat != null ? `${selectedSurah.number}:${targetAyat}` : null;
+            if (targetAyatKey && exitOrigin && enableAnimations !== false) {
+              scheduleFsExitAyatKey(targetAyatKey);
+            }
             if (targetAyat != null) {
               requestAnimationFrame(() => {
                 ayatRefs.current[targetAyat]?.scrollIntoView({ behavior: getPostAnimationScrollBehavior(), block: 'start' });
@@ -10500,11 +11009,15 @@ return (
                   ? captureFullscreenTransitionOrigin(document.getElementById("ayat-fullscreen-modal"))
                   : null;
                 const closingAyat = openAyatNum;
+                const closingAyatKey = selectedSurah && closingAyat != null ? `${selectedSurah.number}:${closingAyat}` : null;
                 fsTransitionOriginRef.current = null;
                 pendingExplicitAyatRef.current = null;
                 dispatch(uiActions.setQuranReadingTier(QURAN_READING_TIERS.LIST));
                 if (fullScreenSelectedAyat) {
                   dispatch(uiActions.setFullScreenSelectedAyat(false));
+                }
+                if (closingAyatKey && exitOrigin && enableAnimations !== false) {
+                  scheduleFsExitAyatKey(closingAyatKey);
                 }
                 setOpenAyatNum(null);
                 setExplicitFullScreen(false);
@@ -10521,10 +11034,12 @@ return (
                 }
                 if (exitOrigin && closingAyat != null && enableAnimations !== false) {
                   requestAnimationFrame(() => {
-                    playFullscreenExitFlip({
-                      targetAyatEl: ayatBodyRefs.current[closingAyat] || ayatRefs.current[closingAyat],
-                      origin: exitOrigin,
-                      enabled: true,
+                    requestAnimationFrame(() => {
+                      playFullscreenExitFlip({
+                        targetAyatEl: ayatBodyRefs.current[closingAyat] || ayatRefs.current[closingAyat],
+                        origin: exitOrigin,
+                        enabled: true,
+                      });
                     });
                   });
                 }

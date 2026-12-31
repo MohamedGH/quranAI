@@ -132,9 +132,13 @@ describe("Shared-element per-word FLIP fullscreen transition using real ayat DOM
       el.animate = makeAnimate(el);
     });
 
+    const sourceRow = document.createElement("div");
+    sourceRow.className = "ayat-main";
+    const onComplete = vi.fn();
     const origin = {
       kind: "ayat",
       capturedAt: Date.now(),
+      sourceEl: sourceRow,
       arabic: { left: 60, top: 180, width: 300, height: 100 },
       badge: { left: 16, top: 190, width: 32, height: 32 },
       row: { left: 10, top: 170, width: 380, height: 120 },
@@ -145,9 +149,10 @@ describe("Shared-element per-word FLIP fullscreen transition using real ayat DOM
       },
     };
 
-    const cleanup = playFullscreenEnterFlip({ modalEl: modal, origin, enabled: true, durationMs: 360 });
+    const cleanup = playFullscreenEnterFlip({ modalEl: modal, origin, enabled: true, durationMs: 360, onComplete });
     expect(modal.dataset.fsTransition).toBe("enter");
     expect(modal.dataset.fsFlipMode).toBe("words");
+    expect(sourceRow.dataset.fsFlightSource).toBe("true");
     // Backdrop fades in separately while every word node flies crisp at opacity 1
     expect(animateCalls.map((c) => c.el)).toEqual([backdrop, fw0, fw1, fw2, fsBadge, header, footer]);
     expect(animateCalls[1].keyframes[0].opacity).toBe(1);
@@ -158,8 +163,22 @@ describe("Shared-element per-word FLIP fullscreen transition using real ayat DOM
 
     cleanup();
     expect(cancelSpy).toHaveBeenCalledTimes(7);
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(sourceRow.dataset.fsFlightSource).toBeUndefined();
     expect(modal.dataset.fsTransition).toBeUndefined();
     expect(modal.dataset.fsFlipMode).toBeUndefined();
+
+    // Replaying after StrictMode cancel succeeds and invokes onComplete on natural finish
+    vi.useFakeTimers();
+    const cleanup2 = playFullscreenEnterFlip({ modalEl: modal, origin, enabled: true, durationMs: 360, onComplete });
+    expect(modal.dataset.fsTransition).toBe("enter");
+    expect(sourceRow.dataset.fsFlightSource).toBe("true");
+    vi.advanceTimersByTime(500);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(sourceRow.dataset.fsFlightSource).toBeUndefined();
+    expect(modal.dataset.fsTransition).toBeUndefined();
+    cleanup2();
+    vi.useRealTimers();
   });
 
   it("falls back to whole-block FLIP when no word nodes match and handles per-word exit FLIP", () => {
@@ -219,9 +238,11 @@ describe("Shared-element per-word FLIP fullscreen transition using real ayat DOM
       enabled: true,
     });
     expect(row.dataset.fsExitRow).toBe("true");
+    expect(row.dataset.fsFlipMode).toBe("words");
     expect(calls.map((c) => c.el)).toEqual([lw0, lw1, badge]);
     cleanupExit();
     expect(row.dataset.fsExitRow).toBeUndefined();
+    expect(row.dataset.fsFlipMode).toBeUndefined();
 
     // Respects prefers-reduced-motion: reduce
     calls.length = 0;
@@ -230,13 +251,59 @@ describe("Shared-element per-word FLIP fullscreen transition using real ayat DOM
     expect(calls).toHaveLength(0);
   });
 
-  it("wires .fs-backdrop and unclipped per-word CSS rules into AyatFullScreenModal.jsx and app.css", () => {
+  it("captures per-word rects from flat text and Tajweed spans via Range fallback when word wrappers are absent", () => {
+    const ayatMain = document.createElement("div");
+    ayatMain.className = "ayat-main";
+    const arabic = document.createElement("div");
+    arabic.className = "ayat-arabic";
+    const tajSpan = document.createElement("span");
+    tajSpan.className = "char-span";
+    tajSpan.textContent = "سْ";
+    arabic.append(document.createTextNode("بِ"), tajSpan, document.createTextNode("مِ ٱللَّهِ"));
+    ayatMain.append(arabic);
+    document.body.appendChild(ayatMain);
+
+    mockRect(ayatMain, { left: 0, top: 100, width: 400, height: 60 });
+    mockRect(arabic, { left: 20, top: 105, width: 320, height: 48 });
+
+    const origCreateRange = document.createRange.bind(document);
+    vi.spyOn(document, "createRange").mockImplementation(() => {
+      const range = origCreateRange();
+      range.getBoundingClientRect = () => {
+        const text = range.toString();
+        if (text === "بِسْمِ") return { left: 220, top: 105, right: 280, bottom: 147, width: 60, height: 42 };
+        if (text === "ٱللَّهِ") return { left: 140, top: 105, right: 210, bottom: 147, width: 70, height: 42 };
+        return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+      };
+      return range;
+    });
+
+    const origin = captureAyatTransitionOrigin(ayatMain);
+    expect(Object.keys(origin.words)).toEqual(["0", "1"]);
+    expect(origin.words["0"]).toMatchObject({ left: 220, top: 105, width: 60, height: 42 });
+    expect(origin.words["1"]).toMatchObject({ left: 140, top: 105, width: 70, height: 42 });
+  });
+
+  it("wires .fs-backdrop, universal data-ayat-word-index hooks, inline-block flight CSS, and exit word wrapping", () => {
     const fsSrc = readFileSync(resolve(REPO_ROOT, "src/components/common/AyatFullScreenModal.jsx"), "utf8");
+    const appSrc = readFileSync(resolve(REPO_ROOT, "src/App.jsx"), "utf8");
+    const ahSrc = readFileSync(resolve(REPO_ROOT, "src/components/common/ArabicHighlighted.jsx"), "utf8");
     const cssSrc = readFileSync(resolve(REPO_ROOT, "src/components/common/app.css"), "utf8");
 
     expect(fsSrc).toContain('className="fs-backdrop"');
+    expect(fsSrc).toContain("completedOriginRef");
+    expect(fsSrc).not.toContain("enterFlipPlayedRef");
+    expect((fsSrc.match(/data-ayat-word-index=\{wi\}/g) || []).length).toBeGreaterThanOrEqual(9);
+    expect(fsSrc).toContain("wrapWordsWithIndex");
+    expect(ahSrc).toContain("wrapWordsWithIndex = false");
+    expect(ahSrc).toContain("data-ayat-word-index={wi}");
+    expect(appSrc).toContain("wrapWordsWithIndex={fsExitAyatKey === ayatCompositeKey}");
+    expect((appSrc.match(/data-ayat-word-index=\{wi\}/g) || []).length).toBeGreaterThanOrEqual(7);
     expect(cssSrc).toContain('#ayat-fullscreen-modal[data-fs-transition="enter"] .fs-body');
     expect(cssSrc).toContain('#ayat-fullscreen-modal[data-fs-transition="enter"] #fs-arabic-text [data-ayat-word-index]');
+    expect(cssSrc).toContain('#ayat-fullscreen-modal[data-fs-transition="enter"] #fs-arabic-text [data-ayat-word-index]:not(.inline-discovery-word)');
+    expect(cssSrc).toContain('.ayat-main[data-fs-flight-source="true"] .ayat-arabic');
+    expect(cssSrc).toContain("display: inline-block;");
     expect(cssSrc).toContain('.ayat-row[data-fs-exit-row="true"]');
     expect(fsSrc).toContain('className="fs-ayat-text-frame"');
     expect(fsSrc).toContain('data-fs-ayat-badge="true"');

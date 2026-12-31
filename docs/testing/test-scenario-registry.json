@@ -84,7 +84,8 @@
       "id": "quran.swipe-navigation",
       "feature": "Navigation par balayement",
       "sourceFiles": [
-        "src/utils/swipeNavigation.js"
+        "src/utils/swipeNavigation.js",
+        "src/components/common/SwipeActionIndicator.jsx"
       ],
       "testFiles": [
         "tests/swipeNavigation.test.js",

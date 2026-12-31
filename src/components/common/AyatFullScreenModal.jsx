@@ -12,7 +12,13 @@ import { SilenceReviseControl } from "../audio/SilenceReviseControl.jsx";
 import { TajweedAudioCoachControl } from "../audio/TajweedAudioCoachControl.jsx";
 import { isSimplifiedUxMode, getUxProfile } from "../../utils/uxProfileManager.js";
 import { DEFAULT_AYAT_FONT_SIZE, MAX_AYAT_FONT_SIZE } from "../../utils/readingPerformance.js";
-import { calculateTouchDistance, detectPinchGesture, detectSheetDismissGesture } from "../../utils/swipeNavigation.js";
+import {
+  calculateTouchDistance,
+  detectPinchGesture,
+  detectSheetDismissGesture,
+  computeFullscreenSwipePreview,
+} from "../../utils/swipeNavigation.js";
+import { SwipeActionIndicator } from "./SwipeActionIndicator.jsx";
 import { getQuarterHizbForSurahAyah, getQuarterFractionMeta } from "../../utils/quarterHizbUtils.js";
 import { getStudyRecencyInfo } from "../../utils/studyRecency.js";
 import { getReviseTimeColor, getWordReviseDate } from "../../utils/reviseColorGradient.js";
@@ -231,17 +237,20 @@ export function AyatFullScreenModal({
   const prevAyatNumRef = useRef(ayat?.numberInSurah ?? null);
   const prevAyatFrameHeightRef = useRef(0);
   const cancelAyatChangeRef = useRef(null);
-  const enterFlipPlayedRef = useRef(false);
+  const completedOriginRef = useRef(null);
   const activeAyatNumForAnim = ayat?.numberInSurah ?? null;
   const shouldPlayEnterFlip = !isLowVision && enableAnimations !== false && isFreshTransitionOrigin(transitionOrigin);
 
   useLayoutEffect(() => {
-    if (enterFlipPlayedRef.current || !shouldPlayEnterFlip || !fsModalRef.current) return undefined;
-    enterFlipPlayedRef.current = true;
+    if (!shouldPlayEnterFlip || !fsModalRef.current) return undefined;
+    if (completedOriginRef.current === transitionOrigin) return undefined;
     return playFullscreenEnterFlip({
       modalEl: fsModalRef.current,
       origin: transitionOrigin,
       enabled: true,
+      onComplete: () => {
+        completedOriginRef.current = transitionOrigin;
+      },
     });
   }, [shouldPlayEnterFlip, transitionOrigin]);
 
@@ -467,30 +476,71 @@ export function AyatFullScreenModal({
   // Touch swipe & pinch handling for mobile / tablet
   const touchStartX = useRef(null);
   const touchStartY = useRef(null);
+  const touchPeakAbsXRef = useRef(0);
+  const touchPeakAbsYRef = useRef(0);
+  const touchCancelledRef = useRef(false);
   const touchIsIgnored = useRef(false);
   const pinchStartRef = useRef(null);
+  const fsSwipePreviewTimerRef = useRef(null);
+  const [fsSwipePreview, setFsSwipePreview] = useState(null);
+
+  const clearFsSwipePreviewSoon = useCallback((delayMs = 550) => {
+    if (fsSwipePreviewTimerRef.current) clearTimeout(fsSwipePreviewTimerRef.current);
+    fsSwipePreviewTimerRef.current = setTimeout(() => {
+      fsSwipePreviewTimerRef.current = null;
+      setFsSwipePreview(null);
+    }, delayMs);
+  }, []);
+
+  useEffect(() => () => {
+    if (fsSwipePreviewTimerRef.current) clearTimeout(fsSwipePreviewTimerRef.current);
+  }, []);
+
+  const handleCancelFsSwipe = useCallback(() => {
+    touchCancelledRef.current = true;
+    setFsSwipePreview((prev) => ({
+      visible: true,
+      cancelled: true,
+      armed: false,
+      action: "cancelled",
+      badge: "ANNULÉ",
+      direction: prev?.direction || "left",
+      title: "Swipe annulé",
+      subtitle: "Aucune action effectuée",
+      progress: 0,
+      peakAbsX: prev?.peakAbsX || 0,
+      peakAbsY: prev?.peakAbsY || 0,
+    }));
+    clearFsSwipePreviewSoon(650);
+  }, [clearFsSwipePreviewSoon]);
 
   const isSwipeIgnoredTarget = (target) => {
     if (!target) return false;
     return !!(
       target.closest &&
       target.closest(
-        '#fs-submenu-section, .submenu, .submenu-header, .mode-btn, .submenu-content, .inline-discovery-wrap, button, input, textarea, select, [data-no-swipe], .horizontal-scroll, audio, .scrubber, .tajweed-badge, .word-badge'
+        '#fs-submenu-section, .submenu, .submenu-header, .mode-btn, .submenu-content, .inline-discovery-wrap, button, input, textarea, select, [data-no-swipe], .horizontal-scroll, audio, .scrubber, .tajweed-badge, .word-badge, .swipe-action-indicator'
       )
     );
   };
 
   const handleTouchStart = (e) => {
     if (!e.touches || e.touches.length === 0) return;
-    // 2-finger touch -> Pinch to zoom font size
+    if (fsSwipePreviewTimerRef.current) {
+      clearTimeout(fsSwipePreviewTimerRef.current);
+      fsSwipePreviewTimerRef.current = null;
+    }
+    // 2-finger touch -> Pinch to zoom font size (and cancel any active swipe)
     if (e.touches.length === 2) {
       const dist = calculateTouchDistance(e.touches[0], e.touches[1]);
       pinchStartRef.current = {
         initialDist: dist,
         initialFontSize: fontSize,
       };
+      touchCancelledRef.current = true;
       touchStartX.current = null;
       touchStartY.current = null;
+      setFsSwipePreview(null);
       return;
     }
     if (isSwipeIgnoredTarget(e.target)) {
@@ -500,6 +550,9 @@ export function AyatFullScreenModal({
       return;
     }
     touchIsIgnored.current = false;
+    touchCancelledRef.current = false;
+    touchPeakAbsXRef.current = 0;
+    touchPeakAbsYRef.current = 0;
     touchStartX.current = e.touches[0].clientX;
     touchStartY.current = e.touches[0].clientY;
   };
@@ -517,7 +570,64 @@ export function AyatFullScreenModal({
       if (pinch.isPinching && pinch.newFontSize !== fontSize) {
         setFontSize(pinch.newFontSize);
       }
+      return;
     }
+    if (
+      !e.touches ||
+      e.touches.length !== 1 ||
+      touchIsIgnored.current ||
+      touchStartX.current == null ||
+      touchStartY.current == null
+    ) {
+      return;
+    }
+
+    const dx = e.touches[0].clientX - touchStartX.current;
+    const dy = e.touches[0].clientY - touchStartY.current;
+    const preview = computeFullscreenSwipePreview({
+      deltaX: dx,
+      deltaY: dy,
+      peakAbsX: touchPeakAbsXRef.current,
+      peakAbsY: touchPeakAbsYRef.current,
+      cancelled: touchCancelledRef.current,
+      currentAyatNum: ayat?.numberInSurah || 1,
+      totalAyats: selectedSurah?.numberOfAyahs || ayats.length || 1,
+    });
+    touchPeakAbsXRef.current = preview.peakAbsX;
+    touchPeakAbsYRef.current = preview.peakAbsY;
+    if (preview.cancelled) {
+      touchCancelledRef.current = true;
+    }
+    setFsSwipePreview((prev) => {
+      if (!preview.visible) return prev ? null : prev;
+      if (
+        prev &&
+        prev.action === preview.action &&
+        prev.armed === preview.armed &&
+        prev.cancelled === preview.cancelled &&
+        prev.direction === preview.direction &&
+        prev.title === preview.title &&
+        Math.abs((prev.progress || 0) - (preview.progress || 0)) < 0.03
+      ) {
+        return prev;
+      }
+      return preview;
+    });
+  };
+
+  const handleTouchCancel = () => {
+    touchIsIgnored.current = false;
+    touchCancelledRef.current = false;
+    touchPeakAbsXRef.current = 0;
+    touchPeakAbsYRef.current = 0;
+    touchStartX.current = null;
+    touchStartY.current = null;
+    pinchStartRef.current = null;
+    if (fsSwipePreviewTimerRef.current) {
+      clearTimeout(fsSwipePreviewTimerRef.current);
+      fsSwipePreviewTimerRef.current = null;
+    }
+    setFsSwipePreview(null);
   };
 
   const handleTouchEnd = (e) => {
@@ -526,16 +636,33 @@ export function AyatFullScreenModal({
         pinchStartRef.current = null;
       }
     }
+    const wasCancelled = touchCancelledRef.current;
+    const peakAbsX = touchPeakAbsXRef.current;
+    const peakAbsY = touchPeakAbsYRef.current;
+    touchCancelledRef.current = false;
+    touchPeakAbsXRef.current = 0;
+    touchPeakAbsYRef.current = 0;
     if (touchIsIgnored.current || touchStartX.current == null || touchStartY.current == null) {
       touchIsIgnored.current = false;
       touchStartX.current = null;
       touchStartY.current = null;
+      setFsSwipePreview(null);
       return;
     }
-    if (!e.changedTouches || e.changedTouches.length === 0) return;
+    if (wasCancelled) {
+      touchStartX.current = null;
+      touchStartY.current = null;
+      clearFsSwipePreviewSoon(500);
+      return;
+    }
+    if (!e.changedTouches || e.changedTouches.length === 0) {
+      setFsSwipePreview(null);
+      return;
+    }
     if (isSwipeIgnoredTarget(e.target)) {
       touchStartX.current = null;
       touchStartY.current = null;
+      setFsSwipePreview(null);
       return;
     }
 
@@ -547,6 +674,30 @@ export function AyatFullScreenModal({
     const dy = endY - startY;
     touchStartX.current = null;
     touchStartY.current = null;
+
+    const absX = Math.abs(dx);
+    const posY = Math.max(0, dy);
+    const retreatedH = peakAbsX >= 45 && peakAbsX - absX >= 28 && peakAbsX >= peakAbsY;
+    const retreatedV = peakAbsY >= 45 && peakAbsY - posY >= 28 && peakAbsY > peakAbsX;
+    if (retreatedH || retreatedV) {
+      setFsSwipePreview({
+        visible: true,
+        cancelled: true,
+        armed: false,
+        action: "cancelled",
+        badge: "ANNULÉ",
+        direction: retreatedV ? "down" : dx < 0 ? "left" : "right",
+        title: "Swipe annulé",
+        subtitle: "Aucune action effectuée",
+        progress: 0,
+        peakAbsX,
+        peakAbsY,
+      });
+      clearFsSwipePreviewSoon(550);
+      return;
+    }
+
+    setFsSwipePreview(null);
 
     // 1. Pull down downward gesture to exit fullscreen / dismiss
     const dismissRes = detectSheetDismissGesture({
@@ -1018,6 +1169,7 @@ export function AyatFullScreenModal({
         return (
           <span
             key={wi}
+            data-ayat-word-index={wi}
             data-testid={`fullscreen-word-color-word-${wi}`}
             data-global-word-type-id={(!directColor && matchedType?.id) || undefined}
             data-global-word-type-name={(!directColor && matchedType?.name) || undefined}
@@ -1055,6 +1207,7 @@ export function AyatFullScreenModal({
         return (
           <span
             key={wi}
+            data-ayat-word-index={wi}
             onClick={(e) => handleInlineWordClick(e, wi)}
             style={{
               display: 'inline-block',
@@ -1081,6 +1234,7 @@ export function AyatFullScreenModal({
         return (
           <span
             key={wi}
+            data-ayat-word-index={wi}
             onClick={(e) => handleInlineWordClick(e, wi)}
             style={{
               display: 'inline-block',
@@ -1147,6 +1301,7 @@ export function AyatFullScreenModal({
             return (
               <span
                 key={wi}
+                data-ayat-word-index={wi}
                 onClick={(e) => handleInlineWordClick(e, wi)}
                 style={{
                   display: "inline-block",
@@ -1262,48 +1417,50 @@ export function AyatFullScreenModal({
                     : (!isRevW && resolvedStyle?.label ? resolvedStyle.label : undefined);
 
                   return (
-                    <span
-                      key={wii}
-                      data-global-word-color={globalWordColor || undefined}
-                      data-global-word-type-id={resolvedStyle?.typeId || undefined}
-                      data-global-word-type-name={resolvedStyle?.typeName || undefined}
-                      data-global-phrase-id={resolvedStyle?.phraseId || undefined}
-                      data-global-rule-id={resolvedStyle?.ruleId || undefined}
-                      data-shared-root={resolvedStyle?.sharedRoot || undefined}
-                      data-shared-root-count={resolvedStyle?.sharedRootCount || undefined}
-                      data-global-hide-mode={visual.hideMode !== "none" ? visual.hideMode : undefined}
-                      title={titleText}
-                      onClick={resolvedStyle?.hideMode && resolvedStyle.hideMode !== "none" ? (e) => {
-                        e.stopPropagation();
-                        setRevealedGlobalWords(prev => ({ ...prev, [revealKey]: !prev[revealKey] }));
-                      } : undefined}
-                      style={{
-                        color: visual.color,
-                        textShadow: visual.textShadow,
-                        textDecoration: visual.textDecoration,
-                        background: visual.background,
-                        borderTop: visual.borderTop,
-                        borderRight: visual.borderRight,
-                        borderLeft: visual.borderLeft,
-                        borderRadius: visual.borderRadius,
-                        padding: visual.padding,
-                        borderBottom: visual.borderBottom,
-                        fontWeight: visual.fontWeight,
-                        fontSize: visual.fontSize,
-                        opacity: visual.opacity,
-                        filter: visual.filter,
-                        display: visual.display,
-                        cursor: visual.cursor,
-                      }}
-                    >
-                      {!isUnk && !isHl && resolvedStyle?.icon ? `${resolvedStyle.icon} ` : ""}
-                      {visual.isMasked
-                        ? "•••"
-                        : (anyTajweedActive && (effectiveTajweed.priority || (!isUnk && !isHl && !accentColor))
-                          ? (() => { const arr2 = [...w]; return arr2.map((ch, ci) => renderTajweedChar(ch, ci, arr2, wi)); })()
-                          : w)}
+                    <React.Fragment key={wii}>
+                      <span
+                        data-ayat-word-index={wi}
+                        data-global-word-color={globalWordColor || undefined}
+                        data-global-word-type-id={resolvedStyle?.typeId || undefined}
+                        data-global-word-type-name={resolvedStyle?.typeName || undefined}
+                        data-global-phrase-id={resolvedStyle?.phraseId || undefined}
+                        data-global-rule-id={resolvedStyle?.ruleId || undefined}
+                        data-shared-root={resolvedStyle?.sharedRoot || undefined}
+                        data-shared-root-count={resolvedStyle?.sharedRootCount || undefined}
+                        data-global-hide-mode={visual.hideMode !== "none" ? visual.hideMode : undefined}
+                        title={titleText}
+                        onClick={resolvedStyle?.hideMode && resolvedStyle.hideMode !== "none" ? (e) => {
+                          e.stopPropagation();
+                          setRevealedGlobalWords(prev => ({ ...prev, [revealKey]: !prev[revealKey] }));
+                        } : undefined}
+                        style={{
+                          color: visual.color,
+                          textShadow: visual.textShadow,
+                          textDecoration: visual.textDecoration,
+                          background: visual.background,
+                          borderTop: visual.borderTop,
+                          borderRight: visual.borderRight,
+                          borderLeft: visual.borderLeft,
+                          borderRadius: visual.borderRadius,
+                          padding: visual.padding,
+                          borderBottom: visual.borderBottom,
+                          fontWeight: visual.fontWeight,
+                          fontSize: visual.fontSize,
+                          opacity: visual.opacity,
+                          filter: visual.filter,
+                          display: visual.display,
+                          cursor: visual.cursor,
+                        }}
+                      >
+                        {!isUnk && !isHl && resolvedStyle?.icon ? `${resolvedStyle.icon} ` : ""}
+                        {visual.isMasked
+                          ? "•••"
+                          : (anyTajweedActive && (effectiveTajweed.priority || (!isUnk && !isHl && !accentColor))
+                            ? (() => { const arr2 = [...w]; return arr2.map((ch, ci) => renderTajweedChar(ch, ci, arr2, wi)); })()
+                            : w)}
+                      </span>
                       {wii < seg.words.length - 1 ? " " : ""}
-                    </span>
+                    </React.Fragment>
                   );
                 })}
               </span>
@@ -1340,35 +1497,39 @@ export function AyatFullScreenModal({
 
             if (isRevWord && wordChars?.length) {
               return (
-                <span
-                  key={wi}
-                  style={{
-                    display: 'inline',
-                    padding: '0 3px',
-                    background: 'rgba(91,200,245,.15)',
-                    borderBottom: '2px solid #5bc8f5',
-                    borderRadius: 4,
-                    color: '#5bc8f5',
-                    textShadow: '0 0 6px rgba(91,200,245,.5)',
-                    position: 'relative',
-                  }}
-                >
-                  {w}
-                  <sup style={{ fontSize: '0.45em', color: '#5bc8f5', marginRight: 2, verticalAlign: 'super', fontWeight: 700 }}>
-                    {wordChars.length}
-                  </sup>
+                <React.Fragment key={wi}>
+                  <span
+                    data-ayat-word-index={wi}
+                    style={{
+                      display: 'inline',
+                      padding: '0 3px',
+                      background: 'rgba(91,200,245,.15)',
+                      borderBottom: '2px solid #5bc8f5',
+                      borderRadius: 4,
+                      color: '#5bc8f5',
+                      textShadow: '0 0 6px rgba(91,200,245,.5)',
+                      position: 'relative',
+                    }}
+                  >
+                    {w}
+                    <sup style={{ fontSize: '0.45em', color: '#5bc8f5', marginRight: 2, verticalAlign: 'super', fontWeight: 700 }}>
+                      {wordChars.length}
+                    </sup>
+                  </span>
                   {wi < ayatWords.length - 1 ? ' ' : ''}
-                </span>
+                </React.Fragment>
               );
             }
 
             return (
-              <span key={wi} style={baseStyle}>
-                {anyTajweedActive && (effectiveTajweed.priority || (!hit && !unk))
-                  ? (() => { const arr2 = [...w]; return arr2.map((ch, ci) => renderTajweedChar(ch, ci, arr2, wi)); })()
-                  : w}
+              <React.Fragment key={wi}>
+                <span data-ayat-word-index={wi} style={baseStyle}>
+                  {anyTajweedActive && (effectiveTajweed.priority || (!hit && !unk))
+                    ? (() => { const arr2 = [...w]; return arr2.map((ch, ci) => renderTajweedChar(ch, ci, arr2, wi)); })()
+                    : w}
+                </span>
                 {wi < ayatWords.length - 1 ? ' ' : ''}
-              </span>
+              </React.Fragment>
             );
           })}
         </div>
@@ -1394,16 +1555,39 @@ export function AyatFullScreenModal({
           customColors={effectiveTajweed.customColors}
           colors={effectiveTajweed.colors}
           tajweedColorsEnabled={effectiveTajweed.enabled}
+          wrapWordsWithIndex
         />
       );
     }
 
     if (anyTajweedActive) {
-      const arr = [...ayat.text];
-      return <span>{arr.map((ch, i) => renderTajweedChar(ch, i, arr))}</span>;
+      return (
+        <>
+          {ayatWords.map((w, wi) => {
+            const arr2 = [...w];
+            return (
+              <React.Fragment key={wi}>
+                <span data-ayat-word-index={wi}>
+                  {arr2.map((ch, ci) => renderTajweedChar(ch, ci, arr2, wi))}
+                </span>
+                {wi < ayatWords.length - 1 ? " " : ""}
+              </React.Fragment>
+            );
+          })}
+        </>
+      );
     }
 
-    return <span>{ayat.text}</span>;
+    return (
+      <>
+        {ayatWords.map((w, wi) => (
+          <React.Fragment key={wi}>
+            <span data-ayat-word-index={wi}>{w}</span>
+            {wi < ayatWords.length - 1 ? " " : ""}
+          </React.Fragment>
+        ))}
+      </>
+    );
   };
 
   // Adjust display font size: low-vision & child modes get prominent readable typography up to 72px
@@ -3025,6 +3209,7 @@ export function AyatFullScreenModal({
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchCancel}
         style={{
           position: "relative",
           zIndex: 1,
@@ -4181,6 +4366,12 @@ export function AyatFullScreenModal({
           <span>{isPriorityListLabels ? "Liste Ayats" : "Mode Normal"}</span>
         </button>
       )}
+
+      {/* ── Live Swipe Action Indicator & Cancel Button ── */}
+      <SwipeActionIndicator
+        preview={fsSwipePreview}
+        onCancel={handleCancelFsSwipe}
+      />
 
       {/* ── Tajweed Color Customizer Modal ── */}
       <TajweedColorPickerModal

@@ -765,6 +765,13 @@ describe("expressions et modèles de parties communs", () => {
     expect(css).toContain(".header-bars-popover{");
     expect(css).toContain(".header-bars-switch{");
     expect(css).toContain(".app.is-ui-edit-mode .header-actions");
+    expect(css).toContain(".m-surah-header-container:empty");
+    expect(css).toContain(".ayat-scroll.is-virtualized{contain:layout style paint;}");
+    expect(css).not.toContain(".ayat-scroll.is-virtualized{contain:strict;}");
+    expect(css).toMatch(/\.study-recency-legend-bar\{[^}]*flex-shrink:0;/);
+    expect(css).toMatch(/\.vp-live-bar\s*\{[^}]*flex-shrink:\s*0;/);
+    expect(app).toContain("virtualListOffsetMeasuredRef.current = false;");
+    expect(app).toContain("updateAyatVirtualWindow(scrollEl, true);");
   });
 
   it("applique les modes de présentation sur .ayat-scroll avec barre en direct juste au-dessus sans casser les fonctionnalités des versets", () => {

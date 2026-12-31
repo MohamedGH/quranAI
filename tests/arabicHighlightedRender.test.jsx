@@ -191,4 +191,31 @@ describe("Arabic highlighted text DOM footprint", () => {
     expect(spans).toHaveLength(2);
     expect(spans.map((node) => node.textContent).join("")).toBe("رب");
   });
+
+  it("wraps words with data-ayat-word-index only when wrapWordsWithIndex is enabled and keeps spaces outside", () => {
+    const text = "رَّبِّ الْعَالَمِينَ";
+    const { container: plainContainer } = render(
+      <ArabicHighlightedStatic text={text} {...disabledTajweed} wrapWordsWithIndex />
+    );
+    const plainWords = Array.from(plainContainer.querySelectorAll("[data-ayat-word-index]"));
+    expect(plainWords.map((n) => n.textContent)).toEqual(["رَّبِّ", "الْعَالَمِينَ"]);
+    expect(plainWords.map((n) => n.getAttribute("data-ayat-word-index"))).toEqual(["0", "1"]);
+    expect(plainContainer.querySelector(".ayat-arabic")?.textContent).toBe(text);
+
+    const { container: tajContainer } = render(
+      <ArabicHighlightedStatic
+        text={text}
+        {...disabledTajweed}
+        showShadda
+        palette="classic"
+        customColors={{}}
+        tajweedColorsEnabled
+        wrapWordsWithIndex
+      />
+    );
+    const tajWords = Array.from(tajContainer.querySelectorAll("[data-ayat-word-index]"));
+    expect(tajWords.map((n) => n.textContent)).toEqual(["رَّبِّ", "الْعَالَمِينَ"]);
+    expect(tajWords[0].querySelectorAll(".char-span").length).toBeGreaterThan(0);
+    expect(tajContainer.querySelector(".ayat-arabic")?.textContent).toBe(text);
+  });
 });

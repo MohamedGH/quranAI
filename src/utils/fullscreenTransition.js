@@ -31,19 +31,113 @@ function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
+const SKIP_TEXT_MEASURE_SELECTOR =
+  ".inline-discovery-part-header, .inline-discovery-group-header, .inline-discovery-bar, .inline-group-toolbar, button, sup";
+
+function measureWordRectsFromTextNodes(arabicRootEl) {
+  if (
+    !arabicRootEl ||
+    typeof document === "undefined" ||
+    typeof document.createTreeWalker !== "function" ||
+    typeof document.createRange !== "function"
+  ) {
+    return {};
+  }
+
+  const filterShowText = typeof NodeFilter !== "undefined" ? NodeFilter.SHOW_TEXT : 4;
+  const walker = document.createTreeWalker(arabicRootEl, filterShowText, null);
+  const words = {};
+  let wordIndex = 0;
+  let inWord = false;
+  let startNode = null;
+  let startOffset = 0;
+  let endNode = null;
+  let endOffset = 0;
+
+  const flushWord = () => {
+    if (!inWord || !startNode || !endNode) {
+      inWord = false;
+      return;
+    }
+    inWord = false;
+    if (wordIndex >= MAX_FLIP_WORDS) {
+      wordIndex += 1;
+      return;
+    }
+    try {
+      const range = document.createRange();
+      range.setStart(startNode, startOffset);
+      range.setEnd(endNode, endOffset);
+      const rect = range.getBoundingClientRect();
+      if (
+        rect &&
+        Number.isFinite(rect.width) &&
+        Number.isFinite(rect.height) &&
+        rect.width > 0 &&
+        rect.height > 0
+      ) {
+        words[String(wordIndex)] = {
+          left: rect.left,
+          top: rect.top,
+          right: rect.right,
+          bottom: rect.bottom,
+          width: rect.width,
+          height: rect.height,
+        };
+      }
+      wordIndex += 1;
+    } catch {
+      // Ignore invalid text ranges if DOM changed mid-measure.
+    }
+  };
+
+  let node = walker.nextNode();
+  while (node) {
+    const parent = node.parentElement;
+    if (parent && typeof parent.closest === "function" && parent.closest(SKIP_TEXT_MEASURE_SELECTOR)) {
+      flushWord();
+      node = walker.nextNode();
+      continue;
+    }
+    const text = node.nodeValue || "";
+    for (let i = 0; i < text.length; i += 1) {
+      const isSpace = /\s/.test(text[i]);
+      if (isSpace) {
+        flushWord();
+      } else {
+        if (!inWord) {
+          inWord = true;
+          startNode = node;
+          startOffset = i;
+        }
+        endNode = node;
+        endOffset = i + 1;
+      }
+    }
+    node = walker.nextNode();
+  }
+  flushWord();
+
+  if (wordIndex === 0 || wordIndex > MAX_FLIP_WORDS) return {};
+  return words;
+}
+
 function captureWordRects(arabicRootEl) {
   if (!arabicRootEl || typeof arabicRootEl.querySelectorAll !== "function") return {};
   const nodes = arabicRootEl.querySelectorAll("[data-ayat-word-index]");
-  if (!nodes || nodes.length === 0 || nodes.length > MAX_FLIP_WORDS) return {};
-  const words = {};
-  for (let i = 0; i < nodes.length; i += 1) {
-    const node = nodes[i];
-    const idx = node.getAttribute?.("data-ayat-word-index");
-    if (idx == null || idx === "") continue;
-    const rect = cloneRect(node);
-    if (rect) words[idx] = rect;
+  if (nodes && nodes.length > 0) {
+    if (nodes.length > MAX_FLIP_WORDS) return {};
+    const words = {};
+    for (let i = 0; i < nodes.length; i += 1) {
+      const node = nodes[i];
+      const idx = node.getAttribute?.("data-ayat-word-index");
+      if (idx == null || idx === "") continue;
+      const rect = cloneRect(node);
+      if (rect) words[idx] = rect;
+    }
+    return words;
   }
-  return words;
+  return measureWordRectsFromTextNodes(arabicRootEl);
 }
 
 export function isFreshTransitionOrigin(origin, maxAgeMs = MAX_ORIGIN_AGE_MS) {
@@ -71,6 +165,7 @@ export function captureAyatTransitionOrigin(ayatBodyEl) {
   return {
     kind: "ayat",
     capturedAt: Date.now(),
+    sourceEl: rowEl,
     row,
     arabic,
     badge,
@@ -151,6 +246,7 @@ function animatePerWordNodes({
   maxStaggerMs = 54,
   startOpacity = 1,
   fill = "both",
+  animatedNodes = null,
 }) {
   if (!destRootEl || !originWords || typeof destRootEl.querySelectorAll !== "function") {
     return [];
@@ -189,7 +285,10 @@ function animatePerWordNodes({
       ],
       { duration: durationMs, delay, easing, fill }
     );
-    if (anim) animations.push(anim);
+    if (anim) {
+      animations.push(anim);
+      if (animatedNodes) animatedNodes.add(node);
+    }
   }
   return animations;
 }
@@ -198,7 +297,8 @@ export function playFullscreenEnterFlip({
   modalEl,
   origin,
   enabled = true,
-  durationMs = 380,
+  durationMs = 420,
+  onComplete,
 } = {}) {
   if (!enabled || !modalEl || !isFreshTransitionOrigin(origin) || prefersReducedMotion()) {
     return () => {};
@@ -206,6 +306,13 @@ export function playFullscreenEnterFlip({
 
   const animations = [];
   modalEl.dataset.fsTransition = "enter";
+
+  // Hide the original list verse text/badge while the fullscreen words fly from
+  // its exact coordinates so no frozen duplicate stays visible beneath the fading backdrop.
+  const sourceEl = origin.sourceEl && origin.sourceEl.nodeType === 1 ? origin.sourceEl : null;
+  if (sourceEl?.dataset) {
+    sourceEl.dataset.fsFlightSource = "true";
+  }
 
   // Fade in the dedicated backdrop layer behind the crisp flying words so the words
   // remain vivid (opacity: 1) throughout the entire flight instead of turning ghostly.
@@ -229,6 +336,7 @@ export function playFullscreenEnterFlip({
   const fsArabic = modalEl.querySelector?.("#fs-arabic-text");
   let usedPerWord = false;
   if (fsArabic) {
+    const animatedNodeSet = new Set();
     const wordAnims = animatePerWordNodes({
       destRootEl: fsArabic,
       originWords: origin.words,
@@ -240,6 +348,7 @@ export function playFullscreenEnterFlip({
       maxStaggerMs: 54,
       startOpacity: 1,
       fill: "both",
+      animatedNodes: animatedNodeSet,
     });
 
     if (wordAnims.length > 0) {
@@ -247,8 +356,8 @@ export function playFullscreenEnterFlip({
       modalEl.dataset.fsFlipMode = "words";
       animations.push(...wordAnims);
 
-      // Softly fade in non-word chrome inside #fs-arabic-text (part/group labels, end medallion)
-      // without lowering parent opacity of the flying word nodes.
+      // Softly fade in non-word chrome inside #fs-arabic-text (part/group labels, end medallion,
+      // and zero-width combining pause marks that cannot compute a bounding-box FLIP).
       const chromeSet = new Set(
         fsArabic.querySelectorAll?.(
           ".inline-discovery-part-header, .inline-discovery-group-header, .inline-discovery-bar"
@@ -257,7 +366,7 @@ export function playFullscreenEnterFlip({
       if (fsArabic.children?.length) {
         for (let i = 0; i < fsArabic.children.length; i += 1) {
           const child = fsArabic.children[i];
-          if (child.tagName === "SPAN" && !child.hasAttribute?.("data-ayat-word-index")) {
+          if (child.tagName === "SPAN" && !animatedNodeSet.has(child)) {
             chromeSet.add(child);
           }
         }
@@ -267,10 +376,30 @@ export function playFullscreenEnterFlip({
           const anim = runWaapi(
             node,
             [{ opacity: 0 }, { opacity: 1 }],
-            { duration: Math.round(durationMs * 0.5), delay: Math.round(durationMs * 0.35), easing: "ease-out", fill: "both" }
+            { duration: Math.round(durationMs * 0.45), delay: Math.round(durationMs * 0.45), easing: "ease-out", fill: "both" }
           );
           if (anim) animations.push(anim);
         });
+      }
+
+      // Softly reveal secondary controls inside .fs-body slightly after words take flight
+      // so the flying words glide cleanly across open space instead of over opaque buttons.
+      const fsBody = modalEl.querySelector?.(".fs-body");
+      if (fsBody?.children?.length) {
+        for (let i = 0; i < fsBody.children.length; i += 1) {
+          const child = fsBody.children[i];
+          const isFrame = child.classList?.contains?.("fs-ayat-text-frame") || child.contains?.(fsArabic);
+          if (isFrame) continue;
+          const anim = runWaapi(
+            child,
+            [
+              { opacity: 0, transform: "translate3d(0, 10px, 0)" },
+              { opacity: 1, transform: "translate3d(0, 0, 0)" },
+            ],
+            { duration: Math.round(durationMs * 0.6), delay: Math.round(durationMs * 0.3), easing: ENTER_EASING, fill: "both" }
+          );
+          if (anim) animations.push(anim);
+        }
       }
     } else if (origin.arabic) {
       modalEl.dataset.fsFlipMode = "block";
@@ -334,11 +463,13 @@ export function playFullscreenEnterFlip({
   }
 
   let cleaned = false;
+  let cancelled = false;
   const clearFlags = () => {
     if (cleaned) return;
     cleaned = true;
     if (modalEl?.dataset?.fsTransition === "enter") delete modalEl.dataset.fsTransition;
     if (modalEl?.dataset?.fsFlipMode) delete modalEl.dataset.fsFlipMode;
+    if (sourceEl?.dataset?.fsFlightSource) delete sourceEl.dataset.fsFlightSource;
   };
 
   if (animations.length === 0) {
@@ -347,9 +478,13 @@ export function playFullscreenEnterFlip({
   }
 
   const totalWait = durationMs + (usedPerWord ? 90 : 40);
-  const finishTimer = setTimeout(clearFlags, totalWait);
+  const finishTimer = setTimeout(() => {
+    clearFlags();
+    if (!cancelled && typeof onComplete === "function") onComplete();
+  }, totalWait);
 
   return () => {
+    cancelled = true;
     clearTimeout(finishTimer);
     for (const anim of animations) {
       try {
@@ -396,8 +531,10 @@ export function playFullscreenExitFlip({
     });
 
     if (wordAnims.length > 0) {
+      if (rowEl?.dataset) rowEl.dataset.fsFlipMode = "words";
       animations.push(...wordAnims);
     } else if (origin.arabic) {
+      if (rowEl?.dataset) rowEl.dataset.fsFlipMode = "block";
       const destRect = cloneRect(listArabic);
       const flip = computeFlipKeyframe(origin.arabic, destRect, { uniform: true, minScale: 0.7, maxScale: 1.85 });
       if (flip) {
@@ -436,6 +573,7 @@ export function playFullscreenExitFlip({
     if (cleaned) return;
     cleaned = true;
     if (rowEl?.dataset?.fsExitRow) delete rowEl.dataset.fsExitRow;
+    if (rowEl?.dataset?.fsFlipMode) delete rowEl.dataset.fsFlipMode;
   };
 
   if (animations.length === 0) {

@@ -643,3 +643,422 @@ export const resolveQuranSwipeNavigation = ({
   return Object.freeze({ action: "page", targetPage: pages[targetIndex], direction });
 };
 
+/**
+ * Computes live visual feedback and retreat-cancellation state while dragging
+ * horizontally on the main Quran reader. Matches resolveQuranSwipeNavigation thresholds.
+ */
+export const computeQuranSwipePreview = ({
+  deltaX = 0,
+  deltaY = 0,
+  peakAbsX = 0,
+  cancelled = false,
+  pageMode = false,
+  pages = [],
+  currentPage = null,
+  currentSurah = null,
+  surahs = [],
+  currentAyatNum = 1,
+  pageMinDistance = 35,
+  surahMinDistance = 120,
+  horizRatio = 1.35,
+  activationDistance = 18,
+  retreatCancelDelta = 28,
+} = {}) => {
+  const x = Number(deltaX) || 0;
+  const y = Number(deltaY) || 0;
+  const absX = Math.abs(x);
+  const absY = Math.abs(y);
+  const nextPeakAbsX = Math.max(Number(peakAbsX) || 0, absX);
+  const direction = x === 0 ? null : x < 0 ? "left" : "right";
+
+  if (cancelled) {
+    return Object.freeze({
+      visible: true,
+      cancelled: true,
+      armed: false,
+      action: "cancelled",
+      badge: "ANNULÉ",
+      direction,
+      title: "Swipe annulé",
+      subtitle: "Relâchez sans action",
+      progress: 0,
+      peakAbsX: nextPeakAbsX,
+      targetPage: null,
+      targetSurahNum: null,
+      nextTierHint: null,
+    });
+  }
+
+  const retreatedFromPeak =
+    nextPeakAbsX >= Math.max(45, pageMinDistance + 10) &&
+    nextPeakAbsX - absX >= retreatCancelDelta;
+
+  if (retreatedFromPeak) {
+    return Object.freeze({
+      visible: true,
+      cancelled: true,
+      armed: false,
+      action: "cancelled",
+      badge: "ANNULÉ",
+      direction,
+      title: "Swipe annulé",
+      subtitle: "Mouvement ramené en arrière — relâchez sans action",
+      progress: 0,
+      peakAbsX: nextPeakAbsX,
+      targetPage: null,
+      targetSurahNum: null,
+      nextTierHint: null,
+    });
+  }
+
+  if (absX < activationDistance || absX < absY * horizRatio) {
+    return Object.freeze({
+      visible: false,
+      cancelled: false,
+      armed: false,
+      action: null,
+      badge: "",
+      direction: null,
+      title: "",
+      subtitle: "",
+      progress: 0,
+      peakAbsX: nextPeakAbsX,
+      targetPage: null,
+      targetSurahNum: null,
+      nextTierHint: null,
+    });
+  }
+
+  const dirLabel = direction === "left" ? "suivante" : "précédente";
+  const pageList = Array.isArray(pages) ? pages : [];
+  const hasPageNav = pageMode && pageList.length > 0;
+  const currentIdx = hasPageNav ? pageList.indexOf(Number(currentPage)) : -1;
+  const targetPageIdx = direction === "left" ? currentIdx + 1 : currentIdx - 1;
+  const nextPage =
+    currentIdx >= 0 && targetPageIdx >= 0 && targetPageIdx < pageList.length
+      ? pageList[targetPageIdx]
+      : null;
+
+  const surahNav = currentSurah
+    ? computeSurahNavigationByDirection({
+        direction,
+        currentSurah,
+        currentAyatNum,
+        surahs,
+      })
+    : { canNavigate: false, reason: "NO_SURAH", targetSurah: null, targetSurahNum: null, targetAyatNum: null, feedbackMessage: "" };
+
+  const surahTitle = surahNav.canNavigate && surahNav.targetSurah
+    ? `${surahNav.targetSurah.englishName || surahNav.targetSurah.name || `Sourate ${surahNav.targetSurah.number}`} (${surahNav.targetSurah.number})`
+    : `Sourate ${dirLabel}`;
+
+  // Tier 2: long swipe (>= surahMinDistance) -> change surah
+  if (absX >= surahMinDistance) {
+    if (!surahNav.canNavigate) {
+      return Object.freeze({
+        visible: true,
+        cancelled: false,
+        armed: false,
+        action: "boundary",
+        badge: "LIMITE",
+        direction,
+        title: surahNav.feedbackMessage || "Limite atteinte",
+        subtitle: "Aucune autre sourate dans cette direction",
+        progress: 1,
+        peakAbsX: nextPeakAbsX,
+        targetPage: null,
+        targetSurahNum: null,
+        nextTierHint: null,
+      });
+    }
+    return Object.freeze({
+      visible: true,
+      cancelled: false,
+      armed: true,
+      action: "surah",
+      badge: "SOURATE",
+      direction,
+      title: surahTitle,
+      subtitle: `Relâchez pour ouvrir · Verset ${surahNav.targetAyatNum}`,
+      progress: 1,
+      peakAbsX: nextPeakAbsX,
+      targetPage: null,
+      targetSurahNum: surahNav.targetSurahNum,
+      nextTierHint: null,
+    });
+  }
+
+  // Tier 1 in page mode: short-medium swipe -> change Mushaf page
+  if (hasPageNav && absX >= pageMinDistance && nextPage != null) {
+    const progressToSurah = Math.max(
+      0,
+      Math.min(1, (absX - pageMinDistance) / Math.max(1, surahMinDistance - pageMinDistance))
+    );
+    return Object.freeze({
+      visible: true,
+      cancelled: false,
+      armed: true,
+      action: "page",
+      badge: "PAGE",
+      direction,
+      title: `Page ${nextPage}`,
+      subtitle: `Page ${dirLabel} · Tirez plus loin pour la sourate`,
+      progress: 0.45 + progressToSurah * 0.55,
+      peakAbsX: nextPeakAbsX,
+      targetPage: nextPage,
+      targetSurahNum: null,
+      nextTierHint: surahNav.canNavigate ? surahTitle : null,
+    });
+  }
+
+  // Preparing state (below active threshold)
+  const targetThreshold = hasPageNav && nextPage != null ? pageMinDistance : surahMinDistance;
+  const progress = Math.max(0.05, Math.min(0.99, absX / Math.max(1, targetThreshold)));
+  if (hasPageNav && nextPage != null) {
+    return Object.freeze({
+      visible: true,
+      cancelled: false,
+      armed: false,
+      action: "page_pending",
+      badge: "PAGE",
+      direction,
+      title: `Page ${nextPage}`,
+      subtitle: "Continuez pour changer de page · Revenez pour annuler",
+      progress,
+      peakAbsX: nextPeakAbsX,
+      targetPage: nextPage,
+      targetSurahNum: null,
+      nextTierHint: null,
+    });
+  }
+
+  return Object.freeze({
+    visible: true,
+    cancelled: false,
+    armed: false,
+    action: "surah_pending",
+    badge: "SOURATE",
+    direction,
+    title: surahNav.canNavigate ? surahTitle : (surahNav.feedbackMessage || "Limite atteinte"),
+    subtitle: surahNav.canNavigate
+      ? "Continuez pour changer de sourate · Revenez pour annuler"
+      : "Aucune autre sourate dans cette direction",
+    progress,
+    peakAbsX: nextPeakAbsX,
+    targetPage: null,
+    targetSurahNum: surahNav.targetSurahNum,
+    nextTierHint: null,
+  });
+};
+
+/**
+ * Computes live visual feedback and retreat-cancellation state while dragging
+ * inside AyatFullScreenModal (horizontal verse change or pull-down exit).
+ */
+export const computeFullscreenSwipePreview = ({
+  deltaX = 0,
+  deltaY = 0,
+  peakAbsX = 0,
+  peakAbsY = 0,
+  cancelled = false,
+  currentAyatNum = 1,
+  totalAyats = 1,
+  horizMinDistance = 70,
+  dismissMinDistance = 80,
+  horizRatio = 1.5,
+  verticalRatio = 1.2,
+  retreatCancelDelta = 28,
+} = {}) => {
+  const x = Number(deltaX) || 0;
+  const y = Number(deltaY) || 0;
+  const absX = Math.abs(x);
+  const absY = Math.abs(y);
+  const nextPeakAbsX = Math.max(Number(peakAbsX) || 0, absX);
+  const nextPeakAbsY = Math.max(Number(peakAbsY) || 0, Math.max(0, y));
+
+  if (cancelled) {
+    return Object.freeze({
+      visible: true,
+      cancelled: true,
+      armed: false,
+      action: "cancelled",
+      badge: "ANNULÉ",
+      direction: nextPeakAbsY >= nextPeakAbsX ? "down" : x < 0 ? "left" : "right",
+      title: "Swipe annulé",
+      subtitle: "Relâchez sans action",
+      progress: 0,
+      peakAbsX: nextPeakAbsX,
+      peakAbsY: nextPeakAbsY,
+    });
+  }
+
+  const retreatedHorizontal =
+    nextPeakAbsX >= 45 && nextPeakAbsX - absX >= retreatCancelDelta && nextPeakAbsX >= nextPeakAbsY;
+  const retreatedVertical =
+    nextPeakAbsY >= 45 && nextPeakAbsY - Math.max(0, y) >= retreatCancelDelta && nextPeakAbsY > nextPeakAbsX;
+
+  if (retreatedHorizontal || retreatedVertical) {
+    return Object.freeze({
+      visible: true,
+      cancelled: true,
+      armed: false,
+      action: "cancelled",
+      badge: "ANNULÉ",
+      direction: retreatedVertical ? "down" : x < 0 ? "left" : "right",
+      title: "Swipe annulé",
+      subtitle: "Mouvement ramené en arrière — relâchez sans action",
+      progress: 0,
+      peakAbsX: nextPeakAbsX,
+      peakAbsY: nextPeakAbsY,
+    });
+  }
+
+  // Pull down to exit fullscreen
+  if (y >= 24 && y >= absX * verticalRatio) {
+    const armed = y >= dismissMinDistance;
+    return Object.freeze({
+      visible: true,
+      cancelled: false,
+      armed,
+      action: armed ? "exit" : "exit_pending",
+      badge: "SORTIE",
+      direction: "down",
+      title: "Quitter le plein écran",
+      subtitle: armed
+        ? "Relâchez pour revenir à la liste"
+        : "Tirez encore vers le bas · Remontez pour annuler",
+      progress: Math.max(0.1, Math.min(1, y / Math.max(1, dismissMinDistance))),
+      peakAbsX: nextPeakAbsX,
+      peakAbsY: nextPeakAbsY,
+    });
+  }
+
+  // Horizontal swipe to navigate verses
+  if (absX >= 18 && absX > absY * horizRatio) {
+    const direction = x < 0 ? "left" : "right";
+    const cur = Math.max(1, Number(currentAyatNum) || 1);
+    const total = Math.max(1, Number(totalAyats) || 1);
+    const targetAyat = direction === "left" ? cur + 1 : cur - 1;
+    const canMove = targetAyat >= 1 && targetAyat <= total;
+    const armed = canMove && absX >= horizMinDistance;
+
+    if (!canMove) {
+      return Object.freeze({
+        visible: true,
+        cancelled: false,
+        armed: false,
+        action: "boundary",
+        badge: "LIMITE",
+        direction,
+        title: direction === "left" ? "Dernier verset" : "Premier verset",
+        subtitle: "Limite de la sourate atteinte",
+        progress: 1,
+        peakAbsX: nextPeakAbsX,
+        peakAbsY: nextPeakAbsY,
+      });
+    }
+
+    return Object.freeze({
+      visible: true,
+      cancelled: false,
+      armed,
+      action: armed ? "ayat" : "ayat_pending",
+      badge: "VERSET",
+      direction,
+      title: `Verset ${targetAyat}`,
+      subtitle: armed
+        ? `Relâchez pour afficher le verset ${targetAyat}`
+        : `Continuez · Revenez pour annuler`,
+      progress: Math.max(0.1, Math.min(1, absX / Math.max(1, horizMinDistance))),
+      peakAbsX: nextPeakAbsX,
+      peakAbsY: nextPeakAbsY,
+    });
+  }
+
+  return Object.freeze({
+    visible: false,
+    cancelled: false,
+    armed: false,
+    action: null,
+    badge: "",
+    direction: null,
+    title: "",
+    subtitle: "",
+    progress: 0,
+    peakAbsX: nextPeakAbsX,
+    peakAbsY: nextPeakAbsY,
+  });
+};
+
+/**
+ * Creates a surah-scoped pending swipe scroll descriptor so a scroll request
+ * intended for the destination surah cannot be consumed or cleared while the
+ * previous surah is still mounted.
+ */
+export const createPendingSwipeScrollTarget = (surahNum, ayatNum) => {
+  const s = Number(surahNum);
+  const a = Number(ayatNum);
+  if (!Number.isInteger(s) || s < 1 || !Number.isInteger(a) || a < 1) return null;
+  return Object.freeze({ surahNum: s, ayatNum: a });
+};
+
+/**
+ * Returns the pending swipe target verse number only if it applies to surahNum.
+ * Accepts both the scoped { surahNum, ayatNum } object and legacy numeric values.
+ */
+export const resolvePendingSwipeAyatForSurah = (pending, surahNum) => {
+  if (pending == null) return null;
+  const targetSurahNum = Number(surahNum);
+  if (typeof pending === "object") {
+    const pSurah = Number(pending.surahNum);
+    const pAyat = Number(pending.ayatNum);
+    if (!Number.isInteger(pSurah) || !Number.isInteger(pAyat) || pAyat < 1) return null;
+    if (Number.isInteger(targetSurahNum) && targetSurahNum >= 1 && pSurah !== targetSurahNum) {
+      return null;
+    }
+    return pAyat;
+  }
+  const legacyAyat = Number(pending);
+  return Number.isInteger(legacyAyat) && legacyAyat >= 1 ? legacyAyat : null;
+};
+
+/**
+ * Prevents resetting the virtualized list window back to index 0 (verse 1) when
+ * a surah change is explicitly targeting a deeper verse.
+ */
+export const shouldResetVirtualWindowForSurah = ({
+  surahNum,
+  pendingSwipeScroll = null,
+  pendingExplicitAyat = null,
+} = {}) => {
+  const swipeAyat = resolvePendingSwipeAyatForSurah(pendingSwipeScroll, surahNum);
+  if (swipeAyat != null && swipeAyat > 1) return false;
+  const explicitMatches =
+    pendingExplicitAyat &&
+    Number(pendingExplicitAyat.surahNum) === Number(surahNum) &&
+    Number(pendingExplicitAyat.ayatNum) > 1;
+  if (explicitMatches) return false;
+  return true;
+};
+
+/**
+ * Resolves the scroll target element only once the destination surah has settled,
+ * preferring the composite "${surahNum}:${ayatNum}" key to avoid stale DOM refs
+ * left behind by the previous surah.
+ */
+export const resolveSettledSwipeScrollElement = ({
+  settledSurahNum,
+  targetSurahNum,
+  targetAyatNum,
+  ayatRefs = {},
+} = {}) => {
+  const settled = Number(settledSurahNum);
+  const target = Number(targetSurahNum);
+  const ayat = Number(targetAyatNum);
+  if (!Number.isInteger(target) || target < 1 || !Number.isInteger(ayat) || ayat < 1) {
+    return null;
+  }
+  if (settled !== target) return null;
+  const compositeKey = `${target}:${ayat}`;
+  return ayatRefs[compositeKey] || ayatRefs[ayat] || null;
+};

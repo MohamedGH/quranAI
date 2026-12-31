@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   INLINE_COLLAPSIBLE_OPEN_MS,
   prefersReducedMotion,
@@ -80,6 +81,7 @@ export function InlineWordDiscovery({
   feedbackBanner = null,
   animEnabled = true,
   isClosing = false,
+  dockSubControlsToEl = null,
 }) {
   const isDiscoveryMode = mode === "discovery";
   const [showColorHints, setShowColorHints] = useState(true);
@@ -485,6 +487,125 @@ export function InlineWordDiscovery({
   const wrapClassName = `ayat-arabic inline-discovery-wrap${isDiscoveryMode ? "" : " is-unified"}${minimalistGroupsMode ? " is-minimalist-groups" : ""}${effectiveAnimEnabled ? ` is-animated${isClosing ? " is-closing" : ""}` : " no-anim"}`;
   const barCollapsibleClass = `inline-collapsible-wrap ${effectiveAnimEnabled ? barPhase : "no-anim"}`;
 
+  const discoveryActionsContent = (
+    <div className="inline-discovery-actions">
+      {onToggleReviseMode && (
+        <button
+          type="button"
+          className={`btn-small inline-discovery-btn inline-discovery-btn--revise${reviseMode ? " is-active" : ""}`}
+          data-testid={`inline-discovery-revise-mode-${ayatNum}`}
+          aria-pressed={reviseMode}
+          title={reviseMode
+            ? "Désactiver le marquage « À réviser » sur les mots révélés"
+            : "Activer le marquage « À réviser » : cliquer un mot révélé l'ajoute ou le retire"}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleReviseMode();
+          }}
+        >
+          🔖{reviseCount > 0 ? ` ${reviseCount}` : ""}
+        </button>
+      )}
+      {showParts && onToggleDiscoveryShowParts && (
+        <button
+          type="button"
+          className={`btn-small inline-discovery-btn inline-discovery-btn--parts${discoveryShowParts ? " is-active" : ""}`}
+          data-testid={`inline-discovery-parts-toggle-${ayatNum}`}
+          aria-pressed={discoveryShowParts}
+          title={discoveryShowParts
+            ? "Masquer les parties et groupes uniquement en mode découverte"
+            : "Afficher les parties et groupes en mode découverte"}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleDiscoveryShowParts();
+          }}
+        >
+          {discoveryShowParts ? "📦 Groupes" : "📦 Sans grp."}
+        </button>
+      )}
+      {hasColorHintsData && (
+        <button
+          type="button"
+          className={`btn-small inline-discovery-btn inline-discovery-btn--hints${showColorHints ? " is-active" : ""}`}
+          data-testid={`inline-discovery-hints-toggle-${ayatNum}`}
+          aria-pressed={showColorHints}
+          title={showColorHints
+            ? "Masquer les indices couleur sur les mots cachés"
+            : "Afficher les indices couleur (couleurs globales, racines, annotations) sur les mots cachés"}
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowColorHints((prev) => !prev);
+          }}
+        >
+          🎨 Indices
+        </button>
+      )}
+      <button
+        type="button"
+        className="btn-small inline-discovery-btn"
+        data-testid={`inline-discovery-prev-${ayatNum}`}
+        disabled={noneRevealed}
+        title="Masquer le dernier mot révélé"
+        onClick={(e) => {
+          e.stopPropagation();
+          onHideLast?.();
+        }}
+      >
+        ◀ −1
+      </button>
+      <button
+        type="button"
+        className="btn-small inline-discovery-btn inline-discovery-btn--primary"
+        data-testid={`inline-discovery-next-${ayatNum}`}
+        disabled={allRevealed}
+        title="Révéler le mot suivant dans l'ordre de lecture"
+        onClick={(e) => {
+          e.stopPropagation();
+          onRevealNext?.();
+        }}
+      >
+        Mot suivant ▶
+      </button>
+      <button
+        type="button"
+        className="btn-small inline-discovery-btn"
+        data-testid={`inline-discovery-reveal-all-${ayatNum}`}
+        disabled={allRevealed}
+        onClick={(e) => {
+          e.stopPropagation();
+          onRevealAll?.();
+        }}
+      >
+        Tout voir
+      </button>
+      <button
+        type="button"
+        className="btn-small inline-discovery-btn"
+        data-testid={`inline-discovery-hide-all-${ayatNum}`}
+        disabled={noneRevealed}
+        onClick={(e) => {
+          e.stopPropagation();
+          onHideAll?.();
+        }}
+      >
+        Masquer
+      </button>
+      <button
+        type="button"
+        className="btn-small inline-discovery-btn inline-discovery-btn--close"
+        data-testid={`inline-discovery-close-${ayatNum}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          onClose?.();
+        }}
+      >
+        ✕ Quitter
+      </button>
+    </div>
+  );
+  const shouldDockDiscoveryActions = isDiscoveryMode && !isClosing && Boolean(dockSubControlsToEl);
+  const hideInlineDiscoveryActions = isDiscoveryMode && Boolean(dockSubControlsToEl);
+
   return (
     <div
       className={wrapClassName}
@@ -523,124 +644,22 @@ export function InlineWordDiscovery({
                   </span>
                 )}
               </span>
-              <div className="inline-discovery-actions">
-                {onToggleReviseMode && (
-                  <button
-                    type="button"
-                    className={`btn-small inline-discovery-btn inline-discovery-btn--revise${reviseMode ? " is-active" : ""}`}
-                    data-testid={`inline-discovery-revise-mode-${ayatNum}`}
-                    aria-pressed={reviseMode}
-                    title={reviseMode
-                      ? "Désactiver le marquage « À réviser » sur les mots révélés"
-                      : "Activer le marquage « À réviser » : cliquer un mot révélé l'ajoute ou le retire"}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleReviseMode();
-                    }}
-                  >
-                    🔖{reviseCount > 0 ? ` ${reviseCount}` : ""}
-                  </button>
-                )}
-                {showParts && onToggleDiscoveryShowParts && (
-                  <button
-                    type="button"
-                    className={`btn-small inline-discovery-btn inline-discovery-btn--parts${discoveryShowParts ? " is-active" : ""}`}
-                    data-testid={`inline-discovery-parts-toggle-${ayatNum}`}
-                    aria-pressed={discoveryShowParts}
-                    title={discoveryShowParts
-                      ? "Masquer les parties et groupes uniquement en mode découverte"
-                      : "Afficher les parties et groupes en mode découverte"}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleDiscoveryShowParts();
-                    }}
-                  >
-                    {discoveryShowParts ? "📦 Groupes" : "📦 Sans grp."}
-                  </button>
-                )}
-                {hasColorHintsData && (
-                  <button
-                    type="button"
-                    className={`btn-small inline-discovery-btn inline-discovery-btn--hints${showColorHints ? " is-active" : ""}`}
-                    data-testid={`inline-discovery-hints-toggle-${ayatNum}`}
-                    aria-pressed={showColorHints}
-                    title={showColorHints
-                      ? "Masquer les indices couleur sur les mots cachés"
-                      : "Afficher les indices couleur (couleurs globales, racines, annotations) sur les mots cachés"}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowColorHints((prev) => !prev);
-                    }}
-                  >
-                    🎨 Indices
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="btn-small inline-discovery-btn"
-                  data-testid={`inline-discovery-prev-${ayatNum}`}
-                  disabled={noneRevealed}
-                  title="Masquer le dernier mot révélé"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onHideLast?.();
-                  }}
-                >
-                  ◀ −1
-                </button>
-                <button
-                  type="button"
-                  className="btn-small inline-discovery-btn inline-discovery-btn--primary"
-                  data-testid={`inline-discovery-next-${ayatNum}`}
-                  disabled={allRevealed}
-                  title="Révéler le mot suivant dans l'ordre de lecture"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onRevealNext?.();
-                  }}
-                >
-                  Mot suivant ▶
-                </button>
-                <button
-                  type="button"
-                  className="btn-small inline-discovery-btn"
-                  data-testid={`inline-discovery-reveal-all-${ayatNum}`}
-                  disabled={allRevealed}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onRevealAll?.();
-                  }}
-                >
-                  Tout voir
-                </button>
-                <button
-                  type="button"
-                  className="btn-small inline-discovery-btn"
-                  data-testid={`inline-discovery-hide-all-${ayatNum}`}
-                  disabled={noneRevealed}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onHideAll?.();
-                  }}
-                >
-                  Masquer
-                </button>
-                <button
-                  type="button"
-                  className="btn-small inline-discovery-btn inline-discovery-btn--close"
-                  data-testid={`inline-discovery-close-${ayatNum}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onClose?.();
-                  }}
-                >
-                  ✕ Quitter
-                </button>
-              </div>
+              {!hideInlineDiscoveryActions && discoveryActionsContent}
             </div>
           </div>
         )}
       </div>
+      {shouldDockDiscoveryActions && createPortal(
+        <div
+          className="ayat-inline-right-dock-section ayat-inline-right-dock-section--discovery"
+          data-testid={`inline-right-dock-discovery-${ayatNum}`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="ayat-inline-right-dock-section-title">Découverte</div>
+          {discoveryActionsContent}
+        </div>,
+        dockSubControlsToEl
+      )}
 
       <div
         dir="rtl"

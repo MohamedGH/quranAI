@@ -15,6 +15,12 @@ import {
   detectSheetDismissGesture,
   detectEdgeSwipeGesture,
   detectTabSwipeGesture,
+  computeQuranSwipePreview,
+  computeFullscreenSwipePreview,
+  createPendingSwipeScrollTarget,
+  resolvePendingSwipeAyatForSurah,
+  shouldResetVirtualWindowForSurah,
+  resolveSettledSwipeScrollElement,
 } from "../src/utils/swipeNavigation.js";
 
 const mockSurahs = [
@@ -660,6 +666,320 @@ describe("detectTabSwipeGesture", () => {
       tabs,
     });
     expect(atFirst.shouldChange).toBe(false);
+  });
+});
+
+describe("computeQuranSwipePreview", () => {
+  const currentSurah = mockSurahs[1]; // Al-Baqarah (2)
+  const pages = [2, 3, 4];
+
+  it("stays hidden below activation distance or during vertical scroll", () => {
+    expect(
+      computeQuranSwipePreview({ deltaX: -12, deltaY: 0, currentSurah, surahs: mockSurahs }).visible
+    ).toBe(false);
+    expect(
+      computeQuranSwipePreview({ deltaX: -50, deltaY: 60, currentSurah, surahs: mockSurahs }).visible
+    ).toBe(false);
+  });
+
+  it("shows pending then armed surah preview in non-page mode", () => {
+    const pending = computeQuranSwipePreview({
+      deltaX: -60,
+      deltaY: 4,
+      pageMode: false,
+      currentSurah,
+      surahs: mockSurahs,
+      currentAyatNum: 10,
+    });
+    expect(pending.visible).toBe(true);
+    expect(pending.action).toBe("surah_pending");
+    expect(pending.armed).toBe(false);
+    expect(pending.badge).toBe("SOURATE");
+    expect(pending.direction).toBe("left");
+    expect(pending.targetSurahNum).toBe(3);
+
+    const armed = computeQuranSwipePreview({
+      deltaX: -135,
+      deltaY: 4,
+      pageMode: false,
+      currentSurah,
+      surahs: mockSurahs,
+      currentAyatNum: 250,
+    });
+    expect(armed.visible).toBe(true);
+    expect(armed.action).toBe("surah");
+    expect(armed.armed).toBe(true);
+    expect(armed.targetSurahNum).toBe(3);
+    expect(armed.subtitle).toContain("Verset 200");
+  });
+
+  it("reports boundary when attempting to swipe past surah 1 or 114", () => {
+    const firstBoundary = computeQuranSwipePreview({
+      deltaX: 140,
+      deltaY: 0,
+      currentSurah: mockSurahs[0], // 1
+      surahs: mockSurahs,
+    });
+    expect(firstBoundary.visible).toBe(true);
+    expect(firstBoundary.action).toBe("boundary");
+    expect(firstBoundary.armed).toBe(false);
+    expect(firstBoundary.badge).toBe("LIMITE");
+
+    const lastBoundary = computeQuranSwipePreview({
+      deltaX: -140,
+      deltaY: 0,
+      currentSurah: mockSurahs[4], // 114
+      surahs: mockSurahs,
+    });
+    expect(lastBoundary.visible).toBe(true);
+    expect(lastBoundary.action).toBe("boundary");
+    expect(lastBoundary.armed).toBe(false);
+  });
+
+  it("shows page_pending, armed page with next-tier hint, and armed surah in page mode", () => {
+    const pending = computeQuranSwipePreview({
+      deltaX: -24,
+      deltaY: 2,
+      pageMode: true,
+      pages,
+      currentPage: 3,
+      currentSurah,
+      surahs: mockSurahs,
+    });
+    expect(pending.action).toBe("page_pending");
+    expect(pending.armed).toBe(false);
+    expect(pending.targetPage).toBe(4);
+
+    const pageArmed = computeQuranSwipePreview({
+      deltaX: -65,
+      deltaY: 2,
+      pageMode: true,
+      pages,
+      currentPage: 3,
+      currentSurah,
+      surahs: mockSurahs,
+    });
+    expect(pageArmed.action).toBe("page");
+    expect(pageArmed.armed).toBe(true);
+    expect(pageArmed.targetPage).toBe(4);
+    expect(pageArmed.nextTierHint).toContain("Aal-i-Imraan");
+
+    const surahArmed = computeQuranSwipePreview({
+      deltaX: -145,
+      deltaY: 2,
+      pageMode: true,
+      pages,
+      currentPage: 3,
+      currentSurah,
+      surahs: mockSurahs,
+    });
+    expect(surahArmed.action).toBe("surah");
+    expect(surahArmed.armed).toBe(true);
+    expect(surahArmed.targetSurahNum).toBe(3);
+  });
+
+  it("cancels on explicit flag or when retreating back toward origin", () => {
+    const explicit = computeQuranSwipePreview({
+      deltaX: -135,
+      deltaY: 0,
+      cancelled: true,
+      currentSurah,
+      surahs: mockSurahs,
+    });
+    expect(explicit.visible).toBe(true);
+    expect(explicit.cancelled).toBe(true);
+    expect(explicit.armed).toBe(false);
+    expect(explicit.action).toBe("cancelled");
+    expect(explicit.badge).toBe("ANNULÉ");
+
+    const retreated = computeQuranSwipePreview({
+      deltaX: -40,
+      deltaY: 0,
+      peakAbsX: 80, // dropped 40px >= 28px
+      currentSurah,
+      surahs: mockSurahs,
+    });
+    expect(retreated.visible).toBe(true);
+    expect(retreated.cancelled).toBe(true);
+    expect(retreated.armed).toBe(false);
+    expect(retreated.action).toBe("cancelled");
+  });
+});
+
+describe("computeFullscreenSwipePreview", () => {
+  it("stays hidden for small movements or ambiguous diagonals", () => {
+    expect(
+      computeFullscreenSwipePreview({ deltaX: -10, deltaY: 5, currentAyatNum: 2, totalAyats: 5 }).visible
+    ).toBe(false);
+    expect(
+      computeFullscreenSwipePreview({ deltaX: -40, deltaY: 40, currentAyatNum: 2, totalAyats: 5 }).visible
+    ).toBe(false);
+  });
+
+  it("previews pending and armed horizontal verse navigation and boundaries", () => {
+    const pending = computeFullscreenSwipePreview({
+      deltaX: -40,
+      deltaY: 2,
+      currentAyatNum: 2,
+      totalAyats: 5,
+    });
+    expect(pending.action).toBe("ayat_pending");
+    expect(pending.armed).toBe(false);
+    expect(pending.title).toBe("Verset 3");
+
+    const armed = computeFullscreenSwipePreview({
+      deltaX: -85,
+      deltaY: 2,
+      currentAyatNum: 2,
+      totalAyats: 5,
+    });
+    expect(armed.action).toBe("ayat");
+    expect(armed.armed).toBe(true);
+    expect(armed.title).toBe("Verset 3");
+
+    const atStart = computeFullscreenSwipePreview({
+      deltaX: 90,
+      deltaY: 2,
+      currentAyatNum: 1,
+      totalAyats: 5,
+    });
+    expect(atStart.action).toBe("boundary");
+    expect(atStart.armed).toBe(false);
+    expect(atStart.title).toBe("Premier verset");
+
+    const atEnd = computeFullscreenSwipePreview({
+      deltaX: -90,
+      deltaY: 2,
+      currentAyatNum: 5,
+      totalAyats: 5,
+    });
+    expect(atEnd.action).toBe("boundary");
+    expect(atEnd.armed).toBe(false);
+    expect(atEnd.title).toBe("Dernier verset");
+  });
+
+  it("previews pull-down exit pending and armed states", () => {
+    const pending = computeFullscreenSwipePreview({
+      deltaX: 2,
+      deltaY: 45,
+      currentAyatNum: 2,
+      totalAyats: 5,
+    });
+    expect(pending.action).toBe("exit_pending");
+    expect(pending.armed).toBe(false);
+    expect(pending.badge).toBe("SORTIE");
+    expect(pending.direction).toBe("down");
+
+    const armed = computeFullscreenSwipePreview({
+      deltaX: 2,
+      deltaY: 95,
+      currentAyatNum: 2,
+      totalAyats: 5,
+    });
+    expect(armed.action).toBe("exit");
+    expect(armed.armed).toBe(true);
+  });
+
+  it("cancels on explicit flag, horizontal retreat, or vertical retreat", () => {
+    const explicit = computeFullscreenSwipePreview({
+      deltaX: -90,
+      deltaY: 0,
+      cancelled: true,
+      currentAyatNum: 2,
+      totalAyats: 5,
+    });
+    expect(explicit.cancelled).toBe(true);
+    expect(explicit.action).toBe("cancelled");
+
+    const hRetreat = computeFullscreenSwipePreview({
+      deltaX: -30,
+      deltaY: 0,
+      peakAbsX: 75,
+      currentAyatNum: 2,
+      totalAyats: 5,
+    });
+    expect(hRetreat.cancelled).toBe(true);
+    expect(hRetreat.direction).toBe("left");
+
+    const vRetreat = computeFullscreenSwipePreview({
+      deltaX: 0,
+      deltaY: 30,
+      peakAbsY: 75,
+      currentAyatNum: 2,
+      totalAyats: 5,
+    });
+    expect(vRetreat.cancelled).toBe(true);
+    expect(vRetreat.direction).toBe("down");
+  });
+});
+
+describe("swipe surah scroll coordination helpers", () => {
+  it("scopes pending swipe scroll targets to the destination surah", () => {
+    const pending = createPendingSwipeScrollTarget(3, 42);
+    expect(pending).toEqual({ surahNum: 3, ayatNum: 42 });
+    expect(resolvePendingSwipeAyatForSurah(pending, 3)).toBe(42);
+    expect(resolvePendingSwipeAyatForSurah(pending, 2)).toBeNull();
+    expect(resolvePendingSwipeAyatForSurah(pending, 4)).toBeNull();
+
+    expect(createPendingSwipeScrollTarget(0, 10)).toBeNull();
+    expect(createPendingSwipeScrollTarget(3, 0)).toBeNull();
+    expect(resolvePendingSwipeAyatForSurah(15, 3)).toBe(15);
+    expect(resolvePendingSwipeAyatForSurah(null, 3)).toBeNull();
+  });
+
+  it("prevents resetting virtualWindow to verse 1 when a deeper target verse is pending", () => {
+    const pending = createPendingSwipeScrollTarget(3, 20);
+    expect(
+      shouldResetVirtualWindowForSurah({ surahNum: 3, pendingSwipeScroll: pending })
+    ).toBe(false);
+    expect(
+      shouldResetVirtualWindowForSurah({ surahNum: 2, pendingSwipeScroll: pending })
+    ).toBe(true);
+    expect(
+      shouldResetVirtualWindowForSurah({
+        surahNum: 3,
+        pendingExplicitAyat: { surahNum: 3, ayatNum: 12 },
+      })
+    ).toBe(false);
+    expect(
+      shouldResetVirtualWindowForSurah({
+        surahNum: 3,
+        pendingSwipeScroll: createPendingSwipeScrollTarget(3, 1),
+      })
+    ).toBe(true);
+  });
+
+  it("refuses stale DOM refs until destination surah settles and prefers composite keys", () => {
+    const oldEl = { id: "old-2-20" };
+    const newEl = { id: "new-3-20" };
+    const fallbackEl = { id: "fallback-20" };
+
+    expect(
+      resolveSettledSwipeScrollElement({
+        settledSurahNum: 2,
+        targetSurahNum: 3,
+        targetAyatNum: 20,
+        ayatRefs: { 20: oldEl, "2:20": oldEl },
+      })
+    ).toBeNull();
+
+    expect(
+      resolveSettledSwipeScrollElement({
+        settledSurahNum: 3,
+        targetSurahNum: 3,
+        targetAyatNum: 20,
+        ayatRefs: { 20: fallbackEl, "3:20": newEl },
+      })
+    ).toBe(newEl);
+
+    expect(
+      resolveSettledSwipeScrollElement({
+        settledSurahNum: 3,
+        targetSurahNum: 3,
+        targetAyatNum: 20,
+        ayatRefs: { 20: fallbackEl },
+      })
+    ).toBe(fallbackEl);
   });
 });
 

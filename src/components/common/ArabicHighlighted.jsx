@@ -212,7 +212,7 @@ const ArabicHighlightedRenderer = React.forwardRef(function ArabicHighlightedRen
   text, timestamps, currentMs, rangeStartMs, showQalqala, showMadd, showIzhar, showIdgham,
   showIkhfa, showIqlab, showGhunnah, showShadda = true, showTajweedTone,
   palette, customColors, colors, tajweedColorsEnabled = true, preserveCharSpans = false,
-  deferTajweedUntilVisible = false
+  deferTajweedUntilVisible = false, wrapWordsWithIndex = false,
 }, ref) {
   const elementRef = useRef(null);
   const [isNearViewport, setIsNearViewport] = useState(!deferTajweedUntilVisible);
@@ -252,7 +252,7 @@ const ArabicHighlightedRenderer = React.forwardRef(function ArabicHighlightedRen
   const renderedContent = useMemo(() => {
     if (!shouldRenderTajweed && !preserveCharSpans) return null;
 
-    const canUseStaticFlat = !preserveCharSpans;
+    const canUseStaticFlat = !preserveCharSpans && !wrapWordsWithIndex;
     const canUseCache = Boolean(
       text && shouldRenderTajweed && canUseStaticFlat && (!timestamps?.words || timestamps.words.length === 0)
     );
@@ -267,7 +267,7 @@ const ArabicHighlightedRenderer = React.forwardRef(function ArabicHighlightedRen
     if (timestamps?.words && timestamps.words.length > 0) {
       wordsWithChars = timestamps.words.map(w => fixChars(w.chars || []));
     } else if (text) {
-      const rawWords = text.split(" ");
+      const rawWords = wrapWordsWithIndex ? text.split(" ").filter(Boolean) : text.split(" ");
       wordsWithChars = rawWords.map(w => [...w].map(ch => ({ char: ch, start: 0, end: 0 })));
     } else {
       return null;
@@ -342,7 +342,7 @@ const ArabicHighlightedRenderer = React.forwardRef(function ArabicHighlightedRen
   }, [
     text, timestamps, showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab,
     showGhunnah, effectiveShowShadda, showTajweedTone, shouldRenderTajweed,
-    activePalette, activeCustom, activeColors, preserveCharSpans,
+    activePalette, activeCustom, activeColors, preserveCharSpans, wrapWordsWithIndex,
   ]);
 
   const dataAttributes = {
@@ -351,6 +351,19 @@ const ArabicHighlightedRenderer = React.forwardRef(function ArabicHighlightedRen
   };
 
   if (!renderedContent) {
+    if (wrapWordsWithIndex && text) {
+      const words = text.split(" ").filter(Boolean);
+      return (
+        <div className="ayat-arabic" ref={setElementRef} {...dataAttributes}>
+          {words.map((w, wi) => (
+            <React.Fragment key={wi}>
+              <span data-ayat-word-index={wi}>{w}</span>
+              {wi < words.length - 1 ? " " : ""}
+            </React.Fragment>
+          ))}
+        </div>
+      );
+    }
     return <div className="ayat-arabic" ref={setElementRef} {...dataAttributes}>{text}</div>;
   }
 
@@ -365,14 +378,16 @@ const ArabicHighlightedRenderer = React.forwardRef(function ArabicHighlightedRen
   return (
     <div className="ayat-arabic" ref={setElementRef} {...dataAttributes}>
       {renderedContent.words.map((chars, wi) => (
-        <span key={wi}>
-          {chars.map((c, ci) => (
-            preserveCharSpans || c.tajStyle
-              ? <span key={ci} className="char-span" style={c.tajStyle}>{c.char}</span>
-              : c.char
-          ))}
+        <React.Fragment key={wi}>
+          <span data-ayat-word-index={wi}>
+            {chars.map((c, ci) => (
+              preserveCharSpans || c.tajStyle
+                ? <span key={ci} className="char-span" style={c.tajStyle}>{c.char}</span>
+                : c.char
+            ))}
+          </span>
           {wi < renderedContent.words.length - 1 ? " " : ""}
-        </span>
+        </React.Fragment>
       ))}
     </div>
   );

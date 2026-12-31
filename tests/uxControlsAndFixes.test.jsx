@@ -367,4 +367,100 @@ describe("6 UX improvements & fixes regression suite", () => {
     expect(tooltipSrc).toContain("function scheduleStripNode(node)");
     expect(tooltipSrc).toContain("mutation.addedNodes.forEach(scheduleStripNode);");
   });
+
+  it("docks inline mode sub-controls into a fixed right-hand rail below maîtrise on narrow screens", () => {
+    const dockEl = document.createElement("aside");
+    dockEl.id = "ayat-inline-right-dock";
+    document.body.appendChild(dockEl);
+
+    const { container, unmount } = render(
+      <InlineWordDiscovery
+        ayatNum={5}
+        mode="discovery"
+        words={["بِسْمِ", "ٱللَّهِ"]}
+        revealedSet={new Set([0])}
+        showParts={true}
+        discoveryShowParts={true}
+        onToggleDiscoveryShowParts={vi.fn()}
+        onRevealNext={vi.fn()}
+        onHideLast={vi.fn()}
+        onRevealAll={vi.fn()}
+        onHideAll={vi.fn()}
+        onClose={vi.fn()}
+        animEnabled={false}
+        dockSubControlsToEl={dockEl}
+      />
+    );
+
+    // Inline bar keeps the progress counter while discovery action buttons portal into the fixed right dock
+    expect(container.querySelector('[data-testid="inline-discovery-progress-5"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="inline-discovery-next-5"]')).toBeNull();
+    expect(dockEl.querySelector('[data-testid="inline-right-dock-discovery-5"]')).not.toBeNull();
+    expect(dockEl.querySelector('[data-testid="inline-discovery-next-5"]')).not.toBeNull();
+    expect(dockEl.querySelector('[data-testid="inline-discovery-parts-toggle-5"]')).not.toBeNull();
+
+    unmount();
+
+    // During closing transition with dockSubControlsToEl present, discovery actions do not flash back inside the inline bar
+    const { container: closingContainer, unmount: unmountClosing } = render(
+      <InlineWordDiscovery
+        ayatNum={5}
+        mode="discovery"
+        words={["بِسْمِ", "ٱللَّهِ"]}
+        revealedSet={new Set([0])}
+        showParts={true}
+        discoveryShowParts={true}
+        onToggleDiscoveryShowParts={vi.fn()}
+        onRevealNext={vi.fn()}
+        onHideLast={vi.fn()}
+        onRevealAll={vi.fn()}
+        onHideAll={vi.fn()}
+        onClose={vi.fn()}
+        animEnabled={false}
+        isClosing={true}
+        dockSubControlsToEl={dockEl}
+      />
+    );
+    expect(closingContainer.querySelector('[data-testid="inline-discovery-next-5"]')).toBeNull();
+    expect(dockEl.querySelector('[data-testid="inline-right-dock-discovery-5"]')).toBeNull();
+    unmountClosing();
+
+    dockEl.remove();
+
+    const appSrc = readFileSync(resolve(REPO_ROOT, "src/App.jsx"), "utf8");
+    const cssSrc = readFileSync(resolve(REPO_ROOT, "src/components/common/app.css"), "utf8");
+    expect(appSrc).toContain('id="ayat-inline-right-dock"');
+    expect(appSrc).toContain("has-inline-right-dock");
+    expect(appSrc).toContain("data-has-mastery-col=");
+    expect(appSrc).toContain('className="ayat-translation-block"');
+    expect(appSrc).toContain("dockSubControlsToEl={isInlineDockOwner && isInlineDockActive ? inlineRightDockEl : null}");
+    expect(appSrc).toContain('data-testid={`inline-right-dock-controls-${ayat.numberInSurah}`}');
+    expect(appSrc).toContain('inlineRightDockEl.style.setProperty("--inline-right-dock-top"');
+    expect(appSrc).toContain('inlineRightDockEl.style.setProperty("--inline-right-dock-right"');
+    expect(appSrc).toContain('inlineRightDockEl.style.setProperty("--inline-right-dock-max-height"');
+    expect(appSrc).toContain('delete inlineRightDockEl.dataset.dockOccluded;');
+    expect(appSrc).toContain('inlineRightDockEl.dataset.dockOccluded = "true";');
+    expect(appSrc).toContain("const isOccludedByBottom = hasVisibleMastery");
+    expect(appSrc).toContain('checkBottomObstacle(document.querySelector(".surah-floating-nav"))');
+    expect(appSrc).toContain('checkBottomObstacle(document.querySelector(".reciter-trigger"))');
+    expect(cssSrc).toContain("@media (max-width: 768px)");
+    expect(cssSrc).toContain("@media (max-width: 480px)");
+    expect(cssSrc).toContain(".ayat-inline-right-dock.is-active");
+    expect(cssSrc).toContain('.ayat-inline-right-dock.is-active[data-dock-occluded="true"]');
+    expect(cssSrc).toContain("position: fixed;");
+    expect(cssSrc).toContain(".ayat-scroll.has-inline-right-dock .ayat-main");
+    expect(cssSrc).toContain(".ayat-scroll.has-inline-right-dock .ayat-mastery-col");
+    expect(cssSrc).toContain("overflow: visible;");
+    expect(cssSrc).toContain("order: -2;");
+    expect(cssSrc).toContain("order: -1;");
+    expect(cssSrc).toContain("order: 1;");
+    expect(cssSrc).toContain("margin-right: 0 !important;");
+    expect(cssSrc).toContain(".ayat-scroll.has-inline-right-dock .submenu,");
+    expect(cssSrc).toContain(".ayat-scroll.has-inline-right-dock .ayat-translation-block");
+    expect(cssSrc).toContain(".ayat-scroll.has-inline-right-dock .part-selection-hint-anim");
+    expect(cssSrc).toContain("width: 84px;");
+    expect(cssSrc).toContain("--inline-dock-w: 84px;");
+    expect(cssSrc).toContain("--inline-dock-gutter: 94px;");
+  });
 });
+

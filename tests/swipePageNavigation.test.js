@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { resolveQuranSwipeNavigation } from "../src/utils/swipeNavigation.js";
 
@@ -29,5 +31,48 @@ describe("Quran swipe navigation", () => {
 
   it("does not move beyond the available page range", () => {
     expect(resolveQuranSwipeNavigation({ deltaX: -65, deltaY: 0, pageMode: true, pages, currentPage: 22 }).action).toBeNull();
+  });
+
+  it("clears previous surah page/hizb/quarter/juz params and guards stale ayats when swiping to another surah", () => {
+    const appSrc = readFileSync(resolve("src/App.jsx"), "utf8");
+    expect(appSrc).toContain("preservePageRef.current = null;");
+    expect(appSrc).toContain("dispatch(uiActions.setActivePageCoran(null));");
+    expect(appSrc).toContain("page: null,\n      hizb: null,\n      quarter: null,\n      juz: null,\n      isCrossSurah: false,");
+    expect(appSrc).toContain("[selectedSurah, openAyatNum, ayats, surahs, parsedRoute, navigate, dispatch, showToast]");
+    expect(appSrc).toContain("const ayatsBelongToSurah = settledSurahNum === selectedSurah.number;");
+    expect(appSrc).toContain("ayats={settledSurahNum === selectedSurah.number ? ayats : []}");
+    expect(appSrc).toContain("pageMeta={settledSurahNum === selectedSurah.number ? pageMeta : null}");
+    expect(appSrc).toContain("surahMeta={settledSurahNum === selectedSurah.number ? surahMeta : null}");
+    expect(appSrc).toContain("{pageMode && settledSurahNum === selectedSurah.number && ayats && ayats.length > 0 && (() => {");
+    expect(appSrc).toContain("{hizbMode && settledSurahNum === selectedSurah.number && ayats && ayats.length > 0 && (() => {");
+    expect(appSrc).toContain("{quarterHizbMode && settledSurahNum === selectedSurah.number && ayats && ayats.length > 0 && (() => {");
+    expect(appSrc).toContain("{juzMode && settledSurahNum === selectedSurah.number && ayats && ayats.length > 0 && (() => {");
+  });
+
+  it("wires live SwipeActionIndicator with cancel handlers in both reader and fullscreen modal", () => {
+    const appSrc = readFileSync(resolve("src/App.jsx"), "utf8");
+    const fsSrc = readFileSync(resolve("src/components/common/AyatFullScreenModal.jsx"), "utf8");
+    const indicatorSrc = readFileSync(resolve("src/components/common/SwipeActionIndicator.jsx"), "utf8");
+
+    expect(indicatorSrc).toContain('data-testid="swipe-action-indicator"');
+    expect(indicatorSrc).toContain('data-testid="swipe-preview-cancel"');
+
+    expect(appSrc).toContain("computeQuranSwipePreview");
+    expect(appSrc).toMatch(/<SwipeActionIndicator\s+preview=\{swipePreview\}\s+onCancel=\{handleCancelActiveSwipe\}\s*\/>/);
+    expect(appSrc).toContain("onTouchCancel={handleAyatTouchCancel}");
+
+    expect(fsSrc).toContain("computeFullscreenSwipePreview");
+    expect(fsSrc).toMatch(/<SwipeActionIndicator\s+preview=\{fsSwipePreview\}\s+onCancel=\{handleCancelFsSwipe\}\s*\/>/);
+    expect(fsSrc).toContain("onTouchCancel={handleTouchCancel}");
+  });
+
+  it("guards surah swipe scrolling against stale refs and verse-1 virtual window resets", () => {
+    const appSrc = readFileSync(resolve("src/App.jsx"), "utf8");
+
+    expect(appSrc).toContain("createPendingSwipeScrollTarget(navResult.targetSurahNum, targetAyat)");
+    expect(appSrc).toContain("resolveSettledSwipeScrollElement({");
+    expect(appSrc).toContain("shouldResetVirtualWindowForSurah({");
+    expect(appSrc).toContain("isSwipeTarget ? \"auto\" : getPostAnimationScrollBehavior()");
+    expect(appSrc).not.toContain("const tryScrollToTarget = () => {");
   });
 });

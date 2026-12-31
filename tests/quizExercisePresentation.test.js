@@ -139,7 +139,7 @@ describe("Specialized quiz exercise presentation", () => {
     expect(appCss).toMatch(/\.submenu-anim-wrap\.opening \.submenu-anim-inner\{[^}]*will-change:opacity,transform/);
     expect(appCss).toMatch(/\.submenu-anim-wrap\.closing \.submenu-anim-inner\{[^}]*will-change:opacity,transform/);
     expect(appCss).toMatch(/\.submenu-anim-wrap\.open\{[^}]*will-change:auto/);
-    expect(appCss).toMatch(/\.inline-collapsible-wrap\.opening\{[^}]*will-change:opacity,transform/);
+    expect(appCss).toMatch(/\.inline-collapsible-wrap\.opening \.inline-collapsible-inner\{[^}]*will-change:opacity,transform/);
     expect(appCss).toMatch(/\.inline-collapsible-wrap\.open\{[^}]*will-change:auto/);
   });
 });

@@ -97,3 +97,12 @@ describe("sélection d'un groupe de parties depuis l'Ayat", () => {
   });
 
 });
+
+it("protège les transitions plein écran et mémorise la maîtrise du sous-menu sans recalcul inutile", () => {
+  const modal = readSource("../src/components/common/AyatFullScreenModal.jsx");
+  const submenu = readSource("../src/components/modes/Submenu.jsx");
+  expect(modal).toContain("useLayoutEffect");
+  expect(modal).toContain("playFullscreenAyatChangeTransition");
+  expect(modal).toContain("enableAnimations !== false");
+  expect(submenu).toContain("React.useMemo(() => computeMastery(ld, ayat.text), [ld, ayat.text])");
+});

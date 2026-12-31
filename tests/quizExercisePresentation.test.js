@@ -136,8 +136,8 @@ describe("Specialized quiz exercise presentation", () => {
 
     const idleSubmenuRule = appCss.match(/\.submenu-anim-wrap\{([^}]*)\}/)?.[1] || "";
     expect(idleSubmenuRule).not.toContain("will-change");
-    expect(appCss).toMatch(/\.submenu-anim-wrap\.opening\{[^}]*will-change:opacity,transform/);
-    expect(appCss).toMatch(/\.submenu-anim-wrap\.closing\{[^}]*will-change:opacity,transform/);
+    expect(appCss).toMatch(/\.submenu-anim-wrap\.opening \.submenu-anim-inner\{[^}]*will-change:opacity,transform/);
+    expect(appCss).toMatch(/\.submenu-anim-wrap\.closing \.submenu-anim-inner\{[^}]*will-change:opacity,transform/);
     expect(appCss).toMatch(/\.submenu-anim-wrap\.open\{[^}]*will-change:auto/);
     expect(appCss).toMatch(/\.inline-collapsible-wrap\.opening\{[^}]*will-change:opacity,transform/);
     expect(appCss).toMatch(/\.inline-collapsible-wrap\.open\{[^}]*will-change:auto/);

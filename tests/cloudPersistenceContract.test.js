@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { extractAddedPersistedKeys, extractUnverifiablePersistenceCalls, getCloudManagedKeys, validateAddedPersistedKeys } from "../scripts/check-cloud-persistence.mjs";
+import { describe, expect, it, vi } from "vitest";
+import { CLOUD_PERSISTENCE_DIFF_MAX_BUFFER, extractAddedPersistedKeys, extractUnverifiablePersistenceCalls, getCloudManagedKeys, getCloudPersistenceDiff, validateAddedPersistedKeys } from "../scripts/check-cloud-persistence.mjs";
 import { readFileSync } from "node:fs";
 import { USER_SCOPED_STORAGE_KEYS } from "../src/utils/accountStorageIsolation.js";
 import { TOMBSTONE_STORAGE_KEY } from "../src/utils/syncTombstones.js";
@@ -7,6 +7,19 @@ import { TOMBSTONE_STORAGE_KEY } from "../src/utils/syncTombstones.js";
 const syncUtils = readFileSync("src/utils/syncUtils.js", "utf8");
 
 describe("local persistence must have cloud coverage", () => {
+
+  it("uses a bounded git diff buffer large enough for accumulated source changes", () => {
+    const gitRunner = vi.fn(() => "diff output");
+    expect(getCloudPersistenceDiff("base-sha", "head-sha", gitRunner)).toBe("diff output");
+    expect(gitRunner).toHaveBeenCalledWith(
+      "git",
+      ["diff", "--unified=0", "base-sha..head-sha", "--", "src"],
+      { encoding: "utf8", maxBuffer: CLOUD_PERSISTENCE_DIFF_MAX_BUFFER }
+    );
+    expect(CLOUD_PERSISTENCE_DIFF_MAX_BUFFER).toBeGreaterThan(1024 * 1024);
+  });
+
+
   it("extracts literal keys from newly added persistence calls", () => {
     const diff = [
       '+ safeSetItem("quran_new_feature", value);',

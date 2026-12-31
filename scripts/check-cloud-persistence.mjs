@@ -4,6 +4,13 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const SYNC_UTILS_PATH = "src/utils/syncUtils.js";
+export const CLOUD_PERSISTENCE_DIFF_MAX_BUFFER = 32 * 1024 * 1024;
+
+export function getCloudPersistenceDiff(baseSha, headSha, gitRunner = execFileSync) {
+  return gitRunner("git", [
+    "diff", "--unified=0", baseSha + ".." + headSha, "--", "src"
+  ], { encoding: "utf8", maxBuffer: CLOUD_PERSISTENCE_DIFF_MAX_BUFFER });
+}
 const PERSISTENCE_CALL = /(?:safeSetItem|setItem|setLocal)\s*\(\s*(["'])([^"']+)\1/g;
 
 export function getCloudManagedKeys(syncUtilsSource) {
@@ -125,9 +132,7 @@ function main() {
     console.log("Contrôle cloud-persistence ignoré : commit de base indisponible.");
     return;
   }
-  const diff = execFileSync("git", [
-    "diff", "--unified=0", baseSha + ".." + headSha, "--", "src"
-  ], { encoding: "utf8" });
+  const diff = getCloudPersistenceDiff(baseSha, headSha);
   const result = validateAddedPersistedKeys(diff, readFileSync(SYNC_UTILS_PATH, "utf8"));
   if (result.errors.length) {
     console.error("ÉCHEC — persistance locale sans contrat de synchronisation cloud :");

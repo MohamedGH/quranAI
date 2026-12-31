@@ -9806,26 +9806,14 @@ return (
                                 }
                                 setSubmenuMode("lecture");
                               };
-                              const targetEl = e?.currentTarget?.closest?.(".ayat-row") || ayatRefs.current[ayatCompositeKey] || ayatRefs.current[ayat.numberInSurah];
+                              // Defer scrolling until the submenu has finished expanding; measuring
+                              // the row before its content mounts leaves the final position offset.
+                              pendingSelectionScrollRef.current = {
+                                key: ayatCompositeKey,
+                                ayatNum: ayat.numberInSurah,
+                                isOtherSurah,
+                              };
                               openSubmenuNow();
-                              if (!disableAyatAutoScroll && targetEl?.nodeType === 1 && ayatScrollRef.current?.contains?.(targetEl)) {
-                                selectionScrollCancelRef.current = smoothScrollElementToContainerTop(
-                                  ayatScrollRef.current,
-                                  targetEl,
-                                  {
-                                    behavior: getPostAnimationScrollBehavior(),
-                                    topOffset: 16,
-                                    durationMinMs: submenuAnimationEnabled ? SUBMENU_OPEN_DURATION_MS : 200,
-                                    onDuration: (duration) => {
-                                      selectionSmoothScrollUntilRef.current = Date.now() + duration + 180;
-                                    },
-                                    onComplete: () => {
-                                      selectionScrollCancelRef.current = null;
-                                      selectionSmoothScrollUntilRef.current = Date.now() + 120;
-                                    },
-                                  }
-                                );
-                              }
                             }}>
                             <div className="ayat-left-col" style={{ display:"flex", flexDirection:"column", alignItems:"center", gap: uiEditMode ? 14 : 5, flexShrink:0 }}>
                               {isOtherSurah && (

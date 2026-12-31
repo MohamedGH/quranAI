@@ -884,6 +884,7 @@ const quranSlice = createSlice({
     setLastAyatForSurah: (s, a) => {
       const { surahNum, ayatNum } = a.payload || {};
       if (surahNum != null && ayatNum != null) {
+        if (s.lastAyatBySurah[surahNum] === ayatNum) return;
         s.lastAyatBySurah = { ...s.lastAyatBySurah, [surahNum]: ayatNum };
         save("quran_lastAyatBySurah", s.lastAyatBySurah);
       }
@@ -891,6 +892,7 @@ const quranSlice = createSlice({
     setLastAyat: (s, a) => {
       const { surahNum, ayatNum } = a.payload || {};
       if (surahNum != null && ayatNum != null) {
+        if (s.lastAyatBySurah[surahNum] === ayatNum) return;
         s.lastAyatBySurah = { ...s.lastAyatBySurah, [surahNum]: ayatNum };
         save("quran_lastAyatBySurah", s.lastAyatBySurah);
       }

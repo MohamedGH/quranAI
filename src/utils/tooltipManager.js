@@ -74,7 +74,49 @@ function handlePointerOrFocusSuppress(event) {
   }
 }
 
+let pendingStripNodes = new Set();
+let idleStripHandle = null;
+let idleStripUsesTimeout = false;
+
+function cancelScheduledStrip() {
+  if (idleStripHandle == null) return;
+  if (idleStripUsesTimeout) {
+    clearTimeout(idleStripHandle);
+  } else if (typeof window !== "undefined" && typeof window.cancelIdleCallback === "function") {
+    window.cancelIdleCallback(idleStripHandle);
+  }
+  idleStripHandle = null;
+}
+
+function flushPendingStripNodes() {
+  idleStripHandle = null;
+  if (activeEnabled || pendingStripNodes.size === 0) {
+    pendingStripNodes.clear();
+    return;
+  }
+  const nodes = Array.from(pendingStripNodes);
+  pendingStripNodes.clear();
+  for (const node of nodes) {
+    if (node?.isConnected !== false) stripTitlesInSubtree(node);
+  }
+}
+
+function scheduleStripNode(node) {
+  if (!node || node.nodeType !== 1) return;
+  pendingStripNodes.add(node);
+  if (idleStripHandle != null) return;
+  if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+    idleStripUsesTimeout = false;
+    idleStripHandle = window.requestIdleCallback(flushPendingStripNodes, { timeout: 300 });
+  } else {
+    idleStripUsesTimeout = true;
+    idleStripHandle = setTimeout(flushPendingStripNodes, 80);
+  }
+}
+
 function detachObserver() {
+  cancelScheduledStrip();
+  pendingStripNodes.clear();
   if (activeObserver) {
     activeObserver.disconnect();
     activeObserver = null;
@@ -115,9 +157,7 @@ export function applyTooltipsEnabled(enabled) {
           if (mutation.type === "attributes" && mutation.attributeName === "title") {
             stripTitleFromElement(mutation.target);
           } else if (mutation.type === "childList" && mutation.addedNodes?.length) {
-            mutation.addedNodes.forEach((node) => {
-              if (node.nodeType === 1) stripTitlesInSubtree(node);
-            });
+            mutation.addedNodes.forEach(scheduleStripNode);
           }
         }
       });

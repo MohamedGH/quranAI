@@ -715,13 +715,16 @@
       "id": "quran.ux-controls-and-layout",
       "feature": "Masquage des parties/groupes uniquement en découverte inline, désactivation globale des infobulles, décalage de scroll à l'ouverture d'ayat, barre d'outils inline empilée, mode minimaliste groupes/parties et sous-menu lecture compact",
       "sourceFiles": [
-        "src/utils/tooltipManager.js"
+        "src/utils/tooltipManager.js",
+        "src/utils/fullscreenTransition.js",
+        "src/utils/animatedMotionFallback.js"
       ],
       "testFiles": [
         "tests/uxControlsAndFixes.test.jsx",
         "tests/inlineWordDiscovery.test.jsx",
         "tests/submenuAnimation.test.jsx",
-        "tests/uiVisibilityManager.test.js"
+        "tests/uiVisibilityManager.test.js",
+        "tests/fullscreenTransition.test.js"
       ],
       "layers": [
         "unit",

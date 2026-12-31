@@ -208,6 +208,11 @@ describe("6 UX improvements & fixes regression suite", () => {
     expect(appSrc).toContain('data-testid={`minimalist-groups-toggle-${ayat.numberInSurah}`}');
     expect(appSrc).toContain("{isEditingThisGroup && !minimalistGroupsMode ? (");
     expect(appSrc).toContain("{isEditingThisPartsGroup && !minimalistGroupsMode && part && (");
+    // Minimalist mode must NOT hide "＋ Nouvelle partie" / "＋ Nouveau groupe" or the group creation form
+    expect(appSrc).not.toContain("const controlsExpanded = !minimalistGroupsMode &&");
+    expect(appSrc).not.toContain("<AnimatedCollapsible isOpen={!minimalistGroupsMode && isCreatingGroupHere}>");
+    expect(appSrc).toContain('data-testid={`inline-create-part-btn-${ayat.numberInSurah}`}');
+    expect(appSrc).toContain('data-testid={`inline-create-group-btn-${ayat.numberInSurah}`}');
   });
 
   it("6. compacts submenu layout when lecture mode is active", () => {
@@ -262,5 +267,104 @@ describe("6 UX improvements & fixes regression suite", () => {
     expect(ids.has("ayatDiscoveryPartsToggle")).toBe(true);
     expect(ids.has("minimalistGroupsToggle")).toBe(true);
     expect(ids.has("tooltipsToggle")).toBe(true);
+  });
+
+  it("highlights the clickable .ayat-main zone for opening/closing the submenu at rest, hover, and open states", () => {
+    const appSrc = readFileSync(resolve(REPO_ROOT, "src/App.jsx"), "utf8");
+    const cssSrc = readFileSync(resolve(REPO_ROOT, "src/components/common/app.css"), "utf8");
+
+    expect(appSrc).toContain('data-submenu-open={isOpen ? "true" : "false"}');
+    expect(appSrc).toContain('data-submenu-clickable={!isSelecting ? "true" : "false"}');
+    expect(appSrc).toContain('className={`ayat-submenu-indicator${isOpen ? " is-open" : ""}`}');
+    expect(appSrc).toContain('isOpen ? "Cliquer pour fermer le sous-menu du verset" : "Cliquer pour ouvrir le sous-menu du verset"');
+
+    expect(cssSrc).toContain('.ayat-main[data-submenu-clickable="true"]{');
+    expect(cssSrc).toContain('.ayat-main[data-submenu-clickable="true"]:hover,');
+    expect(cssSrc).toContain('.ayat-main.is-submenu-open[data-submenu-clickable="true"]{');
+    expect(cssSrc).toContain('.ayat-submenu-indicator{');
+    expect(cssSrc).toContain('.ayat-scroll[data-verse-presentation] .ayat-main[data-submenu-clickable="true"]:hover,');
+  });
+
+  it("reduces animation jitter by caching scroll measurements, disabling scroll anchoring, and separating height clips from compositor-only inner animations", () => {
+    const cssSrc = readFileSync(resolve(REPO_ROOT, "src/components/common/app.css"), "utf8");
+    const appSrc = readFileSync(resolve(REPO_ROOT, "src/App.jsx"), "utf8");
+
+    expect(cssSrc).toContain("overflow-anchor:none;");
+    expect(cssSrc).toContain(".ayat-row.playing,.ayat-row.selected,.ayat-row.current{content-visibility:visible;}");
+    expect(cssSrc).toContain("@keyframes submenuIn{0%{grid-template-rows:0fr}100%{grid-template-rows:1fr}}");
+    expect(cssSrc).toContain("@keyframes submenuInnerIn{0%{opacity:0;transform:translate3d(0,-6px,0)}100%{opacity:1;transform:translate3d(0,0,0)}}");
+    expect(cssSrc).toContain("@keyframes inlineCollapseIn{0%{grid-template-rows:0fr}100%{grid-template-rows:1fr}}");
+    expect(cssSrc).toContain("@keyframes inlineCollapseInnerIn{0%{opacity:0;transform:translate3d(0,-4px,0)}100%{opacity:1;transform:translate3d(0,0,0)}}");
+    expect(cssSrc).toContain("contain:layout style;");
+    expect(cssSrc).toContain("@keyframes discoveryWordReveal{from{opacity:0;transform:translate3d(0,2px,0)}to{opacity:1;transform:translate3d(0,0,0)}}");
+    expect(cssSrc).toContain("@keyframes decouverteWordReveal{from{opacity:0;transform:translate3d(0,2px,0)}to{opacity:1;transform:translate3d(0,0,0)}}");
+    expect(appSrc).toContain("selectionSmoothScrollUntilRef.current = Date.now() + 120;");
+
+    // Verify smoothScrollElementToContainerTop reads getComputedStyle and container rect once, not per rAF frame
+    const container = document.createElement("div");
+    const target = document.createElement("div");
+    container.appendChild(target);
+    document.body.appendChild(container);
+    let scrollTopVal = 0;
+    Object.defineProperty(container, "scrollTop", {
+      get: () => scrollTopVal,
+      set: (v) => { scrollTopVal = v; },
+      configurable: true,
+    });
+    const containerRectSpy = vi.fn(() => ({ top: 100, bottom: 700, height: 600, left: 0, right: 400, width: 400 }));
+    container.getBoundingClientRect = containerRectSpy;
+    target.getBoundingClientRect = () => ({
+      top: 400 - scrollTopVal,
+      bottom: 520 - scrollTopVal,
+      height: 120,
+      left: 0,
+      right: 400,
+      width: 400,
+    });
+    const getStyleSpy = vi.spyOn(window, "getComputedStyle");
+    const rafQueue = [];
+    let fakeNow = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => fakeNow);
+    const rafSpy = vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation((cb) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    });
+
+    smoothScrollElementToContainerTop(container, target, { behavior: "smooth", topOffset: 16 });
+    expect(containerRectSpy).toHaveBeenCalledTimes(1);
+    const styleCallsAfterSetup = getStyleSpy.mock.calls.length;
+
+    fakeNow = 1050;
+    rafQueue.shift()(fakeNow);
+    fakeNow = 1120;
+    rafQueue.shift()(fakeNow);
+    fakeNow = 1250;
+    rafQueue.shift()(fakeNow);
+
+    expect(containerRectSpy).toHaveBeenCalledTimes(1);
+    expect(getStyleSpy.mock.calls.length).toBe(styleCallsAfterSetup);
+
+    rafSpy.mockRestore();
+    getStyleSpy.mockRestore();
+    container.remove();
+  });
+
+  it("defers heavy JS work (Tajweed scan, tab layout read, timestamps deep-clone, URL/lastAyat sync, tooltip subtree scan) until after opening animation", () => {
+    const appSrc = readFileSync(resolve(REPO_ROOT, "src/App.jsx"), "utf8");
+    const submenuSrc = readFileSync(resolve(REPO_ROOT, "src/components/modes/Submenu.jsx"), "utf8");
+    const lectureSrc = readFileSync(resolve(REPO_ROOT, "src/components/modes/LectureMode.jsx"), "utf8");
+    const storeSrc = readFileSync(resolve(REPO_ROOT, "src/store.js"), "utf8");
+    const tooltipSrc = readFileSync(resolve(REPO_ROOT, "src/utils/tooltipManager.js"), "utf8");
+
+    expect(appSrc).toContain("const navDelayMs = isSelectionDrivenAyatSync ? getSubmenuAnimationDelayMs(submenuAnimationEnabled) : 0;");
+    expect(appSrc).toContain("if (lastAyatBySurah?.[surahNum] === ayatNum) return undefined;");
+    expect(storeSrc).toContain("if (s.lastAyatBySurah[surahNum] === ayatNum) return;");
+    expect(submenuSrc).toContain('const shouldComputeTajweedNow = !modeTransitionEnabled || submenuMode === "decouverte" || submenuMode === "tajweed";');
+    expect(submenuSrc).toContain("measureTimer = setTimeout(alignActiveTab, delayMs);");
+    expect(submenuSrc).toContain("const verseMastery = React.useMemo(() => computeMastery(ld, ayat.text), [ld, ayat.text]);");
+    expect(lectureSrc).toContain("if (!showEditor || !timestamps) return;");
+    expect(lectureSrc).toContain('preload="metadata"');
+    expect(tooltipSrc).toContain("function scheduleStripNode(node)");
+    expect(tooltipSrc).toContain("mutation.addedNodes.forEach(scheduleStripNode);");
   });
 });

@@ -19,10 +19,9 @@ export const LectureMode = React.memo(function LectureMode({ ayat, surahNum, aud
   const [fileImportStatus, setFileImportStatus] = useState(null);
   const fileInputRef = useRef(null);
   useEffect(() => {
-    if (timestamps) {
-      try { setEditTs(JSON.parse(JSON.stringify(timestamps))); } catch { setEditTs(null); }
-    }
-  }, [timestamps]);
+    if (!showEditor || !timestamps) return;
+    try { setEditTs(JSON.parse(JSON.stringify(timestamps))); } catch { setEditTs(null); }
+  }, [showEditor, timestamps]);
 
   useEffect(() => {
     if (isMainPlaying && audioRef.current && !audioRef.current.paused) {
@@ -246,6 +245,7 @@ export const LectureMode = React.memo(function LectureMode({ ayat, surahNum, aud
                 if (el) applyAudioPlaybackRate(el, playbackRate);
               }}
               src={audioUrl}
+              preload="metadata"
               onPlay={(e) => {
                 applyAudioPlaybackRate(e.currentTarget, playbackRate);
                 handlePlay2();

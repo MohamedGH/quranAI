@@ -2,7 +2,7 @@ import { fixChars } from "../../utils/reciterAudio.js";
 import React, { useState, useRef, useEffect, useCallback, Suspense, lazy } from "react";
 import { useSelector } from "react-redux";
 import { sel } from "../../store.js";
-import { AnimatedSubmenu, prefersReducedMotion } from "../common/AnimatedWrappers.jsx";
+import { AnimatedSubmenu, prefersReducedMotion, getSubmenuAnimationDelayMs } from "../common/AnimatedWrappers.jsx";
 import { LectureMode } from "./LectureMode.jsx";
 import { ErrorBoundary } from "../common/ErrorBoundary.jsx";
 import { computeMastery, masteryColor } from "../common/Mastery.jsx";
@@ -53,9 +53,28 @@ export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLDat
   const submenuAnimationEnabled = useSelector(sel.submenuAnimationEnabled);
   const modeTransitionEnabled = Boolean(submenuAnimationEnabled) && !prefersReducedMotion();
 
-  const ayatTajweedCount = React.useMemo(() => {
-    return scanAyatTajweed(ayat?.text || "").length;
-  }, [ayat?.text]);
+  const shouldComputeTajweedNow = !modeTransitionEnabled || submenuMode === "decouverte" || submenuMode === "tajweed";
+  const [deferredTajweed, setDeferredTajweed] = useState(() => ({
+    text: shouldComputeTajweedNow ? (ayat?.text || "") : null,
+    count: shouldComputeTajweedNow ? scanAyatTajweed(ayat?.text || "").length : 0,
+  }));
+  useEffect(() => {
+    const text = ayat?.text || "";
+    if (!text) {
+      setDeferredTajweed({ text: "", count: 0 });
+      return undefined;
+    }
+    if (shouldComputeTajweedNow) {
+      setDeferredTajweed((prev) => (prev.text === text ? prev : { text, count: scanAyatTajweed(text).length }));
+      return undefined;
+    }
+    const delayMs = getSubmenuAnimationDelayMs(submenuAnimationEnabled);
+    const timer = setTimeout(() => {
+      setDeferredTajweed((prev) => (prev.text === text ? prev : { text, count: scanAyatTajweed(text).length }));
+    }, delayMs);
+    return () => clearTimeout(timer);
+  }, [ayat?.text, shouldComputeTajweedNow, submenuAnimationEnabled]);
+  const ayatTajweedCount = deferredTajweed.text === (ayat?.text || "") ? deferredTajweed.count : 0;
 
   const PRIMARY_MODES = [
     { id: "lecture",       label: "LECTURE" },
@@ -88,28 +107,38 @@ export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLDat
 
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el) return;
-    checkScroll();
+    if (!el) return undefined;
+    const alignActiveTab = () => {
+      checkScroll();
+      const activeBtn = el.querySelector(".mode-btn.active");
+      if (activeBtn) {
+        // Keep tab visibility horizontal-only: scrollIntoView can also move the page vertically.
+        const containerRect = el.getBoundingClientRect();
+        const buttonRect = activeBtn.getBoundingClientRect();
+        const isOutside = buttonRect.left < containerRect.left || buttonRect.right > containerRect.right;
+        if (isOutside) {
+          const targetLeft = el.scrollLeft + buttonRect.left - containerRect.left - (el.clientWidth - buttonRect.width) / 2;
+          el.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
+        }
+      }
+    };
     el.addEventListener("scroll", checkScroll, { passive: true });
     window.addEventListener("resize", checkScroll);
 
-    const activeBtn = el.querySelector(".mode-btn.active");
-    if (activeBtn) {
-      // Keep tab visibility horizontal-only: scrollIntoView can also move the page vertically.
-      const containerRect = el.getBoundingClientRect();
-      const buttonRect = activeBtn.getBoundingClientRect();
-      const isOutside = buttonRect.left < containerRect.left || buttonRect.right > containerRect.right;
-      if (isOutside) {
-        const targetLeft = el.scrollLeft + buttonRect.left - containerRect.left - (el.clientWidth - buttonRect.width) / 2;
-        el.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
-      }
+    const delayMs = modeTransitionEnabled ? getSubmenuAnimationDelayMs(submenuAnimationEnabled) : 0;
+    let measureTimer = null;
+    if (delayMs > 0) {
+      measureTimer = setTimeout(alignActiveTab, delayMs);
+    } else {
+      alignActiveTab();
     }
 
     return () => {
+      if (measureTimer) clearTimeout(measureTimer);
       el.removeEventListener("scroll", checkScroll);
       window.removeEventListener("resize", checkScroll);
     };
-  }, [submenuMode, checkScroll]);
+  }, [submenuMode, checkScroll, modeTransitionEnabled, submenuAnimationEnabled]);
 
   useEffect(() => {
     if (!showMoreMenu) return;
@@ -141,7 +170,7 @@ export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLDat
   };
 
   const hasSecondaryBadge = !!ld?.toRevise || (ayatInCollections?.length > 0) || ayatLoopActive;
-  const verseMastery = computeMastery(ld, ayat.text);
+  const verseMastery = React.useMemo(() => computeMastery(ld, ayat.text), [ld, ayat.text]);
 
   return (
     <div

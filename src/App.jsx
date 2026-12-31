@@ -54,6 +54,11 @@ import {
   prefersReducedMotion,
   smoothScrollElementToContainerTop,
 } from "./components/common/AnimatedWrappers.jsx";
+import {
+  captureAyatTransitionOrigin,
+  captureFullscreenTransitionOrigin,
+  playFullscreenExitFlip,
+} from "./utils/fullscreenTransition.js";
 import { InlineWordDiscovery } from "./components/common/InlineWordDiscovery.jsx";
 import {
   isDiscoveryActive,
@@ -1956,7 +1961,19 @@ function AppInner({ currentUser, onSignOut }) {
     const currentRouteInconsistent = !isQuranRouteConsistent(location.pathname, location.search);
     const replace = routeNavigationIntentRef.current === "replace" || currentRouteInconsistent;
     routeNavigationIntentRef.current = "push";
-    pendingNavTargetRef.current = { path: syncTarget.targetPath, expiresAt: Date.now() + 1000 };
+    const isSelectionDrivenAyatSync =
+      Boolean(selectionDrivenRouteRef.current) &&
+      Date.now() < selectionDrivenRouteRef.current.expiresAt &&
+      selectionDrivenRouteRef.current.surahNum === selectedSurah?.number &&
+      selectionDrivenRouteRef.current.ayatNum === openAyatNum;
+    const navDelayMs = isSelectionDrivenAyatSync ? getSubmenuAnimationDelayMs(submenuAnimationEnabled) : 0;
+    pendingNavTargetRef.current = { path: syncTarget.targetPath, expiresAt: Date.now() + 1000 + navDelayMs };
+    if (navDelayMs > 0) {
+      const navTimer = setTimeout(() => {
+        navigate(syncTarget.targetRoute, { replace });
+      }, navDelayMs);
+      return () => clearTimeout(navTimer);
+    }
     navigate(syncTarget.targetRoute, { replace });
   }, [
     activePage, isBookRoute, selectedSurah?.number, settledSurahNum, openAyatNum,
@@ -1964,7 +1981,7 @@ function AppInner({ currentUser, onSignOut }) {
     currentUser?.uid, parsedRoute, location.key, location.pathname, location.search, navigate,
     pageMode, hizbMode, quarterHizbMode, juzMode,
     activePageCoran, activeHizbCoran, activeQuarterHizbCoran, activeJuzCoran,
-    ayats, mainAyatIdx, getAyatHizb, getAyatQuarterHizb, getAyatJuz,
+    ayats, mainAyatIdx, getAyatHizb, getAyatQuarterHizb, getAyatJuz, submenuAnimationEnabled,
   ]);
   const [showSurahInfo, setShowSurahInfo] = useState(false);
   const [showAyatJump, setShowAyatJump] = useState(false);
@@ -2497,7 +2514,14 @@ function AppInner({ currentUser, onSignOut }) {
     fullscreenWasActiveRef.current = isFullscreenActive;
   }, [fullScreenSelectedAyat, explicitFullScreen, stopPlaybackForFullscreen]);
 
-  const handleEnterAyatFullscreen = useCallback(() => setExplicitFullScreen(true), []);
+  const fsTransitionOriginRef = useRef(null);
+  const handleEnterAyatFullscreen = useCallback(() => {
+    const sourceEl = typeof document !== "undefined"
+      ? document.querySelector(".ayat-main.is-submenu-open")
+      : null;
+    fsTransitionOriginRef.current = sourceEl ? captureAyatTransitionOrigin(sourceEl) : null;
+    setExplicitFullScreen(true);
+  }, []);
   const handleSetAyatLoop = useCallback((ayatNum) => {
     const index = ayats_ref.current.findIndex(item => item.numberInSurah === ayatNum);
     if (index < 0) return;
@@ -3724,10 +3748,20 @@ function AppInner({ currentUser, onSignOut }) {
   }, [mainAyatIdx, selectedSurah?.number]);
 
   useEffect(() => {
-    if (selectedSurah && openAyatNum != null) {
-      setLastAyatForSurah(selectedSurah.number, openAyatNum);
+    if (!selectedSurah || openAyatNum == null) return undefined;
+    const surahNum = selectedSurah.number;
+    const ayatNum = openAyatNum;
+    if (lastAyatBySurah?.[surahNum] === ayatNum) return undefined;
+    const delayMs = getSubmenuAnimationDelayMs(submenuAnimationEnabled);
+    if (delayMs <= 0) {
+      setLastAyatForSurah(surahNum, ayatNum);
+      return undefined;
     }
-  }, [openAyatNum, selectedSurah?.number]);
+    const timer = setTimeout(() => {
+      setLastAyatForSurah(surahNum, ayatNum);
+    }, delayMs);
+    return () => clearTimeout(timer);
+  }, [openAyatNum, selectedSurah?.number, submenuAnimationEnabled]);
 
   // Smoothly scroll to the newly selected ayat only after its open/close animation settles.
   useEffect(() => {
@@ -3931,7 +3965,7 @@ function AppInner({ currentUser, onSignOut }) {
           },
           onComplete: () => {
             selectionScrollCancelRef.current = null;
-            selectionSmoothScrollUntilRef.current = 0;
+            selectionSmoothScrollUntilRef.current = Date.now() + 120;
           },
         }
       );
@@ -7840,7 +7874,7 @@ function AppInner({ currentUser, onSignOut }) {
                             : null;
                           const hasActiveTemplateAssignHere = Boolean(activeAssignTemplate);
                           const catalogEntries = [...partGroupCatalog.values()];
-                          const controlsExpanded = !minimalistGroupsMode && (showInlineGroupControls || isCreatingGroupHere || hasActiveSelectionHere || hasActiveTemplateAssignHere || aideMemoireClickModes[ayat.numberInSurah] === "wordColor");
+                          const controlsExpanded = showInlineGroupControls || isCreatingGroupHere || hasActiveSelectionHere || hasActiveTemplateAssignHere || aideMemoireClickModes[ayat.numberInSurah] === "wordColor";
                           return (
                             <EditableUiSlot elementId="ayatInlineGroupToolbar" inline={false}>
                               <div
@@ -8100,7 +8134,6 @@ function AppInner({ currentUser, onSignOut }) {
                                           setMinimalistGroupsMode(v => {
                                             const next = !v;
                                             if (next) {
-                                              setInlineGroupCreate(null);
                                               setInlineGroupEdit(null);
                                               setPartTemplateAssignTarget(null);
                                               setPartGroupSelectionId(null);
@@ -8401,7 +8434,7 @@ function AppInner({ currentUser, onSignOut }) {
                                 </div>
                                   ) : null}
                                   </AnimatedCollapsible>
-                              <AnimatedCollapsible isOpen={!minimalistGroupsMode && isCreatingGroupHere}>
+                              <AnimatedCollapsible isOpen={isCreatingGroupHere}>
                               {isCreatingGroupHere ? (
                                 <div
                                   data-testid={`inline-create-group-form-${ayat.numberInSurah}`}
@@ -9728,7 +9761,10 @@ return (
                           )}
                           </AnimatedCollapsible>
 
-                          <div className={`ayat-main${isPlaying ? " ayat-playing" : ""}`}
+                          <div className={`ayat-main${isPlaying ? " ayat-playing" : ""}${isOpen ? " is-submenu-open" : ""}`}
+                            data-submenu-open={isOpen ? "true" : "false"}
+                            data-submenu-clickable={!isSelecting ? "true" : "false"}
+                            title={isSelecting ? undefined : (isOpen ? "Cliquer pour fermer le sous-menu du verset" : "Cliquer pour ouvrir le sous-menu du verset")}
                             ref={el => {
                               ayatBodyRefs.current[ayatCompositeKey] = el;
                               if (!isOtherSurah) ayatBodyRefs.current[ayat.numberInSurah] = el;
@@ -9785,7 +9821,7 @@ return (
                                     },
                                     onComplete: () => {
                                       selectionScrollCancelRef.current = null;
-                                      selectionSmoothScrollUntilRef.current = 0;
+                                      selectionSmoothScrollUntilRef.current = Date.now() + 120;
                                     },
                                   }
                                 );
@@ -9882,6 +9918,10 @@ return (
                                         setSelectedSurah(targetSurah);
                                       }
                                     }
+                                    const sourceBodyEl = e?.currentTarget?.closest?.(".ayat-main")
+                                      || ayatBodyRefs.current[ayatCompositeKey]
+                                      || ayatBodyRefs.current[ayat.numberInSurah];
+                                    fsTransitionOriginRef.current = captureAyatTransitionOrigin(sourceBodyEl);
                                     setOpenAyatNum(ayat.numberInSurah);
                                     setExplicitFullScreen(true);
                                   }}
@@ -9892,6 +9932,14 @@ return (
                                     fontSize:9, cursor:"pointer", display:"flex", alignItems:"center",
                                     justifyContent:"center", flexShrink:0, transition:"all .15s",
                                   }}>⛶</button>
+                              )}
+                              {!isSelecting && (
+                                <span
+                                  className={`ayat-submenu-indicator${isOpen ? " is-open" : ""}`}
+                                  aria-hidden="true"
+                                >
+                                  <span className="ayat-submenu-indicator-chevron">▾</span>
+                                </span>
                               )}
                             </div>
                             {renderAyatText()}
@@ -10413,6 +10461,10 @@ return (
           };
 
           const handleExitToNormalMode = () => {
+            const exitOrigin = typeof document !== "undefined"
+              ? captureFullscreenTransitionOrigin(document.getElementById("ayat-fullscreen-modal"))
+              : null;
+            fsTransitionOriginRef.current = null;
             pendingExplicitAyatRef.current = null;
             dispatch(uiActions.setQuranReadingTier(QURAN_READING_TIERS.LIST));
             if (fullScreenSelectedAyat) {
@@ -10437,6 +10489,15 @@ return (
             if (targetAyat != null) {
               requestAnimationFrame(() => {
                 ayatRefs.current[targetAyat]?.scrollIntoView({ behavior: getPostAnimationScrollBehavior(), block: 'start' });
+                if (exitOrigin && enableAnimations !== false) {
+                  requestAnimationFrame(() => {
+                    playFullscreenExitFlip({
+                      targetAyatEl: ayatBodyRefs.current[targetAyat] || ayatRefs.current[targetAyat],
+                      origin: exitOrigin,
+                      enabled: true,
+                    });
+                  });
+                }
               });
             }
             showToast(isPriority3DProfile(uxMode) ? "Liste des versets affichée" : "Mode de lecture normal rétabli", "info");
@@ -10445,7 +10506,13 @@ return (
           return (
             <Suspense fallback={null}><AyatFullScreenModal
               isOpen={true}
+              transitionOrigin={fsTransitionOriginRef.current}
               onClose={() => {
+                const exitOrigin = typeof document !== "undefined"
+                  ? captureFullscreenTransitionOrigin(document.getElementById("ayat-fullscreen-modal"))
+                  : null;
+                const closingAyat = openAyatNum;
+                fsTransitionOriginRef.current = null;
                 pendingExplicitAyatRef.current = null;
                 dispatch(uiActions.setQuranReadingTier(QURAN_READING_TIERS.LIST));
                 if (fullScreenSelectedAyat) {
@@ -10463,6 +10530,15 @@ return (
                     }),
                     { replace: true }
                   );
+                }
+                if (exitOrigin && closingAyat != null && enableAnimations !== false) {
+                  requestAnimationFrame(() => {
+                    playFullscreenExitFlip({
+                      targetAyatEl: ayatBodyRefs.current[closingAyat] || ayatRefs.current[closingAyat],
+                      origin: exitOrigin,
+                      enabled: true,
+                    });
+                  });
                 }
               }}
               onExitToNormalMode={handleExitToNormalMode}

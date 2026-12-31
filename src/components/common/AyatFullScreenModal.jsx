@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { ArabicHighlighted, PlayingArabicHighlighted } from "./ArabicHighlighted.jsx";
 import { Submenu } from "../modes/Submenu.jsx";
@@ -28,6 +28,11 @@ import {
   prefersReducedMotion,
 } from "./AnimatedWrappers.jsx";
 import { buildFullscreenPartGroups, buildFullscreenPartIndex, buildFullscreenPartSegments } from "../../utils/fullscreenLearning.js";
+import {
+  isFreshTransitionOrigin,
+  playFullscreenEnterFlip,
+  playFullscreenAyatChangeTransition,
+} from "../../utils/fullscreenTransition.js";
 import {
   ROOT_HIGHLIGHT_SCOPES,
   buildGlobalPhraseWordMap,
@@ -211,14 +216,87 @@ export function AyatFullScreenModal({
   onDiscoveryRevealAll,
   onDiscoveryHideAll,
   onDiscoveryClose,
+  transitionOrigin = null,
 }) {
   // Detect mobile screen width
   const [isMobile, setIsMobile] = useState(() => (typeof window !== "undefined" ? window.innerWidth <= 640 : false));
   const uxMode = useSelector(sel.uxMode || ((s) => s?.ui?.uxMode || "standard"));
+  const enableAnimations = useSelector(sel.enableAnimations || ((s) => s?.ui?.enableAnimations !== false));
   const isChild = uxMode === "child";
   const isBeginner = uxMode === "beginner";
   const isLowVision = uxMode === "low_vision";
   const isPriorityListLabels = isChild || isBeginner;
+  const fsModalRef = useRef(null);
+  const ayatTextFrameRef = useRef(null);
+  const prevAyatNumRef = useRef(ayat?.numberInSurah ?? null);
+  const prevAyatFrameHeightRef = useRef(0);
+  const cancelAyatChangeRef = useRef(null);
+  const enterFlipPlayedRef = useRef(false);
+  const activeAyatNumForAnim = ayat?.numberInSurah ?? null;
+  const shouldPlayEnterFlip = !isLowVision && enableAnimations !== false && isFreshTransitionOrigin(transitionOrigin);
+
+  useLayoutEffect(() => {
+    if (enterFlipPlayedRef.current || !shouldPlayEnterFlip || !fsModalRef.current) return undefined;
+    enterFlipPlayedRef.current = true;
+    return playFullscreenEnterFlip({
+      modalEl: fsModalRef.current,
+      origin: transitionOrigin,
+      enabled: true,
+    });
+  }, [shouldPlayEnterFlip, transitionOrigin]);
+
+  useLayoutEffect(() => {
+    const frameEl = ayatTextFrameRef.current;
+    const prevNum = prevAyatNumRef.current;
+    prevAyatNumRef.current = activeAyatNumForAnim;
+
+    if (!frameEl || activeAyatNumForAnim == null) return undefined;
+    const nextHeight = frameEl.offsetHeight || 0;
+    const prevHeight = prevAyatFrameHeightRef.current;
+    prevAyatFrameHeightRef.current = nextHeight;
+
+    if (prevNum == null || prevNum === activeAyatNumForAnim) {
+      return undefined;
+    }
+
+    if (typeof cancelAyatChangeRef.current === "function") {
+      cancelAyatChangeRef.current();
+      cancelAyatChangeRef.current = null;
+    }
+
+    const modalEl = fsModalRef.current;
+    const direction = activeAyatNumForAnim > prevNum ? 1 : -1;
+    const cancel = playFullscreenAyatChangeTransition({
+      frameEl,
+      arabicEl: modalEl?.querySelector?.("#fs-arabic-text") || null,
+      badgeEl: modalEl?.querySelector?.('[data-fs-ayat-badge="true"]') || null,
+      translationEl: modalEl?.querySelector?.("#fs-translation-text") || null,
+      prevHeight,
+      nextHeight,
+      direction,
+      enabled: !isLowVision && enableAnimations !== false,
+    });
+    cancelAyatChangeRef.current = cancel;
+
+    const scrollEl = scrollContainerRef.current;
+    if (scrollEl && scrollEl.scrollTop > 40) {
+      try {
+        scrollEl.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      } catch {
+        scrollEl.scrollTop = 0;
+      }
+    }
+
+    return () => {
+      if (cancelAyatChangeRef.current === cancel) {
+        cancel();
+        cancelAyatChangeRef.current = null;
+      }
+      if (ayatTextFrameRef.current) {
+        prevAyatFrameHeightRef.current = ayatTextFrameRef.current.offsetHeight || nextHeight;
+      }
+    };
+  }, [activeAyatNumForAnim, isLowVision, enableAnimations]);
   const wordTypeMap = useMemo(() => buildWordTypeLookupMap(globalWordTypes, normalizeAr), [globalWordTypes]);
   const activeGlobalWordType = useMemo(
     () => (Array.isArray(globalWordTypes) ? globalWordTypes.find((item) => item && item.id === selectedGlobalWordTypeId) || null : null),
@@ -1335,26 +1413,40 @@ export function AyatFullScreenModal({
       ? Math.max(fontSize, isMobile ? 36 : 42)
       : (isMobile ? Math.min(fontSize, 56) : fontSize);
 
+  const modalBackground = isLowVision
+    ? "#020306"
+    : isChild
+      ? "radial-gradient(ellipse at 50% 20%, #222a3d 0%, #161b28 60%, #0f131d 100%)"
+      : "radial-gradient(ellipse at center, #131724 0%, #0a0d14 70%, #06080e 100%)";
+
   return (
     <div
+      ref={fsModalRef}
       id="ayat-fullscreen-modal"
       style={{
         position: "fixed",
         inset: 0,
         zIndex: 2500,
-        background: isLowVision
-          ? "#020306"
-          : isChild
-            ? "radial-gradient(ellipse at 50% 20%, #222a3d 0%, #161b28 60%, #0f131d 100%)"
-            : "radial-gradient(ellipse at center, #131724 0%, #0a0d14 70%, #06080e 100%)",
+        background: shouldPlayEnterFlip ? "transparent" : modalBackground,
         color: isLowVision ? "#ffffff" : "var(--text)",
         display: "flex",
         flexDirection: "column",
         overflow: "hidden",
-        animation: isLowVision ? "none" : "fadeIn .2s ease-out",
+        animation: (isLowVision || shouldPlayEnterFlip) ? "none" : "fadeIn .2s ease-out",
         userSelect: "text",
       }}
     >
+      <div
+        className="fs-backdrop"
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          inset: 0,
+          zIndex: 0,
+          pointerEvents: "none",
+          background: modalBackground,
+        }}
+      />
       {/* ── Top Header Bar ────────────────────────────────────────────── */}
       <EditableUiSlot elementId="fsHeader" inline={false} className="ui-edit-header-container">
         <header
@@ -2934,6 +3026,8 @@ export function AyatFullScreenModal({
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
         style={{
+          position: "relative",
+          zIndex: 1,
           flex: 1,
           overflowY: "auto",
           overflowX: "hidden",
@@ -2941,7 +3035,6 @@ export function AyatFullScreenModal({
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
-          position: "relative",
           WebkitOverflowScrolling: "touch",
         }}
       >
@@ -3020,6 +3113,7 @@ export function AyatFullScreenModal({
           {/* Prominent Center Stage Verse Badge */}
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
             <div
+              data-fs-ayat-badge="true"
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -3277,6 +3371,7 @@ export function AyatFullScreenModal({
           </AnimatedCollapsible>
 
           {/* Arabic Text Display with Complete Rendering */}
+          <div ref={ayatTextFrameRef} className="fs-ayat-text-frame" style={{ width: "100%" }}>
           <div
             id="fs-arabic-text"
             className="fs-arabic-text"
@@ -3333,6 +3428,7 @@ export function AyatFullScreenModal({
               </span>
             </span>
             )}
+          </div>
           </div>
 
           {/* Keep learning blocks visible even when the fullscreen submenu is on another tab. */}

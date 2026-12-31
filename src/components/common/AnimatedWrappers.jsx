@@ -61,19 +61,20 @@ export function smoothScrollElementToContainerTop(container, targetEl, options =
     return clamped;
   };
 
+  const getStyle = typeof window !== "undefined" && typeof window.getComputedStyle === "function"
+    ? window.getComputedStyle
+    : null;
+  const computed = getStyle ? getStyle(targetEl) : null;
+  const containerComputed = getStyle ? getStyle(container) : null;
+  const scrollMarginTop = computed ? (parseFloat(computed.scrollMarginTop) || 0) : 0;
+  const scrollPaddingTop = containerComputed ? (parseFloat(containerComputed.scrollPaddingTop) || 0) : 0;
+  const optionTopOffset = Number.isFinite(Number(options.topOffset)) ? Math.max(0, Number(options.topOffset)) : 0;
+  const topInset = Math.max(scrollMarginTop, scrollPaddingTop, optionTopOffset);
+  const initialContainerRect = container.getBoundingClientRect();
+  const viewportTop = initialContainerRect.top + (container.clientTop || 0);
+
   const getDesiredTop = () => {
-    const containerRect = container.getBoundingClientRect();
     const targetRect = targetEl.getBoundingClientRect();
-    const viewportTop = containerRect.top + (container.clientTop || 0);
-    const getStyle = typeof window !== "undefined" && typeof window.getComputedStyle === "function"
-      ? window.getComputedStyle
-      : null;
-    const computed = getStyle ? getStyle(targetEl) : null;
-    const containerComputed = getStyle ? getStyle(container) : null;
-    const scrollMarginTop = computed ? (parseFloat(computed.scrollMarginTop) || 0) : 0;
-    const scrollPaddingTop = containerComputed ? (parseFloat(containerComputed.scrollPaddingTop) || 0) : 0;
-    const optionTopOffset = Number.isFinite(Number(options.topOffset)) ? Math.max(0, Number(options.topOffset)) : 0;
-    const topInset = Math.max(scrollMarginTop, scrollPaddingTop, optionTopOffset);
     return clampToMaxScroll(container.scrollTop + targetRect.top - viewportTop - topInset);
   };
 
@@ -116,7 +117,10 @@ export function smoothScrollElementToContainerTop(container, targetEl, options =
     const elapsed = Math.max(0, currentTime - startTime);
     const progress = Math.min(1, elapsed / duration);
     const liveTargetTop = getDesiredTop();
-    container.scrollTop = clampToMaxScroll(startTop + (liveTargetTop - startTop) * easeOutCubic(progress));
+    const nextTop = clampToMaxScroll(startTop + (liveTargetTop - startTop) * easeOutCubic(progress));
+    if (Math.abs(nextTop - container.scrollTop) >= 0.25) {
+      container.scrollTop = nextTop;
+    }
     if (progress < 1) {
       rafId = requestAnimationFrame(step);
     } else {

@@ -680,3 +680,11 @@ describe("Toggleable submenu open/close animation", () => {
   });
 });
 
+describe("scroll animation measurement regression", () => {
+  it("caches container geometry and computed style outside the animation frame loop", () => {
+    const source = readFileSync(resolve(cwd(), "src/components/common/AnimatedWrappers.jsx"), "utf8");
+    expect(source).toContain("const initialContainerRect = container.getBoundingClientRect();");
+    expect(source).toContain("const computed = getStyle ? getStyle(targetEl) : null;");
+    expect(source).toContain("if (Math.abs(nextTop - container.scrollTop) >= 0.25)");
+  });
+});

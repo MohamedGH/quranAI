@@ -1407,17 +1407,22 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
     await row2.getByTestId("decouverte-letter-picker-close").click();
     await expect(row2.getByTestId("decouverte-letter-picker")).toHaveCount(0);
     const decouverteQuizToggle = row2.getByTestId("decouverte-quiz-toggle");
-    await decouverteQuizToggle.evaluate((element) => {
-      const scroller = element.closest(".ayat-scroll") || document.querySelector(".ayat-scroll");
-      if (!scroller) return;
-      const safeBottom = window.innerHeight - 160;
-      const rect = element.getBoundingClientRect();
-      if (rect.bottom > safeBottom) scroller.scrollTop += rect.bottom - safeBottom;
-    });
-    await expect.poll(() => decouverteQuizToggle.evaluate((element) => element.getBoundingClientRect().bottom), { timeout: 3_000 }).toBeLessThan(page.viewportSize().height - 140);
-    await decouverteQuizToggle.click();
+    const clickDecouverteQuizToggle = async () => {
+      await decouverteQuizToggle.evaluate((element) => {
+        const scroller = element.closest(".ayat-scroll") || document.querySelector(".ayat-scroll");
+        if (!scroller) return;
+        const safeBottom = window.innerHeight - 160;
+        const rect = element.getBoundingClientRect();
+        if (rect.bottom > safeBottom) scroller.scrollTop += rect.bottom - safeBottom;
+      });
+      await expect.poll(() => decouverteQuizToggle.evaluate((element) => element.getBoundingClientRect().bottom), { timeout: 3_000 }).toBeLessThan(page.viewportSize().height - 140);
+      const box = await decouverteQuizToggle.boundingBox();
+      expect(box).not.toBeNull();
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    await clickDecouverteQuizToggle();
     await expect(row2.getByTestId("decouverte-quiz-collapsible")).toHaveAttribute("data-collapsible-anim", "on");
-    await row2.getByTestId("decouverte-quiz-toggle").click();
+    await clickDecouverteQuizToggle();
     await expect(row2.getByTestId("decouverte-quiz-collapsible")).toHaveCount(0);
 
     // Open Fullscreen and verify cutting banner, inline main-ayat discovery parity, Découverte tab parity, and submenu toggle parity

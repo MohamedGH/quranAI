@@ -466,3 +466,12 @@ describe("Redux Store & Production Slice Integration", () => {
   });
 
 });
+
+it("does not replace last-ayat state when the same ayat is dispatched twice", () => {
+  const before = store.getState().quran.lastAyatBySurah;
+  const surahNum = 2;
+  const ayatNum = before?.[surahNum] ?? 1;
+  store.dispatch(quranActions.setLastAyatForSurah({ surahNum, ayatNum }));
+  const after = store.getState().quran.lastAyatBySurah;
+  expect(after).toBe(before);
+});

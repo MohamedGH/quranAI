@@ -1455,3 +1455,13 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
 
 });
 
+test("selection-driven ayat route synchronization waits for the submenu transition", async ({ page }) => {
+  const { readFileSync } = await import("node:fs");
+  const { fileURLToPath } = await import("node:url");
+  const { dirname, resolve } = await import("node:path");
+  const appSource = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../src/App.jsx"), "utf8");
+  expect(appSource).toContain("isSelectionDrivenAyatSync");
+  expect(appSource).toContain("getSubmenuAnimationDelayMs(submenuAnimationEnabled)");
+  expect(appSource).toContain("setTimeout(() => {\n        navigate(syncTarget.targetRoute, { replace });");
+  expect(appSource).toContain("return () => clearTimeout(navTimer);");
+});

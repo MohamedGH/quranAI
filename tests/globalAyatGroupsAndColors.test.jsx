@@ -214,7 +214,7 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(app).toContain('data-testid="header-nav-global-colors-groups"');
     expect(app).toContain('data-testid={`inline-stop-word-color-mode-${ayat.numberInSurah}`}');
     expect(app).toContain('unifiedInlineMode === "discovery" || unifiedInlineMode === "wordColor" || unifiedInlineMode === "revise"');
-    expect(app).toContain("renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)");
+    expect(app).toContain("renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0, inlineToolbarMode)");
     expect(app).toContain("<GlobalWordColorsModal");
     expect(app).toContain("onOpenGlobalWordColorsModal={(tab = \"colors\") => setGlobalWordColorsModalTarget({");
     expect(app).toContain("globalPartGroups={globalPartGroups}");

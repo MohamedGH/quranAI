@@ -701,7 +701,9 @@ describe("scroll animation measurement regression", () => {
     expect(source).toContain("if (Math.abs(nextTop - container.scrollTop) >= 0.25)");
   });
   it("keeps exit content mounted through closing, cancels close on reopen, then unmounts", () => {
-    const { rerender } = render(React.createElement(ReducedMotionPresenceProbe, { isOpen: true }));
+    vi.useFakeTimers();
+    try {
+      const { rerender } = render(React.createElement(ReducedMotionPresenceProbe, { isOpen: true }));
     expect(screen.getByTestId("presence-probe").getAttribute("data-phase")).toBe("open");
 
     rerender(React.createElement(ReducedMotionPresenceProbe, { isOpen: false }));
@@ -715,7 +717,11 @@ describe("scroll animation measurement regression", () => {
 
     rerender(React.createElement(ReducedMotionPresenceProbe, { isOpen: false }));
     act(() => vi.advanceTimersByTime(170));
-    expect(screen.queryByTestId("presence-probe")).toBeNull();
+      expect(screen.queryByTestId("presence-probe")).toBeNull();
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+    }
   });
 
   it("does not animate a bar on its initial mount when animateOnMount is false", () => {

@@ -113,7 +113,9 @@ describe("Verse List Presentation Modes (calligraphy, spacing, borders, selectio
   });
 
   it("renders inline live VersePresentationPicker with quick cycling, preset chips, collapsible fine-tune tray, and reset", () => {
-    render(
+    vi.useFakeTimers();
+    try {
+      render(
       <Provider store={store}>
         <VersePresentationPicker />
       </Provider>
@@ -171,9 +173,16 @@ describe("Verse List Presentation Modes (calligraphy, spacing, borders, selectio
     expect(sel.versePresentationOverrides(store.getState())).toEqual({});
     expect(sel.ayatFontSize(store.getState())).toBe(32);
 
-    // Collapse fine-tune tray cleanly
+    // Collapse fine-tune tray cleanly; keep it mounted while the exit animation runs.
     fireEvent.click(tuneBtn);
+    expect(document.querySelector(".vp-live-tune-collapse")?.getAttribute("data-collapsible-state")).toBe("closing");
+    expect(screen.getByTestId("verse-presentation-tune-panel")).toBeTruthy();
+    act(() => vi.advanceTimersByTime(INLINE_COLLAPSIBLE_CLOSE_MS));
     expect(screen.queryByTestId("verse-presentation-tune-panel")).toBeNull();
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+    }
   });
 
   it("supports defaultTuneOpen when mounting the inline live VersePresentationPicker with fine-tune controls expanded", () => {

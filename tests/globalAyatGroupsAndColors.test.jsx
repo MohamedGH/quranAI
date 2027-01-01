@@ -85,8 +85,8 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(app).toContain('data-testid={`inline-edit-group-form-${group.id}`}');
     expect(app).toContain('data-testid={`inline-delete-group-btn-${group.id}`}');
     expect(app).toContain('data-testid={`inline-remove-part-from-group-${part.id}`}');
-    expect(app).toContain('{(isOpen || isCreatingGroupHere) && showParts && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}');
-    expect(app).toContain('{(isOpen || isCreatingGroupHere) && renderInlineGroupToolbar(false)}');
+    expect(app).toContain('{inlineIconsPosition === "center" && (isOpen || isCreatingGroupHere) && showParts && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0, "full")}');
+    expect(app).toContain('{inlineIconsPosition === "center" && (isOpen || isCreatingGroupHere) && renderInlineGroupToolbar(false, "full")}');
     expect(app).toContain('handleCreateInlineGroup');
     expect(app).toContain('handleSaveInlineGroupEdit');
     expect(app).toContain('handleDeleteInlineGroup');
@@ -203,7 +203,10 @@ describe("groupes partagés et couleurs globales des Ayat", () => {
     expect(app).toContain('title={appliedColor');
     expect(app).toContain('background: appliedColor ? appliedColor + "24" : selectedGlobalWordColor + "12"');
     expect(app).toContain("setGlobalWordColor(ayatWords[wi], selectedGlobalWordColor)");
-    const clickHandler = app.slice(app.indexOf("const handleInlineWordClick"), app.indexOf("// Revise highlighting"));
+    const clickHandlerStart = app.indexOf("const handleInlineWordClick");
+    const clickHandlerEnd = app.indexOf("const isAyatTajweedModeHere", clickHandlerStart);
+    expect(clickHandlerEnd).toBeGreaterThan(clickHandlerStart);
+    const clickHandler = app.slice(clickHandlerStart, clickHandlerEnd);
     expect(clickHandler).not.toContain("setAideMemoireClickMode");
     expect(clickHandler).not.toContain("delete next[ayat.numberInSurah]");
     expect(app).not.toContain('data-testid={`inline-global-word-colors-btn-${ayat.numberInSurah}`}');

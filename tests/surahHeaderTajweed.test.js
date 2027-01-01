@@ -2,6 +2,7 @@
 import React from "react";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { store, uiActions, sel, setLDataThunk } from "../src/store.js";
 import { Provider } from "react-redux";
 import { render, fireEvent, cleanup } from "@testing-library/react";
@@ -214,9 +215,9 @@ describe("Chaddah (Shaddah) Tajweed Toggle", () => {
 
 describe("Font scale 16-72px and Mode Malvoyant controls across header/options UI", () => {
   it("exposes max 72px slider limits and 1-click low_vision toggles in SurahHeader, SurahAllOptionsModal, and OptionsModal", () => {
-    const surahHeader = readFileSync(new URL("../src/components/common/SurahHeader.jsx", import.meta.url), "utf8");
-    const surahAllOptions = readFileSync(new URL("../src/components/common/SurahAllOptionsModal.jsx", import.meta.url), "utf8");
-    const optionsModal = readFileSync(new URL("../src/components/sync/OptionsModal.jsx", import.meta.url), "utf8");
+    const surahHeader = readFileSync(resolve("src/components/common/SurahHeader.jsx"), "utf8");
+    const surahAllOptions = readFileSync(resolve("src/components/common/SurahAllOptionsModal.jsx"), "utf8");
+    const optionsModal = readFileSync(resolve("src/components/sync/OptionsModal.jsx"), "utf8");
 
     expect(surahHeader).toContain('data-testid="surah-drawer-toggle-low-vision"');
     expect(surahHeader).toContain("max={MAX_AYAT_FONT_SIZE}");
@@ -232,7 +233,7 @@ describe("Font scale 16-72px and Mode Malvoyant controls across header/options U
   });
 
   it("exposes the Racine action in the SurahHeader bar with UI Editor toggle, scope panel, and toggleable word info & recurrence tab", () => {
-    const surahHeader = readFileSync(new URL("../src/components/common/SurahHeader.jsx", import.meta.url), "utf8");
+    const surahHeader = readFileSync(resolve("src/components/common/SurahHeader.jsx"), "utf8");
     const rootSlots = surahHeader.match(/elementId="surahActRoot"/g) || [];
     expect(rootSlots.length).toBe(2);
     expect(surahHeader).toContain('elementId="surahRootInfoTab"');
@@ -248,8 +249,8 @@ describe("Font scale 16-72px and Mode Malvoyant controls across header/options U
   });
 
   it("keeps VersePresentationPicker out of the blocking SurahHeader drawer and SurahAllOptionsModal", () => {
-    const surahHeader = readFileSync(new URL("../src/components/common/SurahHeader.jsx", import.meta.url), "utf8");
-    const surahAllOptions = readFileSync(new URL("../src/components/common/SurahAllOptionsModal.jsx", import.meta.url), "utf8");
+    const surahHeader = readFileSync(resolve("src/components/common/SurahHeader.jsx"), "utf8");
+    const surahAllOptions = readFileSync(resolve("src/components/common/SurahAllOptionsModal.jsx"), "utf8");
 
     expect(surahHeader).not.toContain("VersePresentationPicker");
     expect(surahHeader).not.toContain("allOptionsInitialTab");
@@ -257,8 +258,8 @@ describe("Font scale 16-72px and Mode Malvoyant controls across header/options U
   });
 
   it("exposes UI-Editor-wrapped submenu animation toggles in OptionsModal and SurahAllOptionsModal", () => {
-    const surahAllOptions = readFileSync(new URL("../src/components/common/SurahAllOptionsModal.jsx", import.meta.url), "utf8");
-    const optionsModal = readFileSync(new URL("../src/components/sync/OptionsModal.jsx", import.meta.url), "utf8");
+    const surahAllOptions = readFileSync(resolve("src/components/common/SurahAllOptionsModal.jsx"), "utf8");
+    const optionsModal = readFileSync(resolve("src/components/sync/OptionsModal.jsx"), "utf8");
 
     expect(optionsModal).toContain('elementId="submenuAnimationToggle"');
     expect(optionsModal).toContain("EditableUiSlot");
@@ -270,9 +271,9 @@ describe("Font scale 16-72px and Mode Malvoyant controls across header/options U
   });
 
   it("exposes priority Mode Tajwid globally in SurahHeader/OptionsModal and per-ayat with fullscreen parity in AyatFullScreenModal", () => {
-    const surahHeader = readFileSync(new URL("../src/components/common/SurahHeader.jsx", import.meta.url), "utf8");
-    const optionsModal = readFileSync(new URL("../src/components/sync/OptionsModal.jsx", import.meta.url), "utf8");
-    const fullScreen = readFileSync(new URL("../src/components/common/AyatFullScreenModal.jsx", import.meta.url), "utf8");
+    const surahHeader = readFileSync(resolve("src/components/common/SurahHeader.jsx"), "utf8");
+    const optionsModal = readFileSync(resolve("src/components/sync/OptionsModal.jsx"), "utf8");
+    const fullScreen = readFileSync(resolve("src/components/common/AyatFullScreenModal.jsx"), "utf8");
 
     expect(surahHeader).toContain('data-testid="surah-header-toggle-tajweed-mode"');
     expect(surahHeader).toContain("dispatch(uiActions.toggleTajweedMode())");
@@ -320,7 +321,7 @@ describe("Font scale 16-72px and Mode Malvoyant controls across header/options U
   });
 
   it("animates OptionsModal toggle thumbs with GPU transform instead of layout left transitions", () => {
-    const optionsModal = readFileSync(new URL("../src/components/sync/OptionsModal.jsx", import.meta.url), "utf8");
+    const optionsModal = readFileSync(resolve("src/components/sync/OptionsModal.jsx"), "utf8");
     expect(optionsModal).toContain('transform: on ? "translateX(18px)" : "translateX(0)"');
     expect(optionsModal).toContain('transition:"transform .2s cubic-bezier(.16,1,.3,1), background-color .2s ease"');
     expect(optionsModal).not.toMatch(/transition:\s*["']left\b/);
@@ -352,7 +353,7 @@ describe("Font scale 16-72px and Mode Malvoyant controls across header/options U
     fireEvent.click(leftButton);
     expect(onChangeInlineIconsPosition).toHaveBeenCalledWith("left");
 
-    const surahHeader = readFileSync(new URL("../src/components/common/SurahHeader.jsx", import.meta.url), "utf8");
+    const surahHeader = readFileSync(resolve("src/components/common/SurahHeader.jsx"), "utf8");
     expect(surahHeader).toContain("inlineIconsPosition={inlineIconsPosition}");
     expect(surahHeader).toContain("onChangeInlineIconsPosition={onChangeInlineIconsPosition}");
     view.unmount();

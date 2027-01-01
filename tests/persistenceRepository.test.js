@@ -858,4 +858,25 @@ describe("Unified Persistence Repository", () => {
     expect(PersistenceRepository.getLocal(storageKey)).toBe("left");
   });
 
+  it("serializes and restores list fullscreen through the cloud Quran preferences", () => {
+    const storageKey = QURAN_PREFERENCE_STORAGE_KEYS.listFullscreen;
+    expect(storageKey).toBe("quran_list_fullscreen");
+    expect(normalizeQuranPreferenceValue("listFullscreen", true)).toBe(true);
+    expect(normalizeQuranPreferenceValue("listFullscreen", "true")).toBeUndefined();
+
+    PersistenceRepository.setLocal(storageKey, true);
+    expect(serializeCloudPreferences().quran.listFullscreen).toBe(true);
+
+    const restored = PersistenceRepository.mergeCloudData({
+      [DATA_KEYS.OPTIONS]: {
+        schemaVersion: 1,
+        ui: {},
+        player: {},
+        quran: { listFullscreen: false },
+      },
+    });
+    expect(restored.options.quran.listFullscreen).toBe(false);
+    expect(PersistenceRepository.getLocal(storageKey)).toBe(false);
+  });
+
 });

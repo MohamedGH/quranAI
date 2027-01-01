@@ -688,6 +688,19 @@ describe("6 UX improvements & fixes regression suite", () => {
     expect(cssSrc).toContain("@keyframes pageLoadingIn");
     expect(cssSrc).toContain("overflow-x: clip !important;");
   });
+  it("restores list fullscreen from cloud preferences and queues updates when the user toggles it", () => {
+    const appSrc = readFileSync(resolve(REPO_ROOT, "src/App.jsx"), "utf8");
+    const syncSrc = readFileSync(resolve(REPO_ROOT, "src/utils/syncUtils.js"), "utf8");
+    expect(appSrc).toContain('safeGetItem("quran_list_fullscreen", false) === true');
+    expect(appSrc).toContain('safeSetItem("quran_list_fullscreen", listFullscreen)');
+    expect(appSrc).toContain("setListFullscreen(nextListFullscreen)");
+    expect(appSrc).toContain('window.addEventListener("quran:cloud-restored", restoreGlobalPreferences)');
+    expect(appSrc).toContain('window.dispatchEvent(new Event("quran:preferences-updated"))');
+    expect(appSrc).toMatch(/listFullscreen,[\s\S]*?globalPartGroups/);
+    expect(syncSrc).toContain('listFullscreen: "quran_list_fullscreen"');
+    expect(syncSrc).toContain('listFullscreen: false');
+  });
+
 });
 
 

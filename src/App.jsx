@@ -665,6 +665,7 @@ function AppInner({ currentUser, onSignOut }) {
       tooltipsEnabled,
       minimalistGroupsMode,
       inlineIconsPosition,
+      listFullscreen,
       globalPartGroups,
       globalWordColors,
       globalWordStyles,
@@ -689,6 +690,7 @@ function AppInner({ currentUser, onSignOut }) {
     tooltipsEnabled,
     minimalistGroupsMode,
     inlineIconsPosition,
+    listFullscreen,
     globalPartGroups,
     globalWordColors,
     globalWordStyles,
@@ -707,6 +709,7 @@ function AppInner({ currentUser, onSignOut }) {
       const nextTooltipsEnabled = safeGetItem("quran_tooltips_enabled", true) !== false;
       const nextMinimalistGroupsMode = safeGetItem("quran_minimalist_groups_mode", false) === true;
       const rawInlineIconsPosition = safeGetItem("quran_inline_icons_position", "center");
+      const nextListFullscreen = safeGetItem("quran_list_fullscreen", false) === true;
       const nextInlineIconsPosition = (rawInlineIconsPosition === "left" || rawInlineIconsPosition === "center" || rawInlineIconsPosition === "right")
         ? rawInlineIconsPosition
         : "center";
@@ -734,6 +737,7 @@ function AppInner({ currentUser, onSignOut }) {
         tooltipsEnabled: nextTooltipsEnabled,
         minimalistGroupsMode: nextMinimalistGroupsMode,
         inlineIconsPosition: nextInlineIconsPosition,
+        listFullscreen: nextListFullscreen,
         globalPartGroups: nextGroups,
         globalWordColors: nextColors,
         globalWordStyles: nextStyles,
@@ -750,6 +754,7 @@ function AppInner({ currentUser, onSignOut }) {
       setTooltipsEnabled(nextTooltipsEnabled);
       setMinimalistGroupsMode(nextMinimalistGroupsMode);
       setInlineIconsPosition(nextInlineIconsPosition);
+      setListFullscreen(nextListFullscreen);
       setGlobalPartGroups(nextGroups);
       setGlobalWordColors(nextColors);
       setGlobalWordStyles(nextStyles);

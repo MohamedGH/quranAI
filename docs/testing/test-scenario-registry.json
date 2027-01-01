@@ -574,7 +574,8 @@
         "tests/readingPerformance.test.js",
         "tests/globalAyatGroupsAndColors.test.jsx",
         "tests/globalWordTypes.test.jsx",
-        "tests/accountIsolation.test.js"
+        "tests/accountIsolation.test.js",
+        "tests/uxControlsAndFixes.test.jsx"
       ],
       "layers": [
         "unit",

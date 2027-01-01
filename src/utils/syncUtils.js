@@ -100,6 +100,7 @@ export const QURAN_PREFERENCE_STORAGE_KEYS = Object.freeze({
   tooltipsEnabled: "quran_tooltips_enabled",
   minimalistGroupsMode: "quran_minimalist_groups_mode",
   inlineIconsPosition: "quran_inline_icons_position",
+  listFullscreen: "quran_list_fullscreen",
   dismissedInlineHints: "quran_dismissed_inline_hints",
   globalPartGroups: "quran_global_part_groups",
   globalWordColors: "quran_global_word_colors",
@@ -141,6 +142,7 @@ export const QURAN_PREFERENCE_FALLBACKS = Object.freeze({
   tooltipsEnabled: true,
   minimalistGroupsMode: false,
   inlineIconsPosition: "center",
+  listFullscreen: false,
   dismissedInlineHints: {},
   globalPartGroups: [],
   globalWordColors: {},
@@ -194,6 +196,7 @@ export function normalizeQuranPreferenceValue(field, value) {
     case "dashboardLayout":
     case "scheduledReminders":
       return value === null || Array.isArray(value) ? value : undefined;
+    case "listFullscreen":
     case "quizHaptic":
     case "quizShowTajweed":
     case "disableAyatAutoScroll":

@@ -291,5 +291,31 @@ describe("HeaderToolsModal - Tabs and UX Profile integration", () => {
     expect(src).not.toMatch(/transition:\s*['"]left\b/);
     expect(src).toContain("transition: 'border-color .2s ease, background-color .2s ease'");
   });
+  it("renders the UI-Editor inline icon placement control and forwards the selected position", () => {
+    const onChangeInlineIconsPosition = vi.fn();
+    render(
+      React.createElement(
+        Provider,
+        { store },
+        React.createElement(
+          HeaderToolsModal,
+          createModalProps({
+            inlineIconsPosition: "center",
+            onChangeInlineIconsPosition,
+          })
+        )
+      )
+    );
+
+    const centerButton = document.querySelector('[data-testid="tools-inline-icons-position-center"]');
+    const rightButton = document.querySelector('[data-testid="tools-inline-icons-position-right"]');
+    expect(centerButton).toBeTruthy();
+    expect(centerButton.getAttribute("aria-pressed")).toBe("true");
+    expect(rightButton).toBeTruthy();
+
+    fireEvent.click(rightButton);
+    expect(onChangeInlineIconsPosition).toHaveBeenCalledWith("right");
+  });
+
 });
 

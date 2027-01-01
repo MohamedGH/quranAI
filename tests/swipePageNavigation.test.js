@@ -1,6 +1,10 @@
+// @vitest-environment jsdom
+import React from "react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { render, act, cleanup } from "@testing-library/react";
+import { SwipeActionIndicator } from "../src/components/common/SwipeActionIndicator.jsx";
 import { resolveQuranSwipeNavigation } from "../src/utils/swipeNavigation.js";
 
 describe("Quran swipe navigation", () => {
@@ -75,4 +79,43 @@ describe("Quran swipe navigation", () => {
     expect(appSrc).toContain("isSwipeTarget ? \"auto\" : getPostAnimationScrollBehavior()");
     expect(appSrc).not.toContain("const tryScrollToTarget = () => {");
   });
+  it("keeps the swipe indicator mounted during its exit transition then removes it", () => {
+    vi.useFakeTimers();
+    try {
+      const activePreview = {
+        visible: true,
+        action: "page",
+        direction: "left",
+        progress: 0.72,
+        title: "Page suivante",
+        subtitle: "Glisser pour avancer",
+      };
+      const view = render(
+        React.createElement(SwipeActionIndicator, {
+          preview: activePreview,
+          onCancel: vi.fn(),
+        })
+      );
+
+      expect(view.getByTestId("swipe-action-indicator").getAttribute("data-swipe-state")).toBe("open");
+      view.rerender(
+        React.createElement(SwipeActionIndicator, {
+          preview: { ...activePreview, visible: false },
+          onCancel: vi.fn(),
+        })
+      );
+
+      const closing = view.getByTestId("swipe-action-indicator");
+      expect(closing.getAttribute("data-swipe-state")).toBe("closing");
+      expect(closing.getAttribute("aria-hidden")).toBe("true");
+      act(() => vi.advanceTimersByTime(170));
+      expect(view.queryByTestId("swipe-action-indicator")).toBeNull();
+
+      view.unmount();
+      cleanup();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
 });

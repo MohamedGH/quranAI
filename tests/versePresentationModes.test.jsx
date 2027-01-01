@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import React from "react";
-import { describe, expect, it, beforeEach, afterEach } from "vitest";
-import { render, fireEvent, screen, cleanup } from "@testing-library/react";
+import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
+import { render, fireEvent, screen, cleanup, act } from "@testing-library/react";
+import { INLINE_COLLAPSIBLE_OPEN_MS, INLINE_COLLAPSIBLE_CLOSE_MS } from "../src/components/common/AnimatedWrappers.jsx";
 import { Provider } from "react-redux";
 import { store, sel, uiActions } from "../src/store.js";
 import { VersePresentationPicker } from "../src/components/common/VersePresentationPicker.jsx";
@@ -187,4 +188,32 @@ describe("Verse List Presentation Modes (calligraphy, spacing, borders, selectio
     expect(sel.versePresentationMode(store.getState())).toBe("manuscript");
     expect(sel.ayatFontSize(store.getState())).toBe(34);
   });
+  it("retains the fine-tune panel through close animation and removes it only after completion", () => {
+    vi.useFakeTimers();
+    try {
+      store.dispatch(uiActions.setSubmenuAnimationEnabled(true));
+      render(
+        <Provider store={store}>
+          <VersePresentationPicker />
+        </Provider>
+      );
+
+      const toggle = screen.getByTestId("verse-presentation-toggle-tune");
+      fireEvent.click(toggle);
+      act(() => vi.advanceTimersByTime(INLINE_COLLAPSIBLE_OPEN_MS));
+      expect(screen.getByTestId("verse-presentation-tune-panel")).toBeTruthy();
+
+      fireEvent.click(toggle);
+      const closingWrapper = document.querySelector(".vp-live-tune-collapse");
+      expect(closingWrapper?.getAttribute("data-collapsible-state")).toBe("closing");
+      expect(screen.getByTestId("verse-presentation-tune-panel")).toBeTruthy();
+
+      act(() => vi.advanceTimersByTime(INLINE_COLLAPSIBLE_CLOSE_MS));
+      expect(screen.queryByTestId("verse-presentation-tune-panel")).toBeNull();
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+    }
+  });
+
 });

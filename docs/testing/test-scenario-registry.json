@@ -718,7 +718,9 @@
         "src/utils/tooltipManager.js",
         "src/utils/fullscreenTransition.js",
         "src/utils/animatedMotionFallback.js",
-        "src/components/common/app.css"
+        "src/components/common/app.css",
+        "src/components/common/BeginnerGuideBanner.jsx",
+        "src/components/common/EditableUiSlot.jsx"
       ],
       "testFiles": [
         "tests/uxControlsAndFixes.test.jsx",

@@ -1,6 +1,11 @@
-import { describe, it, expect, beforeEach } from "vitest";
+// @vitest-environment jsdom
+import React from "react";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { store, uiActions, sel, setLDataThunk } from "../src/store.js";
+import { Provider } from "react-redux";
+import { render, fireEvent, cleanup } from "@testing-library/react";
+import { SurahAllOptionsModal } from "../src/components/common/SurahAllOptionsModal.jsx";
 import { getTajweedStyleForChar, isIkhfa, isIqlab, isGhunnah, resolveTajweedRenderOptions } from "../src/utils/tajweedRules.js";
 
 describe("SurahHeader Tajweed Drawer & Rule Activation", () => {
@@ -320,4 +325,38 @@ describe("Font scale 16-72px and Mode Malvoyant controls across header/options U
     expect(optionsModal).toContain('transition:"transform .2s cubic-bezier(.16,1,.3,1), background-color .2s ease"');
     expect(optionsModal).not.toMatch(/transition:\s*["']left\b/);
   });
+  it("lets the Surah display options change inline icon placement and forwards it from SurahHeader", () => {
+    const onChangeInlineIconsPosition = vi.fn();
+    const view = render(
+      React.createElement(
+        Provider,
+        { store },
+        React.createElement(SurahAllOptionsModal, {
+          isOpen: true,
+          onClose: vi.fn(),
+          selectedSurah: { number: 1, name: "الفاتحة", englishName: "Al-Fatiha" },
+          ayats: [],
+          initialTab: "display",
+          inlineIconsPosition: "center",
+          onChangeInlineIconsPosition,
+        })
+      )
+    );
+
+    const centerButton = document.querySelector('[data-testid="surah-options-inline-icons-position-center"]');
+    const leftButton = document.querySelector('[data-testid="surah-options-inline-icons-position-left"]');
+    expect(centerButton).toBeTruthy();
+    expect(centerButton.getAttribute("aria-pressed")).toBe("true");
+    expect(leftButton).toBeTruthy();
+
+    fireEvent.click(leftButton);
+    expect(onChangeInlineIconsPosition).toHaveBeenCalledWith("left");
+
+    const surahHeader = readFileSync(new URL("../src/components/common/SurahHeader.jsx", import.meta.url), "utf8");
+    expect(surahHeader).toContain("inlineIconsPosition={inlineIconsPosition}");
+    expect(surahHeader).toContain("onChangeInlineIconsPosition={onChangeInlineIconsPosition}");
+    view.unmount();
+    cleanup();
+  });
+
 });

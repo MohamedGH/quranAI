@@ -11,8 +11,21 @@ import {
   AnimatedSubmenu,
   SUBMENU_OPEN_DURATION_MS,
   SUBMENU_CLOSE_DURATION_MS,
+  useReducedMotionPresence,
+  AnimatedCollapsible,
 } from "../src/components/common/AnimatedWrappers.jsx";
 import { UI_PREFERENCE_STORAGE_KEYS } from "../src/utils/syncUtils.js";
+
+function ReducedMotionPresenceProbe({ isOpen }) {
+  const presence = useReducedMotionPresence(isOpen, 170);
+  return presence.shouldRender
+    ? React.createElement("div", {
+        "data-testid": "presence-probe",
+        "data-phase": presence.phase,
+        "aria-hidden": presence.isClosing || undefined,
+      }, "presence")
+    : null;
+}
 
 describe("Toggleable submenu open/close animation", () => {
   beforeEach(() => {
@@ -687,4 +700,36 @@ describe("scroll animation measurement regression", () => {
     expect(source).toContain("const computed = getStyle ? getStyle(targetEl) : null;");
     expect(source).toContain("if (Math.abs(nextTop - container.scrollTop) >= 0.25)");
   });
+  it("keeps exit content mounted through closing, cancels close on reopen, then unmounts", () => {
+    const { rerender } = render(React.createElement(ReducedMotionPresenceProbe, { isOpen: true }));
+    expect(screen.getByTestId("presence-probe").getAttribute("data-phase")).toBe("open");
+
+    rerender(React.createElement(ReducedMotionPresenceProbe, { isOpen: false }));
+    expect(screen.getByTestId("presence-probe").getAttribute("data-phase")).toBe("closing");
+    expect(screen.getByTestId("presence-probe").getAttribute("aria-hidden")).toBe("true");
+
+    rerender(React.createElement(ReducedMotionPresenceProbe, { isOpen: true }));
+    expect(screen.getByTestId("presence-probe").getAttribute("data-phase")).toBe("open");
+    act(() => vi.advanceTimersByTime(170));
+    expect(screen.getByTestId("presence-probe").getAttribute("data-phase")).toBe("open");
+
+    rerender(React.createElement(ReducedMotionPresenceProbe, { isOpen: false }));
+    act(() => vi.advanceTimersByTime(170));
+    expect(screen.queryByTestId("presence-probe")).toBeNull();
+  });
+
+  it("does not animate a bar on its initial mount when animateOnMount is false", () => {
+    render(
+      <Provider store={store}>
+        <AnimatedCollapsible isOpen={true} animateOnMount={false} testId="no-mount-animation">
+          <div>Visible immediately</div>
+        </AnimatedCollapsible>
+      </Provider>
+    );
+
+    const wrapper = screen.getByTestId("no-mount-animation");
+    expect(wrapper.getAttribute("data-collapsible-state")).toBe("open");
+    expect(wrapper.className).toContain("open");
+  });
+
 });

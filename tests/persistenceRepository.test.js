@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { PersistenceRepository } from "../src/utils/persistenceRepository.js";
-import { DATA_KEYS, CLOUD_SYNC_KEYS, UI_PREFERENCE_STORAGE_KEYS, QURAN_PREFERENCE_STORAGE_KEYS, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted, serializeCloudPreferences, mergeLearnData, stripUndefinedDeep } from "../src/utils/syncUtils.js";
+import { DATA_KEYS, CLOUD_SYNC_KEYS, UI_PREFERENCE_STORAGE_KEYS, QURAN_PREFERENCE_STORAGE_KEYS, hasCompletedInitialCloudRestore, markInitialCloudRestoreCompleted, serializeCloudPreferences, mergeLearnData, stripUndefinedDeep, normalizeQuranPreferenceValue } from "../src/utils/syncUtils.js";
 import { store, uiActions, playerActions, quranActions, learnActions, setLDataThunk, rehydrateAccountState } from "../src/store.js";
 
 // Mock localStorage if running in a node environment without window.localStorage
@@ -835,6 +835,27 @@ describe("Unified Persistence Repository", () => {
       "word-type-sujet",
       "word-type-verbe",
     ]);
+  });
+
+  it("validates, serializes and restores the inline icon placement preference through cloud options", () => {
+    const storageKey = QURAN_PREFERENCE_STORAGE_KEYS.inlineIconsPosition;
+    expect(storageKey).toBe("quran_inline_icons_position");
+    expect(normalizeQuranPreferenceValue("inlineIconsPosition", "right")).toBe("right");
+    expect(normalizeQuranPreferenceValue("inlineIconsPosition", "invalid")).toBeUndefined();
+
+    PersistenceRepository.setLocal(storageKey, "right");
+    expect(serializeCloudPreferences().quran.inlineIconsPosition).toBe("right");
+
+    const restored = PersistenceRepository.mergeCloudData({
+      [DATA_KEYS.OPTIONS]: {
+        schemaVersion: 1,
+        ui: {},
+        player: {},
+        quran: { inlineIconsPosition: "left" },
+      },
+    });
+    expect(restored.options.quran.inlineIconsPosition).toBe("left");
+    expect(PersistenceRepository.getLocal(storageKey)).toBe("left");
   });
 
 });

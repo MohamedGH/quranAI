@@ -14,9 +14,11 @@ import {
   isPartGroupSelectionForAyat,
   matchesGlobalWordRule,
   normalizeWordStyle,
+  removeLearningPartFromEntry,
   resolveEffectivePartColor,
   resolveGlobalWordStyle,
   resolveWordRootHighlight,
+  restoreDeletedLearningPartToEntry,
   unassignGroupParts,
   unassignPartFromGroup,
 } from "../src/utils/partGroupSelection.js";
@@ -1007,5 +1009,56 @@ describe("expressions et modèles de parties communs", () => {
     expect(app).toContain("resolveEffectivePartColor(partObj, { template: tplObj, group: groupObj })");
     expect(fullScreen).toContain("resolveEffectivePartColor(part, { template: assignedTemplate, group })");
     expect(fullScreen).toContain("resolveEffectivePartColor(partObj, { template: tplObj, group: groupObj })");
+  });
+
+  it("permet de supprimer une partie en inline (lecteur, découverte et plein écran) avec tombstone cloud, annulation et configuration UI Editor", () => {
+    const app = source("../src/App.jsx");
+    const discovery = source("../src/components/common/InlineWordDiscovery.jsx");
+    const fullScreen = source("../src/components/common/AyatFullScreenModal.jsx");
+
+    const deletedAt = "2026-04-12T10:00:00.000Z";
+    const entry = {
+      learned: false,
+      parts: [
+        { id: "p-1", name: "Partie 1", wordIndices: [0, 1], groupId: "g-1" },
+        { id: "p-2", name: "Partie 2", wordIndices: [2, 3], groupId: "g-1" },
+      ],
+      partGroups: [{ id: "g-1", name: "Bloc 1", color: "#5bc8f5" }],
+    };
+    const ts = { id: "1:1:p-1", deletedAt, deletedBy: "device-a", version: 1 };
+
+    const afterDelete = removeLearningPartFromEntry(entry, "p-1", ts);
+    expect(afterDelete.parts.map((p) => p.id)).toEqual(["p-2"]);
+    expect(afterDelete.partGroups).toEqual(entry.partGroups);
+    expect(afterDelete.partTombstones["p-1"]).toMatchObject({
+      id: "p-1",
+      deletedAt,
+      deletedBy: "device-a",
+      version: 1,
+    });
+
+    const afterUndo = restoreDeletedLearningPartToEntry(afterDelete, {
+      part: entry.parts[0],
+      prevParts: entry.parts,
+      prevPartTombstones: null,
+      deletedAt,
+    });
+    expect(afterUndo.parts.map((p) => p.id)).toEqual(["p-1", "p-2"]);
+    const restoredPart = afterUndo.parts.find((p) => p.id === "p-1");
+    expect(Date.parse(restoredPart.updatedAt)).toBeGreaterThan(Date.parse(deletedAt));
+    expect(afterUndo.partTombstones?.["p-1"]).toBeUndefined();
+
+    // App.jsx: bouton direct par partie, mode suppression par clic, tombstone + annulation + UI Editor
+    expect(app).toContain("handleDeleteInlinePart");
+    expect(app).toContain("TOMBSTONE_SCOPES.LEARN_PARTS");
+    expect(app).toContain('data-testid={`inline-delete-part-btn-${part.id}`}');
+    expect(app).toContain('data-testid={`inline-delete-part-mode-btn-${ayat.numberInSurah}`}');
+    expect(app).toContain('elementId="ayatInlinePartDelete"');
+
+    // InlineWordDiscovery & AyatFullScreenModal parity
+    expect(discovery).toContain('data-testid={`inline-discovery-delete-part-btn-${seg.part.id}`}');
+    expect(fullScreen).toContain('data-testid={`fs-delete-part-mode-btn-${currentAyatNum}`}');
+    expect(fullScreen).toContain('data-testid={"fs-group-delete-part-btn-" + part.id}');
+    expect(fullScreen).toContain('data-testid="fs-part-delete-undo"');
   });
 });

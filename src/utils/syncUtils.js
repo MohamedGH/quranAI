@@ -99,6 +99,7 @@ export const QURAN_PREFERENCE_STORAGE_KEYS = Object.freeze({
   discoveryShowParts: "quran_discovery_show_parts",
   tooltipsEnabled: "quran_tooltips_enabled",
   minimalistGroupsMode: "quran_minimalist_groups_mode",
+  inlineIconsPosition: "quran_inline_icons_position",
   dismissedInlineHints: "quran_dismissed_inline_hints",
   globalPartGroups: "quran_global_part_groups",
   globalWordColors: "quran_global_word_colors",
@@ -128,6 +129,7 @@ export const QURAN_PREFERENCE_STORAGE_KEYS = Object.freeze({
 });
 const ROOT_HIGHLIGHT_SCOPE_VALUES = new Set(["none", "ayat", "page", "hizb"]);
 const PART_CHAIN_MODE_VALUES = new Set(["none", "prev", "all"]);
+const INLINE_ICONS_POSITION_VALUES = new Set(["left", "center", "right"]);
 const isPlainObject = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
 export const QURAN_PREFERENCE_FALLBACKS = Object.freeze({
   book2DSpread: 0, book3DSpread: 1, book3DViewMode: "3d",
@@ -138,6 +140,7 @@ export const QURAN_PREFERENCE_FALLBACKS = Object.freeze({
   discoveryShowParts: true,
   tooltipsEnabled: true,
   minimalistGroupsMode: false,
+  inlineIconsPosition: "center",
   dismissedInlineHints: {},
   globalPartGroups: [],
   globalWordColors: {},
@@ -201,6 +204,8 @@ export function normalizeQuranPreferenceValue(field, value) {
     case "recitationDebugEnabled":
     case "rootInfoTabOpen":
       return typeof value === "boolean" ? value : undefined;
+    case "inlineIconsPosition":
+      return typeof value === "string" && INLINE_ICONS_POSITION_VALUES.has(value) ? value : undefined;
     case "rootHighlightScope":
       return typeof value === "string" && ROOT_HIGHLIGHT_SCOPE_VALUES.has(value) ? value : undefined;
     case "partChainMode":

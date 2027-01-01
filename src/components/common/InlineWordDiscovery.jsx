@@ -82,6 +82,11 @@ export function InlineWordDiscovery({
   animEnabled = true,
   isClosing = false,
   dockSubControlsToEl = null,
+  onDeletePart = null,
+  canDeletePartsInline = false,
+  isPartDeleteMode = false,
+  controlsPlacement = "center",
+  bottomContent = null,
 }) {
   const isDiscoveryMode = mode === "discovery";
   const [showColorHints, setShowColorHints] = useState(true);
@@ -484,7 +489,8 @@ export function InlineWordDiscovery({
     );
   };
 
-  const wrapClassName = `ayat-arabic inline-discovery-wrap${isDiscoveryMode ? "" : " is-unified"}${minimalistGroupsMode ? " is-minimalist-groups" : ""}${effectiveAnimEnabled ? ` is-animated${isClosing ? " is-closing" : ""}` : " no-anim"}`;
+  const isSideControlsPlacement = controlsPlacement === "left" || controlsPlacement === "right";
+  const wrapClassName = `ayat-arabic inline-discovery-wrap${isDiscoveryMode ? "" : " is-unified"}${minimalistGroupsMode ? " is-minimalist-groups" : ""}${isSideControlsPlacement ? ` is-controls-${controlsPlacement}` : ""}${effectiveAnimEnabled ? ` is-animated${isClosing ? " is-closing" : ""}` : " no-anim"}`;
   const barCollapsibleClass = `inline-collapsible-wrap ${effectiveAnimEnabled ? barPhase : "no-anim"}`;
 
   const discoveryActionsContent = (
@@ -606,52 +612,61 @@ export function InlineWordDiscovery({
   const shouldDockDiscoveryActions = isDiscoveryMode && !isClosing && Boolean(dockSubControlsToEl);
   const hideInlineDiscoveryActions = isDiscoveryMode && Boolean(dockSubControlsToEl);
 
+  const discoveryBarCollapsibleNode = (
+    <div
+      className={barCollapsibleClass}
+      data-testid={`inline-discovery-bar-collapsible-${ayatNum}`}
+      data-collapsible-anim={effectiveAnimEnabled ? "on" : "off"}
+      data-collapsible-state={effectiveAnimEnabled ? barPhase : "no-anim"}
+    >
+      {isDiscoveryMode && (
+        <div className="inline-collapsible-inner">
+          <div
+            dir="ltr"
+            className="inline-discovery-bar"
+            data-testid={`inline-discovery-bar-${ayatNum}`}
+            role="region"
+            aria-label={`Découverte mot à mot du verset ${ayatNum}`}
+          >
+            <span className="inline-discovery-progress" data-testid={`inline-discovery-progress-${ayatNum}`}>
+              <span aria-hidden="true">👁</span> {revealedCount}/{totalWords} mot{totalWords > 1 ? "s" : ""}
+              {reviseMode && (
+                <span
+                  className={`inline-discovery-revise-indicator${effectiveAnimEnabled ? " inline-mode-transition" : ""}`}
+                  data-testid={`inline-discovery-revise-indicator-${ayatNum}`}
+                >
+                  {" "}· 🔖 {reviseCount} à réviser
+                </span>
+              )}
+            </span>
+            {!hideInlineDiscoveryActions && discoveryActionsContent}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div
       className={wrapClassName}
       data-testid={isDiscoveryMode ? `inline-discovery-panel-${ayatNum}` : `ayat-inline-surface-${ayatNum}`}
       data-ayat-text-mode={mode}
+      data-controls-placement={controlsPlacement}
       data-discovery-anim={effectiveAnimEnabled ? "on" : "off"}
       data-discovery-state={isDiscoveryMode ? (isClosing ? "closing" : "open") : "closed"}
       aria-hidden={(isDiscoveryMode && isClosing) || undefined}
       onClick={isDiscoveryMode ? (e) => e.stopPropagation() : undefined}
     >
-      {feedbackBanner}
-      {toolbar}
-      <div
-        className={barCollapsibleClass}
-        data-testid={`inline-discovery-bar-collapsible-${ayatNum}`}
-        data-collapsible-anim={effectiveAnimEnabled ? "on" : "off"}
-        data-collapsible-state={effectiveAnimEnabled ? barPhase : "no-anim"}
-      >
-        {isDiscoveryMode && (
-          <div className="inline-collapsible-inner">
-            <div
-              dir="ltr"
-              className="inline-discovery-bar"
-              data-testid={`inline-discovery-bar-${ayatNum}`}
-              role="region"
-              aria-label={`Découverte mot à mot du verset ${ayatNum}`}
-            >
-              <span className="inline-discovery-progress" data-testid={`inline-discovery-progress-${ayatNum}`}>
-                <span aria-hidden="true">👁</span> {revealedCount}/{totalWords} mot{totalWords > 1 ? "s" : ""}
-                {reviseMode && (
-                  <span
-                    className={`inline-discovery-revise-indicator${effectiveAnimEnabled ? " inline-mode-transition" : ""}`}
-                    data-testid={`inline-discovery-revise-indicator-${ayatNum}`}
-                  >
-                    {" "}· 🔖 {reviseCount} à réviser
-                  </span>
-                )}
-              </span>
-              {!hideInlineDiscoveryActions && discoveryActionsContent}
-            </div>
-          </div>
-        )}
-      </div>
+      {!isSideControlsPlacement && (
+        <>
+          {feedbackBanner}
+          {toolbar}
+          {discoveryBarCollapsibleNode}
+        </>
+      )}
       {shouldDockDiscoveryActions && createPortal(
         <div
-          className="ayat-inline-right-dock-section ayat-inline-right-dock-section--discovery"
+          className={`ayat-inline-right-dock-section ayat-inline-right-dock-section--discovery${effectiveAnimEnabled ? " is-animated" : " no-anim"}`}
           data-testid={`inline-right-dock-discovery-${ayatNum}`}
           onClick={(e) => e.stopPropagation()}
         >
@@ -673,27 +688,64 @@ export function InlineWordDiscovery({
             }
             const badgeLabel = seg.part.templateName || seg.part.groupName || null;
             const badgeColor = seg.part.templateColor || seg.part.groupColor || seg.part.color || "#c878ff";
-            const partFrameStyle = {
-              background: seg.part.bg || (seg.part.color ? `${seg.part.color}1e` : "transparent"),
-              border: seg.part.borderColor ? `1.5px solid ${seg.part.borderColor}` : "1px solid rgba(255,255,255,0.16)",
-            };
+            const allowDirectDelete = Boolean(canDeletePartsInline && onDeletePart && !minimalistGroupsMode && !isPartDeleteMode);
+            const allowClickDelete = Boolean(isPartDeleteMode && onDeletePart);
+            const partFrameStyle = allowClickDelete
+              ? {
+                  background: "rgba(224,90,90,0.14)",
+                  border: "2px dashed #e05a5a",
+                  cursor: "pointer",
+                }
+              : {
+                  background: seg.part.bg || (seg.part.color ? `${seg.part.color}1e` : "transparent"),
+                  border: seg.part.borderColor ? `1.5px solid ${seg.part.borderColor}` : "1px solid rgba(255,255,255,0.16)",
+                };
             return (
               <div
                 key={`part-${seg.partId}-${si}`}
                 className="inline-discovery-part-group"
                 data-testid={`inline-discovery-part-${seg.part.id}`}
+                title={allowClickDelete ? "Cliquer pour supprimer cette partie" : undefined}
+                onClick={allowClickDelete ? (e) => {
+                  e.stopPropagation();
+                  onDeletePart(seg.part);
+                } : undefined}
                 style={partFrameStyle}
               >
-                {badgeLabel && (
-                  <div dir="ltr" className="inline-discovery-part-header">
-                    <span
-                      className="inline-discovery-part-badge"
-                      data-testid={`inline-discovery-part-badge-${seg.part.id}`}
-                      style={{ color: badgeColor }}
-                    >
-                      <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 2, background: badgeColor, flexShrink: 0 }} />
-                      <span>{badgeLabel}</span>
-                    </span>
+                {(badgeLabel || allowDirectDelete || allowClickDelete) && (
+                  <div dir="ltr" className="inline-discovery-part-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                    {badgeLabel ? (
+                      <span
+                        className="inline-discovery-part-badge"
+                        data-testid={`inline-discovery-part-badge-${seg.part.id}`}
+                        style={{ color: badgeColor }}
+                      >
+                        <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 2, background: badgeColor, flexShrink: 0 }} />
+                        <span>{badgeLabel}</span>
+                      </span>
+                    ) : <span />}
+                    {(allowDirectDelete || allowClickDelete) && (
+                      <button
+                        type="button"
+                        className="btn-small"
+                        data-testid={`inline-discovery-delete-part-btn-${seg.part.id}`}
+                        aria-label={`Supprimer la partie ${seg.part.name || (seg.part.index + 1)}`}
+                        title="Supprimer cette partie"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeletePart(seg.part);
+                        }}
+                        style={{
+                          fontSize: 9.5,
+                          padding: "0 5px",
+                          minHeight: 18,
+                          borderColor: "rgba(224,90,90,0.45)",
+                          color: "var(--red, #e05a5a)",
+                          background: "rgba(224,90,90,0.12)",
+                          lineHeight: 1.3,
+                        }}
+                      >🗑</button>
+                    )}
                   </div>
                 )}
                 <div dir="rtl" className="inline-discovery-part-words">
@@ -749,6 +801,14 @@ export function InlineWordDiscovery({
           );
         })}
       </div>
+      {isSideControlsPlacement && (
+        <>
+          {discoveryBarCollapsibleNode}
+          {toolbar}
+          {feedbackBanner}
+        </>
+      )}
+      {bottomContent}
     </div>
   );
 }

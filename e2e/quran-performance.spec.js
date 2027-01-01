@@ -1011,6 +1011,124 @@ test.describe("QuranAI /quran/2 runtime performance", () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test("deletes and undoes learning parts inline, in fullscreen modal, and toggles via UI Editor", async ({ page }) => {
+    await page.addInitScript(() => {
+      if (localStorage.getItem("quran_e2e_del_seeded") === "1") return;
+      localStorage.setItem("quran_e2e_del_seeded", "1");
+      localStorage.setItem("quran_showParts", "true");
+      localStorage.setItem("quran_learnData", JSON.stringify({
+        "2:255": {
+          learned: false,
+          partGroups: [
+            { id: "g-del-1", name: "Bloc Suppression", color: "#5ec492", order: 0 },
+          ],
+          parts: [
+            { id: "p-del-1", name: "Partie 1", groupId: "g-del-1", wordIndices: [0, 1, 2], learned: false },
+            { id: "p-del-2", name: "Partie 2", groupId: null, wordIndices: [3, 4, 5], learned: false },
+          ],
+        },
+      }));
+    });
+
+    const consoleErrors = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+
+    const pageErrors = await enterQuranAndWaitForReader(page, { width: 1000, height: 900 });
+    await page.evaluate(() => { window.location.hash = "#/quran/2/255"; });
+
+    const targetRow = page.locator('.ayat-row[data-ayat-key="2:255"]');
+    await expect(targetRow).toBeVisible({ timeout: 20_000 });
+
+    // 1. Direct 1-click inline delete removes part, records LEARN_PARTS tombstone, and Undo restores it
+    await expect(targetRow.getByTestId("inline-delete-part-btn-p-del-1")).toBeVisible();
+    await targetRow.getByTestId("inline-delete-part-btn-p-del-1").click();
+
+    const feedback = targetRow.getByTestId("inline-group-feedback-255");
+    await expect(feedback).toContainText("supprim");
+    await expect(targetRow.getByTestId("inline-ayat-part-p-del-1")).toHaveCount(0);
+
+    const tombstonesAfterDelete = await page.evaluate(() => {
+      try {
+        return JSON.parse(localStorage.getItem("quran_sync_tombstones") || "{}");
+      } catch {
+        return {};
+      }
+    });
+    expect(tombstonesAfterDelete?.learnParts?.["2:255:p-del-1"]).toBeTruthy();
+
+    await targetRow.getByTestId("inline-group-undo-255").click();
+    await expect(targetRow.getByTestId("inline-ayat-part-p-del-1")).toBeVisible();
+
+    // 2. Toggle inline part-delete mode on toolbar & click part badge directly to delete p-del-2
+    const modeBtn = targetRow.getByTestId("inline-delete-part-mode-btn-255");
+    await expect(modeBtn).toBeVisible();
+    await modeBtn.click();
+    await targetRow.getByTestId("inline-ayat-part-p-del-2").click();
+    await expect(targetRow.getByTestId("inline-ayat-part-p-del-2")).toHaveCount(0);
+    await expect(feedback).toContainText("supprim");
+
+    // Exit delete mode cleanly and confirm persisted learnData + partTombstones state
+    await modeBtn.click();
+    const persistedEntry = await page.evaluate(() => {
+      const data = JSON.parse(localStorage.getItem("quran_learnData") || "{}");
+      return data["2:255"] || null;
+    });
+    expect((persistedEntry?.parts || []).map((p) => p.id)).toEqual(["p-del-1"]);
+    expect(persistedEntry?.partTombstones?.["p-del-2"]).toBeTruthy();
+
+    // 3. Open Fullscreen modal on 2:255 and verify fullscreen parity (group delete + undo + mode delete)
+    await targetRow.getByTitle("Afficher en plein écran (Focus)").click();
+    const fsGroupDeleteBtn = page.getByTestId("fs-group-delete-part-btn-p-del-1");
+    await expect(fsGroupDeleteBtn).toBeVisible({ timeout: 10_000 });
+    await fsGroupDeleteBtn.click();
+
+    await expect(page.getByTestId("fs-part-delete-feedback")).toContainText("supprim");
+    await expect(page.getByTestId("fullscreen-part-p-del-1")).toHaveCount(0);
+
+    await page.getByTestId("fs-part-delete-undo").click();
+    await expect(page.getByTestId("fullscreen-part-p-del-1")).toBeVisible();
+
+    await page.getByTestId("fs-delete-part-mode-btn-255").click();
+    await page.getByTestId("fullscreen-part-p-del-1").click();
+    await expect(page.getByTestId("fullscreen-part-p-del-1")).toHaveCount(0);
+
+    // Restore p-del-1 via undo before closing fullscreen so UI editor visibility check can verify both inline buttons
+    await page.getByTestId("fs-part-delete-undo").click();
+    await expect(page.getByTestId("fullscreen-part-p-del-1")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("fs-delete-part-mode-btn-255")).toHaveCount(0);
+
+    // 4. Verify live UI Editor toggle (ayatInlinePartDelete) hides and re-shows inline delete controls
+    await page.locator("#header-tools-btn").click();
+    await page.locator("#btn-open-ui-visibility-modal").click();
+    const uiSwitch = page.getByTestId("switch-ui-ayatInlinePartDelete");
+    await uiSwitch.scrollIntoViewIfNeeded();
+    await expect(uiSwitch).toHaveAttribute("aria-checked", "true");
+    await uiSwitch.click();
+    await expect(uiSwitch).toHaveAttribute("aria-checked", "false");
+    await page.locator("#btn-close-ui-elements-modal").click();
+
+    await expect(targetRow.getByTestId("inline-ayat-part-p-del-1")).toBeVisible();
+    await expect(targetRow.getByTestId("inline-delete-part-mode-btn-255")).toHaveCount(0);
+    await expect(targetRow.getByTestId("inline-delete-part-btn-p-del-1")).toHaveCount(0);
+
+    // Re-enable via UI Editor and confirm controls return
+    await page.locator("#header-tools-btn").click();
+    await page.locator("#btn-open-ui-visibility-modal").click();
+    await uiSwitch.scrollIntoViewIfNeeded();
+    await uiSwitch.click();
+    await expect(uiSwitch).toHaveAttribute("aria-checked", "true");
+    await page.locator("#btn-close-ui-elements-modal").click();
+
+    await expect(targetRow.getByTestId("inline-delete-part-mode-btn-255")).toBeVisible();
+    await expect(targetRow.getByTestId("inline-delete-part-btn-p-del-1")).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+    expect(consoleErrors.filter((err) => !err.includes("WebSocket"))).toEqual([]);
+  });
+
   test.describe("Full Surah list virtualization (all Ayats reachable, bounded mounted DOM)", () => {
     test.setTimeout(120_000);
 

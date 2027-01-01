@@ -70,6 +70,8 @@ export function HeaderToolsModal({
   onToggleTooltips,
   minimalistGroupsMode = false,
   onToggleMinimalistGroups,
+  inlineIconsPosition = "center",
+  onChangeInlineIconsPosition,
 }) {
   const [activeTab, setActiveTab] = useState(initialTab);
   const isOnline = useOnlineStatus();
@@ -580,6 +582,72 @@ export function HeaderToolsModal({
                       }}
                     />
                   </button>
+                </div>
+              </EditableUiSlot>
+
+              {/* Position des icônes inline des versets (Gauche / Centre / Droite) */}
+              <EditableUiSlot elementId="inlineIconsPositionControl" inline={false}>
+                <div
+                  data-testid="tools-inline-icons-position-card"
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                    padding: '12px 14px',
+                    borderRadius: 10,
+                    background: 'var(--surface2)',
+                    border: '1px solid rgba(201, 168, 76, 0.25)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <div
+                        style={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: 8,
+                          background: 'rgba(201, 168, 76, 0.14)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: 17,
+                          color: 'var(--gold2)',
+                        }}
+                      >
+                        ↔️
+                      </div>
+                      <div>
+                        <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text)' }}>
+                          Position des icônes inline des versets
+                        </div>
+                        <div style={{ fontSize: 9, color: 'var(--text3)', marginTop: 2 }}>
+                          Place les icônes à gauche (n°), à droite (maîtrise) ou au centre pour ne pas déplacer le texte arabe
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="inline-icons-position-selector" role="group" aria-label="Position des icônes inline">
+                    {[
+                      { value: 'left', icon: '⬅', label: 'Gauche' },
+                      { value: 'center', icon: '⌖', label: 'Centre' },
+                      { value: 'right', icon: '➡', label: 'Droite' },
+                    ].map((opt) => {
+                      const active = inlineIconsPosition === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          className={`inline-icons-position-btn${active ? ' is-active' : ''}`}
+                          data-testid={`tools-inline-icons-position-${opt.value}`}
+                          aria-pressed={active}
+                          onClick={() => onChangeInlineIconsPosition?.(opt.value)}
+                        >
+                          <span aria-hidden="true">{opt.icon}</span>
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </EditableUiSlot>
 

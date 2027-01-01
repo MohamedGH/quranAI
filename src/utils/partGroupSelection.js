@@ -1667,3 +1667,85 @@ export async function fetchWordTypesFromServerFile(
   };
 }
 
+/**
+ * Pure helper to remove a learning part from an ayat learnData entry
+ * while recording its per-entry partTombstone for cloud sync safety.
+ */
+export function removeLearningPartFromEntry(entry = {}, partId, tombstone = null) {
+  const safeEntry = entry && typeof entry === "object" ? entry : {};
+  const cleanPartId = String(partId ?? "").trim();
+  if (!cleanPartId) return safeEntry;
+  const currentParts = Array.isArray(safeEntry.parts) ? safeEntry.parts : [];
+  const nextParts = currentParts.filter((p) => String(p?.id ?? "") !== cleanPartId);
+  const prevTombstones =
+    safeEntry.partTombstones && typeof safeEntry.partTombstones === "object" && !Array.isArray(safeEntry.partTombstones)
+      ? safeEntry.partTombstones
+      : {};
+  const nextPartTombstones = tombstone
+    ? { ...prevTombstones, [cleanPartId]: { ...tombstone, id: cleanPartId } }
+    : prevTombstones;
+  const next = {
+    ...safeEntry,
+    parts: nextParts,
+  };
+  if (Object.keys(nextPartTombstones).length > 0) {
+    next.partTombstones = nextPartTombstones;
+  }
+  return next;
+}
+
+/**
+ * Pure helper to restore a deleted learning part on undo.
+ * Bumps the restored part's `updatedAt` past `deletedAt` so synchronized
+ * tombstones do not re-delete the user-restored part during cloud merges.
+ */
+export function restoreDeletedLearningPartToEntry(
+  entry = {},
+  { part = null, prevParts = null, prevPartTombstones = null, deletedAt = null } = {}
+) {
+  const safeEntry = entry && typeof entry === "object" ? entry : {};
+  const targetId = part?.id != null ? String(part.id) : null;
+  const deletedMs = deletedAt ? Date.parse(deletedAt) : 0;
+  const safeDeletedMs = Number.isFinite(deletedMs) ? deletedMs : 0;
+  const restoredUpdatedAt = new Date(Math.max(Date.now(), safeDeletedMs + 2)).toISOString();
+
+  const sourceList = Array.isArray(prevParts)
+    ? prevParts
+    : [
+        ...(Array.isArray(safeEntry.parts) ? safeEntry.parts : []),
+        ...(part ? [part] : []),
+      ];
+
+  const nextParts = sourceList.map((p) => {
+    if (!p || !targetId || String(p.id) !== targetId) return p;
+    return {
+      ...p,
+      updatedAt: restoredUpdatedAt,
+    };
+  });
+
+  const nextTombstones =
+    prevPartTombstones && typeof prevPartTombstones === "object" && !Array.isArray(prevPartTombstones)
+      ? { ...prevPartTombstones }
+      : {
+          ...(safeEntry.partTombstones && typeof safeEntry.partTombstones === "object"
+            ? safeEntry.partTombstones
+            : {}),
+        };
+  if (targetId && nextTombstones[targetId]) {
+    delete nextTombstones[targetId];
+  }
+
+  const next = {
+    ...safeEntry,
+    parts: nextParts,
+  };
+  if (Object.keys(nextTombstones).length > 0) {
+    next.partTombstones = nextTombstones;
+  } else if ("partTombstones" in next) {
+    delete next.partTombstones;
+  }
+  return next;
+}
+
+

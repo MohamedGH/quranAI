@@ -20,7 +20,7 @@ export function BeginnerGuideBanner({ context = "general" }) {
   const isChild = layoutCfg.isChild;
 
   return (
-    <EditableUiSlot elementId="beginnerBanner" inline={false}>
+    <EditableUiSlot elementId="beginnerBanner" inline={false} animatePresence="vertical">
       <div
         role="region"
         aria-label="Guide débutant"

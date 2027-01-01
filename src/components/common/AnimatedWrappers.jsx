@@ -144,13 +144,68 @@ export function smoothScrollElementToContainerTop(container, targetEl, options =
   };
 }
 
+export const PAGE_TRANSITION_ORDER = Object.freeze([
+  "quran",
+  "quran-book",
+  "quran-book3d",
+  "prononciation",
+  "glossaire",
+  "dashboard",
+  "collections",
+  "recordings",
+  "training",
+  "revision",
+  "revision-memorise",
+  "revision-questions",
+  "revision-metadata",
+  "maitrise-ayat",
+  "offline",
+]);
+
+let lastAnimatedPageKey = null;
+
+export function getPageTransitionDirection(prevPageKey, nextPageKey) {
+  if (!prevPageKey || !nextPageKey || prevPageKey === nextPageKey) return "fade";
+  const prevIdx = PAGE_TRANSITION_ORDER.indexOf(prevPageKey);
+  const nextIdx = PAGE_TRANSITION_ORDER.indexOf(nextPageKey);
+  if (prevIdx === -1 || nextIdx === -1) return "fade";
+  return nextIdx > prevIdx ? "forward" : "back";
+}
+
+export function resetPageTransitionHistory() {
+  lastAnimatedPageKey = null;
+}
+
 export function AnimatedPage({ children, pageKey }) {
   const enableAnim = useSelector(sel.enableAnimations);
-  const contentHeightPage = pageKey === "revision" || pageKey === "revision-metadata" || pageKey === "maitrise-ayat";
+  const effectiveAnim = Boolean(enableAnim) && !prefersReducedMotion();
+  const prevPageKeyRef = useRef(pageKey);
+  const directionRef = useRef(getPageTransitionDirection(lastAnimatedPageKey, pageKey));
+
+  if (prevPageKeyRef.current !== pageKey) {
+    directionRef.current = getPageTransitionDirection(prevPageKeyRef.current, pageKey);
+    prevPageKeyRef.current = pageKey;
+  }
+
+  const direction = directionRef.current;
+  const contentHeightPage =
+    pageKey === "revision" ||
+    pageKey === "revision-memorise" ||
+    pageKey === "revision-questions" ||
+    pageKey === "revision-metadata" ||
+    pageKey === "maitrise-ayat";
+
+  useEffect(() => {
+    lastAnimatedPageKey = pageKey || null;
+  }, [pageKey]);
+
   return (
     <div
       key={pageKey}
-      className={`page-container${enableAnim ? " page-anim" : ""}${contentHeightPage ? " page-container-content-height" : ""}`}
+      className={`page-container${effectiveAnim ? " page-anim" : ""}${contentHeightPage ? " page-container-content-height" : ""}`}
+      data-page-key={pageKey}
+      data-page-dir={direction}
+      data-page-anim={effectiveAnim ? "on" : "off"}
       style={{
         flex: contentHeightPage ? "0 0 auto" : 1,
         display: "flex",
@@ -164,6 +219,48 @@ export function AnimatedPage({ children, pageKey }) {
     >
       {children}
     </div>
+  );
+}
+
+function normalizePageRouteKey(routeKey) {
+  const path = String(routeKey || "").split("?")[0].split("#")[0];
+  if (!path || path === "/") return "quran";
+  if (path.startsWith("/quran/book3d") || path.startsWith("/book3d")) return "quran-book3d";
+  if (path.startsWith("/quran/book") || path.startsWith("/book")) return "quran-book";
+  if (path.startsWith("/quran")) return "quran";
+  if (path.startsWith("/revision/memorise")) return "revision-memorise";
+  if (path.startsWith("/revision/questions")) return "revision-questions";
+  if (path.startsWith("/revision-metadata")) return "revision-metadata";
+  if (path.startsWith("/revision")) return "revision";
+  if (path.startsWith("/glossaire")) return "glossaire";
+  return path.replace(/\/+$/, "") || "quran";
+}
+
+export function PageTransitionProgressBar({ routeKey }) {
+  const enableAnim = useSelector(sel.enableAnimations);
+  const effectiveAnim = Boolean(enableAnim) && !prefersReducedMotion();
+  const normalizedKey = normalizePageRouteKey(routeKey);
+  const prevRouteRef = useRef(normalizedKey);
+  const [sweepCount, setSweepCount] = useState(0);
+
+  useEffect(() => {
+    if (prevRouteRef.current !== normalizedKey) {
+      prevRouteRef.current = normalizedKey;
+      if (effectiveAnim) {
+        setSweepCount((n) => n + 1);
+      }
+    }
+  }, [normalizedKey, effectiveAnim]);
+
+  if (!effectiveAnim || sweepCount === 0) return null;
+
+  return (
+    <div
+      key={sweepCount}
+      className="page-transition-bar"
+      data-testid="page-transition-bar"
+      aria-hidden="true"
+    />
   );
 }
 
@@ -269,11 +366,13 @@ export function AnimatedCollapsible({
   testId,
   openDurationMs = INLINE_COLLAPSIBLE_OPEN_MS,
   closeDurationMs = INLINE_COLLAPSIBLE_CLOSE_MS,
+  animateOnMount = true,
 }) {
   const animEnabled = useSelector(sel.submenuAnimationEnabled);
   const effectiveAnim = animEnabled && !prefersReducedMotion();
+  const hasMountedRef = useRef(false);
   const [shouldRender, setShouldRender] = useState(Boolean(isOpen));
-  const [phase, setPhase] = useState(() => (isOpen ? (effectiveAnim ? "opening" : "open") : "closed"));
+  const [phase, setPhase] = useState(() => (isOpen ? (effectiveAnim && animateOnMount ? "opening" : "open") : "closed"));
   const shouldRenderRef = useRef(shouldRender);
   const lastChildrenRef = useRef(children);
   const openTimerRef = useRef(null);
@@ -285,6 +384,8 @@ export function AnimatedCollapsible({
   }
 
   useEffect(() => {
+    const isInitialMount = !hasMountedRef.current;
+    hasMountedRef.current = true;
     if (closeTimerRef.current) {
       clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
@@ -293,7 +394,7 @@ export function AnimatedCollapsible({
     if (isOpen) {
       shouldRenderRef.current = true;
       setShouldRender(true);
-      if (!effectiveAnim) {
+      if (!effectiveAnim || (isInitialMount && !animateOnMount)) {
         if (openTimerRef.current) {
           clearTimeout(openTimerRef.current);
           openTimerRef.current = null;
@@ -361,3 +462,126 @@ export function AnimatedCollapsible({
     </div>
   );
 }
+
+/**
+ * Pure presence hook (no Redux dependency) that keeps an element mounted during
+ * its CSS exit animation while immediately unmounting under prefers-reduced-motion.
+ */
+export function useReducedMotionPresence(isOpen, exitMs = 180) {
+  const effectiveAnim = !prefersReducedMotion();
+  const [shouldRender, setShouldRender] = useState(Boolean(isOpen));
+  const [phase, setPhase] = useState(() => (isOpen ? (effectiveAnim ? "open" : "open") : "closed"));
+  const shouldRenderRef = useRef(shouldRender);
+  const timerRef = useRef(null);
+
+  shouldRenderRef.current = shouldRender;
+
+  useEffect(() => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+
+    if (isOpen) {
+      shouldRenderRef.current = true;
+      setShouldRender(true);
+      setPhase("open");
+      return undefined;
+    }
+
+    if (!effectiveAnim) {
+      shouldRenderRef.current = false;
+      setShouldRender(false);
+      setPhase("closed");
+      return undefined;
+    }
+
+    if (!shouldRenderRef.current) {
+      setPhase("closed");
+      return undefined;
+    }
+
+    setPhase("closing");
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      shouldRenderRef.current = false;
+      setShouldRender(false);
+      setPhase("closed");
+    }, exitMs);
+    return undefined;
+  }, [isOpen, effectiveAnim, exitMs]);
+
+  useEffect(() => () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+  }, []);
+
+  return {
+    shouldRender,
+    isClosing: phase === "closing",
+    phase,
+    effectiveAnim,
+  };
+}
+
+/**
+ * Presence hook wired to app animation preference and prefers-reduced-motion.
+ * Allows overlays, popovers, drawers, toasts, and floating buttons to animate
+ * cleanly on both mount and unmount without inserting extra wrapper DOM nodes.
+ */
+export function useAnimatedPresence(isOpen, exitMs = 180) {
+  const animEnabled = useSelector(sel.submenuAnimationEnabled);
+  const effectiveAnim = Boolean(animEnabled) && !prefersReducedMotion();
+  const [shouldRender, setShouldRender] = useState(Boolean(isOpen));
+  const [phase, setPhase] = useState(() => (isOpen ? "open" : "closed"));
+  const shouldRenderRef = useRef(shouldRender);
+  const timerRef = useRef(null);
+
+  shouldRenderRef.current = shouldRender;
+
+  useEffect(() => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+
+    if (isOpen) {
+      shouldRenderRef.current = true;
+      setShouldRender(true);
+      setPhase("open");
+      return undefined;
+    }
+
+    if (!effectiveAnim) {
+      shouldRenderRef.current = false;
+      setShouldRender(false);
+      setPhase("closed");
+      return undefined;
+    }
+
+    if (!shouldRenderRef.current) {
+      setPhase("closed");
+      return undefined;
+    }
+
+    setPhase("closing");
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      shouldRenderRef.current = false;
+      setShouldRender(false);
+      setPhase("closed");
+    }, exitMs);
+    return undefined;
+  }, [isOpen, effectiveAnim, exitMs]);
+
+  useEffect(() => () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+  }, []);
+
+  return {
+    shouldRender,
+    isClosing: phase === "closing",
+    phase,
+    effectiveAnim,
+  };
+}
+

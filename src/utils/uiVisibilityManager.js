@@ -714,6 +714,22 @@ export const UI_ELEMENTS = Object.freeze([
     defaultVisible: true,
   }),
   Object.freeze({
+    id: "ayatInlinePartDelete",
+    category: "ayat",
+    label: "Suppression Partie Inline",
+    desc: "Boutons de suppression directe ou par clic des parties d'apprentissage directement dans le verset et en plein écran",
+    icon: "🗑",
+    defaultVisible: true,
+  }),
+  Object.freeze({
+    id: "inlineIconsPositionControl",
+    category: "ayat",
+    label: "Sélecteur Position Icônes Inline",
+    desc: "Permet de placer les icônes inline à gauche, au centre ou à droite de chaque verset et en plein écran",
+    icon: "↔️",
+    defaultVisible: true,
+  }),
+  Object.freeze({
     id: "tooltipsToggle",
     category: "header",
     label: "Option Infobulles (Outils)",
@@ -1615,6 +1631,8 @@ const SHORT_ELEMENT_LABELS = Object.freeze({
   ayatInlineGroupFeedback: "Feedback Grp.",
   ayatDiscoveryPartsToggle: "Part./Grp. Déc.",
   minimalistGroupsToggle: "Grp. Minimaliste",
+  ayatInlinePartDelete: "Suppr. Partie",
+  inlineIconsPositionControl: "Pos. Icônes",
   tooltipsToggle: "Infobulles",
   // Player
   playerSurahTitle: "Infos Lecteur",

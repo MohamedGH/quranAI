@@ -54,6 +54,9 @@ export function SurahAllOptionsModal({
   translationLang,
   setTranslationLang,
   TRANS_LABELS = {},
+  // Inline icons placement
+  inlineIconsPosition = "center",
+  onChangeInlineIconsPosition = null,
   // Initial tab
   initialTab = "tajweed",
 }) {
@@ -261,7 +264,6 @@ export function SurahAllOptionsModal({
             minWidth: 0,
             overflowX: "auto",
             overflowY: "hidden",
-            flexWrap: "nowrap",
             WebkitOverflowScrolling: "touch",
             borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
             background: "rgba(255, 255, 255, 0.02)",
@@ -682,6 +684,51 @@ export function SurahAllOptionsModal({
                     >
                       {submenuAnimationEnabled ? "ACTIF ✓" : "DÉSACTIVÉ"}
                     </button>
+                  </div>
+                </EditableUiSlot>
+                <EditableUiSlot elementId="inlineIconsPositionControl" inline={false}>
+                  <div
+                    data-testid="surah-options-inline-icons-position"
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 7,
+                      padding: "9px 12px",
+                      borderRadius: 8,
+                      background: "var(--surface2)",
+                      border: "1px solid rgba(201,168,76,0.22)",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                      <span style={{ fontSize: 10, fontWeight: 700, color: "var(--text)" }}>
+                        ↔️ Position des icônes inline
+                      </span>
+                      <span style={{ fontSize: 9, color: "var(--text3)" }}>
+                        {inlineIconsPosition === "left" ? "À gauche (n°)" : inlineIconsPosition === "right" ? "À droite (maîtrise)" : "Au centre"}
+                      </span>
+                    </div>
+                    <div className="inline-icons-position-selector" role="group" aria-label="Position des icônes inline">
+                      {[
+                        { value: "left", icon: "⬅", label: "Gauche" },
+                        { value: "center", icon: "⌖", label: "Centre" },
+                        { value: "right", icon: "➡", label: "Droite" },
+                      ].map((opt) => {
+                        const active = inlineIconsPosition === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            className={`inline-icons-position-btn${active ? " is-active" : ""}`}
+                            data-testid={`surah-options-inline-icons-position-${opt.value}`}
+                            aria-pressed={active}
+                            onClick={() => onChangeInlineIconsPosition?.(opt.value)}
+                          >
+                            <span aria-hidden="true">{opt.icon}</span>
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </EditableUiSlot>
               </div>

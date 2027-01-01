@@ -9,7 +9,15 @@ import { fileURLToPath } from "url";
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 import { InlineWordDiscovery } from "../src/components/common/InlineWordDiscovery.jsx";
 import { GlossaryTermTooltip } from "../src/components/common/GlossaryTermTooltip.jsx";
-import { smoothScrollElementToContainerTop } from "../src/components/common/AnimatedWrappers.jsx";
+import { Provider } from "react-redux";
+import { store, uiActions } from "../src/store.js";
+import {
+  smoothScrollElementToContainerTop,
+  AnimatedPage,
+  PageTransitionProgressBar,
+  getPageTransitionDirection,
+  resetPageTransitionHistory,
+} from "../src/components/common/AnimatedWrappers.jsx";
 import { applyTooltipsEnabled, areTooltipsEnabled } from "../src/utils/tooltipManager.js";
 import {
   QURAN_PREFERENCE_STORAGE_KEYS,
@@ -430,6 +438,7 @@ describe("6 UX improvements & fixes regression suite", () => {
     const appSrc = readFileSync(resolve(REPO_ROOT, "src/App.jsx"), "utf8");
     const cssSrc = readFileSync(resolve(REPO_ROOT, "src/components/common/app.css"), "utf8");
     expect(appSrc).toContain('id="ayat-inline-right-dock"');
+    expect(appSrc).toContain('className="ayat-scroll-shell"');
     expect(appSrc).toContain("has-inline-right-dock");
     expect(appSrc).toContain("data-has-mastery-col=");
     expect(appSrc).toContain('className="ayat-translation-block"');
@@ -443,11 +452,22 @@ describe("6 UX improvements & fixes regression suite", () => {
     expect(appSrc).toContain("const isOccludedByBottom = hasVisibleMastery");
     expect(appSrc).toContain('checkBottomObstacle(document.querySelector(".surah-floating-nav"))');
     expect(appSrc).toContain('checkBottomObstacle(document.querySelector(".reciter-trigger"))');
+    expect(appSrc).toContain('bodyEl?.querySelector?.(".ayat-right-col")');
+    expect(appSrc).toContain('const rowEl = bodyEl?.closest?.(".ayat-row") || bodyEl || null;');
+    expect(appSrc).toContain("const isRowOutOfView = hasRowRect");
+    expect(appSrc).toContain('data-inline-dock-owner={isInlineDockOwner ? "true" : undefined}');
+    expect(cssSrc).toContain(".ayat-scroll-shell {");
+    expect(cssSrc).toContain('.ayat-scroll.has-inline-right-dock .ayat-row[data-inline-dock-owner="true"]');
     expect(cssSrc).toContain("@media (max-width: 768px)");
     expect(cssSrc).toContain("@media (max-width: 480px)");
     expect(cssSrc).toContain(".ayat-inline-right-dock.is-active");
     expect(cssSrc).toContain('.ayat-inline-right-dock.is-active[data-dock-occluded="true"]');
-    expect(cssSrc).toContain("position: fixed;");
+    expect(cssSrc).toContain("@keyframes ayatDockSectionIn");
+    expect(cssSrc).toContain("@keyframes ayatRailEnter");
+    expect(cssSrc).toContain("transition: opacity .2s ease, transform .24s cubic-bezier(.16, 1, .3, 1), visibility .2s ease;");
+    expect(cssSrc).toContain("position: absolute;");
+    expect(cssSrc).toContain("max-width: calc(100% - 12px);");
+    expect(cssSrc).not.toMatch(/\.ayat-inline-right-dock\.is-active\s*\{[^}]*position:\s*fixed;/);
     expect(cssSrc).toContain(".ayat-scroll.has-inline-right-dock .ayat-main");
     expect(cssSrc).toContain(".ayat-scroll.has-inline-right-dock .ayat-mastery-col");
     expect(cssSrc).toContain("overflow: visible;");
@@ -462,5 +482,214 @@ describe("6 UX improvements & fixes regression suite", () => {
     expect(cssSrc).toContain("--inline-dock-w: 84px;");
     expect(cssSrc).toContain("--inline-dock-gutter: 94px;");
   });
+
+  it("supports list fullscreen mode hiding headers and bars except navigation on the Quran page", () => {
+    const appSrc = readFileSync(resolve(REPO_ROOT, "src/App.jsx"), "utf8");
+    const cssSrc = readFileSync(resolve(REPO_ROOT, "src/components/common/app.css"), "utf8");
+
+    expect(appSrc).toContain('safeGetItem("quran_list_fullscreen", false)');
+    expect(appSrc).toContain('safeSetItem("quran_list_fullscreen", listFullscreen)');
+    expect(appSrc).toContain("is-list-fullscreen");
+    expect(appSrc).toContain('data-list-fullscreen={listFullscreen ? "true" : "false"}');
+    expect(appSrc).toContain("data-active-page={activePage}");
+    expect(appSrc).toContain('data-testid="list-fullscreen-toggle-btn"');
+    expect(appSrc).toContain('data-testid="header-bar-toggle-list-fullscreen"');
+
+    // Toggle button must live directly inside header (outside .header-actions) so it stays reachable to exit
+    const navSlotEnd = appSrc.indexOf('</nav>\n          </EditableUiSlot>');
+    const toggleBtnIdx = appSrc.indexOf('data-testid="list-fullscreen-toggle-btn"');
+    const headerActionsIdx = appSrc.indexOf('<div className="header-actions">');
+    expect(navSlotEnd).toBeGreaterThan(-1);
+    expect(toggleBtnIdx).toBeGreaterThan(navSlotEnd);
+    expect(headerActionsIdx).toBeGreaterThan(toggleBtnIdx);
+
+    // CSS hides logo, header actions, bars menu, beginner banner, surah header, study recency bar, and presentation picker
+    expect(cssSrc).toContain('.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .header-logo');
+    expect(cssSrc).toContain('.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .header-actions');
+    expect(cssSrc).toContain('.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .header-bars-menu-wrap');
+    expect(cssSrc).toContain('.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .main > .m-surah-header-container');
+    expect(cssSrc).toContain('.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .main > .study-recency-legend-bar');
+    expect(cssSrc).toContain('.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .main > .vp-live-bar');
+    expect(cssSrc).toContain('.app.is-list-fullscreen[data-active-page="quran"] .header-nav');
+  });
+
+  it("keeps UI editor reachable via recovery button and Barres menu when headerBar or headerActions is hidden", () => {
+    const appSrc = readFileSync(resolve(REPO_ROOT, "src/App.jsx"), "utf8");
+    const cssSrc = readFileSync(resolve(REPO_ROOT, "src/components/common/app.css"), "utf8");
+
+    expect(appSrc).toContain('data-testid="ui-edit-recovery-btn"');
+    expect(appSrc).toContain('data-testid="header-bar-open-ui-editor"');
+    expect(appSrc).toContain('isElementVisible(uiElementsVisibility, "headerBar")');
+    expect(appSrc).toContain('isElementVisible(uiElementsVisibility, "headerActions")');
+    expect(appSrc).toContain("const shouldShowUiRecovery = !uiEditMode && (!isHeaderBarShownForRecovery || !isHeaderActionsShownForRecovery);");
+
+    // Recovery button must live outside </header> so removing headerBar cannot hide it
+    const headerCloseIdx = appSrc.indexOf("</header>");
+    const recoveryBtnIdx = appSrc.indexOf('data-testid="ui-edit-recovery-btn"');
+    expect(headerCloseIdx).toBeGreaterThan(-1);
+    expect(recoveryBtnIdx).toBeGreaterThan(headerCloseIdx);
+
+    expect(cssSrc).toContain(".ui-edit-recovery-btn {");
+    expect(cssSrc).toContain(".ui-edit-recovery-btn.is-header-hidden {");
+    expect(cssSrc).toContain(".ui-edit-recovery-btn.is-header-visible {");
+    expect(cssSrc).toContain(".header-bars-action-btn {");
+  });
+
+  it("animates Quran page panels, drawers, popovers, swipe overlays, context menu, and fullscreen transitions without layout breaks", () => {
+    const appSrc = readFileSync(resolve(REPO_ROOT, "src/App.jsx"), "utf8");
+    const surahHeaderSrc = readFileSync(resolve(REPO_ROOT, "src/components/common/SurahHeader.jsx"), "utf8");
+    const vpSrc = readFileSync(resolve(REPO_ROOT, "src/components/common/VersePresentationPicker.jsx"), "utf8");
+    const swipeIndicatorSrc = readFileSync(resolve(REPO_ROOT, "src/components/common/SwipeActionIndicator.jsx"), "utf8");
+    const cssSrc = readFileSync(resolve(REPO_ROOT, "src/components/common/app.css"), "utf8");
+
+    expect(appSrc).toContain("useAnimatedPresence");
+    expect(appSrc).toContain("headerBarsMenuPresence.shouldRender");
+    expect(appSrc).toContain("swipeHudPresence.shouldRender");
+    expect(appSrc).toContain("selMenuPresence.shouldRender");
+    expect(appSrc).toContain("uiRecoveryPresence.shouldRender");
+    expect(appSrc).toContain('className="voice-input-collapse"');
+
+    expect(vpSrc).toContain('<AnimatedCollapsible isOpen={showFineTune} className="vp-live-tune-collapse">');
+    expect(surahHeaderSrc).toContain('<AnimatedCollapsible isOpen={showSurahInfo} className="m-surah-info-collapse">');
+    expect(surahHeaderSrc).toContain('<AnimatedCollapsible isOpen={showRootPanel} className="m-inline-panel-collapse">');
+    expect(surahHeaderSrc).toContain('<AnimatedCollapsible isOpen={showMasteryFilter} className="m-inline-panel-collapse">');
+    expect(surahHeaderSrc).toContain('<AnimatedCollapsible isOpen={showAyatJump} className="m-inline-panel-collapse">');
+    expect(surahHeaderSrc).toContain("tajweedDrawerPresence.shouldRender");
+    expect(surahHeaderSrc).toContain("optionsDrawerPresence.shouldRender");
+    expect(surahHeaderSrc).toContain("langDrawerPresence.shouldRender");
+    expect(swipeIndicatorSrc).toContain("useReducedMotionPresence");
+
+    expect(cssSrc).toContain("@keyframes panelDropdownOut");
+    expect(cssSrc).toContain("@keyframes slideDownDrawer");
+    expect(cssSrc).toContain("@keyframes swipeIndicatorInLeft");
+    expect(cssSrc).toContain("@keyframes swipeIndicatorOutLeft");
+    expect(cssSrc).toContain("@keyframes swipeHudIn");
+    expect(cssSrc).toContain("@keyframes swipeHudOut");
+    expect(cssSrc).toContain("@keyframes selContextIn");
+    expect(cssSrc).toContain("@keyframes selContextOut");
+    expect(cssSrc).toContain("@keyframes uiEditToolbarIn");
+    expect(cssSrc).toContain("@keyframes recoveryPillIn");
+    expect(cssSrc).toContain("@keyframes recoveryPillOut");
+    expect(cssSrc).toContain("@keyframes quranFloatIn");
+    // List fullscreen collapses smoothly instead of abrupt display: none
+    expect(cssSrc).toContain("max-height: 0 !important;");
+    expect(cssSrc).not.toMatch(/\.app\.is-list-fullscreen\[data-active-page="quran"\][^{]*\{[^}]*display:\s*none\s*!important;/);
+  });
+
+  it("animates toggled header and Quran page bars smoothly in and out without initial-load flicker", () => {
+    const slotSrc = readFileSync(resolve(REPO_ROOT, "src/components/common/EditableUiSlot.jsx"), "utf8");
+    const appSrc = readFileSync(resolve(REPO_ROOT, "src/App.jsx"), "utf8");
+    const surahHeaderSrc = readFileSync(resolve(REPO_ROOT, "src/components/common/SurahHeader.jsx"), "utf8");
+    const vpSrc = readFileSync(resolve(REPO_ROOT, "src/components/common/VersePresentationPicker.jsx"), "utf8");
+    const bannerSrc = readFileSync(resolve(REPO_ROOT, "src/components/common/BeginnerGuideBanner.jsx"), "utf8");
+    const cssSrc = readFileSync(resolve(REPO_ROOT, "src/components/common/app.css"), "utf8");
+
+    // EditableUiSlot supports opt-in vertical/horizontal animated presence without animating on initial mount
+    expect(slotSrc).toContain("function AnimatedHorizontalBar(");
+    expect(slotSrc).toContain("animatePresence = false");
+    expect(slotSrc).toContain("animateOnMount={false}");
+    expect(slotSrc).toContain("ui-bar-collapse--${elementId}");
+    expect(slotSrc).toContain("ui-bar-h-collapse--${elementId}");
+
+    // All 7 toggled bar slots opt into animated presence
+    expect(appSrc).toContain('<EditableUiSlot elementId="headerBar" inline={false} className="ui-edit-header-container" animatePresence="vertical">');
+    expect(appSrc).toContain('<EditableUiSlot elementId="headerActions" inline={true} showPlaceholder={true} animatePresence="horizontal">');
+    expect(appSrc).toContain('<EditableUiSlot elementId="studyRecencyBar" inline={false} animatePresence="vertical">');
+    expect(surahHeaderSrc).toContain('<EditableUiSlot elementId="surahHeaderCard" inline={false} className="ui-edit-header-container" animatePresence="vertical">');
+    expect(surahHeaderSrc).toContain('<EditableUiSlot elementId="surahActionsBar" inline={false} className="ui-edit-header-container" animatePresence="vertical">');
+    expect(vpSrc).toContain('<EditableUiSlot elementId="versePresentationPicker" inline={false} animatePresence="vertical">');
+    expect(bannerSrc).toContain('<EditableUiSlot elementId="beginnerBanner" inline={false} animatePresence="vertical">');
+
+    // CSS defines smooth vertical/horizontal bar transitions, z-index safety, and reduced-motion opt-out
+    expect(cssSrc).toContain(".ui-bar-collapse--headerBar {");
+    expect(cssSrc).toContain(".ui-bar-h-collapse {");
+    expect(cssSrc).toContain("@keyframes uiBarHIn {");
+    expect(cssSrc).toContain("@keyframes uiBarHOut {");
+    expect(cssSrc).toContain("@keyframes uiBarHInnerIn {");
+    expect(cssSrc).toContain("@keyframes uiBarHInnerOut {");
+    expect(cssSrc).toContain(".header > .ui-bar-h-collapse--headerActions");
+    expect(cssSrc).toContain(".main > .ui-bar-collapse--studyRecencyBar");
+    expect(cssSrc).toContain(".main > .ui-bar-collapse--versePresentationPicker");
+    expect(cssSrc).toContain(".main > .ui-bar-collapse--beginnerBanner");
+  });
+
+  it("animates every page change with direction-aware slide/fade, progress sweep, active nav settle, and no horizontal overflow", () => {
+    resetPageTransitionHistory();
+    expect(getPageTransitionDirection(null, "quran")).toBe("fade");
+    expect(getPageTransitionDirection("quran", "quran")).toBe("fade");
+    expect(getPageTransitionDirection("quran", "dashboard")).toBe("forward");
+    expect(getPageTransitionDirection("dashboard", "quran")).toBe("back");
+    expect(getPageTransitionDirection("revision", "revision-memorise")).toBe("forward");
+    expect(getPageTransitionDirection("revision-questions", "revision")).toBe("back");
+    expect(getPageTransitionDirection("unknown-a", "quran")).toBe("fade");
+
+    // Ensure animations are enabled for the rendered test
+    if (!store.getState().ui.enableAnimations) {
+      store.dispatch(uiActions.toggleEnableAnimations());
+    }
+
+    const { rerender, queryByTestId, container } = render(
+      <Provider store={store}>
+        <PageTransitionProgressBar routeKey="/quran/1/1" />
+        <AnimatedPage pageKey="quran">
+          <div>Quran view</div>
+        </AnimatedPage>
+      </Provider>
+    );
+    // Initial mount stays calm: fade direction and no top sweep bar yet
+    expect(container.querySelector(".page-container")?.getAttribute("data-page-dir")).toBe("fade");
+    expect(container.querySelector(".page-container")?.getAttribute("data-page-anim")).toBe("on");
+    expect(queryByTestId("page-transition-bar")).toBeNull();
+
+    // Changing only ayat inside /quran does NOT trigger page-transition sweep
+    rerender(
+      <Provider store={store}>
+        <PageTransitionProgressBar routeKey="/quran/1/2" />
+        <AnimatedPage pageKey="quran">
+          <div>Quran view</div>
+        </AnimatedPage>
+      </Provider>
+    );
+    expect(queryByTestId("page-transition-bar")).toBeNull();
+
+    // Changing to dashboard slides forward and shows the top sweep bar
+    rerender(
+      <Provider store={store}>
+        <PageTransitionProgressBar routeKey="/dashboard" />
+        <AnimatedPage pageKey="dashboard">
+          <div>Dashboard view</div>
+        </AnimatedPage>
+      </Provider>
+    );
+    expect(container.querySelector(".page-container")?.getAttribute("data-page-dir")).toBe("forward");
+    expect(queryByTestId("page-transition-bar")).not.toBeNull();
+
+    // Changing back to quran slides backward
+    rerender(
+      <Provider store={store}>
+        <PageTransitionProgressBar routeKey="/quran/1" />
+        <AnimatedPage pageKey="quran">
+          <div>Quran view</div>
+        </AnimatedPage>
+      </Provider>
+    );
+    expect(container.querySelector(".page-container")?.getAttribute("data-page-dir")).toBe("back");
+
+    const appSrc = readFileSync(resolve(REPO_ROOT, "src/App.jsx"), "utf8");
+    const cssSrc = readFileSync(resolve(REPO_ROOT, "src/components/common/app.css"), "utf8");
+    expect(appSrc).toContain("<PageTransitionProgressBar routeKey={location.pathname} />");
+    expect(appSrc).toContain('<AnimatedPage pageKey="revision-memorise">');
+    expect(appSrc).toContain('<AnimatedPage pageKey="revision-questions">');
+    expect(cssSrc).toContain("@keyframes pageEnterFade");
+    expect(cssSrc).toContain("@keyframes pageEnterForward");
+    expect(cssSrc).toContain("@keyframes pageEnterBack");
+    expect(cssSrc).toContain("@keyframes pageTransitionSweep");
+    expect(cssSrc).toContain("@keyframes navTabActivate");
+    expect(cssSrc).toContain("@keyframes pageLoadingIn");
+    expect(cssSrc).toContain("overflow-x: clip !important;");
+  });
 });
+
+
+
 

@@ -46,10 +46,13 @@ import {
   buildWordTypeLookupMap,
   computeRootHighlightMap,
   getAyatsForRootHighlightScope,
+  removeLearningPartFromEntry,
   resolveEffectivePartColor,
   resolveGlobalWordStyle,
   resolveWordRootHighlight,
+  restoreDeletedLearningPartToEntry,
 } from "../../utils/partGroupSelection.js";
+import { TOMBSTONE_SCOPES, recordLocalTombstone } from "../../utils/syncTombstones.js";
 
 // Helper for Arabic Eastern digits: e.g. 108 -> ۱۰۸
 function toArabicDigits(num) {
@@ -63,7 +66,7 @@ const normalizeAr = (s) => (s ? s.replace(/[ً-ٰٟ]/g, "").replace(/آ|أ|إ|ٱ
 const PART_COLORS  = ["rgba(201,168,76,.22)","rgba(62,184,160,.18)","rgba(111,207,154,.18)","rgba(224,90,90,.15)","rgba(200,120,255,.15)"];
 const PART_BORDERS = ["var(--gold)","var(--teal)","var(--green)","var(--red)","#c878ff"];
 
-const FullscreenPartGroups = React.memo(function FullscreenPartGroups({ groups = [], ayatWords = [], partTemplates = [] }) {
+const FullscreenPartGroups = React.memo(function FullscreenPartGroups({ groups = [], ayatWords = [], partTemplates = [], onDeletePart = null }) {
   if (!groups.length) return null;
   const templateById = new Map(
     (Array.isArray(partTemplates) ? partTemplates : []).filter(t => t && t.id).map(t => [t.id, t])
@@ -94,7 +97,33 @@ const FullscreenPartGroups = React.memo(function FullscreenPartGroups({ groups =
                       style={{ minWidth:0, padding:"7px 9px", borderRadius:7, border:"1px solid " + (partColor || "rgba(255,255,255,0.09)"), background:partColor ? partColor + "12" : "rgba(255,255,255,0.035)" }}>
                       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, color:"var(--text2)", fontSize:9, marginBottom:partText ? 3 : 0 }}>
                         <span>{part.name || ("Partie " + (index + 1))}</span>
-                        {part.learned && <span style={{ color:"var(--green)", flexShrink:0 }}>✓ APPRISE</span>}
+                        <span style={{ display:"inline-flex", alignItems:"center", gap:6, flexShrink:0 }}>
+                          {part.learned && <span style={{ color:"var(--green)", flexShrink:0 }}>✓ APPRISE</span>}
+                          {onDeletePart && part?.id != null && (
+                            <EditableUiSlot elementId="ayatInlinePartDelete" inline={true}>
+                              <button
+                                type="button"
+                                data-testid={"fs-group-delete-part-btn-" + part.id}
+                                aria-label={"Supprimer la partie " + (part.name || (index + 1))}
+                                title="Supprimer cette partie"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onDeletePart(part);
+                                }}
+                                style={{
+                                  padding: "1px 6px",
+                                  borderRadius: 4,
+                                  border: "1px solid rgba(224,90,90,0.42)",
+                                  background: "rgba(224,90,90,0.14)",
+                                  color: "var(--red, #e05a5a)",
+                                  fontSize: 9.5,
+                                  cursor: "pointer",
+                                  lineHeight: 1.3,
+                                }}
+                              >🗑</button>
+                            </EditableUiSlot>
+                          )}
+                        </span>
                       </div>
                       {partText && <div dir="rtl" style={{ fontFamily:"'Amiri Quran',serif", fontSize:19, lineHeight:1.8, color:"#f8f5ed", overflowWrap:"anywhere" }}>{partText}</div>}
                     </div>
@@ -223,11 +252,16 @@ export function AyatFullScreenModal({
   onDiscoveryHideAll,
   onDiscoveryClose,
   transitionOrigin = null,
+  onDeletePart = null,
+  onRestoreDeletedPart = null,
+  inlineIconsPosition = "center",
+  onChangeInlineIconsPosition = null,
 }) {
   // Detect mobile screen width
   const [isMobile, setIsMobile] = useState(() => (typeof window !== "undefined" ? window.innerWidth <= 640 : false));
   const uxMode = useSelector(sel.uxMode || ((s) => s?.ui?.uxMode || "standard"));
   const enableAnimations = useSelector(sel.enableAnimations || ((s) => s?.ui?.enableAnimations !== false));
+  const uiElementsVisibility = useSelector(sel.uiElementsVisibility || ((s) => s?.ui?.uiElementsVisibility || {}));
   const isChild = uxMode === "child";
   const isBeginner = uxMode === "beginner";
   const isLowVision = uxMode === "low_vision";
@@ -342,7 +376,19 @@ export function AyatFullScreenModal({
   const [showColorPickerModal, setShowColorPickerModal] = useState(false);
   const [showReciterModal, setShowReciterModal] = useState(false);
   const [reciterSearch, setReciterSearch] = useState("");
+  const [fsPartDeleteMode, setFsPartDeleteMode] = useState(false);
+  const [fsPartDeleteFeedback, setFsPartDeleteFeedback] = useState(null);
+  const fsPartDeleteTimerRef = useRef(null);
   const scrollContainerRef = useRef(null);
+
+  useEffect(() => () => {
+    if (fsPartDeleteTimerRef.current) clearTimeout(fsPartDeleteTimerRef.current);
+  }, []);
+
+  useEffect(() => {
+    setFsPartDeleteMode(false);
+    setFsPartDeleteFeedback(null);
+  }, [ayat?.numberInSurah]);
 
   // Memoize the fullscreen word and group projections instead of rebuilding them on every control update.
   const ayatWords = useMemo(() => ayat?.text ? ayat.text.split(" ").filter(Boolean) : [], [ayat?.text]);
@@ -785,6 +831,8 @@ export function AyatFullScreenModal({
           setShowTajweedGuide(false);
         } else if (showColorPickerModal) {
           setShowColorPickerModal(false);
+        } else if (fsPartDeleteMode) {
+          setFsPartDeleteMode(false);
         } else {
           if (onExitToNormalMode) onExitToNormalMode();
           else onClose();
@@ -810,7 +858,7 @@ export function AyatFullScreenModal({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, ayat, ayats.length, onClose, onExitToNormalMode, onSelectAyat, onTogglePlay, toggleNativeFullscreen, showReciterModal, showQuickSettings, showTajweedGuide, showColorPickerModal]);
+  }, [isOpen, ayat, ayats.length, onClose, onExitToNormalMode, onSelectAyat, onTogglePlay, toggleNativeFullscreen, showReciterModal, showQuickSettings, showTajweedGuide, showColorPickerModal, fsPartDeleteMode]);
 
   // Scroll to top when ayat changes
   useEffect(() => {
@@ -845,6 +893,80 @@ export function AyatFullScreenModal({
         toRevise: !d.toRevise,
       }));
     }
+  };
+
+  const showFsPartDeleteBanner = (feedback, durationMs = 9000) => {
+    if (fsPartDeleteTimerRef.current) {
+      clearTimeout(fsPartDeleteTimerRef.current);
+      fsPartDeleteTimerRef.current = null;
+    }
+    setFsPartDeleteFeedback(feedback);
+    if (feedback && durationMs > 0) {
+      fsPartDeleteTimerRef.current = setTimeout(() => {
+        setFsPartDeleteFeedback(null);
+      }, durationMs);
+    }
+  };
+
+  const handleDeleteFsPart = (part) => {
+    if (!part || part.id == null) return;
+    const partIdStr = String(part.id);
+    const prevParts = Array.isArray(ld?.parts) ? ld.parts : [];
+    const prevPartTombstones = ld?.partTombstones || null;
+    let undoSnapshot = null;
+    if (typeof onDeletePart === "function") {
+      undoSnapshot = onDeletePart(part, { silentBanner: true });
+    }
+    if (!undoSnapshot && typeof setLData === "function") {
+      const tombstone = recordLocalTombstone(
+        TOMBSTONE_SCOPES.LEARN_PARTS,
+        `${selectedSurah.number}:${currentAyatNum}:${partIdStr}`
+      );
+      setLData(selectedSurah.number, currentAyatNum, (d) => removeLearningPartFromEntry(d, partIdStr, tombstone));
+      undoSnapshot = {
+        kind: "part",
+        surahNum: selectedSurah.number,
+        ayatNum: currentAyatNum,
+        part,
+        prevParts,
+        prevPartTombstones,
+        deletedAt: tombstone?.deletedAt || new Date().toISOString(),
+      };
+    }
+    const remainingCount = prevParts.filter((p) => String(p?.id ?? "") !== partIdStr).length;
+    if (remainingCount === 0) {
+      setFsPartDeleteMode(false);
+    }
+    const partLabel = part.name || (part.text ? `« ${part.text.slice(0, 26)}${part.text.length > 26 ? "…" : ""} »` : "cette partie");
+    showFsPartDeleteBanner({
+      icon: "🗑",
+      message: `Partie ${partLabel} supprimée.`,
+      color: "#e05a5a",
+      undoSnapshot,
+    }, 9000);
+  };
+
+  const handleUndoFsPartDelete = () => {
+    const snap = fsPartDeleteFeedback?.undoSnapshot;
+    if (!snap) return;
+    if (typeof onRestoreDeletedPart === "function") {
+      onRestoreDeletedPart(snap);
+    } else if (typeof setLData === "function") {
+      setLData(snap.surahNum, snap.ayatNum, (d) =>
+        restoreDeletedLearningPartToEntry(d, {
+          part: snap.part,
+          prevParts: snap.prevParts,
+          prevPartTombstones: snap.prevPartTombstones,
+          deletedAt: snap.deletedAt,
+        })
+      );
+    }
+    const partLabel = snap.part?.name || (snap.part?.text ? `« ${snap.part.text.slice(0, 26)}${snap.part.text.length > 26 ? "…" : ""} »` : "cette partie");
+    showFsPartDeleteBanner({
+      icon: "↺",
+      message: `Partie ${partLabel} restaurée.`,
+      color: "#3eb8a0",
+    }, 5000);
   };
 
   // Reciters lookup
@@ -1155,6 +1277,14 @@ export function AyatFullScreenModal({
           onClose={onDiscoveryClose}
           selectedGlobalWordColor={selectedGlobalWordColor}
           activeWordType={activeGlobalWordType}
+          onDeletePart={(setLData || onDeletePart) ? (partMetaOrId) => {
+            const targetId = typeof partMetaOrId === "object" ? partMetaOrId?.id : partMetaOrId;
+            const targetPart = (ld?.parts || []).find(p => String(p?.id ?? "") === String(targetId ?? ""));
+            if (targetPart) handleDeleteFsPart(targetPart);
+          } : null}
+          canDeletePartsInline={Boolean(!minimalistGroupsMode && (setLData || onDeletePart) && uiElementsVisibility?.ayatInlinePartDelete !== false)}
+          isPartDeleteMode={fsPartDeleteMode}
+          controlsPlacement={inlineIconsPosition}
         />
       );
     }
@@ -1349,6 +1479,10 @@ export function AyatFullScreenModal({
                 data-testid={part ? "fullscreen-part-" + part.id : undefined}
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (fsPartDeleteMode && part) {
+                    handleDeleteFsPart(part);
+                    return;
+                  }
                   if (partGroupSelectionId && part) {
                     setLData?.(selectedSurah.number, currentAyatNum, d => ({
                       ...d,
@@ -1359,17 +1493,19 @@ export function AyatFullScreenModal({
                   if (hasAnyInteractiveAideMemoire) return;
                   if (canPlay && part) onPlayPartInline?.(part, false);
                 }}
-                title={partGroupSelectionId
-                  ? (part ? (part.groupId === partGroupSelectionId ? "Déjà dans ce bloc" : "Ajouter cette partie au bloc") : "Aucune partie")
-                  : (hasAnyInteractiveAideMemoire ? undefined : (canPlay ? (isPartPlaying ? "Arrêter" : "Écouter cette partie") : undefined))}
+                title={fsPartDeleteMode && part
+                  ? "Cliquer pour supprimer cette partie"
+                  : (partGroupSelectionId
+                    ? (part ? (part.groupId === partGroupSelectionId ? "Déjà dans ce bloc" : "Ajouter cette partie au bloc") : "Aucune partie")
+                    : (hasAnyInteractiveAideMemoire ? undefined : (canPlay ? (isPartPlaying ? "Arrêter" : "Écouter cette partie") : undefined)))}
                 style={{
                   display: "inline-block",
-                  background: partGroupSelectionId && part ? "rgba(201,168,76,.12)" : segBg,
-                  border: partGroupSelectionId && part ? "2px dashed var(--gold2)" : segBorder,
+                  background: fsPartDeleteMode && part ? "rgba(224,90,90,0.16)" : (partGroupSelectionId && part ? "rgba(201,168,76,.12)" : segBg),
+                  border: fsPartDeleteMode && part ? "2px dashed #e05a5a" : (partGroupSelectionId && part ? "2px dashed var(--gold2)" : segBorder),
                   borderRadius: 8,
                   padding: "2px 8px",
                   margin: "3px 4px",
-                  cursor: partGroupSelectionId && part ? "pointer" : (hasAnyInteractiveAideMemoire ? "pointer" : (canPlay ? "pointer" : "default")),
+                  cursor: (fsPartDeleteMode || partGroupSelectionId) && part ? "pointer" : (hasAnyInteractiveAideMemoire ? "pointer" : (canPlay ? "pointer" : "default")),
                   outline: partGroupSelectionId && part?.groupId === partGroupSelectionId ? "2px solid rgba(201,168,76,.35)" : "none",
                   transition: "background .12s, border-color .12s",
                   boxShadow: isPartPlaying ? "0 0 14px rgba(62,184,160,0.4)" : "none",
@@ -2213,6 +2349,60 @@ export function AyatFullScreenModal({
                   </button>
                 )}
 
+                {/* Inline Icons Position Selector */}
+                {onChangeInlineIconsPosition && (
+                  <EditableUiSlot elementId="inlineIconsPositionControl" inline={true}>
+                    <div
+                      data-testid="fs-header-inline-icons-position"
+                      role="group"
+                      aria-label="Position des icônes inline"
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        background: "rgba(255,255,255,0.04)",
+                        borderRadius: "var(--radius-sm)",
+                        border: "1px solid rgba(255,255,255,0.1)",
+                        padding: 2,
+                        gap: 2,
+                      }}
+                    >
+                      {[
+                        { value: "left", icon: "⬅", title: "Icônes inline à gauche" },
+                        { value: "center", icon: "⌖", title: "Icônes inline au centre" },
+                        { value: "right", icon: "➡", title: "Icônes inline à droite" },
+                      ].map((opt) => {
+                        const active = inlineIconsPosition === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            data-testid={`fs-header-inline-icons-position-${opt.value}`}
+                            aria-pressed={active}
+                            title={opt.title}
+                            onClick={() => onChangeInlineIconsPosition(opt.value)}
+                            style={{
+                              background: active ? "rgba(201,168,76,0.22)" : "transparent",
+                              border: active ? "1px solid rgba(201,168,76,0.65)" : "1px solid transparent",
+                              borderRadius: 4,
+                              color: active ? "var(--gold2)" : "var(--text3)",
+                              fontSize: 10,
+                              minWidth: 22,
+                              height: 22,
+                              padding: "0 4px",
+                              cursor: "pointer",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                            }}
+                          >
+                            {opt.icon}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </EditableUiSlot>
+                )}
+
                 {/* Browser Fullscreen Trigger */}
                 <button
                   id="btn-fs-native"
@@ -2376,6 +2566,40 @@ export function AyatFullScreenModal({
                   {fullScreenOption ? "ACTIVÉ ✓" : "DÉSACTIVÉ"}
                 </button>
               </div>
+            )}
+
+            {/* Inline Icons Placement */}
+            {onChangeInlineIconsPosition && (
+              <EditableUiSlot elementId="inlineIconsPositionControl" inline={false}>
+                <div
+                  data-testid="fs-settings-inline-icons-position"
+                  style={{ display: "flex", flexDirection: "column", gap: 8, padding: "8px 0", borderBottom: "1px solid rgba(255,255,255,0.06)" }}
+                >
+                  <span style={{ fontSize: 12, color: "var(--text)" }}>Position des icônes inline</span>
+                  <div className="inline-icons-position-selector" role="group" aria-label="Position des icônes inline">
+                    {[
+                      { value: "left", icon: "⬅", label: "Gauche" },
+                      { value: "center", icon: "⌖", label: "Centre" },
+                      { value: "right", icon: "➡", label: "Droite" },
+                    ].map((opt) => {
+                      const active = inlineIconsPosition === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          className={`inline-icons-position-btn${active ? " is-active" : ""}`}
+                          data-testid={`fs-settings-inline-icons-position-${opt.value}`}
+                          aria-pressed={active}
+                          onClick={() => onChangeInlineIconsPosition(opt.value)}
+                        >
+                          <span aria-hidden="true">{opt.icon}</span>
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </EditableUiSlot>
             )}
 
             {/* Native Fullscreen */}
@@ -3370,9 +3594,9 @@ export function AyatFullScreenModal({
             )}
           </div>
 
-          {/* Active Selection / Aide-Mémoire Mode Banner */}
-          <AnimatedCollapsible isOpen={Boolean(isSelecting || partGroupSelectionId)} testId="fullscreen-selection-collapsible">
-          {(isSelecting || partGroupSelectionId) ? (
+          {/* Active Selection / Aide-Mémoire / Part Delete Mode Banner */}
+          <AnimatedCollapsible isOpen={Boolean(isSelecting || partGroupSelectionId || fsPartDeleteMode)} testId="fullscreen-selection-collapsible">
+          {(isSelecting || partGroupSelectionId || fsPartDeleteMode) ? (
             <div
               data-testid="fullscreen-selection-banner"
               style={{
@@ -3383,9 +3607,11 @@ export function AyatFullScreenModal({
                 maxWidth: 750,
                 padding: "8px 12px",
                 borderRadius: 8,
-                background: partSelectStep === 'start' ? "rgba(201,168,76,0.15)" : "rgba(62,184,160,0.15)",
-                border: `1px solid ${partSelectStep === 'start' ? "var(--gold)" : "var(--teal)"}`,
-                color: partSelectStep === 'start' ? "var(--gold2)" : "var(--teal2)",
+                background: fsPartDeleteMode
+                  ? "rgba(224,90,90,0.16)"
+                  : (partSelectStep === 'start' ? "rgba(201,168,76,0.15)" : "rgba(62,184,160,0.15)"),
+                border: `1px solid ${fsPartDeleteMode ? "#e05a5a" : (partSelectStep === 'start' ? "var(--gold)" : "var(--teal)")}`,
+                color: fsPartDeleteMode ? "#ff9b9b" : (partSelectStep === 'start' ? "var(--gold2)" : "var(--teal2)"),
                 fontSize: 10,
                 fontFamily: "'Cinzel',serif",
                 letterSpacing: 0.5,
@@ -3394,14 +3620,17 @@ export function AyatFullScreenModal({
               }}
             >
               <span>
-                {partGroupSelectionId
-                  ? "AJOUT AU BLOC — CLIQUEZ SUR UNE PARTIE EXISTANTE DANS L’AYAT"
-                  : partSelectStep === 'start'
-                    ? "① CLIQUEZ SUR LE PREMIER MOT DE LA PARTIE"
-                    : `② CLIQUEZ SUR LE DERNIER MOT — DÉBUT : "${ayatWords[partSelectStart]}"`}
+                {fsPartDeleteMode
+                  ? "SUPPRESSION PARTIE — CLIQUEZ SUR UNE PARTIE DANS L’AYAT POUR LA SUPPRIMER"
+                  : partGroupSelectionId
+                    ? "AJOUT AU BLOC — CLIQUEZ SUR UNE PARTIE EXISTANTE DANS L’AYAT"
+                    : partSelectStep === 'start'
+                      ? "① CLIQUEZ SUR LE PREMIER MOT DE LA PARTIE"
+                      : `② CLIQUEZ SUR LE DERNIER MOT — DÉBUT : "${ayatWords[partSelectStart]}"`}
               </span>
               <button
                 onClick={() => {
+                  setFsPartDeleteMode(false);
                   if (partGroupSelectionId) onStartPartGroupSelection?.(null);
                   setPartSelectAyat?.(null);
                   setPartSelectStep?.(null);
@@ -3419,11 +3648,68 @@ export function AyatFullScreenModal({
                   flexShrink: 0,
                 }}
               >
-                ANNULER
+                {fsPartDeleteMode ? "TERMINER" : "ANNULER"}
               </button>
             </div>
           ) : null}
           </AnimatedCollapsible>
+
+          {fsPartDeleteFeedback && (
+            <div
+              data-testid="fs-part-delete-feedback"
+              role="status"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+                width: "100%",
+                maxWidth: 750,
+                padding: "7px 12px",
+                borderRadius: 8,
+                border: `1px solid ${(fsPartDeleteFeedback.color || "#e05a5a")}88`,
+                background: `linear-gradient(90deg, ${(fsPartDeleteFeedback.color || "#e05a5a")}22 0%, rgba(18,22,34,0.92) 100%)`,
+                color: "var(--text)",
+                fontSize: 10,
+                fontFamily: "'Cinzel',serif",
+              }}
+            >
+              <span>{fsPartDeleteFeedback.icon || "🗑"} {fsPartDeleteFeedback.message}</span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                {fsPartDeleteFeedback.undoSnapshot && (
+                  <button
+                    type="button"
+                    data-testid="fs-part-delete-undo"
+                    onClick={handleUndoFsPartDelete}
+                    style={{
+                      background: "rgba(224,90,90,0.16)",
+                      border: `1px solid ${fsPartDeleteFeedback.color || "#e05a5a"}`,
+                      color: fsPartDeleteFeedback.color || "#e05a5a",
+                      borderRadius: 5,
+                      padding: "3px 8px",
+                      cursor: "pointer",
+                      fontSize: 9,
+                      fontFamily: "'Cinzel',serif",
+                    }}
+                  >↺ Annuler</button>
+                )}
+                <button
+                  type="button"
+                  aria-label="Fermer le message"
+                  onClick={() => setFsPartDeleteFeedback(null)}
+                  style={{
+                    background: "transparent",
+                    border: "1px solid rgba(255,255,255,0.16)",
+                    color: "var(--text3)",
+                    borderRadius: 5,
+                    padding: "2px 6px",
+                    cursor: "pointer",
+                    fontSize: 9,
+                  }}
+                >✕</button>
+              </span>
+            </div>
+          )}
 
           <AnimatedCollapsible isOpen={Boolean(aideMemoireClickMode)} testId="fullscreen-aidememoire-collapsible">
           {aideMemoireClickMode ? (() => {
@@ -3555,6 +3841,12 @@ export function AyatFullScreenModal({
           })() : null}
           </AnimatedCollapsible>
 
+          <div
+            className="fs-study-stage"
+            data-testid="fs-study-stage"
+            data-icons-position={inlineIconsPosition}
+          >
+            <div className="fs-study-center">
           {/* Arabic Text Display with Complete Rendering */}
           <div ref={ayatTextFrameRef} className="fs-ayat-text-frame" style={{ width: "100%" }}>
           <div
@@ -3617,7 +3909,12 @@ export function AyatFullScreenModal({
           </div>
 
           {/* Keep learning blocks visible even when the fullscreen submenu is on another tab. */}
-          <FullscreenPartGroups groups={fullscreenPartGroups} ayatWords={ayatWords} partTemplates={globalPartTemplates} />
+          <FullscreenPartGroups
+            groups={fullscreenPartGroups}
+            ayatWords={ayatWords}
+            partTemplates={globalPartTemplates}
+            onDeletePart={(setLData || onDeletePart) ? handleDeleteFsPart : null}
+          />
 
           {/* Translation Display */}
           {showTranslation && translationText && (
@@ -3661,6 +3958,7 @@ export function AyatFullScreenModal({
               "{translationText}"
             </div>
           )}
+            </div>
 
           {/* Study & Quick Actions Row */}
           {isChild ? (
@@ -3703,14 +4001,11 @@ export function AyatFullScreenModal({
             </div>
           ) : (
             <div
+              className={`fs-study-actions${inlineIconsPosition === "left" ? " is-side-left" : inlineIconsPosition === "right" ? " is-side-right" : ""}`}
+              data-testid="fs-study-actions"
+              data-icons-position={inlineIconsPosition}
               style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
                 gap: isMobile ? 6 : 8,
-                flexWrap: "wrap",
-                padding: "4px 0",
-                width: "100%",
               }}
             >
               {/* Mark Learned Button */}
@@ -3807,7 +4102,10 @@ export function AyatFullScreenModal({
                 <button
                   id="btn-fs-create-part"
                   disabled={allWordsAssigned}
-                  onClick={onStartPartCreate}
+                  onClick={() => {
+                    setFsPartDeleteMode(false);
+                    onStartPartCreate();
+                  }}
                   style={{
                     display: "flex",
                     alignItems: "center",
@@ -3831,6 +4129,40 @@ export function AyatFullScreenModal({
                 >
                   <span>✂ DÉCOUPER</span>
                 </button>
+              )}
+
+              {(ld?.parts || []).length > 0 && (setLData || onDeletePart) && (
+                <EditableUiSlot elementId="ayatInlinePartDelete" inline={true}>
+                  <button
+                    id="btn-fs-delete-part"
+                    type="button"
+                    data-testid={`fs-delete-part-mode-btn-${currentAyatNum}`}
+                    aria-pressed={fsPartDeleteMode}
+                    onClick={() => {
+                      setFsPartDeleteMode((v) => !v);
+                    }}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 5,
+                      padding: isMobile ? "6px 11px" : "6px 14px",
+                      borderRadius: 20,
+                      border: `1px solid ${fsPartDeleteMode ? "#e05a5a" : "rgba(224,90,90,0.42)"}`,
+                      background: fsPartDeleteMode ? "rgba(224,90,90,0.24)" : "rgba(224,90,90,0.08)",
+                      color: fsPartDeleteMode ? "#fff" : "#ff8f8f",
+                      fontSize: isMobile ? 9 : 10,
+                      fontFamily: "'Cinzel',serif",
+                      fontWeight: 600,
+                      letterSpacing: 0.5,
+                      cursor: "pointer",
+                      transition: "background .12s, color .12s, border-color .12s",
+                      minHeight: 34,
+                    }}
+                    title={fsPartDeleteMode ? "Quitter la suppression de parties" : "Supprimer une partie directement dans le verset"}
+                  >
+                    <span>🗑 {fsPartDeleteMode ? "FIN SUPPR. PARTIE" : "SUPPR. PARTIE"}</span>
+                  </button>
+                </EditableUiSlot>
               )}
 
               {/* Inline Word Discovery Toggle Button (Parity with main Ayat view) */}
@@ -3964,6 +4296,7 @@ export function AyatFullScreenModal({
               )}
             </div>
           )}
+          </div>
 
           {/* ── Submenu Section in Full Screen (Big View - Hidden in Child mode) ── */}
           {!isChild && setSubmenuMode && (

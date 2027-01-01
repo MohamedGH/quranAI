@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, fireEvent, cleanup, screen } from "@testing-library/react";
+import { render, fireEvent, cleanup, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { store, sel, uiActions } from "../src/store.js";
@@ -66,8 +66,8 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
       UI_CATEGORIES.forEach((c) => expect(Object.isFrozen(c)).toBe(true));
     });
 
-    it("defines 147 modular UI elements across all defined categories", () => {
-      expect(UI_ELEMENTS).toHaveLength(147);
+    it("defines 149 modular UI elements across all defined categories", () => {
+      expect(UI_ELEMENTS).toHaveLength(149);
       expect(Object.isFrozen(UI_ELEMENTS)).toBe(true);
 
       const validCatIds = new Set(UI_CATEGORIES.map((c) => c.id));
@@ -249,13 +249,15 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
       expect(studyEls.some((e) => e.id === "submenuAnimationToggle")).toBe(true);
 
       const ayatEls = getElementsByCategory("ayat");
-      expect(ayatEls.length).toBe(14);
+      expect(ayatEls.length).toBe(16);
       expect(ayatEls.every((e) => e.category === "ayat")).toBe(true);
       expect(ayatEls.some((e) => e.id === "ayatInlineDiscoveryToggle")).toBe(true);
       expect(ayatEls.some((e) => e.id === "ayatInlineReviseToggle")).toBe(true);
       expect(ayatEls.some((e) => e.id === "ayatInlineTajweedToggle")).toBe(true);
       expect(ayatEls.some((e) => e.id === "ayatDiscoveryPartsToggle")).toBe(true);
       expect(ayatEls.some((e) => e.id === "minimalistGroupsToggle")).toBe(true);
+      expect(ayatEls.some((e) => e.id === "ayatInlinePartDelete")).toBe(true);
+      expect(ayatEls.some((e) => e.id === "inlineIconsPositionControl")).toBe(true);
 
       const playerEls = getElementsByCategory("player");
       expect(playerEls.length).toBe(7);
@@ -588,7 +590,7 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
       revelationType: "Meccan",
     };
 
-    it("hides surahNavigation, surahTitle, surahActionsBar, and surahBismillah when disabled", () => {
+    it("hides surahNavigation, surahTitle, surahActionsBar, and surahBismillah when disabled", async () => {
       const { rerender } = render(
         React.createElement(
           Provider,
@@ -650,7 +652,12 @@ describe("UI Visibility Manager — Granular Element Activation/Deactivation", (
 
       expect(screen.queryByText("Al-Fatihah")).toBeNull();
       expect(screen.queryByText("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ")).toBeNull();
-      expect(document.querySelector(".m-surah-actions-bar")).toBeNull();
+      const closingWrapper = document.querySelector(".ui-bar-collapse--surahActionsBar");
+      expect(closingWrapper?.getAttribute("aria-hidden")).toBe("true");
+      expect(closingWrapper?.classList.contains("closing")).toBe(true);
+      await waitFor(() => {
+        expect(document.querySelector(".m-surah-actions-bar")).toBeNull();
+      });
     });
 
     it("respects beginnerBanner visibility in BeginnerGuideBanner", () => {

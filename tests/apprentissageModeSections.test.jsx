@@ -270,6 +270,33 @@ describe("sections repliables indépendamment dans le mode Apprentissage", () =>
     render(<FullscreenLearningHarness />);
     expect(screen.getByRole("button", { name: /DÉCOUPER/i }).disabled).toBe(false);
   });
+
+  it("permet de supprimer une partie en plein écran (bloc ou clic direct) avec tombstone et annulation", () => {
+    localStorage.removeItem("quran_sync_tombstones");
+    render(<FullscreenLearningHarness initialData={groupedFullscreenLearnData} />);
+
+    // Suppression directe depuis la carte du bloc
+    fireEvent.click(screen.getByTestId("fs-group-delete-part-btn-part-1"));
+    let saved = JSON.parse(screen.getByTestId("fullscreen-learn-data").textContent);
+    expect(saved.parts).toEqual([]);
+    expect(saved.partTombstones["part-1"]).toMatchObject({ id: "part-1", version: 1 });
+    const tombstones = JSON.parse(localStorage.getItem("quran_sync_tombstones"));
+    expect(tombstones.learnParts["1:1:part-1"]).toMatchObject({ id: "1:1:part-1", version: 1 });
+
+    // Annulation via le bandeau feedback plein écran
+    fireEvent.click(screen.getByTestId("fs-part-delete-undo"));
+    saved = JSON.parse(screen.getByTestId("fullscreen-learn-data").textContent);
+    expect(saved.parts).toHaveLength(1);
+    expect(saved.parts[0].id).toBe("part-1");
+    expect(saved.parts[0].updatedAt).toBeTruthy();
+
+    // Suppression par clic direct sur le segment dans #fs-arabic-text via SUPPR. PARTIE
+    fireEvent.click(screen.getByTestId("fs-delete-part-mode-btn-1"));
+    fireEvent.click(screen.getByTestId("fullscreen-part-part-1"));
+    saved = JSON.parse(screen.getByTestId("fullscreen-learn-data").textContent);
+    expect(saved.parts).toEqual([]);
+  });
+
   it("déplie et replie toutes les sections en une action sans supprimer leurs données", () => {
     render(<GroupRenameHarness />);
     fireEvent.click(screen.getByTestId("expand-all-learning-sections"));

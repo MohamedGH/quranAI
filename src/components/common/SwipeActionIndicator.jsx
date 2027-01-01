@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useRef } from "react";
+import { useReducedMotionPresence } from "./AnimatedWrappers.jsx";
 
 const DIRECTION_ICON = {
   left: "←",
@@ -14,13 +15,21 @@ export const SwipeActionIndicator = React.memo(function SwipeActionIndicator({
   preview,
   onCancel,
 }) {
-  if (!preview || !preview.visible) return null;
+  const isVisible = Boolean(preview && preview.visible);
+  const lastPreviewRef = useRef(preview);
+  if (isVisible) {
+    lastPreviewRef.current = preview;
+  }
+  const { shouldRender, isClosing, effectiveAnim } = useReducedMotionPresence(isVisible, 170);
+  const activePreview = isVisible ? preview : lastPreviewRef.current;
 
-  const isCancelled = Boolean(preview.cancelled);
-  const isArmed = Boolean(preview.armed) && !isCancelled;
-  const isBoundary = preview.action === "boundary";
-  const direction = preview.direction || "left";
-  const progressPct = Math.round(Math.max(0, Math.min(1, Number(preview.progress) || 0)) * 100);
+  if (!shouldRender || !activePreview) return null;
+
+  const isCancelled = Boolean(activePreview.cancelled);
+  const isArmed = Boolean(activePreview.armed) && !isCancelled;
+  const isBoundary = activePreview.action === "boundary";
+  const direction = activePreview.direction || "left";
+  const progressPct = Math.round(Math.max(0, Math.min(1, Number(activePreview.progress) || 0)) * 100);
   const icon = isCancelled ? "✕" : isBoundary ? "⛔" : (DIRECTION_ICON[direction] || "↔");
 
   const handleCancel = (e) => {
@@ -37,14 +46,18 @@ export const SwipeActionIndicator = React.memo(function SwipeActionIndicator({
         "swipe-action-indicator",
         `is-${isCancelled ? "cancelled" : isBoundary ? "boundary" : isArmed ? "armed" : "pending"}`,
         `dir-${direction}`,
-      ].join(" ")}
+        effectiveAnim ? "is-animated" : "no-anim",
+        isClosing ? "is-closing" : "",
+      ].filter(Boolean).join(" ")}
       data-testid="swipe-action-indicator"
-      data-swipe-action={preview.action || "none"}
+      data-swipe-action={activePreview.action || "none"}
       data-swipe-armed={isArmed ? "true" : "false"}
       data-swipe-cancelled={isCancelled ? "true" : "false"}
       data-swipe-direction={direction}
+      data-swipe-state={isClosing ? "closing" : "open"}
       role="status"
       aria-live="polite"
+      aria-hidden={isClosing || undefined}
     >
       <div className="swipe-action-icon" aria-hidden="true">
         {icon}

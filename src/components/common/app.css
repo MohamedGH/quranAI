@@ -101,7 +101,10 @@
   .header-bars-count{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:9px;font-weight:700;padding:1px 5px;border-radius:6px;background:rgba(255,255,255,.07);color:var(--text2);line-height:1.25;}
   .header-bars-trigger.has-hidden .header-bars-count,.header-bars-trigger.open .header-bars-count{background:rgba(201,168,76,.2);color:var(--gold2);}
 
-  .header-bars-popover{position:absolute;top:calc(100% + 8px);right:0;width:min(312px,calc(100vw - 16px));background:rgba(15,18,28,.98);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(201,168,76,.28);border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.62),0 0 0 1px rgba(255,255,255,.03) inset;padding:10px;z-index:450;display:flex;flex-direction:column;gap:6px;animation:panelDropdownIn .15s ease-out forwards;}
+  .header-bars-popover{position:absolute;top:calc(100% + 8px);right:0;width:min(312px,calc(100vw - 16px));background:rgba(15,18,28,.98);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(201,168,76,.28);border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.62),0 0 0 1px rgba(255,255,255,.03) inset;padding:10px;z-index:450;display:flex;flex-direction:column;gap:6px;transform-origin:top right;animation:panelDropdownIn .16s cubic-bezier(.16,1,.3,1) forwards;}
+  .header-bars-popover.is-closing{pointer-events:none;animation:panelDropdownOut .15s ease-in forwards;}
+  .header-bars-popover.no-anim{animation:none;}
+  @keyframes panelDropdownOut{from{opacity:1;transform:translate3d(0,0,0) scale(1);}to{opacity:0;transform:translate3d(0,-6px,0) scale(.97);}}
   .header-bars-popover-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px 6px;border-bottom:1px solid rgba(255,255,255,.07);}
   .header-bars-popover-title{font-family:'Cinzel',serif;font-size:9.5px;font-weight:700;letter-spacing:.9px;color:var(--gold2);}
   .header-bars-popover-close{width:24px;height:24px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--text3);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:12px;transition:background-color .15s ease,border-color .15s ease,color .15s ease,opacity .15s ease,transform .15s ease,box-shadow .15s ease;}
@@ -944,7 +947,18 @@
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
     z-index: 490;
-    animation: fadeIn 0.2s ease-out;
+    animation: fadeIn 0.2s ease-out forwards;
+  }
+  .m-surah-drawer-backdrop.is-closing {
+    pointer-events: none;
+    animation: fadeOut 0.18s ease-in forwards;
+  }
+  .m-surah-drawer-backdrop.no-anim {
+    animation: none;
+  }
+  @keyframes fadeOut {
+    from { opacity: 1; }
+    to { opacity: 0; }
   }
 
   .m-bottom-drawer {
@@ -966,9 +980,20 @@
     gap: 10px;
     animation: slideUpDrawer 0.22s cubic-bezier(0.2, 0, 0, 1) forwards;
   }
+  .m-bottom-drawer.is-closing {
+    pointer-events: none;
+    animation: slideDownDrawer 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+  .m-bottom-drawer.no-anim {
+    animation: none;
+  }
   @keyframes slideUpDrawer {
-    from { transform: translateY(100%); }
-    to { transform: translateY(0); }
+    from { transform: translateY(100%); opacity: 0.92; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes slideDownDrawer {
+    from { transform: translateY(0); opacity: 1; }
+    to { transform: translateY(100%); opacity: 0.85; }
   }
   @keyframes slideUpFade {
     from { transform: translate(-50%, 20px); opacity: 0; }
@@ -1299,7 +1324,8 @@
   /* ── AYAT LIST ────────────────────────────────────────────────────── */
   .ayat-scroll{flex:1 1 0;overflow-y:auto;overflow-x:hidden;overflow-anchor:none;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y;min-height:0;height:auto;scroll-padding-top:16px;padding:18px 0 calc(var(--player-h) + var(--player-loop-h) + env(safe-area-inset-bottom, 0px) + 24px);}
   /* ── INTER-SURAH BUTTON NAVIGATION ── */
-  .surah-floating-nav{position:fixed;bottom:calc(var(--player-h) + var(--player-loop-h) + 16px);right:12px;display:flex;align-items:center;gap:6px;z-index:88;pointer-events:auto;}
+  .surah-floating-nav{position:fixed;bottom:calc(var(--player-h) + var(--player-loop-h) + 16px);right:12px;display:flex;align-items:center;gap:6px;z-index:88;pointer-events:auto;animation:quranFloatIn .22s cubic-bezier(.16,1,.3,1) both;transition:bottom .24s cubic-bezier(.16,1,.3,1),right .2s ease,opacity .2s ease,transform .22s cubic-bezier(.16,1,.3,1);}
+  @keyframes quranFloatIn{from{opacity:0;transform:translate3d(0,8px,0) scale(.96);}to{opacity:1;transform:translate3d(0,0,0) scale(1);}}
   .surah-floating-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:34px;padding:0 11px;border-radius:18px;background:rgba(15,20,32,0.96);border:1px solid var(--border2);color:var(--text);font-size:11px;font-family:'Cinzel',serif;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.45);transition:background-color .2s ease,border-color .2s ease,color .2s ease,opacity .2s ease,transform .2s ease,box-shadow .2s ease;}
   .surah-floating-btn:hover:not(:disabled){border-color:var(--gold);color:var(--gold);transform:translateY(-1px);}
   .surah-floating-btn:active:not(:disabled){transform:scale(0.96);}
@@ -1597,9 +1623,20 @@
     }
   }
 
-  @keyframes pageIn{from{opacity:0}to{opacity:1}}
+  @keyframes pageIn{from{opacity:0;transform:translate3d(0,10px,0) scale(.996)}to{opacity:1;transform:none}}
+  @keyframes pageEnterFade{from{opacity:0;transform:translate3d(0,10px,0) scale(.996)}to{opacity:1;transform:none}}
+  @keyframes pageEnterForward{from{opacity:0;transform:translate3d(22px,0,0)}to{opacity:1;transform:none}}
+  @keyframes pageEnterBack{from{opacity:0;transform:translate3d(-22px,0,0)}to{opacity:1;transform:none}}
+  @keyframes pageTransitionSweep{0%{transform:scaleX(0);opacity:0}18%{opacity:1}72%{transform:scaleX(.84);opacity:1}100%{transform:scaleX(1);opacity:0}}
+  @keyframes navTabActivate{0%{transform:scale(.94);filter:brightness(.92)}60%{transform:scale(1.02);filter:brightness(1.06)}100%{transform:scale(1);filter:none}}
+  @keyframes pageLoadingIn{from{opacity:0;transform:translate3d(0,6px,0)}to{opacity:1;transform:none}}
   .page-container{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;min-height:0;width:100%;height:100%;}
-  .page-anim{animation:pageIn .12s ease forwards;}
+  .page-anim{animation:pageEnterFade .26s cubic-bezier(.16,1,.3,1) both;backface-visibility:hidden;}
+  .page-anim[data-page-dir="forward"]{animation:pageEnterForward .28s cubic-bezier(.16,1,.3,1) both;}
+  .page-anim[data-page-dir="back"]{animation:pageEnterBack .28s cubic-bezier(.16,1,.3,1) both;}
+  .page-anim[data-page-dir="fade"]{animation:pageEnterFade .26s cubic-bezier(.16,1,.3,1) both;}
+  .page-transition-bar{position:absolute;top:0;left:0;right:0;height:2px;pointer-events:none;z-index:190;transform-origin:left center;background:linear-gradient(90deg,rgba(201,168,76,0) 0%,var(--gold2) 45%,var(--teal2) 100%);box-shadow:0 0 10px rgba(201,168,76,.45);animation:pageTransitionSweep .36s cubic-bezier(.22,1,.36,1) forwards;}
+  .header-nav-btn[class*="active-"]{animation:navTabActivate .24s cubic-bezier(.16,1,.3,1);}
   @keyframes submenuIn{0%{grid-template-rows:0fr}100%{grid-template-rows:1fr}}
   @keyframes submenuOut{0%{grid-template-rows:1fr}100%{grid-template-rows:0fr}}
   @keyframes submenuInnerIn{0%{opacity:0;transform:translate3d(0,-6px,0)}100%{opacity:1;transform:translate3d(0,0,0)}}
@@ -2330,7 +2367,7 @@
   }
 
   /* ── MISC ─────────────────────────────────────────────────────────── */
-  .loading{display:flex;flex-direction:column;align-items:center;justify-content:center;height:200px;gap:12px;color:var(--text3);font-size:11px;letter-spacing:2px;}
+  .loading{display:flex;flex-direction:column;align-items:center;justify-content:center;height:200px;gap:12px;color:var(--text3);font-size:11px;letter-spacing:2px;animation:pageLoadingIn .22s cubic-bezier(.16,1,.3,1) both;}
   .loading-ring{width:32px;height:32px;border:2px solid var(--border);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite;}
   @keyframes spin{to{transform:rotate(360deg);}}
   @keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
@@ -4094,6 +4131,12 @@
     justify-content: space-between;
     gap: 8px;
     flex-wrap: wrap;
+    animation: uiEditToolbarIn .22s cubic-bezier(.16, 1, .3, 1) forwards;
+    transition: bottom .22s ease, opacity .18s ease, transform .22s cubic-bezier(.16, 1, .3, 1);
+  }
+  @keyframes uiEditToolbarIn {
+    from { opacity: 0; transform: translate(-50%, 16px) scale(.97); }
+    to { opacity: 1; transform: translate(-50%, 0) scale(1); }
   }
   .ui-edit-toolbar-info {
     display: flex;
@@ -4343,6 +4386,9 @@
     outline: 2px dashed rgba(248, 113, 113, 0.82);
     outline-offset: 3px;
     background: rgba(248, 113, 113, 0.045);
+  }
+  .ui-edit-slot.ui-edit-header-container > :not(.ui-edit-header-visibility-toggle) {
+    transition: opacity .18s ease, filter .18s ease;
   }
   .ui-edit-slot.ui-edit-header-container.is-content-hidden > :not(.ui-edit-header-visibility-toggle) {
     opacity: .46 !important;
@@ -4881,6 +4927,7 @@
     height: auto !important;
     min-height: 0 !important;
     overflow: visible !important;
+    overflow-x: clip !important;
     align-items: stretch;
   }
   .app.content-height-page .page-container-content-height {
@@ -6130,21 +6177,81 @@
   }
 }
 
-/* ── FIXED RIGHT-HAND INLINE SUB-CONTROLS DOCK (SMALL SCREENS, BELOW MAÎTRISE) ── */
+/* ── RIGHT-HAND INLINE SUB-CONTROLS DOCK (SMALL SCREENS, CONTAINED IN PARENT) ── */
+.ayat-scroll-shell {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .ayat-inline-right-dock {
   display: none;
 }
 
+@keyframes ayatDockSectionIn {
+  from { opacity: 0; transform: translate3d(0, 4px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes ayatRailEnter {
+  from { opacity: 0; transform: translate3d(0, -3px, 0) scale(0.96); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.inline-group-toolbar-panel[data-toolbar-anim="on"] {
+  animation: inlineModeEnter .18s cubic-bezier(.16, 1, .3, 1) both;
+  backface-visibility: hidden;
+}
+
+.ayat-inline-fs-btn.is-animated {
+  animation: inlineModeEnter .18s cubic-bezier(.16, 1, .3, 1) both;
+  backface-visibility: hidden;
+}
+
+.ayat-inline-icons-rail.is-animated {
+  animation: ayatRailEnter .2s cubic-bezier(.16, 1, .3, 1) both;
+  backface-visibility: hidden;
+}
+
+.ayat-inline-icons-rail.no-anim,
+.ayat-inline-fs-btn.no-anim {
+  animation: none !important;
+}
+
 @media (max-width: 768px) {
+  .ayat-scroll-shell,
   .ayat-scroll {
     --inline-dock-w: 86px;
     --inline-dock-gutter: 98px;
+  }
+  .ayat-scroll.is-virtualized .ayat-row[data-inline-dock-owner="true"],
+  .ayat-scroll .ayat-row[data-inline-dock-owner="true"] {
+    transition: min-height .22s cubic-bezier(.16, 1, .3, 1), background-color var(--transition);
+  }
+  .ayat-scroll.has-inline-right-dock .ayat-row[data-inline-dock-owner="true"] {
+    min-height: min(210px, 45dvh);
+  }
+  .ayat-scroll.is-virtualized .ayat-main,
+  .ayat-scroll .ayat-main {
+    transition: background-color .14s ease, padding-right .22s cubic-bezier(.16, 1, .3, 1);
   }
   .ayat-scroll.has-inline-right-dock .ayat-main {
     padding-right: 6px;
   }
   .ayat-scroll.has-inline-right-dock[data-has-mastery-col="false"] .ayat-main {
     padding-right: var(--inline-dock-gutter, 98px);
+  }
+  .ayat-scroll.has-inline-right-dock[data-has-mastery-col="false"] .ayat-main:has(.ayat-right-col) {
+    padding-right: 6px;
+  }
+  .ayat-scroll .ayat-right-col,
+  .ayat-scroll .ayat-mastery-col {
+    transition: width .22s cubic-bezier(.16, 1, .3, 1), min-width .22s cubic-bezier(.16, 1, .3, 1), max-width .22s cubic-bezier(.16, 1, .3, 1);
   }
   .ayat-scroll.has-inline-right-dock .ayat-mastery-col {
     position: relative;
@@ -6173,6 +6280,11 @@
     box-sizing: border-box;
     overflow: visible;
   }
+  .ayat-scroll .submenu,
+  .ayat-scroll .ayat-translation-block,
+  .ayat-scroll .part-selection-hint-anim {
+    transition: padding-right .22s cubic-bezier(.16, 1, .3, 1);
+  }
   .ayat-scroll.has-inline-right-dock .submenu,
   .ayat-scroll.has-inline-right-dock .ayat-translation-block {
     padding-right: var(--inline-dock-gutter, 98px) !important;
@@ -6183,9 +6295,18 @@
     padding-left: 10px !important;
     box-sizing: border-box;
   }
+  .ayat-scroll .edge-pills-bar {
+    transition: left .22s cubic-bezier(.16, 1, .3, 1), max-width .22s cubic-bezier(.16, 1, .3, 1);
+  }
   .ayat-scroll.has-inline-right-dock .edge-pills-bar {
     max-width: calc(100% - var(--inline-dock-gutter, 98px) - 8px);
     left: calc((100% - var(--inline-dock-gutter, 98px)) / 2);
+  }
+  .ayat-scroll .surah-footer-nav-bar,
+  .ayat-scroll .hizb-cross-surah-banner,
+  .ayat-scroll .hizb-cross-notice-bar,
+  .ayat-scroll .m-active-filter-bar {
+    transition: margin-right .22s cubic-bezier(.16, 1, .3, 1);
   }
   .ayat-scroll.has-inline-right-dock .surah-footer-nav-bar,
   .ayat-scroll.has-inline-right-dock .hizb-cross-surah-banner,
@@ -6193,13 +6314,13 @@
   .ayat-scroll.has-inline-right-dock .m-active-filter-bar {
     margin-right: var(--inline-dock-gutter, 98px) !important;
   }
-  .ayat-inline-right-dock.is-active {
-    position: fixed;
+  .ayat-inline-right-dock {
+    position: absolute;
     right: var(--inline-right-dock-right, 6px);
-    top: var(--inline-right-dock-top, calc(var(--header-h, 42px) + 124px));
+    top: var(--inline-right-dock-top, 6px);
     width: var(--inline-dock-w, 86px);
-    max-width: calc(100vw - 12px);
-    max-height: var(--inline-right-dock-max-height, calc(100dvh - var(--inline-right-dock-top, calc(var(--header-h, 42px) + 124px)) - var(--player-h, 54px) - var(--player-loop-h, 0px) - env(safe-area-inset-bottom, 0px) - 64px));
+    max-width: calc(100% - 12px);
+    max-height: var(--inline-right-dock-max-height, calc(100% - var(--player-h, 54px) - var(--player-loop-h, 0px) - env(safe-area-inset-bottom, 0px) - 20px));
     z-index: 95;
     display: flex;
     flex-direction: column;
@@ -6217,12 +6338,58 @@
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate3d(12px, 0, 0) scale(0.96);
+    transform-origin: top right;
+    will-change: opacity, transform;
+    transition: opacity .2s ease, transform .24s cubic-bezier(.16, 1, .3, 1), visibility .2s ease;
+  }
+  .ayat-inline-right-dock.is-active {
+    position: absolute;
+    right: var(--inline-right-dock-right, 6px);
+    top: var(--inline-right-dock-top, 6px);
+    width: var(--inline-dock-w, 86px);
+    max-width: calc(100% - 12px);
+    max-height: var(--inline-right-dock-max-height, calc(100% - var(--player-h, 54px) - var(--player-loop-h, 0px) - env(safe-area-inset-bottom, 0px) - 20px));
+    z-index: 95;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    padding: 5px 4px;
+    box-sizing: border-box;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    border-radius: 10px;
+    border: 1px solid rgba(201, 168, 76, 0.28);
+    background: rgba(15, 19, 29, 0.92);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1);
   }
   .ayat-inline-right-dock.is-active[data-dock-occluded="true"] {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
+    transform: translate3d(10px, 0, 0) scale(0.97);
   }
+  .ayat-inline-right-dock.no-anim,
+  .ayat-inline-right-dock.no-anim .ayat-inline-right-dock-section {
+    transition: none !important;
+    animation: none !important;
+  }
+  .ayat-inline-right-dock-section.is-animated {
+    animation: ayatDockSectionIn .2s cubic-bezier(.16, 1, .3, 1) both;
+  }
+  .ayat-inline-right-dock::-webkit-scrollbar,
   .ayat-inline-right-dock.is-active::-webkit-scrollbar {
     display: none;
   }
@@ -6322,6 +6489,7 @@
 }
 
 @media (max-width: 480px) {
+  .ayat-scroll-shell,
   .ayat-scroll {
     --inline-dock-w: 84px;
     --inline-dock-gutter: 94px;
@@ -6334,7 +6502,25 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ayat-inline-right-dock {
+  .ayat-inline-right-dock,
+  .ayat-inline-right-dock-section,
+  .ayat-inline-icons-rail,
+  .ayat-inline-fs-btn,
+  .inline-group-toolbar-panel[data-toolbar-anim="on"],
+  .ayat-scroll.is-virtualized .ayat-row[data-inline-dock-owner="true"],
+  .ayat-scroll .ayat-row[data-inline-dock-owner="true"],
+  .ayat-scroll.is-virtualized .ayat-main,
+  .ayat-scroll .ayat-main,
+  .ayat-scroll .ayat-right-col,
+  .ayat-scroll .ayat-mastery-col,
+  .ayat-scroll .submenu,
+  .ayat-scroll .ayat-translation-block,
+  .ayat-scroll .part-selection-hint-anim,
+  .ayat-scroll .edge-pills-bar,
+  .ayat-scroll .surah-footer-nav-bar,
+  .ayat-scroll .hizb-cross-surah-banner,
+  .ayat-scroll .hizb-cross-notice-bar,
+  .ayat-scroll .m-active-filter-bar {
     transition: none !important;
     animation: none !important;
   }
@@ -6374,11 +6560,25 @@
   right: 12px;
   transform: translateY(-50%);
 }
+.swipe-action-indicator.dir-left.is-animated {
+  animation: swipeIndicatorInLeft .18s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+.swipe-action-indicator.dir-left.is-animated.is-closing {
+  pointer-events: none;
+  animation: swipeIndicatorOutLeft .16s ease-in forwards;
+}
 
 .swipe-action-indicator.dir-right {
   top: 44%;
   left: 12px;
   transform: translateY(-50%);
+}
+.swipe-action-indicator.dir-right.is-animated {
+  animation: swipeIndicatorInRight .18s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+.swipe-action-indicator.dir-right.is-animated.is-closing {
+  pointer-events: none;
+  animation: swipeIndicatorOutRight .16s ease-in forwards;
 }
 
 .swipe-action-indicator.dir-down {
@@ -6387,6 +6587,112 @@
   transform: translateX(-50%);
   width: min(94vw, 364px);
   max-width: min(94vw, 364px);
+}
+.swipe-action-indicator.dir-down.is-animated {
+  animation: swipeIndicatorInDown .18s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+.swipe-action-indicator.dir-down.is-animated.is-closing {
+  pointer-events: none;
+  animation: swipeIndicatorOutDown .16s ease-in forwards;
+}
+@keyframes swipeIndicatorInLeft {
+  from { opacity: 0; transform: translate3d(14px, -50%, 0) scale(.96); }
+  to { opacity: 1; transform: translate3d(0, -50%, 0) scale(1); }
+}
+@keyframes swipeIndicatorOutLeft {
+  from { opacity: 1; transform: translate3d(0, -50%, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(12px, -50%, 0) scale(.96); }
+}
+@keyframes swipeIndicatorInRight {
+  from { opacity: 0; transform: translate3d(-14px, -50%, 0) scale(.96); }
+  to { opacity: 1; transform: translate3d(0, -50%, 0) scale(1); }
+}
+@keyframes swipeIndicatorOutRight {
+  from { opacity: 1; transform: translate3d(0, -50%, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(-12px, -50%, 0) scale(.96); }
+}
+@keyframes swipeIndicatorInDown {
+  from { opacity: 0; transform: translate3d(-50%, -12px, 0) scale(.96); }
+  to { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+}
+@keyframes swipeIndicatorOutDown {
+  from { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(-50%, -10px, 0) scale(.96); }
+}
+.swipe-hud-toast {
+  position: fixed;
+  top: 38%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 9999;
+  background: rgba(15, 23, 42, 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border2);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.7), 0 0 24px rgba(201, 168, 76, 0.3);
+  border-radius: 16px;
+  padding: 14px 24px;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  text-align: center;
+  min-width: 200px;
+  animation: swipeHudIn .18s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+.swipe-hud-toast.is-closing {
+  animation: swipeHudOut .17s ease-in forwards;
+}
+.swipe-hud-toast.no-anim {
+  animation: none;
+}
+@keyframes swipeHudIn {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(.92); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes swipeHudOut {
+  from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  to { opacity: 0; transform: translate(-50%, -46%) scale(.94); }
+}
+.sel-menu-backdrop {
+  animation: fadeIn .14s ease-out forwards;
+}
+.sel-menu-backdrop.is-closing {
+  pointer-events: none;
+  animation: fadeOut .14s ease-in forwards;
+}
+.sel-context-menu {
+  transform-origin: top left;
+  animation: selContextIn .15s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+.sel-context-menu.is-closing {
+  pointer-events: none;
+  animation: selContextOut .14s ease-in forwards;
+}
+.sel-context-menu.no-anim {
+  transform: translate(4px, 4px);
+  animation: none;
+}
+@keyframes selContextIn {
+  from { opacity: 0; transform: translate(4px, -2px) scale(.95); }
+  to { opacity: 1; transform: translate(4px, 4px) scale(1); }
+}
+@keyframes selContextOut {
+  from { opacity: 1; transform: translate(4px, 4px) scale(1); }
+  to { opacity: 0; transform: translate(4px, 0) scale(.96); }
+}
+.voice-manual-bar {
+  position: relative;
+  z-index: 490;
+  background: var(--surface2);
+  border-bottom: 2px solid var(--gold);
+  padding: 10px 14px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, .4);
 }
 
 .swipe-action-indicator.is-armed {
@@ -6524,4 +6830,579 @@
   background: rgba(224, 90, 90, 0.3);
   border-color: rgba(224, 90, 90, 0.75);
 }
+
+/* ── INLINE ICONS POSITIONING (LEFT / CENTER / RIGHT) ──────────────────────── */
+.ayat-right-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ayat-inline-icons-rail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(24px, 1fr));
+  gap: 4px;
+  width: 60px;
+  max-width: 68px;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(19, 22, 31, 0.68);
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.ayat-inline-icons-rail.is-left {
+  align-self: center;
+  margin-top: 2px;
+}
+
+.ayat-inline-icons-rail.is-right {
+  align-self: flex-end;
+}
+
+.ayat-inline-icons-rail > .editable-ui-slot {
+  min-width: 0;
+  width: 100%;
+  display: inline-flex;
+  justify-content: center;
+}
+
+.ayat-inline-icons-rail .btn-small {
+  width: 100%;
+  min-width: 0 !important;
+  min-height: 24px;
+  padding: 2px 3px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.ayat-inline-icons-rail [data-testid^="clear-focused-root-"] {
+  grid-column: 1 / -1;
+  width: 100%;
+  font-size: 8px !important;
+  padding: 2px 4px !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inline-group-toolbar-panel.is-bottom-contextual {
+  margin-top: 6px;
+  margin-bottom: 0;
+}
+
+.inline-discovery-wrap.is-controls-left .inline-discovery-words,
+.inline-discovery-wrap.is-controls-right .inline-discovery-words {
+  padding-top: 0;
+}
+
+.inline-icons-position-selector {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.inline-icons-position-btn {
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text2);
+  font-family: 'Cinzel', serif;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  white-space: nowrap;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.inline-icons-position-btn.is-active {
+  border-color: var(--gold);
+  background: rgba(201, 168, 76, 0.18);
+  color: var(--gold2);
+  font-weight: 700;
+}
+
+.fs-study-stage {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.fs-study-center {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.fs-study-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 4px 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+@media (min-width: 900px) {
+  .fs-study-stage[data-icons-position="left"],
+  .fs-study-stage[data-icons-position="right"] {
+    display: grid;
+    grid-template-columns: 168px minmax(0, 1fr) 168px;
+    align-items: start;
+    column-gap: 14px;
+  }
+
+  .fs-study-stage[data-icons-position="left"] .fs-study-center,
+  .fs-study-stage[data-icons-position="right"] .fs-study-center {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .fs-study-stage[data-icons-position="left"] .fs-study-actions.is-side-left {
+    grid-column: 1;
+    grid-row: 1;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    padding-top: 6px;
+    gap: 6px;
+  }
+
+  .fs-study-stage[data-icons-position="right"] .fs-study-actions.is-side-right {
+    grid-column: 3;
+    grid-row: 1;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    padding-top: 6px;
+    gap: 6px;
+  }
+
+  .fs-study-stage[data-icons-position="left"] .fs-study-actions.is-side-left > button,
+  .fs-study-stage[data-icons-position="left"] .fs-study-actions.is-side-left > .editable-ui-slot > button,
+  .fs-study-stage[data-icons-position="left"] .fs-study-actions.is-side-left > div,
+  .fs-study-stage[data-icons-position="right"] .fs-study-actions.is-side-right > button,
+  .fs-study-stage[data-icons-position="right"] .fs-study-actions.is-side-right > .editable-ui-slot > button,
+  .fs-study-stage[data-icons-position="right"] .fs-study-actions.is-side-right > div {
+    width: 100%;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+}
+
+@media (max-width: 768px) {
+  .ayat-inline-icons-rail {
+    width: 58px;
+    max-width: 64px;
+    gap: 3px;
+    padding: 3px;
+  }
+  .ayat-scroll.has-inline-right-dock .ayat-right-col {
+    align-items: center;
+    width: var(--inline-dock-w, 86px);
+    max-width: var(--inline-dock-w, 86px);
+  }
+  .ayat-scroll.has-inline-right-dock .ayat-inline-icons-rail.is-right {
+    width: 100%;
+    max-width: var(--inline-dock-w, 86px);
+    grid-template-columns: repeat(3, minmax(22px, 1fr));
+    gap: 3px;
+    padding: 3px;
+  }
+}
+
+/* ── Mode plein écran de la liste (masque les entêtes sauf la navigation) ── */
+.header-list-fullscreen-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text2);
+  font-family: 'Cinzel', serif;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease, transform .18s ease, box-shadow .18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.header-list-fullscreen-btn:hover {
+  border-color: rgba(201, 168, 76, 0.55);
+  color: var(--gold2);
+  background: rgba(201, 168, 76, 0.12);
+}
+.header-list-fullscreen-btn:active {
+  transform: scale(0.95);
+}
+.header-list-fullscreen-btn.active {
+  border-color: rgba(201, 168, 76, 0.62);
+  background: rgba(201, 168, 76, 0.2);
+  color: var(--gold2);
+  box-shadow: 0 0 12px rgba(201, 168, 76, 0.24);
+}
+.header-list-fullscreen-btn .list-fs-icon {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.header-bars-row--fullscreen {
+  margin-top: 2px;
+  border-color: rgba(201, 168, 76, 0.22);
+}
+
+.app.is-list-fullscreen[data-active-page="quran"] {
+  --header-h: calc(38px + env(safe-area-inset-top, 0px));
+}
+.app.is-list-fullscreen[data-active-page="quran"] .header {
+  padding-left: 8px;
+  padding-right: 8px;
+  gap: 6px;
+  transition: height .22s cubic-bezier(.16, 1, .3, 1), padding-left .22s ease, padding-right .22s ease, gap .22s ease;
+}
+.header-logo,
+.header-actions,
+.ui-bar-collapse {
+  flex-shrink: 0;
+}
+.ui-bar-collapse--headerBar {
+  position: relative;
+  z-index: 200;
+}
+.ui-bar-h-collapse {
+  display: grid;
+  grid-template-columns: 1fr;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+}
+.ui-bar-h-collapse.opening {
+  contain: layout style;
+  animation: uiBarHIn .22s cubic-bezier(.16, 1, .3, 1) both;
+}
+.ui-bar-h-collapse.open {
+  grid-template-columns: 1fr;
+  will-change: auto;
+  contain: none;
+}
+.ui-bar-h-collapse.closing {
+  contain: layout style;
+  animation: uiBarHOut .18s cubic-bezier(.4, 0, .2, 1) both;
+  pointer-events: none;
+}
+.ui-bar-h-collapse.no-anim {
+  animation: none !important;
+  grid-template-columns: 1fr;
+}
+.ui-bar-h-inner {
+  min-width: 0;
+  max-width: 100%;
+  overflow: visible;
+}
+.ui-bar-h-collapse.opening .ui-bar-h-inner {
+  overflow: hidden;
+  will-change: opacity, transform;
+  backface-visibility: hidden;
+  animation: uiBarHInnerIn .18s cubic-bezier(.16, 1, .3, 1) both;
+}
+.ui-bar-h-collapse.closing .ui-bar-h-inner {
+  overflow: hidden;
+  will-change: opacity, transform;
+  backface-visibility: hidden;
+  animation: uiBarHInnerOut .15s cubic-bezier(.4, 0, .2, 1) both;
+}
+@keyframes uiBarHIn {
+  0% { grid-template-columns: 0fr; }
+  100% { grid-template-columns: 1fr; }
+}
+@keyframes uiBarHOut {
+  0% { grid-template-columns: 1fr; }
+  100% { grid-template-columns: 0fr; }
+}
+@keyframes uiBarHInnerIn {
+  0% { opacity: 0; transform: translate3d(6px, 0, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes uiBarHInnerOut {
+  0% { opacity: 1; transform: translate3d(0, 0, 0); }
+  100% { opacity: 0; transform: translate3d(6px, 0, 0); }
+}
+.header-bars-menu-wrap,
+.header > .ui-bar-h-collapse--headerActions,
+.main > [data-simplified-banner="true"],
+.main > .ui-bar-collapse--beginnerBanner,
+.main > .m-surah-header-container,
+.main > .study-recency-legend-bar,
+.main > .ui-bar-collapse--studyRecencyBar,
+.main > .vp-live-bar,
+.main > .ui-bar-collapse--versePresentationPicker {
+  transition: max-height .24s cubic-bezier(.16, 1, .3, 1), max-width .24s cubic-bezier(.16, 1, .3, 1), opacity .18s ease, transform .22s cubic-bezier(.16, 1, .3, 1), padding-top .22s ease, padding-bottom .22s ease, margin-top .22s ease, margin-bottom .22s ease, border-bottom-color .2s ease, visibility .2s ease;
+}
+.main > .m-surah-header-container {
+  max-height: 520px;
+}
+.main > .study-recency-legend-bar,
+.main > .ui-bar-collapse--studyRecencyBar {
+  max-height: 120px;
+}
+.main > .vp-live-bar,
+.main > .ui-bar-collapse--versePresentationPicker {
+  max-height: 460px;
+}
+.main > .ui-bar-collapse--beginnerBanner {
+  max-height: 180px;
+}
+.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .header-left:empty,
+.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .header-logo,
+.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .header-left > .ui-edit-slot:has(> .header-logo),
+.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .header-actions,
+.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .header > .ui-edit-slot:has(> .header-actions),
+.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .header > .ui-bar-h-collapse--headerActions,
+.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .header-bars-menu-wrap,
+.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .header > .ui-edit-slot:has(> .header-bars-menu-wrap) {
+  max-width: 0 !important;
+  opacity: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  border-width: 0 !important;
+  transform: translate3d(0, -4px, 0) scale(.96);
+  overflow: hidden !important;
+  pointer-events: none !important;
+  visibility: hidden;
+  flex-grow: 0 !important;
+  flex-shrink: 1 !important;
+}
+.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .main > [data-simplified-banner="true"],
+.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .main > .ui-edit-slot:has(> [data-simplified-banner="true"]),
+.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .main > .ui-bar-collapse--beginnerBanner,
+.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .main > .m-surah-header-container,
+.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .main > .study-recency-legend-bar,
+.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .main > .ui-edit-slot:has(> .study-recency-legend-bar),
+.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .main > .ui-bar-collapse--studyRecencyBar,
+.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .main > .vp-live-bar,
+.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .main > .ui-edit-slot:has(> .vp-live-bar),
+.app.is-list-fullscreen[data-active-page="quran"]:not(.is-ui-edit-mode) .main > .ui-bar-collapse--versePresentationPicker {
+  max-height: 0 !important;
+  opacity: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  border-bottom-width: 0 !important;
+  border-bottom-color: transparent !important;
+  box-shadow: none !important;
+  transform: translate3d(0, -8px, 0);
+  overflow: hidden !important;
+  pointer-events: none !important;
+  visibility: hidden;
+}
+.app.is-list-fullscreen[data-active-page="quran"] .header-menu-btn,
+.app.is-list-fullscreen[data-active-page="quran"] .header-list-fullscreen-btn {
+  height: 28px;
+  min-height: 28px;
+  width: auto;
+  min-width: 28px;
+}
+.app.is-list-fullscreen[data-active-page="quran"] .header-nav {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.app.is-list-fullscreen[data-active-page="quran"] .ayat-scroll-shell {
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+.header-bars-action-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  margin-top: 2px;
+  border-radius: 8px;
+  border: 1px solid rgba(201, 168, 76, 0.34);
+  background: rgba(201, 168, 76, 0.1);
+  color: var(--gold2);
+  font-family: 'Cinzel', serif;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease, transform .16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.header-bars-action-btn:hover {
+  border-color: rgba(201, 168, 76, 0.62);
+  background: rgba(201, 168, 76, 0.2);
+}
+.header-bars-action-btn:active {
+  transform: scale(0.97);
+}
+
+/* Unremovable recovery access to the UI editor when its parent header/actions are hidden */
+.ui-edit-recovery-btn {
+  position: fixed;
+  right: max(env(safe-area-inset-right, 0px), 10px);
+  z-index: 460;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(201, 168, 76, 0.55);
+  background: rgba(15, 18, 28, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--gold2);
+  font-family: 'Cinzel', serif;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  opacity: 0.72;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  animation: recoveryPillIn .2s cubic-bezier(.16, 1, .3, 1) forwards;
+  transition: opacity .18s ease, transform .18s ease, border-color .18s ease, background-color .18s ease, box-shadow .18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.ui-edit-recovery-btn.is-closing {
+  pointer-events: none;
+  animation: recoveryPillOut .16s ease-in forwards;
+}
+.ui-edit-recovery-btn.no-anim {
+  animation: none;
+}
+@keyframes recoveryPillIn {
+  from { opacity: 0; transform: translate3d(0, -6px, 0) scale(.94); }
+  to { opacity: 0.72; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes recoveryPillOut {
+  from { opacity: 0.72; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, -6px, 0) scale(.94); }
+}
+.ui-edit-recovery-btn.is-header-hidden {
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+}
+.ui-edit-recovery-btn.is-header-visible {
+  top: calc(var(--header-h, 48px) + 8px);
+}
+.ui-edit-recovery-btn:hover,
+.ui-edit-recovery-btn:focus-visible {
+  opacity: 1;
+  border-color: rgba(201, 168, 76, 0.85);
+  background: rgba(24, 29, 44, 0.96);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55), 0 0 12px rgba(201, 168, 76, 0.28);
+  transform: translateY(-1px);
+  outline: none;
+}
+.ui-edit-recovery-btn:active {
+  transform: scale(0.95);
+}
+.ui-edit-recovery-icon {
+  font-size: 12px;
+  line-height: 1;
+}
+
+@media (max-width: 640px) {
+  .header-list-fullscreen-btn {
+    width: 27px;
+    height: 27px;
+    min-width: 27px;
+    padding: 0;
+    border-radius: 7px;
+  }
+  .header-list-fullscreen-btn .desktop-only {
+    display: none;
+  }
+  .app.is-list-fullscreen[data-active-page="quran"] {
+    --header-h: calc(36px + env(safe-area-inset-top, 0px));
+  }
+  .app.is-list-fullscreen[data-active-page="quran"] .header {
+    padding-left: 5px;
+    padding-right: 5px;
+    gap: 4px;
+  }
+  .app.is-list-fullscreen[data-active-page="quran"] .header-list-fullscreen-btn {
+    width: 27px;
+    min-width: 27px;
+    padding: 0;
+  }
+  .ui-edit-recovery-btn {
+    height: 28px;
+    padding: 0 8px;
+    font-size: 8.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-anim,
+  .page-transition-bar,
+  .header-nav-btn[class*="active-"],
+  .loading,
+  .ui-bar-collapse,
+  .ui-bar-h-collapse,
+  .ui-bar-h-collapse .ui-bar-h-inner,
+  .ui-edit-slot.ui-edit-header-container > :not(.ui-edit-header-visibility-toggle),
+  .header-list-fullscreen-btn,
+  .header-bars-action-btn,
+  .header-bars-popover,
+  .header-logo,
+  .header-actions,
+  .header-bars-menu-wrap,
+  .main > [data-simplified-banner="true"],
+  .main > .m-surah-header-container,
+  .main > .study-recency-legend-bar,
+  .main > .vp-live-bar,
+  .m-surah-drawer-backdrop,
+  .m-bottom-drawer,
+  .surah-floating-nav,
+  .ui-edit-toolbar,
+  .ui-edit-recovery-btn,
+  .swipe-hud-toast,
+  .sel-menu-backdrop,
+  .sel-context-menu,
+  .app.is-list-fullscreen[data-active-page="quran"] .header {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
 

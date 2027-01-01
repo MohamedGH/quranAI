@@ -14,6 +14,12 @@
 
 ## Entrées enregistrées
 
+### 2027-01-01 — Animations obligatoires et zéro cassure de mise en page
+- **Demande utilisateur :** tous les éléments qui se déplacent, entrent ou quittent l’écran doivent être animés, sans aucune cassure de mise en page (« no break layout »).
+- **Règle d’implémentation :** animer les transitions d’entrée, de sortie et de déplacement (avec des propriétés de transition explicites, sans `transition: all` inutile ni apparition/disparition brutale qui fait sauter la mise en page), préserver la stabilité du layout sur petit et grand écran, et respecter `prefers-reduced-motion`.
+- **Portée :** projet QuranAI ; tous les composants et interactions UI présents et futurs.
+- **État :** active.
+
 ### 2026-12-25 — Éléments UI configurables dans l’Éditeur UI
 - **Information enregistrée :** tout nouvel élément d’interface ajouté à QuranAI doit être intégré à l’Éditeur UI et pouvoir y être désactivé (et réactivé).
 - **Portée :** projet QuranAI ; règle applicable à toute nouvelle fonctionnalité UI.

@@ -581,63 +581,125 @@ describe("InlineWordDiscovery interactive component", () => {
       errorSpy.mockRestore();
     }
   });
+
+  it("permet de supprimer une partie en mode InlineWordDiscovery par bouton direct ou clic sans casser le clic mot", () => {
+    const words = ["بِسْمِ", "اللَّهِ", "الرَّحْمَٰنِ"];
+    const wordDecorations = [
+      { part: { id: "p-inline-1", index: 0, name: "Début", groupId: null, bg: "rgba(201,168,76,0.18)", borderColor: "#c9a84c" } },
+      { part: { id: "p-inline-1", index: 0, name: "Début", groupId: null, bg: "rgba(201,168,76,0.18)", borderColor: "#c9a84c" } },
+      { part: null },
+    ];
+    const onDeletePart = vi.fn();
+    const onToggleWord = vi.fn();
+
+    const { rerender } = render(
+      <InlineWordDiscovery
+        ayatNum={6}
+        mode="discovery"
+        words={words}
+        revealedSet={new Set([0, 1])}
+        wordDecorations={wordDecorations}
+        showParts={true}
+        animEnabled={false}
+        onToggleWord={onToggleWord}
+        onDeletePart={onDeletePart}
+        canDeletePartsInline={true}
+        isPartDeleteMode={false}
+      />
+    );
+
+    // Clic sur le bouton poubelle supprime la partie sans déclencher toggle mot
+    fireEvent.click(screen.getByTestId("inline-discovery-delete-part-btn-p-inline-1"));
+    expect(onDeletePart).toHaveBeenCalledTimes(1);
+    expect(onDeletePart.mock.calls[0][0].id).toBe("p-inline-1");
+    expect(onToggleWord).not.toHaveBeenCalled();
+
+    // En mode suppression par clic, cliquer sur la carte partie supprime aussi
+    rerender(
+      <InlineWordDiscovery
+        ayatNum={6}
+        mode="discovery"
+        words={words}
+        revealedSet={new Set([0, 1])}
+        wordDecorations={wordDecorations}
+        showParts={true}
+        animEnabled={false}
+        onToggleWord={onToggleWord}
+        onDeletePart={onDeletePart}
+        canDeletePartsInline={false}
+        isPartDeleteMode={true}
+      />
+    );
+    fireEvent.click(screen.getByTestId("inline-discovery-part-p-inline-1"));
+    expect(onDeletePart).toHaveBeenCalledTimes(2);
+  });
+
+  it("places toolbar and feedback above words in center mode and below words in left/right modes", () => {
+    const words = ["بِسْمِ", "اللَّهِ"];
+    const toolbar = <div data-testid="mock-toolbar">toolbar</div>;
+    const feedbackBanner = <div data-testid="mock-feedback">feedback</div>;
+
+    const { rerender } = render(
+      <InlineWordDiscovery
+        ayatNum={7}
+        mode="discovery"
+        controlsPlacement="center"
+        words={words}
+        revealedSet={new Set([0, 1])}
+        animEnabled={false}
+        toolbar={toolbar}
+        feedbackBanner={feedbackBanner}
+      />
+    );
+
+    const wordsCenter = screen.getByTestId("inline-discovery-words-7");
+    const toolbarCenter = screen.getByTestId("mock-toolbar");
+    expect(screen.getByTestId("inline-discovery-panel-7").getAttribute("data-controls-placement")).toBe("center");
+    // In center mode, toolbar precedes words in DOM order
+    expect(toolbarCenter.compareDocumentPosition(wordsCenter) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    rerender(
+      <InlineWordDiscovery
+        ayatNum={7}
+        mode="discovery"
+        controlsPlacement="left"
+        words={words}
+        revealedSet={new Set([0, 1])}
+        animEnabled={false}
+        toolbar={toolbar}
+        feedbackBanner={feedbackBanner}
+      />
+    );
+
+    const panelLeft = screen.getByTestId("inline-discovery-panel-7");
+    const wordsLeft = screen.getByTestId("inline-discovery-words-7");
+    const toolbarLeft = screen.getByTestId("mock-toolbar");
+    const feedbackLeft = screen.getByTestId("mock-feedback");
+    expect(panelLeft.getAttribute("data-controls-placement")).toBe("left");
+    expect(panelLeft.className).toContain("is-controls-left");
+    // In left mode, words precede toolbar & feedback
+    expect(wordsLeft.compareDocumentPosition(toolbarLeft) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(wordsLeft.compareDocumentPosition(feedbackLeft) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    rerender(
+      <InlineWordDiscovery
+        ayatNum={7}
+        mode="discovery"
+        controlsPlacement="right"
+        words={words}
+        revealedSet={new Set([0, 1])}
+        animEnabled={false}
+        toolbar={toolbar}
+        feedbackBanner={feedbackBanner}
+      />
+    );
+
+    const panelRight = screen.getByTestId("inline-discovery-panel-7");
+    const wordsRight = screen.getByTestId("inline-discovery-words-7");
+    const toolbarRight = screen.getByTestId("mock-toolbar");
+    expect(panelRight.getAttribute("data-controls-placement")).toBe("right");
+    expect(panelRight.className).toContain("is-controls-right");
+    expect(wordsRight.compareDocumentPosition(toolbarRight) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
 
-
-describe("InlineWordDiscovery responsive control dock", () => {
-  afterEach(() => {
-    cleanup();
-  });
-
-  it("renders discovery controls in the supplied dock, forwards actions, and removes the portal while closing", () => {
-    const dock = document.createElement("aside");
-    dock.id = "test-inline-discovery-dock";
-    document.body.appendChild(dock);
-    const onRevealNext = vi.fn();
-    const onToggleDiscoveryShowParts = vi.fn();
-    const props = {
-      ayatNum: 7,
-      mode: "discovery",
-      words: ["بِسْمِ", "اللَّهِ"],
-      revealedSet: new Set(),
-      showParts: true,
-      discoveryShowParts: true,
-      onToggleDiscoveryShowParts,
-      onRevealNext,
-      onHideLast: vi.fn(),
-      onRevealAll: vi.fn(),
-      onHideAll: vi.fn(),
-      onClose: vi.fn(),
-      animEnabled: false,
-      dockSubControlsToEl: dock,
-    };
-
-    const { container, rerender, unmount } = render(<InlineWordDiscovery {...props} />);
-
-    expect(container.querySelector('[data-testid="inline-discovery-progress-7"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="inline-discovery-next-7"]')).toBeNull();
-    expect(dock.querySelector('[data-testid="inline-right-dock-discovery-7"]')).not.toBeNull();
-
-    fireEvent.click(dock.querySelector('[data-testid="inline-discovery-next-7"]'));
-    expect(onRevealNext).toHaveBeenCalledTimes(1);
-    fireEvent.click(dock.querySelector('[data-testid="inline-discovery-parts-toggle-7"]'));
-    expect(onToggleDiscoveryShowParts).toHaveBeenCalledTimes(1);
-
-    rerender(<InlineWordDiscovery {...props} isClosing={true} />);
-    expect(dock.querySelector('[data-testid="inline-right-dock-discovery-7"]')).toBeNull();
-    expect(dock.querySelector('[data-testid="inline-discovery-next-7"]')).toBeNull();
-    unmount();
-    dock.remove();
-  });
-
-  it("keeps the responsive control dock fixed, bounded, and hidden when it is occluded", () => {
-    const css = readFileSync(resolve(cwd(), "src/components/common/app.css"), "utf8");
-    expect(css).toContain(".ayat-inline-right-dock.is-active");
-    expect(css).toContain('data-dock-occluded="true"');
-    expect(css).toContain("position: fixed;");
-    expect(css).toContain("max-height: var(--inline-right-dock-max-height");
-    expect(css).toContain(".ayat-scroll.has-inline-right-dock .ayat-main");
-    expect(css).toContain("@media (max-width: 768px)");
-    expect(css).toContain("@media (max-width: 480px)");
-  });
-});

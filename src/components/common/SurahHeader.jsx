@@ -8,6 +8,7 @@ import { UX_MODES, getUxProfile, isSimplifiedUxMode, getSimplifiedLayoutConfig, 
 import { DEFAULT_AYAT_FONT_SIZE, MIN_AYAT_FONT_SIZE, MAX_AYAT_FONT_SIZE } from "../../utils/readingPerformance.js";
 import { SurahAllOptionsModal } from "./SurahAllOptionsModal.jsx";
 import { EditableUiSlot } from "./EditableUiSlot.jsx";
+import { AnimatedCollapsible, useAnimatedPresence } from "./AnimatedWrappers.jsx";
 import { getQuarterHizbForSurahAyah, getQuarterFractionMeta } from "../../utils/quarterHizbUtils.js";
 import {
   STUDY_RECENCY_TIER_LIST,
@@ -112,6 +113,8 @@ export function SurahHeader({
   rootInfoTabOpen,
   onToggleRootInfoTab,
   wbwTranslations = null,
+  inlineIconsPosition = "center",
+  onChangeInlineIconsPosition = null,
 }) {
   const [showSurahInfo, setShowSurahInfo] = useState(false);
   const [showAyatJump, setShowAyatJump] = useState(false);
@@ -119,6 +122,11 @@ export function SurahHeader({
   const [showTajweedDrawer, setShowTajweedDrawer] = useState(false);
   const [showOptionsDrawer, setShowOptionsDrawer] = useState(false);
   const [showLangDrawer, setShowLangDrawer] = useState(false);
+  const anyDrawerOpen = showTajweedDrawer || showOptionsDrawer || showLangDrawer;
+  const drawerBackdropPresence = useAnimatedPresence(anyDrawerOpen, 180);
+  const tajweedDrawerPresence = useAnimatedPresence(showTajweedDrawer, 200);
+  const optionsDrawerPresence = useAnimatedPresence(showOptionsDrawer, 200);
+  const langDrawerPresence = useAnimatedPresence(showLangDrawer, 200);
   const [showColorPickerModal, setShowColorPickerModal] = useState(false);
   const [showMasteryFilter, setShowMasteryFilter] = useState(false);
   const [showRootPanel, setShowRootPanel] = useState(false);
@@ -398,9 +406,10 @@ export function SurahHeader({
       data-compact-mode={compactMode ? "true" : "false"}
     >
       {/* Backdrop for mobile bottom sheets */}
-      {(showTajweedDrawer || showOptionsDrawer || showLangDrawer) && (
+      {drawerBackdropPresence.shouldRender && (
         <div
-          className="m-surah-drawer-backdrop"
+          className={`m-surah-drawer-backdrop${drawerBackdropPresence.isClosing ? " is-closing" : ""}${drawerBackdropPresence.effectiveAnim ? "" : " no-anim"}`}
+          aria-hidden="true"
           onClick={() => {
             setShowTajweedDrawer(false);
             setShowOptionsDrawer(false);
@@ -410,7 +419,7 @@ export function SurahHeader({
       )}
 
       {/* ── Ultra-Compact Surah Header (Height / 2) ── */}
-      <EditableUiSlot elementId="surahHeaderCard" inline={false} className="ui-edit-header-container">
+      <EditableUiSlot elementId="surahHeaderCard" inline={false} className="ui-edit-header-container" animatePresence="vertical">
         <div className="m-surah-card-compact">
         {/* Row 1: Navigation + Surah Identity + Quick Status */}
         <div className="m-surah-compact-row">
@@ -564,7 +573,7 @@ export function SurahHeader({
         </EditableUiSlot>
 
         {/* Expandable Detailed Stats Grid + Mark All Learned */}
-        {showSurahInfo && (
+        <AnimatedCollapsible isOpen={showSurahInfo} className="m-surah-info-collapse">
           <div className="m-surah-info-grid">
             <div
               className="m-info-stat-card page"
@@ -668,12 +677,12 @@ export function SurahHeader({
               </button>
             )}
           </div>
-        )}
+        </AnimatedCollapsible>
         </div>
       </EditableUiSlot>
 
       {/* ── Reading Actions Bar (Simplified for Child/Beginner, Full for Standard/Expert) ── */}
-      <EditableUiSlot elementId="surahActionsBar" inline={false} className="ui-edit-header-container">
+      <EditableUiSlot elementId="surahActionsBar" inline={false} className="ui-edit-header-container" animatePresence="vertical">
         <div className="m-surah-actions-bar">
           {isSimplifiedUxMode(uxMode) ? (
             <>
@@ -938,7 +947,7 @@ export function SurahHeader({
       </EditableUiSlot>
 
       {/* ── Same-Root Highlight Inline Panel ── */}
-      {showRootPanel && (
+      <AnimatedCollapsible isOpen={showRootPanel} className="m-inline-panel-collapse">
         <div
           className="m-jump-panel"
           data-testid="surah-header-root-panel"
@@ -949,7 +958,6 @@ export function SurahHeader({
             display: "flex",
             flexDirection: "column",
             gap: 8,
-            animation: "panelDropdownIn 0.16s ease-out forwards",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
@@ -1313,10 +1321,10 @@ export function SurahHeader({
             </div>
           </EditableUiSlot>
         </div>
-      )}
+      </AnimatedCollapsible>
 
       {/* ── Custom Ayat Range & Mastery Filter Inline Panel ── */}
-      {showMasteryFilter && (
+      <AnimatedCollapsible isOpen={showMasteryFilter} className="m-inline-panel-collapse">
         <div className="m-mastery-panel" style={{
           background: 'var(--surface2)',
           borderBottom: '1px solid var(--border)',
@@ -1324,7 +1332,6 @@ export function SurahHeader({
           display: 'flex',
           flexDirection: 'column',
           gap: 12,
-          animation: 'panelDropdownIn 0.16s ease-out forwards',
         }}>
           {/* Header */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
@@ -1716,10 +1723,10 @@ export function SurahHeader({
             )}
           </div>
         </div>
-      )}
+      </AnimatedCollapsible>
 
       {/* ── Jump to Verse Inline Stepper ── */}
-      {showAyatJump && (
+      <AnimatedCollapsible isOpen={showAyatJump} className="m-inline-panel-collapse">
         <div className="m-jump-panel">
           <div className="m-jump-header">
             <span>ALLER AU VERSET (1 à {totalAyahs})</span>
@@ -1751,15 +1758,16 @@ export function SurahHeader({
             <button onClick={() => handleJumpSubmit(totalAyahs)}>Dernier ({totalAyahs})</button>
           </div>
         </div>
-      )}
+      </AnimatedCollapsible>
 
       {/* ── Timestamps Sync Sub-Bar ── */}
-      {showTsBar && (
+      <AnimatedCollapsible isOpen={showTsBar} className="m-inline-panel-collapse">
+        {showTsBar && (
         <div className="m-ts-sub-bar">
           <div className="m-ts-reciter-info">
-            <span>{RECITATORS.find(r => r.id === recitatorId)?.flag}</span>
+            <span>{RECITATORS?.find?.(r => r.id === recitatorId)?.flag}</span>
             <span className="m-ts-reciter-name">
-              {RECITATORS.find(r => r.id === recitatorId)?.label?.toUpperCase()}
+              {RECITATORS?.find?.(r => r.id === recitatorId)?.label?.toUpperCase()}
             </span>
           </div>
 
@@ -1779,7 +1787,7 @@ export function SurahHeader({
             {loadedCount > 0 && (
               <button
                 className="m-ts-clear-btn"
-                title={`Effacer les timestamps de ${RECITATORS.find(r => r.id === recitatorId)?.label || recitatorId}`}
+                title={`Effacer les timestamps de ${RECITATORS?.find?.(r => r.id === recitatorId)?.label || recitatorId}`}
                 onClick={() => {
                   const kept = {};
                   for (const [k, v] of Object.entries(timestampsMap)) {
@@ -1793,11 +1801,12 @@ export function SurahHeader({
             )}
           </div>
         </div>
-      )}
+        )}
+      </AnimatedCollapsible>
 
       {/* ── Tajweed Bottom Drawer / Popover ── */}
-      {showTajweedDrawer && (
-        <div className="m-bottom-drawer tajweed">
+      {tajweedDrawerPresence.shouldRender && (
+        <div className={`m-bottom-drawer tajweed${tajweedDrawerPresence.isClosing ? " is-closing" : ""}${tajweedDrawerPresence.effectiveAnim ? "" : " no-anim"}`}>
           <div className="m-drawer-handle" />
           <div className="m-drawer-header">
             <div className="m-drawer-title-group">
@@ -1969,8 +1978,8 @@ export function SurahHeader({
       )}
 
       {/* ── Reading Options Bottom Drawer / Popover ── */}
-      {showOptionsDrawer && (
-        <div className="m-bottom-drawer options">
+      {optionsDrawerPresence.shouldRender && (
+        <div className={`m-bottom-drawer options${optionsDrawerPresence.isClosing ? " is-closing" : ""}${optionsDrawerPresence.effectiveAnim ? "" : " no-anim"}`}>
           <div className="m-drawer-handle" />
           <div className="m-drawer-header">
             <div className="m-drawer-title-group">
@@ -2317,8 +2326,8 @@ export function SurahHeader({
       )}
 
       {/* ── Translation Language Bottom Drawer / Popover ── */}
-      {showLangDrawer && (
-        <div className="m-bottom-drawer languages">
+      {langDrawerPresence.shouldRender && (
+        <div className={`m-bottom-drawer languages${langDrawerPresence.isClosing ? " is-closing" : ""}${langDrawerPresence.effectiveAnim ? "" : " no-anim"}`}>
           <div className="m-drawer-handle" />
           <div className="m-drawer-header">
             <div className="m-drawer-title-group">
@@ -2409,6 +2418,8 @@ export function SurahHeader({
           translationLang={translationLang}
           setTranslationLang={setTranslationLang}
           TRANS_LABELS={TRANS_LABELS}
+          inlineIconsPosition={inlineIconsPosition}
+          onChangeInlineIconsPosition={onChangeInlineIconsPosition}
         />
       )}
 

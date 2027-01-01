@@ -1,15 +1,110 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { sel, uiActions } from "../../store.js";
 import { getElementSlotState } from "../../utils/uiVisibilityManager.js";
+import {
+  AnimatedCollapsible,
+  INLINE_COLLAPSIBLE_OPEN_MS,
+  INLINE_COLLAPSIBLE_CLOSE_MS,
+  prefersReducedMotion,
+} from "./AnimatedWrappers.jsx";
+
+function AnimatedHorizontalBar({ isOpen, className = "", children }) {
+  const animEnabled = useSelector(sel.submenuAnimationEnabled);
+  const effectiveAnim = Boolean(animEnabled) && !prefersReducedMotion();
+  const hasMountedRef = useRef(false);
+  const [shouldRender, setShouldRender] = useState(Boolean(isOpen));
+  const [phase, setPhase] = useState(() => (isOpen ? "open" : "closed"));
+  const shouldRenderRef = useRef(shouldRender);
+  const lastChildrenRef = useRef(children);
+  const openTimerRef = useRef(null);
+  const closeTimerRef = useRef(null);
+
+  shouldRenderRef.current = shouldRender;
+  if (isOpen && children != null) {
+    lastChildrenRef.current = children;
+  }
+
+  useEffect(() => {
+    const isInitialMount = !hasMountedRef.current;
+    hasMountedRef.current = true;
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    if (isOpen) {
+      shouldRenderRef.current = true;
+      setShouldRender(true);
+      if (!effectiveAnim || isInitialMount) {
+        if (openTimerRef.current) {
+          clearTimeout(openTimerRef.current);
+          openTimerRef.current = null;
+        }
+        setPhase("open");
+        return undefined;
+      }
+      setPhase("opening");
+      if (openTimerRef.current) clearTimeout(openTimerRef.current);
+      openTimerRef.current = setTimeout(() => {
+        openTimerRef.current = null;
+        setPhase("open");
+      }, INLINE_COLLAPSIBLE_OPEN_MS);
+      return undefined;
+    }
+    if (openTimerRef.current) {
+      clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
+    if (!effectiveAnim) {
+      shouldRenderRef.current = false;
+      setShouldRender(false);
+      setPhase("closed");
+      return undefined;
+    }
+    if (!shouldRenderRef.current) {
+      setPhase("closed");
+      return undefined;
+    }
+    setPhase("closing");
+    closeTimerRef.current = setTimeout(() => {
+      closeTimerRef.current = null;
+      shouldRenderRef.current = false;
+      setShouldRender(false);
+      setPhase("closed");
+    }, INLINE_COLLAPSIBLE_CLOSE_MS);
+    return undefined;
+  }, [isOpen, effectiveAnim]);
+
+  useEffect(() => () => {
+    if (openTimerRef.current) clearTimeout(openTimerRef.current);
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+  }, []);
+
+  if (!shouldRender) return null;
+
+  const isClosing = phase === "closing";
+  return (
+    <div
+      className={`ui-bar-h-collapse ${effectiveAnim ? phase : "no-anim"}${className ? ` ${className}` : ""}`}
+      data-bar-anim={effectiveAnim ? "on" : "off"}
+      data-bar-state={phase}
+      aria-hidden={isClosing || undefined}
+    >
+      <div className="ui-bar-h-inner">
+        {isOpen ? children : lastChildrenRef.current}
+      </div>
+    </div>
+  );
+}
 
 /**
  * EditableUiSlot
  * Modular wrapper enabling direct inline add (+) and remove (−) UI customization.
  *
  * CRITICAL ZERO-REGRESSION GUARANTEE:
- * When `uiEditMode` is false, this component returns `children` directly (or `null`
- * if hidden) with ZERO wrapper DOM elements, preserving all existing layouts and CSS selectors.
+ * When `uiEditMode` is false and `animatePresence` is false (default), this component
+ * returns `children` directly (or `null` if hidden) with ZERO wrapper DOM elements,
+ * preserving all existing layouts and CSS selectors.
  */
 export function EditableUiSlot({
   elementId,
@@ -17,6 +112,7 @@ export function EditableUiSlot({
   inline = true,
   showPlaceholder = true,
   showRemove = true,
+  animatePresence = false,
   className = "",
   style = undefined,
   children,
@@ -36,8 +132,29 @@ export function EditableUiSlot({
     showPlaceholder
   );
 
-  // Standard viewing mode: zero wrapper overhead
+  // Standard viewing mode
   if (!slot.isEditMode) {
+    if (animatePresence === "vertical") {
+      return (
+        <AnimatedCollapsible
+          isOpen={slot.shouldRenderContent}
+          animateOnMount={false}
+          className={`ui-bar-collapse ui-bar-collapse--${elementId}`}
+        >
+          {slot.shouldRenderContent ? children : null}
+        </AnimatedCollapsible>
+      );
+    }
+    if (animatePresence === "horizontal") {
+      return (
+        <AnimatedHorizontalBar
+          isOpen={slot.shouldRenderContent}
+          className={`ui-bar-h-collapse--${elementId}`}
+        >
+          {slot.shouldRenderContent ? children : null}
+        </AnimatedHorizontalBar>
+      );
+    }
     return slot.shouldRenderContent ? <>{children}</> : null;
   }
 

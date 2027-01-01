@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { sel, uiActions } from "../../store.js";
 import { EditableUiSlot } from "./EditableUiSlot.jsx";
+import { AnimatedCollapsible } from "./AnimatedWrappers.jsx";
 import {
   DEFAULT_AYAT_FONT_SIZE,
   MIN_AYAT_FONT_SIZE,
@@ -66,7 +67,7 @@ export function VersePresentationPicker({ defaultTuneOpen = false } = {}) {
   };
 
   return (
-    <EditableUiSlot elementId="versePresentationPicker" inline={false}>
+    <EditableUiSlot elementId="versePresentationPicker" inline={false} animatePresence="vertical">
       <div
         className={`vp-live-bar${showFineTune ? " is-tuning" : ""}`}
         data-testid="verse-presentation-picker"
@@ -164,7 +165,7 @@ export function VersePresentationPicker({ defaultTuneOpen = false } = {}) {
         </div>
 
         {/* Row 2: non-blocking inline fine-tune tray (real verses remain fully visible below) */}
-        {showFineTune && (
+        <AnimatedCollapsible isOpen={showFineTune} className="vp-live-tune-collapse">
           <div
             id="vp-live-tune-panel"
             className="vp-tune-panel vp-live-tune-panel"
@@ -334,7 +335,7 @@ export function VersePresentationPicker({ defaultTuneOpen = false } = {}) {
               </label>
             </div>
           </div>
-        )}
+        </AnimatedCollapsible>
       </div>
     </EditableUiSlot>
   );

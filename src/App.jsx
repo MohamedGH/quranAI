@@ -20,11 +20,13 @@ import {
   getAyatSelectionKey,
   importGlobalWordTypesFromServerData,
   isPartGroupSelectionForAyat,
+  removeLearningPartFromEntry,
   removeWordFromGlobalWordType,
   resolveEffectivePartColor,
   resolveGlobalWordStyle,
   resolveWordRootHighlight,
   restoreDefaultGlobalWordTypes,
+  restoreDeletedLearningPartToEntry,
   toggleWordInGlobalWordType,
   unassignGroupParts,
   unassignPartFromGroup,
@@ -45,6 +47,7 @@ import { StyleTag } from "./components/common/StyleTag.jsx";
 import { ArabicKeyboard, ArabicKeyboardContext, useArabicKeyboard } from "./components/common/ArabicKeyboard.jsx";
 import {
   AnimatedPage,
+  PageTransitionProgressBar,
   AnimatedSubmenu,
   AnimatedCollapsible,
   INLINE_COLLAPSIBLE_CLOSE_MS,
@@ -53,6 +56,7 @@ import {
   getSubmenuAnimationDelayMs,
   prefersReducedMotion,
   smoothScrollElementToContainerTop,
+  useAnimatedPresence,
 } from "./components/common/AnimatedWrappers.jsx";
 import {
   captureAyatTransitionOrigin,
@@ -520,6 +524,15 @@ function AppInner({ currentUser, onSignOut }) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [partTemplateAssignTarget]);
+  const [partDeleteAyatKey, setPartDeleteAyatKey] = useState(null);
+  useEffect(() => {
+    if (!partDeleteAyatKey) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setPartDeleteAyatKey(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [partDeleteAyatKey]);
   const [partGroupSelectionId, setPartGroupSelectionId] = useState(null);
   const [partGroupSelectionAyat, setPartGroupSelectionAyat] = useState(null);
   const [disableAyatAutoScroll, setDisableAyatAutoScroll] = useState(() => safeGetItem("quran_disable_ayat_auto_scroll", false) === true);
@@ -564,6 +577,20 @@ function AppInner({ currentUser, onSignOut }) {
   }, [tooltipsEnabled]);
   const [minimalistGroupsMode, setMinimalistGroupsMode] = useState(() => safeGetItem("quran_minimalist_groups_mode", false) === true);
   useEffect(() => { safeSetItem("quran_minimalist_groups_mode", minimalistGroupsMode); }, [minimalistGroupsMode]);
+  const [inlineIconsPosition, setInlineIconsPosition] = useState(() => {
+    const saved = safeGetItem("quran_inline_icons_position", "center");
+    return saved === "left" || saved === "center" || saved === "right" ? saved : "center";
+  });
+  useEffect(() => { safeSetItem("quran_inline_icons_position", inlineIconsPosition); }, [inlineIconsPosition]);
+  const [listFullscreen, setListFullscreen] = useState(() => safeGetItem("quran_list_fullscreen", false) === true);
+  useEffect(() => { safeSetItem("quran_list_fullscreen", listFullscreen); }, [listFullscreen]);
+  const toggleListFullscreen = useCallback(() => {
+    setListFullscreen((prev) => {
+      const next = !prev;
+      if (next) setShowHeaderBarsMenu(false);
+      return next;
+    });
+  }, []);
   const [dismissedInlineHints, setDismissedInlineHints] = useState(() => {
     const saved = safeGetItem(QURAN_PREFERENCE_STORAGE_KEYS.dismissedInlineHints, {});
     return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
@@ -637,6 +664,7 @@ function AppInner({ currentUser, onSignOut }) {
       discoveryShowParts,
       tooltipsEnabled,
       minimalistGroupsMode,
+      inlineIconsPosition,
       globalPartGroups,
       globalWordColors,
       globalWordStyles,
@@ -660,6 +688,7 @@ function AppInner({ currentUser, onSignOut }) {
     discoveryShowParts,
     tooltipsEnabled,
     minimalistGroupsMode,
+    inlineIconsPosition,
     globalPartGroups,
     globalWordColors,
     globalWordStyles,
@@ -677,6 +706,10 @@ function AppInner({ currentUser, onSignOut }) {
       const nextDiscoveryShowParts = safeGetItem("quran_discovery_show_parts", true) !== false;
       const nextTooltipsEnabled = safeGetItem("quran_tooltips_enabled", true) !== false;
       const nextMinimalistGroupsMode = safeGetItem("quran_minimalist_groups_mode", false) === true;
+      const rawInlineIconsPosition = safeGetItem("quran_inline_icons_position", "center");
+      const nextInlineIconsPosition = (rawInlineIconsPosition === "left" || rawInlineIconsPosition === "center" || rawInlineIconsPosition === "right")
+        ? rawInlineIconsPosition
+        : "center";
       const rawGroups = safeGetItem("quran_global_part_groups", []);
       const nextGroups = Array.isArray(rawGroups) ? rawGroups : [];
       const rawColors = safeGetItem("quran_global_word_colors", {});
@@ -700,6 +733,7 @@ function AppInner({ currentUser, onSignOut }) {
         discoveryShowParts: nextDiscoveryShowParts,
         tooltipsEnabled: nextTooltipsEnabled,
         minimalistGroupsMode: nextMinimalistGroupsMode,
+        inlineIconsPosition: nextInlineIconsPosition,
         globalPartGroups: nextGroups,
         globalWordColors: nextColors,
         globalWordStyles: nextStyles,
@@ -715,6 +749,7 @@ function AppInner({ currentUser, onSignOut }) {
       setDiscoveryShowParts(nextDiscoveryShowParts);
       setTooltipsEnabled(nextTooltipsEnabled);
       setMinimalistGroupsMode(nextMinimalistGroupsMode);
+      setInlineIconsPosition(nextInlineIconsPosition);
       setGlobalPartGroups(nextGroups);
       setGlobalWordColors(nextColors);
       setGlobalWordStyles(nextStyles);
@@ -817,6 +852,9 @@ function AppInner({ currentUser, onSignOut }) {
   const navigate        = useNavigate();
   const navigationType  = useNavigationType();
   const [selMenu, setSelMenu] = useState(null); // {x,y,text} — custom context menu on ayat text selection
+  const lastSelMenuRef = useRef(null);
+  if (selMenu) lastSelMenuRef.current = selMenu;
+  const selMenuPresence = useAnimatedPresence(Boolean(selMenu), 150);
   const [pendingSearchQuery, setPendingSearchQuery] = useState(null);
   const handleAyatContextMenu = (e) => {
     const winSel = window.getSelection ? window.getSelection() : null;
@@ -1031,6 +1069,7 @@ function AppInner({ currentUser, onSignOut }) {
   const [showUserMenu, setShowUserMenu]         = useState(false);
   const userMenuRef                             = useRef(null);
   const [showHeaderBarsMenu, setShowHeaderBarsMenu] = useState(false);
+  const headerBarsMenuPresence = useAnimatedPresence(showHeaderBarsMenu, 150);
   const headerBarsMenuRef                       = useRef(null);
 
   // Close user menu on outside click or page change
@@ -1147,6 +1186,12 @@ function AppInner({ currentUser, onSignOut }) {
   const fsExitTimerRef = useRef(null);
   const showVoiceInput  = useSelector(sel.showVoiceInput);
   const voiceInputText  = useSelector(sel.voiceInputText);
+  const isHeaderBarShownForRecovery = isElementVisible(uiElementsVisibility, "headerBar");
+  const isHeaderActionsShownForRecovery = isElementVisible(uiElementsVisibility, "headerActions");
+  const shouldShowUiRecovery = !uiEditMode && (!isHeaderBarShownForRecovery || !isHeaderActionsShownForRecovery);
+  const lastRecoveryHeaderShownRef = useRef(isHeaderBarShownForRecovery);
+  if (shouldShowUiRecovery) lastRecoveryHeaderShownRef.current = isHeaderBarShownForRecovery;
+  const uiRecoveryPresence = useAnimatedPresence(shouldShowUiRecovery, 180);
   const goals           = useSelector(sel.goals, shallowEqual);
   const activity        = useSelector(sel.activity, shallowEqual);
   const lastSelectedSurah = useSelector(sel.lastSelectedSurah);
@@ -1451,6 +1496,9 @@ function AppInner({ currentUser, onSignOut }) {
   const swipePreviewTimerRef = useRef(null);
   const submenuAnimationEnabled = useSelector(sel.submenuAnimationEnabled);
   const [swipeHud, setSwipeHud] = useState(null);
+  const lastSwipeHudRef = useRef(null);
+  if (swipeHud) lastSwipeHudRef.current = swipeHud;
+  const swipeHudPresence = useAnimatedPresence(Boolean(swipeHud), 180);
   const [swipePreview, setSwipePreview] = useState(null);
   const mainAudioRef = useRef(null);
   const playbackRate = useSyncedAudioPlaybackRate(mainAudioRef);
@@ -2121,6 +2169,7 @@ function AppInner({ currentUser, onSignOut }) {
     let ayatKey = null;
     if (inlineGroupCreate?.ayatKey) ayatKey = inlineGroupCreate.ayatKey;
     else if (partTemplateAssignTarget?.ayatKey) ayatKey = partTemplateAssignTarget.ayatKey;
+    else if (partDeleteAyatKey) ayatKey = partDeleteAyatKey;
     else if (partGroupSelectionId && partGroupSelectionAyat) ayatKey = partGroupSelectionAyat;
     else if (partSelectKey) ayatKey = partSelectKey;
     else if (openKey) ayatKey = openKey;
@@ -2139,12 +2188,14 @@ function AppInner({ currentUser, onSignOut }) {
     const hasDiscoveryHere = isDiscoveryActive(inlineDiscoveryByAyat, ayatKey);
     const hasSelectionHere = Boolean(partGroupSelectionId && partGroupSelectionAyat === ayatKey);
     const hasTemplateHere = partTemplateAssignTarget?.ayatKey === ayatKey;
+    const hasPartDeleteHere = partDeleteAyatKey === ayatKey;
     const hasCreateHere = inlineGroupCreate?.ayatKey === ayatKey;
     const hasControls = Boolean(
       hasDiscoveryHere
       || hasWordColorHere
       || hasSelectionHere
       || hasTemplateHere
+      || hasPartDeleteHere
       || hasCreateHere
       || (showInlineGroupControls && (openKey === ayatKey || partSelectKey === ayatKey || hasDiscoveryHere || hasWordColorHere))
     );
@@ -2160,6 +2211,7 @@ function AppInner({ currentUser, onSignOut }) {
     partSelectAyat,
     inlineGroupCreate,
     partTemplateAssignTarget,
+    partDeleteAyatKey,
     partGroupSelectionId,
     partGroupSelectionAyat,
     showInlineGroupControls,
@@ -2179,66 +2231,111 @@ function AppInner({ currentUser, onSignOut }) {
     let lastMaxH = -1;
     let lastOccluded = null;
 
+    let resizeObserver = null;
+    let observedRowEl = null;
+
     const updateDockTop = () => {
       rafId = 0;
       const scrollEl = ayatScrollRef.current;
+      const parentEl = inlineRightDockEl.offsetParent || scrollEl?.parentElement || scrollEl;
+      const parentRect = parentEl?.getBoundingClientRect?.();
       const scrollRect = scrollEl?.getBoundingClientRect?.();
-      const headerEl = document.querySelector(".header");
-      const headerBottom = headerEl ? headerEl.getBoundingClientRect().bottom : 42;
-      const minTop = Math.round(Math.max(headerBottom + 6, scrollRect ? scrollRect.top + 6 : headerBottom + 6));
+      const parentTop = parentRect ? parentRect.top : (scrollRect ? scrollRect.top : 0);
+      const parentWidth = (parentRect && parentRect.width > 0) ? parentRect.width : window.innerWidth;
+      const parentRight = parentRect ? parentRect.right : (parentTop >= 0 ? window.innerWidth : parentWidth);
+      const parentHeight = (parentRect && parentRect.height > 0)
+        ? parentRect.height
+        : ((scrollRect && scrollRect.height > 0) ? scrollRect.height : (scrollEl?.clientHeight || window.innerHeight));
+      const parentBottom = parentTop + parentHeight;
+      const minTop = 6;
       const rootStyle = window.getComputedStyle(document.documentElement);
       const playerH = parseFloat(rootStyle.getPropertyValue("--player-h")) || 54;
       const playerLoopH = parseFloat(rootStyle.getPropertyValue("--player-loop-h")) || 0;
       const scrollbarW = scrollEl ? Math.max(0, scrollEl.offsetWidth - scrollEl.clientWidth) : 0;
 
       const bodyEl = ayatBodyRefs.current[activeInlineDockState.ayatKey];
-      const masteryEl = bodyEl?.querySelector?.(".ayat-mastery-col") || null;
+      const rowEl = bodyEl?.closest?.(".ayat-row") || bodyEl || null;
+      if (resizeObserver && rowEl !== observedRowEl) {
+        if (observedRowEl) resizeObserver.unobserve(observedRowEl);
+        observedRowEl = rowEl;
+        if (observedRowEl) resizeObserver.observe(observedRowEl);
+      }
+      const rowRect = rowEl?.getBoundingClientRect?.();
+      const hasRowRect = Boolean(rowRect && rowRect.height > 0 && rowRect.width > 0);
+      const masteryEl = bodyEl?.querySelector?.(".ayat-right-col") || bodyEl?.querySelector?.(".ayat-mastery-col") || null;
       const masteryRect = masteryEl?.getBoundingClientRect?.();
       const hasVisibleMastery = Boolean(masteryRect && masteryRect.height > 0 && masteryRect.width > 0);
-      const nextRight = hasVisibleMastery
-        ? Math.max(scrollbarW + 4, 6, Math.round(window.innerWidth - masteryRect.right))
-        : Math.max(scrollbarW + 4, 6);
+      const baseRight = Math.max(scrollbarW + 4, 6);
+      const rawRight = hasVisibleMastery
+        ? Math.max(baseRight, Math.round(parentRight - masteryRect.right))
+        : (hasRowRect ? Math.max(baseRight, Math.round(parentRight - rowRect.right + 6)) : baseRight);
 
       const dockRect = inlineRightDockEl.getBoundingClientRect?.();
       const dockWidth = (dockRect && dockRect.width > 0) ? dockRect.width : (window.innerWidth <= 480 ? 84 : 86);
-      const dockLeft = window.innerWidth - nextRight - dockWidth;
+      const maxRight = Math.max(6, Math.round(parentWidth - dockWidth - 6));
+      const nextRight = Math.min(rawRight, maxRight);
+      const dockLeft = parentRight - nextRight - dockWidth;
 
-      let safeBottomEdge = Math.round(window.innerHeight - playerH - playerLoopH - 8);
+      let safeBottomViewport = Math.min(parentBottom - 6, Math.round(window.innerHeight - playerH - playerLoopH - 8));
       const checkBottomObstacle = (el) => {
         if (!el) return;
         const rect = el.getBoundingClientRect?.();
         if (!rect || rect.height <= 0 || rect.width <= 0) return;
-        const horizontallyOverlaps = rect.right > dockLeft - 6 && rect.left < window.innerWidth - nextRight + 6;
-        if (horizontallyOverlaps && rect.top > minTop + 40) {
-          safeBottomEdge = Math.min(safeBottomEdge, Math.round(rect.top - 8));
+        const horizontallyOverlaps = rect.right > dockLeft - 6 && rect.left < parentRight - nextRight + 6;
+        if (horizontallyOverlaps && rect.top > parentTop + minTop + 40) {
+          safeBottomViewport = Math.min(safeBottomViewport, Math.round(rect.top - 8));
         }
       };
       checkBottomObstacle(document.querySelector(".player-bar"));
       checkBottomObstacle(document.querySelector(".surah-floating-nav"));
       checkBottomObstacle(document.querySelector(".reciter-trigger"));
 
-      const minDockH = Math.min(64, Math.max(40, safeBottomEdge - minTop));
-      const belowMasteryTop = hasVisibleMastery
-        ? Math.round(masteryRect.bottom + 6)
-        : minTop;
-      const isOccludedByBottom = hasVisibleMastery
-        && masteryRect.top < safeBottomEdge
-        && belowMasteryTop + minDockH > safeBottomEdge;
+      const maxParentBottom = Math.max(minTop, Math.round(parentHeight - 6));
+      const safeBottomEdge = Math.max(minTop, Math.min(maxParentBottom, Math.round(safeBottomViewport - parentTop)));
+      const rowTopInParent = hasRowRect ? Math.round(rowRect.top - parentTop) : minTop;
+      const rowBottomInParent = hasRowRect ? Math.round(rowRect.bottom - parentTop) : safeBottomEdge;
+      const visibleRowTop = Math.max(minTop, rowTopInParent);
+      const visibleRowBottom = Math.min(safeBottomEdge, rowBottomInParent);
 
-      if (isOccludedByBottom !== lastOccluded) {
-        lastOccluded = isOccludedByBottom;
-        if (isOccludedByBottom) {
+      const minDockH = Math.min(64, Math.max(24, safeBottomEdge - minTop));
+      const masteryTopInParent = hasVisibleMastery
+        ? Math.round(masteryRect.top - parentTop)
+        : rowTopInParent;
+      const belowMasteryTop = hasVisibleMastery
+        ? Math.round(masteryRect.bottom - parentTop + 6)
+        : Math.max(minTop, rowTopInParent + 6);
+      const desiredTop = Math.max(visibleRowTop, belowMasteryTop);
+      const availableInRow = Math.round(visibleRowBottom - desiredTop - 4);
+      const isRowOutOfView = hasRowRect && (rowBottomInParent <= minTop + 4 || rowTopInParent >= safeBottomEdge - 4);
+      const isOccludedByBottom = hasVisibleMastery
+        && masteryTopInParent < safeBottomEdge
+        && belowMasteryTop + minDockH > safeBottomEdge;
+      const isOccluded = !bodyEl
+        || isOccludedByBottom
+        || isRowOutOfView
+        || (hasRowRect && availableInRow < 28);
+
+      if (isOccluded !== lastOccluded) {
+        lastOccluded = isOccluded;
+        if (isOccluded) {
           inlineRightDockEl.dataset.dockOccluded = "true";
         } else {
           delete inlineRightDockEl.dataset.dockOccluded;
         }
       }
 
-      const maxTop = Math.max(minTop, Math.round(safeBottomEdge - minDockH));
-      const nextTop = isOccludedByBottom
-        ? belowMasteryTop
-        : Math.max(minTop, Math.min(maxTop, belowMasteryTop));
-      const nextMaxH = Math.max(minDockH, Math.round(safeBottomEdge - nextTop));
+      const maxTop = Math.max(minTop, Math.round(visibleRowBottom - 28));
+      const nextTop = isOccluded
+        ? Math.max(minTop, Math.min(maxParentBottom, desiredTop))
+        : Math.max(visibleRowTop, Math.min(maxTop, desiredTop));
+      const maxAllowedBottom = hasRowRect ? Math.min(safeBottomEdge, rowBottomInParent - 4) : safeBottomEdge;
+      const nextMaxH = Math.max(
+        28,
+        Math.min(
+          Math.max(0, Math.round(parentHeight - nextTop - 6)),
+          Math.max(0, Math.round(maxAllowedBottom - nextTop))
+        )
+      );
 
       if (nextRight !== lastRight) {
         lastRight = nextRight;
@@ -2259,17 +2356,18 @@ function AppInner({ currentUser, onSignOut }) {
       rafId = window.requestAnimationFrame(updateDockTop);
     };
 
-    updateDockTop();
-    settleTimer = window.setTimeout(scheduleUpdate, 300);
     const scrollEl = ayatScrollRef.current;
-    scrollEl?.addEventListener("scroll", scheduleUpdate, { passive: true });
-    window.addEventListener("resize", scheduleUpdate, { passive: true });
-    let resizeObserver = null;
+    const parentEl = inlineRightDockEl.offsetParent || scrollEl?.parentElement || null;
     if (typeof ResizeObserver === "function") {
       resizeObserver = new ResizeObserver(scheduleUpdate);
       resizeObserver.observe(inlineRightDockEl);
       if (scrollEl) resizeObserver.observe(scrollEl);
+      if (parentEl && parentEl !== scrollEl) resizeObserver.observe(parentEl);
     }
+    updateDockTop();
+    settleTimer = window.setTimeout(scheduleUpdate, 300);
+    scrollEl?.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate, { passive: true });
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
       if (settleTimer) window.clearTimeout(settleTimer);
@@ -2388,6 +2486,7 @@ function AppInner({ currentUser, onSignOut }) {
     setPartSelectGroupId(null);
     setPartGroupSelectionId(null);
     setPartGroupSelectionAyat(null);
+    setPartDeleteAyatKey(null);
     dispatch(learnActions.setPartSelectAyat(ayatNum));
     dispatch(learnActions.setPartSelectStep("start"));
     dispatch(learnActions.setPartSelectStart(null));
@@ -2403,6 +2502,7 @@ function AppInner({ currentUser, onSignOut }) {
     dispatch(quranActions.setOpenAyatNum(ayatNum));
     setPartSelectGroupId(null);
     setPartTemplateAssignTarget(null);
+    setPartDeleteAyatKey(null);
     setPartGroupSelectionAyat(getAyatSelectionKey(surahNum, ayatNum));
     dispatch(learnActions.setPartSelectAyat(null));
     dispatch(learnActions.setPartSelectStep(null));
@@ -2612,6 +2712,23 @@ function AppInner({ currentUser, onSignOut }) {
   const handleUndoInlineGroupDelete = useCallback((feedback) => {
     const snap = feedback?.undoSnapshot;
     if (!snap) return;
+    if (snap.kind === "part") {
+      setLData(snap.surahNum, snap.ayatNum, d =>
+        restoreDeletedLearningPartToEntry(d, {
+          part: snap.part,
+          prevParts: snap.prevParts,
+          prevPartTombstones: snap.prevPartTombstones,
+          deletedAt: snap.deletedAt,
+        })
+      );
+      const partLabel = snap.part?.name || (snap.part?.text ? `« ${snap.part.text.slice(0, 26)}${snap.part.text.length > 26 ? "…" : ""} »` : "cette partie");
+      showInlineGroupFeedback(feedback.ayatKey, {
+        icon: "↺",
+        message: `Partie ${partLabel} restaurée.`,
+        color: "#3eb8a0",
+      }, 5000);
+      return;
+    }
     if (snap.isGlobalGroup && Array.isArray(snap.prevGlobalGroups)) {
       setGlobalPartGroups(snap.prevGlobalGroups);
     }
@@ -2626,6 +2743,48 @@ function AppInner({ currentUser, onSignOut }) {
       color: snap.group?.color || "#5bc8f5",
     }, 5000);
   }, [setLData, showInlineGroupFeedback]);
+  const handleDeleteInlinePart = useCallback((surahNum, ayatNum, ayatKey, part, currentLd, { silentBanner = false } = {}) => {
+    if (!part || part.id == null) return null;
+    const partIdStr = String(part.id);
+    const prevParts = Array.isArray(currentLd?.parts) ? currentLd.parts : [];
+    const prevPartTombstones = currentLd?.partTombstones || null;
+    const tombstone = recordLocalTombstone(
+      TOMBSTONE_SCOPES.LEARN_PARTS,
+      `${surahNum}:${ayatNum}:${partIdStr}`
+    );
+    setLData(surahNum, ayatNum, d => removeLearningPartFromEntry(d, partIdStr, tombstone));
+    if (playingPartRef.current?.ayatNum === ayatNum && String(playingPartRef.current?.partId) === partIdStr) {
+      try {
+        partAudioRef.current?.pause?.();
+      } catch {}
+      setPlayingPart(null);
+      setPartCurrentMs(0);
+      stopPartRaf();
+    }
+    const remainingCount = prevParts.filter(p => String(p?.id ?? "") !== partIdStr).length;
+    if (remainingCount === 0) {
+      setPartDeleteAyatKey(prev => (prev === ayatKey ? null : prev));
+    }
+    const undoSnapshot = {
+      kind: "part",
+      surahNum,
+      ayatNum,
+      part,
+      prevParts,
+      prevPartTombstones,
+      deletedAt: tombstone?.deletedAt || new Date().toISOString(),
+    };
+    if (!silentBanner) {
+      const partLabel = part.name || (part.text ? `« ${part.text.slice(0, 26)}${part.text.length > 26 ? "…" : ""} »` : "cette partie");
+      showInlineGroupFeedback(ayatKey, {
+        icon: "🗑",
+        message: `Partie ${partLabel} supprimée.`,
+        color: "#e05a5a",
+        undoSnapshot,
+      }, 9000);
+    }
+    return undoSnapshot;
+  }, [setLData, setPlayingPart, setPartCurrentMs, stopPartRaf, showInlineGroupFeedback]);
   const setGlobalWordColor = useCallback((word, color) => {
     const key = normalizeAr(word);
     if (!key) return;
@@ -5426,9 +5585,9 @@ function AppInner({ currentUser, onSignOut }) {
     selectedSurah?.number, ayats, learnData, masteryMap, tsVersion,
     openAyatNum, openCrossAyatKey, playingAyatNum, isMainPlaying, mainAyatIdx,
     crossPlayingAyat, loopActive, loopStart, loopEnd,
-    partSelectAyat, partSelectStep, partSelectStart, partSelectGroupId, partSelectTemplateId, partTemplateAssignTarget,
+    partSelectAyat, partSelectStep, partSelectStart, partSelectGroupId, partSelectTemplateId, partTemplateAssignTarget, partDeleteAyatKey,
     partGroupSelectionId, partGroupSelectionAyat, playingPart, localPlaying,
-    inlineGroupCreate, inlineGroupEdit, inlineGroupFeedback, showInlineGroupControls,
+    inlineGroupCreate, inlineGroupEdit, inlineGroupFeedback, showInlineGroupControls, inlineIconsPosition,
     showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab,
     showGhunnah, showTajweedTone, showShadda, tajweedPalette,
     tajweedCustomColors, tajweedColorsEnabled, tajweedMode, enableTimestamps,
@@ -5491,12 +5650,14 @@ function AppInner({ currentUser, onSignOut }) {
     <>
       <StyleTag />
       <div
-        className={`app ${getAppRootClassNames(uxMode, compactMode)}${uiEditMode ? ' is-ui-edit-mode' : ''}${activePage === "revision" || activePage === "revision-metadata" || activePage === "maitrise-ayat" ? ' content-height-page' : ''}`}
+        className={`app ${getAppRootClassNames(uxMode, compactMode)}${uiEditMode ? ' is-ui-edit-mode' : ''}${listFullscreen ? ' is-list-fullscreen' : ''}${activePage === "revision" || activePage === "revision-metadata" || activePage === "maitrise-ayat" ? ' content-height-page' : ''}`}
         data-compact-mode={compactMode ? "true" : "false"}
+        data-list-fullscreen={listFullscreen ? "true" : "false"}
+        data-active-page={activePage}
         onDrop={handleDrop}
         onDragOver={e => e.preventDefault()}
       >
-        <EditableUiSlot elementId="headerBar" inline={false} className="ui-edit-header-container">
+        <EditableUiSlot elementId="headerBar" inline={false} className="ui-edit-header-container" animatePresence="vertical">
           <header className="header">
             {/* Left Branding / Hamburger group */}
             <div className="header-left">
@@ -5620,8 +5781,24 @@ function AppInner({ currentUser, onSignOut }) {
             </nav>
           </EditableUiSlot>
 
+          {(activePage === "quran" || listFullscreen) && (
+            <button
+              id="header-list-fullscreen-btn"
+              data-testid="list-fullscreen-toggle-btn"
+              type="button"
+              className={`header-list-fullscreen-btn${listFullscreen ? ' active' : ''}`}
+              aria-pressed={listFullscreen}
+              onClick={toggleListFullscreen}
+              title={listFullscreen ? "Quitter le plein écran de la liste (réafficher les entêtes)" : "Mode plein écran de la liste (masquer les entêtes sauf la navigation)"}
+              aria-label={listFullscreen ? "Quitter le plein écran de la liste" : "Activer le plein écran de la liste"}
+            >
+              <span className="list-fs-icon" aria-hidden="true">{listFullscreen ? '⤡' : '⤢'}</span>
+              <span className="list-fs-label desktop-only">{listFullscreen ? 'ENTÊTES' : 'PLEIN ÉCRAN'}</span>
+            </button>
+          )}
+
           {/* Right Action buttons & Compact Modal Hub */}
-          <EditableUiSlot elementId="headerActions" inline={true} showPlaceholder={true}>
+          <EditableUiSlot elementId="headerActions" inline={true} showPlaceholder={true} animatePresence="horizontal">
           <div className="header-actions">
             <EditableUiSlot elementId="headerNavHistory" inline={true}>
               <NavigationHistory key={currentUser?.uid || "guest"} storageScope={currentUser?.uid || "guest"} />
@@ -5899,13 +6076,14 @@ function AppInner({ currentUser, onSignOut }) {
                     <span className="header-bars-count" aria-hidden="true">{visibleCount}/{totalCount}</span>
                   </button>
 
-                  {showHeaderBarsMenu && (
+                  {headerBarsMenuPresence.shouldRender && (
                     <div
                       id="header-bars-menu-panel"
-                      className="header-bars-popover"
+                      className={`header-bars-popover${headerBarsMenuPresence.isClosing ? " is-closing" : ""}${headerBarsMenuPresence.effectiveAnim ? "" : " no-anim"}`}
                       data-testid="header-bars-menu"
                       role="menu"
                       aria-label="Visibilité des barres de contrôles"
+                      aria-hidden={headerBarsMenuPresence.isClosing || undefined}
                     >
                       <div className="header-bars-popover-head">
                         <span className="header-bars-popover-title">BARRES DE CONTRÔLES ({visibleCount}/{totalCount})</span>
@@ -5939,6 +6117,40 @@ function AppInner({ currentUser, onSignOut }) {
                           <span className="header-bars-switch" aria-hidden="true" />
                         </button>
                       ))}
+
+                      {activePage === "quran" && (
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={listFullscreen}
+                          data-testid="header-bar-toggle-list-fullscreen"
+                          className={`header-bars-row header-bars-row--fullscreen${listFullscreen ? " is-on" : ""}`}
+                          onClick={toggleListFullscreen}
+                        >
+                          <div className="header-bars-row-info">
+                            <span className="header-bars-row-icon" aria-hidden="true">⤢</span>
+                            <div className="header-bars-row-text">
+                              <span className="header-bars-row-label">Plein écran liste</span>
+                              <span className="header-bars-row-desc">Masquer tous les entêtes sauf la navigation</span>
+                            </div>
+                          </div>
+                          <span className="header-bars-switch" aria-hidden="true" />
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        className="header-bars-action-btn"
+                        data-testid="header-bar-open-ui-editor"
+                        onClick={() => {
+                          setShowHeaderBarsMenu(false);
+                          dispatch(uiActions.setUiEditMode(true));
+                        }}
+                        title="Ouvrir l'éditeur direct de l'interface (UI ±)"
+                      >
+                        <span aria-hidden="true">✏️</span>
+                        <span>Éditer l'interface (UI ±)</span>
+                      </button>
 
                       <div className="header-bars-popover-foot">
                         <button
@@ -5987,13 +6199,8 @@ function AppInner({ currentUser, onSignOut }) {
         )}
 
         {/* Manual voice input — fallback quand SpeechRecognition indisponible (Android WebView) */}
-        {showVoiceInput && listening && (
-          <div style={{
-            position:"fixed",top:66,left:0,right:0,zIndex:490,
-            background:"var(--surface2)",borderBottom:"2px solid var(--gold)",
-            padding:"10px 14px",display:"flex",gap:10,alignItems:"center",
-            boxShadow:"0 4px 20px rgba(0,0,0,.4)"
-          }}>
+        <AnimatedCollapsible isOpen={Boolean(showVoiceInput && listening)} className="voice-input-collapse">
+          <div className="voice-manual-bar">
             <div className="voice-dot" />
             <input
               autoFocus
@@ -6023,7 +6230,7 @@ function AppInner({ currentUser, onSignOut }) {
               ✕
             </button>
           </div>
-        )}
+        </AnimatedCollapsible>
 
         {/* Voice help panel */}
         {showVoiceHelp && (
@@ -6185,6 +6392,7 @@ function AppInner({ currentUser, onSignOut }) {
             </EditableUiSlot>
           </aside>
 
+          <PageTransitionProgressBar routeKey={location.pathname} />
           <Suspense fallback={!initialScreenReady ? <StartupLoadingScreen data-testid="app-startup-loading" overlay /> : <div className="loading" role="status" aria-live="polite"><div className="loading-ring" /><span>CHARGEMENT DE LA PAGE...</span></div>}>
           <Routes>
             <Route path="/" element={<Navigate to="/quran" replace />} />
@@ -6298,7 +6506,7 @@ function AppInner({ currentUser, onSignOut }) {
               /></AnimatedPage>
             } />
             <Route path="/revision/memorise/:surahNum?/:rangeFrom?/:rangeTo?" element={
-              <AnimatedPage pageKey="revision"><RevisionPage
+              <AnimatedPage pageKey="revision-memorise"><RevisionPage
                 learnData={learnData}
                 surahs={surahs}
                 setLData={setLData}
@@ -6325,7 +6533,7 @@ function AppInner({ currentUser, onSignOut }) {
               /></AnimatedPage>
             } />
             <Route path="/revision/questions/:surahNum?/:rangeFrom?/:rangeTo?/:qIdx?" element={
-              <AnimatedPage pageKey="revision"><RevisionPage
+              <AnimatedPage pageKey="revision-questions"><RevisionPage
                 learnData={learnData}
                 surahs={surahs}
                 setLData={setLData}
@@ -6593,6 +6801,8 @@ function AppInner({ currentUser, onSignOut }) {
                   rootInfoTabOpen={rootInfoTabOpen}
                   onToggleRootInfoTab={() => setRootInfoTabOpen((v) => !v)}
                   wbwTranslations={wbwTranslations}
+                  inlineIconsPosition={inlineIconsPosition}
+                  onChangeInlineIconsPosition={setInlineIconsPosition}
                 /> 
 
                 {/* ── Page mode navigator bar ── */}
@@ -7625,51 +7835,33 @@ function AppInner({ currentUser, onSignOut }) {
                   onCancel={handleCancelActiveSwipe}
                 />
 
-                {swipeHud && (
+                {swipeHudPresence.shouldRender && lastSwipeHudRef.current && (() => {
+                  const activeHud = swipeHud || lastSwipeHudRef.current;
+                  return (
                   <div
-                    className="swipe-hud-toast"
+                    className={`swipe-hud-toast${swipeHudPresence.isClosing ? " is-closing" : ""}${swipeHudPresence.effectiveAnim ? "" : " no-anim"}`}
                     role="status"
                     aria-live="polite"
-                    style={{
-                      position: "fixed",
-                      top: "38%",
-                      left: "50%",
-                      transform: "translate(-50%, -50%)",
-                      zIndex: 9999,
-                      background: "rgba(15, 23, 42, 0.94)",
-                      backdropFilter: "blur(14px)",
-                      WebkitBackdropFilter: "blur(14px)",
-                      border: "1px solid var(--border2)",
-                      boxShadow: "0 14px 36px rgba(0,0,0,0.7), 0 0 24px rgba(201,168,76,0.3)",
-                      borderRadius: 16,
-                      padding: "14px 24px",
-                      color: "#fff",
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      gap: 6,
-                      pointerEvents: "none",
-                      textAlign: "center",
-                      minWidth: 200,
-                    }}
+                    aria-hidden={swipeHudPresence.isClosing || undefined}
                   >
                     <div style={{ fontSize: 26, lineHeight: 1 }}>
-                      {swipeHud.direction === "zoom-in" || swipeHud.direction === "zoom-out"
+                      {activeHud.direction === "zoom-in" || activeHud.direction === "zoom-out"
                         ? "🔍"
-                        : swipeHud.direction === "left"
+                        : activeHud.direction === "left"
                         ? "➡️"
                         : "⬅️"}
                     </div>
-                    <div style={{ fontWeight: 700, fontSize: 16, color: "var(--gold)", letterSpacing: 0.4 }}>{swipeHud.title}</div>
-                    <div style={{ fontSize: 12.5, color: "var(--text2)", fontWeight: 500 }}>{swipeHud.subtitle}</div>
+                    <div style={{ fontWeight: 700, fontSize: 16, color: "var(--gold)", letterSpacing: 0.4 }}>{activeHud.title}</div>
+                    <div style={{ fontSize: 12.5, color: "var(--text2)", fontWeight: 500 }}>{activeHud.subtitle}</div>
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* ── Study Recency Color Legend & Filter Bar ── */}
                 {showStudyRecency && studyRecencySummary && selectedSurah && ayats && ayats.length > 0 && !loadingAyats && (() => {
                   const summary = studyRecencySummary;
                   return (
-                    <EditableUiSlot elementId="studyRecencyBar" inline={false}>
+                    <EditableUiSlot elementId="studyRecencyBar" inline={false} animatePresence="vertical">
                       <div className="study-recency-legend-bar" role="region" aria-label="Ancienneté d'étude des versets">
                         <span style={{ fontSize: 7.5, letterSpacing: 1, color: 'var(--text3)', fontFamily: "'Cinzel',serif", fontWeight: 700, flexShrink: 0 }}>
                           🕒 ÉTUDE :
@@ -7726,10 +7918,12 @@ function AppInner({ currentUser, onSignOut }) {
                   <VersePresentationPicker />
                 )}
 
+                <div className="ayat-scroll-shell">
                 <div
                   ref={ayatScrollRef}
                   className={`ayat-scroll${!pageMode && !hizbMode && !quarterHizbMode && !juzMode && !masteryFilterActive && !ayatFilterActive && studyRecencyFilter === "all" ? " is-virtualized" : ""}${activeInlineDockState.hasControls ? " has-inline-right-dock" : ""}`}
                   data-has-mastery-col={isElementVisible(uiElementsVisibility, "ayatMastery") && uxMode !== "child" ? "true" : "false"}
+                  data-inline-icons-position={inlineIconsPosition}
                   data-verse-presentation={resolvedVersePresentation.id}
                   data-vp-border={resolvedVersePresentation.borderStyle}
                   data-vp-num-shape={resolvedVersePresentation.numberShape}
@@ -8146,874 +8340,119 @@ function AppInner({ currentUser, onSignOut }) {
                         }
                       };
 
-                      // Render the Arabic text — either TS-highlighted, inline-selectable, or plain
-                      // _tsForAyat: basmala already stripped at parse time — pass ts directly
-                      const renderAyatText = () => {
-                        const isAyatTajweedModeHere = Boolean(ld?.tajweedMode);
-                        const effectiveTajweed = resolveTajweedRenderOptions({
-                          tajweedMode: Boolean(tajweedMode || isAyatTajweedModeHere),
-                          tajweedColorsEnabled,
-                          showQalqala,
-                          showMadd,
-                          showIzhar,
-                          showIdgham,
-                          showIkhfa,
-                          showIqlab,
-                          showGhunnah,
-                          showShadda,
-                          showTajweedTone,
-                          palette: tajweedPalette,
-                          customColors: tajweedCustomColors,
-                        });
-                        if (isPlaying && ts && enableLetterByLetter) return <PlayingArabicHighlighted text={ayat.text} timestamps={ts} mode="main" showQalqala={effectiveTajweed.showQalqala} showMadd={effectiveTajweed.showMadd} showIzhar={effectiveTajweed.showIzhar} showIdgham={effectiveTajweed.showIdgham} showIkhfa={effectiveTajweed.showIkhfa} showIqlab={effectiveTajweed.showIqlab} showGhunnah={effectiveTajweed.showGhunnah} showShadda={effectiveTajweed.showShadda} showTajweedTone={effectiveTajweed.showTajweedTone} palette={effectiveTajweed.palette} customColors={effectiveTajweed.customColors} colors={effectiveTajweed.colors} />;
-                        if (playingPart?.ayatNum === ayat.numberInSurah && ts && enableLetterByLetter)
-                          return <PlayingArabicHighlighted text={ayat.text} timestamps={ts} mode="part" playingPart={playingPart} ld={ld} showQalqala={effectiveTajweed.showQalqala} showMadd={effectiveTajweed.showMadd} showIzhar={effectiveTajweed.showIzhar} showIdgham={effectiveTajweed.showIdgham} showIkhfa={effectiveTajweed.showIkhfa} showIqlab={effectiveTajweed.showIqlab} showGhunnah={effectiveTajweed.showGhunnah} showShadda={effectiveTajweed.showShadda} showTajweedTone={effectiveTajweed.showTajweedTone} palette={effectiveTajweed.palette} customColors={effectiveTajweed.customColors} colors={effectiveTajweed.colors} />;
-                        if (localPlaying?.ayatNum === ayat.numberInSurah && ts && enableLetterByLetter)
-                          return <PlayingArabicHighlighted text={ayat.text} timestamps={ts} mode="local" showQalqala={effectiveTajweed.showQalqala} showMadd={effectiveTajweed.showMadd} showIzhar={effectiveTajweed.showIzhar} showIdgham={effectiveTajweed.showIdgham} showIkhfa={effectiveTajweed.showIkhfa} showIqlab={effectiveTajweed.showIqlab} showGhunnah={effectiveTajweed.showGhunnah} showShadda={effectiveTajweed.showShadda} showTajweedTone={effectiveTajweed.showTajweedTone} palette={effectiveTajweed.palette} customColors={effectiveTajweed.customColors} colors={effectiveTajweed.colors} />;
+                      // Hoisted inline study state & helpers so left/right rails sit outside .ayat-arabic
+                      const isAyatTajweedModeHere = Boolean(ld?.tajweedMode);
+                      const effectiveTajweed = resolveTajweedRenderOptions({
+                        tajweedMode: Boolean(tajweedMode || isAyatTajweedModeHere),
+                        tajweedColorsEnabled,
+                        showQalqala,
+                        showMadd,
+                        showIzhar,
+                        showIdgham,
+                        showIkhfa,
+                        showIqlab,
+                        showGhunnah,
+                        showShadda,
+                        showTajweedTone,
+                        palette: tajweedPalette,
+                        customColors: tajweedCustomColors,
+                      });
+                      const isLetterHighlightPlaying =
+                        (isPlaying && ts && enableLetterByLetter) ||
+                        (playingPart?.ayatNum === ayat.numberInSurah && ts && enableLetterByLetter) ||
+                        (localPlaying?.ayatNum === ayat.numberInSurah && ts && enableLetterByLetter);
 
-                        // Revise highlighting — declared early to avoid TDZ with showPartColors
-                        const _reviseData = ld?.toRevise;
-                        const revWordSet  = _reviseData && typeof _reviseData === 'object' ? new Set(_reviseData.words || []) : (_reviseData === true ? 'all' : null);
-                        const revChars    = _reviseData && typeof _reviseData === 'object' ? (_reviseData.chars || {}) : {};
+                      const _reviseData = ld?.toRevise;
+                      const revWordSet = _reviseData && typeof _reviseData === 'object' ? new Set(_reviseData.words || []) : (_reviseData === true ? 'all' : null);
+                      const revChars = _reviseData && typeof _reviseData === 'object' ? (_reviseData.chars || {}) : {};
 
-                        const aideMemoireClickMode = aideMemoireClickModes[ayat.numberInSurah]||null;
-                        const isDiscoveryActiveHere = isDiscoveryActive(inlineDiscoveryByAyat, ayatCompositeKey);
-                        const isDiscoveryClosingHere = !isDiscoveryActiveHere && Boolean(closingDiscoveryByAyat[ayatCompositeKey]);
-                        const isReviseModeHere = Boolean(inlineReviseModeByAyat[ayatCompositeKey]);
-                        const discoverySnap = isDiscoveryActiveHere
-                          ? getDiscoverySnapshot(inlineDiscoveryByAyat, ayatCompositeKey, ayatWords.length)
-                          : (isDiscoveryClosingHere
-                            ? getDiscoverySnapshot({ [ayatCompositeKey]: closingDiscoveryByAyat[ayatCompositeKey] }, ayatCompositeKey, ayatWords.length)
-                            : null);
-                        const localPartGroupsForAyat = Array.isArray(ld.partGroups) ? ld.partGroups.filter(g => g && g.id) : [];
-                        const hasPartsOrLocalGroupsInline = showParts && (Object.keys(wordPartMap).length > 0 || localPartGroupsForAyat.length > 0);
-                        const hasInteractiveClickMode = !isSelecting && (isReviseModeHere || aideMemoireClickMode !== null);
-                        const showWordButtons = isSelecting || aideMemoireClickMode !== null || isReviseModeHere;
-                        const ayatWbw = wbwTranslations[`${translationLang}:${ayatSurahNum}`]?.[ayat.numberInSurah] || null;
-                        const phraseWordMap = !isSelecting && globalPhrasePatterns.length > 0
-                          ? buildGlobalPhraseWordMap(ayatWords, globalPhrasePatterns, normalizeAr)
-                          : null;
-                        const rootHighlightMap = !isSelecting && rootHighlightScope !== "none"
-                          ? (rootHighlightScope === "ayat"
-                            ? computeRootHighlightMap([ayat], {
-                              getRoot: arabicRoot,
-                              normalizeWord: normalizeAr,
-                              scope: "ayat",
-                              focusRoot: selectedHighlightRoot,
-                            })
-                            : (rootHighlightScope === "page"
-                              ? (rootHighlightScopeCache?.get(`p:${Number(ayat?.page)}`) || null)
-                              : (rootHighlightScopeCache?.get(`h:${getAyatHizb(ayat)}`) || null)))
-                          : null;
-                        const wordTypesVisible = isElementVisible(uiElementsVisibility, "wordTypesColoring");
-                        const activeWordTypes = wordTypesVisible ? globalWordTypes : [];
-                        const activeWordTypeMap = wordTypesVisible ? globalWordTypeMap : null;
-                        const hasWordTypeMatch = !isSelecting && Boolean(activeWordTypeMap && activeWordTypeMap.size > 0) && ayatWords.some(word => activeWordTypeMap.has(normalizeAr(word)));
-                        const hasWordRuleMatch = !isSelecting && globalWordRules.length > 0 && ayatWords.some((word, idx) => Boolean(
-                          resolveGlobalWordStyle({
-                            word,
-                            wbwWord: Array.isArray(ayatWbw) ? ayatWbw[idx] : ayatWbw?.[idx],
-                            globalWordColors,
-                            globalWordStyles,
-                            globalWordRules,
-                            globalWordTypes: activeWordTypes,
-                            wordTypeMap: activeWordTypeMap,
-                            normalizeWord: normalizeAr,
+                      const aideMemoireClickMode = aideMemoireClickModes[ayat.numberInSurah] || null;
+                      const isDiscoveryActiveHere = isDiscoveryActive(inlineDiscoveryByAyat, ayatCompositeKey);
+                      const isDiscoveryClosingHere = !isDiscoveryActiveHere && Boolean(closingDiscoveryByAyat[ayatCompositeKey]);
+                      const isReviseModeHere = Boolean(inlineReviseModeByAyat[ayatCompositeKey]);
+                      const discoverySnap = isDiscoveryActiveHere
+                        ? getDiscoverySnapshot(inlineDiscoveryByAyat, ayatCompositeKey, ayatWords.length)
+                        : (isDiscoveryClosingHere
+                          ? getDiscoverySnapshot({ [ayatCompositeKey]: closingDiscoveryByAyat[ayatCompositeKey] }, ayatCompositeKey, ayatWords.length)
+                          : null);
+                      const localPartGroupsForAyat = Array.isArray(ld.partGroups) ? ld.partGroups.filter(g => g && g.id) : [];
+                      const hasPartsOrLocalGroupsInline = showParts && (Object.keys(wordPartMap).length > 0 || localPartGroupsForAyat.length > 0);
+                      const hasInteractiveClickMode = !isSelecting && (isReviseModeHere || aideMemoireClickMode !== null);
+                      const showWordButtons = isSelecting || aideMemoireClickMode !== null || isReviseModeHere;
+                      const ayatWbw = wbwTranslations[`${translationLang}:${ayatSurahNum}`]?.[ayat.numberInSurah] || null;
+                      const phraseWordMap = !isSelecting && globalPhrasePatterns.length > 0
+                        ? buildGlobalPhraseWordMap(ayatWords, globalPhrasePatterns, normalizeAr)
+                        : null;
+                      const rootHighlightMap = !isSelecting && rootHighlightScope !== "none"
+                        ? (rootHighlightScope === "ayat"
+                          ? computeRootHighlightMap([ayat], {
                             getRoot: arabicRoot,
+                            normalizeWord: normalizeAr,
+                            scope: "ayat",
+                            focusRoot: selectedHighlightRoot,
                           })
+                          : (rootHighlightScope === "page"
+                            ? (rootHighlightScopeCache?.get(`p:${Number(ayat?.page)}`) || null)
+                            : (rootHighlightScopeCache?.get(`h:${getAyatHizb(ayat)}`) || null)))
+                        : null;
+                      const wordTypesVisible = isElementVisible(uiElementsVisibility, "wordTypesColoring");
+                      const activeWordTypes = wordTypesVisible ? globalWordTypes : [];
+                      const activeWordTypeMap = wordTypesVisible ? globalWordTypeMap : null;
+                      const hasWordTypeMatch = !isSelecting && Boolean(activeWordTypeMap && activeWordTypeMap.size > 0) && ayatWords.some(word => activeWordTypeMap.has(normalizeAr(word)));
+                      const hasWordRuleMatch = !isSelecting && globalWordRules.length > 0 && ayatWords.some((word, idx) => Boolean(
+                        resolveGlobalWordStyle({
+                          word,
+                          wbwWord: Array.isArray(ayatWbw) ? ayatWbw[idx] : ayatWbw?.[idx],
+                          globalWordColors,
+                          globalWordStyles,
+                          globalWordRules,
+                          globalWordTypes: activeWordTypes,
+                          wordTypeMap: activeWordTypeMap,
+                          normalizeWord: normalizeAr,
+                          getRoot: arabicRoot,
+                        })
+                      ));
+                      const showPartColors = !isSelecting && (hasPartsOrLocalGroupsInline || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah)) || ayatWords.some(word => globalWordColors[normalizeAr(word)]) || hasWordTypeMatch || Boolean(phraseWordMap && phraseWordMap.size > 0) || hasWordRuleMatch || Boolean(rootHighlightMap && rootHighlightMap.size > 0));
+                      const hasAnyTajweed = effectiveTajweed.active;
+                      const ayatTajweedCtx = hasAnyTajweed ? buildAyatTajweedContext(ayatWords) : null;
+                      const renderPriorityTajweedWord = (word, wi) => {
+                        const entries = getTajweedWordCharEntries(word, wi, ayatTajweedCtx, effectiveTajweed);
+                        if (!entries) return word;
+                        return entries.map((entry, ci) => (
+                          <span key={ci} style={entry.style || undefined}>{entry.ch}</span>
                         ));
-                        const showPartColors  = !isSelecting && (hasPartsOrLocalGroupsInline || isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, getAyatSelectionKey(ayatSurahNum, ayat.numberInSurah)) || ayatWords.some(word => globalWordColors[normalizeAr(word)]) || hasWordTypeMatch || Boolean(phraseWordMap && phraseWordMap.size > 0) || hasWordRuleMatch || Boolean(rootHighlightMap && rootHighlightMap.size > 0));
-                        const hasAnyTajweed = effectiveTajweed.active;
-                        const ayatTajweedCtx = hasAnyTajweed ? buildAyatTajweedContext(ayatWords) : null;
-                        const renderPriorityTajweedWord = (word, wi) => {
-                          const entries = getTajweedWordCharEntries(word, wi, ayatTajweedCtx, effectiveTajweed);
-                          if (!entries) return word;
-                          return entries.map((entry, ci) => (
-                            <span key={ci} style={entry.style || undefined}>{entry.ch}</span>
-                          ));
-                        };
+                      };
 
-                        // Build highlight index set from ld.highlight
-                        const hlIndices  = (() => {
-                          const set = new Set();
-                          if (!ld.highlight?.trim()) return set;
-                          ld.highlight.trim().split(/\s+/).forEach(hw => {
-                            const norm = normalizeAr(hw);
-                            ayatWords.forEach((aw, i) => { if (normalizeAr(aw) === norm) set.add(i); });
-                          });
-                          return set;
-                        })();
-                        const unkIndices = new Set(ld?.unknownWords || []);
-                        const hasRevise  = !!_reviseData;
-                        const hasAnnotations = (ld.highlight?.trim() && hlIndices.size > 0) || unkIndices.size > 0 || hasRevise;
+                      const hlIndices = (() => {
+                        const set = new Set();
+                        if (!ld.highlight?.trim()) return set;
+                        ld.highlight.trim().split(/\s+/).forEach(hw => {
+                          const norm = normalizeAr(hw);
+                          ayatWords.forEach((aw, i) => { if (normalizeAr(aw) === norm) set.add(i); });
+                        });
+                        return set;
+                      })();
+                      const unkIndices = new Set(ld?.unknownWords || []);
+                      const hasRevise = !!_reviseData;
+                      const hasAnnotations = (ld.highlight?.trim() && hlIndices.size > 0) || unkIndices.size > 0 || hasRevise;
 
-                        const partGroupCatalog = new Map(
-                          [
-                            ...(Array.isArray(ld.partGroups) ? ld.partGroups : []),
-                            ...(Array.isArray(globalPartGroups) ? globalPartGroups : []),
-                          ].map(group => [group.id, group])
-                        );
-                        const partTemplateCatalog = new Map(
-                          (Array.isArray(globalPartTemplates) ? globalPartTemplates : [])
-                            .filter(tpl => tpl && tpl.id)
-                            .map(tpl => [tpl.id, tpl])
-                        );
-                        const hasFeedbackHere = inlineGroupFeedback?.ayatKey === ayatCompositeKey;
-                        const isCreatingGroupHere = inlineGroupCreate?.ayatKey === ayatCompositeKey;
-                        const isInlineDockOwner = isInlineDockActive && Boolean(activeInlineDockState.ayatKey) && ayatCompositeKey === activeInlineDockState.ayatKey;
-                        const renderInlineGroupFeedbackBanner = () => {
-                          const fbColor = (hasFeedbackHere && inlineGroupFeedback?.color) || "#3eb8a0";
-                          return (
-                            <AnimatedCollapsible isOpen={hasFeedbackHere}>
-                              {hasFeedbackHere ? (
-                                <EditableUiSlot elementId="ayatInlineGroupFeedback" inline={false}>
-                                  <div
-                                    dir="ltr"
-                                    role="status"
-                                    aria-live="polite"
-                                    data-testid={`inline-group-feedback-${ayat.numberInSurah}`}
-                                    onClick={e => e.stopPropagation()}
-                                    style={{
-                                      display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap",
-                                      padding: "6px 10px", marginBottom: 6, borderRadius: 8,
-                                      border: `1px solid ${fbColor}88`,
-                                      background: `linear-gradient(90deg, ${fbColor}1f 0%, rgba(19, 22, 31, 0.92) 100%)`,
-                                      color: "var(--text)", fontSize: 10.5, fontFamily: "'Cinzel',serif", lineHeight: 1.4,
-                                      boxShadow: `0 2px 10px ${fbColor}22`,
-                                    }}
-                                  >
-                                    <span style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
-                                      <span aria-hidden="true" style={{ color: fbColor, fontWeight: 700, fontSize: 12 }}>{inlineGroupFeedback.icon || "✓"}</span>
-                                      <span style={{ letterSpacing: 0.3 }}>{inlineGroupFeedback.message}</span>
-                                    </span>
-                                    <span style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-                                      {inlineGroupFeedback.undoSnapshot && (
-                                        <button
-                                          type="button"
-                                          className="btn-small"
-                                          data-testid={`inline-group-undo-${ayat.numberInSurah}`}
-                                          onClick={e => { e.stopPropagation(); handleUndoInlineGroupDelete(inlineGroupFeedback); }}
-                                          style={{ fontSize: 9, padding: "2px 8px", borderColor: fbColor, color: fbColor }}
-                                        >↺ Annuler</button>
-                                      )}
-                                      {inlineGroupFeedback.dismissKey && !inlineGroupFeedback.undoSnapshot && (
-                                        <button
-                                          type="button"
-                                          className="btn-small"
-                                          data-testid={`inline-group-dismiss-hint-${ayat.numberInSurah}`}
-                                          onClick={e => { e.stopPropagation(); dismissInlineHint(inlineGroupFeedback.dismissKey, ayatCompositeKey); }}
-                                          style={{ fontSize: 9, padding: "2px 8px", color: "var(--text3)", borderColor: "var(--border2)", whiteSpace: "nowrap" }}
-                                        >Ne plus afficher</button>
-                                      )}
-                                      <button
-                                        type="button"
-                                        className="btn-small"
-                                        aria-label="Fermer le message"
-                                        onClick={e => { e.stopPropagation(); showInlineGroupFeedback(ayatCompositeKey, null); }}
-                                        style={{ fontSize: 9, padding: "2px 6px", color: "var(--text3)" }}
-                                      >✕</button>
-                                    </span>
-                                  </div>
-                                </EditableUiSlot>
-                              ) : null}
-                            </AnimatedCollapsible>
-                          );
-                        };
-                        const renderInlineGroupToolbar = (hasPartsForAyat) => {
-                          const hasActiveSelectionHere = isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, ayatCompositeKey);
-                          const activeSelGroup = hasActiveSelectionHere ? partGroupCatalog.get(partGroupSelectionId) : null;
-                          const activeAssignTemplate = partTemplateAssignTarget?.ayatKey === ayatCompositeKey
-                            ? partTemplateCatalog.get(partTemplateAssignTarget.templateId) || null
-                            : null;
-                          const hasActiveTemplateAssignHere = Boolean(activeAssignTemplate);
-                          const catalogEntries = [...partGroupCatalog.values()];
-                          const controlsExpanded = showInlineGroupControls || isCreatingGroupHere || hasActiveSelectionHere || hasActiveTemplateAssignHere || aideMemoireClickModes[ayat.numberInSurah] === "wordColor";
-                          const shouldDockSubControlsHere = isInlineDockOwner && Boolean(inlineRightDockEl) && controlsExpanded;
-                          return (
-                            <EditableUiSlot elementId="ayatInlineGroupToolbar" inline={false}>
-                              <div
-                                dir="ltr"
-                                className="inline-group-toolbar-panel"
-                                data-testid={`ayat-inline-group-toolbar-${ayat.numberInSurah}`}
-                                onClick={e => e.stopPropagation()}
-                                style={{
-                                  display: "flex", flexDirection: "column", gap: 5, width: "100%", boxSizing: "border-box",
-                                  marginBottom: 6,
-                                  padding: "5px 8px", borderRadius: 8,
-                                  border: hasActiveSelectionHere
-                                    ? `1px solid ${activeSelGroup?.color || "var(--gold2)"}`
-                                    : (hasActiveTemplateAssignHere
-                                      ? `1px solid ${activeAssignTemplate?.color || "#c878ff"}`
-                                      : "1px solid rgba(255,255,255,0.08)"),
-                                  background: (hasActiveSelectionHere || hasActiveTemplateAssignHere) ? "rgba(201,168,76,0.08)" : "rgba(19, 22, 31, 0.55)",
-                                }}
-                              >
-                                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", width: "100%" }}>
-                                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", fontSize: 9.5, fontFamily: "'Cinzel',serif", color: "var(--text3)", minWidth: 0 }}>
-                                    <EditableUiSlot elementId="ayatInlineGroupToggle" inline={true}>
-                                      <button
-                                        type="button"
-                                        className="btn-small"
-                                        data-testid={`toggle-inline-group-controls-${ayat.numberInSurah}`}
-                                        aria-label={showInlineGroupControls
-                                          ? "Masquer les contrôles de groupes et parties"
-                                          : "Afficher les contrôles de groupes et parties"}
-                                        aria-pressed={showInlineGroupControls}
-                                        aria-expanded={controlsExpanded}
-                                        title={showInlineGroupControls
-                                          ? "Masquer les contrôles de groupes et parties"
-                                          : "Afficher les contrôles de groupes et parties"}
-                                        onClick={e => {
-                                          e.stopPropagation();
-                                          setShowInlineGroupControls(v => {
-                                            const next = !v;
-                                            if (!next) {
-                                              setInlineGroupCreate(null);
-                                              setInlineGroupEdit(null);
-                                              setPartTemplateAssignTarget(null);
-                                            }
-                                            return next;
-                                          });
-                                        }}
-                                        style={{
-                                          fontSize: 12, padding: "2px 8px", minWidth: 28,
-                                          borderColor: showInlineGroupControls ? "rgba(201,168,76,0.55)" : "rgba(255,255,255,0.18)",
-                                          color: showInlineGroupControls ? "var(--gold2)" : "var(--text2)",
-                                          background: showInlineGroupControls ? "rgba(201,168,76,0.14)" : "transparent",
-                                          fontWeight: 700, lineHeight: 1.2,
-                                        }}
-                                      >
-                                        <span aria-hidden="true">✂</span>
-                                      </button>
-                                    </EditableUiSlot>
-                                    <EditableUiSlot elementId="ayatInlineDiscoveryToggle" inline={true}>
-                                      <button
-                                        type="button"
-                                        className="btn-small"
-                                        data-testid={`inline-discovery-toggle-${ayat.numberInSurah}`}
-                                        aria-label={isDiscoveryActiveHere
-                                          ? "Désactiver la découverte mot à mot sur ce verset"
-                                          : "Activer la découverte mot à mot sur ce verset"}
-                                        aria-pressed={isDiscoveryActiveHere}
-                                        title={isDiscoveryActiveHere
-                                          ? "Quitter le mode découverte mot à mot"
-                                          : "Découvrir ce verset mot à mot"}
-                                        onClick={e => {
-                                          e.stopPropagation();
-                                          if (!isDiscoveryActiveHere) {
-                                            setInlineGroupCreate(null);
-                                            setInlineGroupEdit(null);
-                                            setPartGroupSelectionId(null);
-                                            setPartGroupSelectionAyat(null);
-                                            setPartTemplateAssignTarget(null);
-                                            setPartSelectAyat(null);
-                                            setPartSelectStep(null);
-                                            setPartSelectStart(null);
-                                            setPartSelectGroupId(null);
-                                            if (aideMemoireClickModes[ayat.numberInSurah]) {
-                                              handleSetAideMemoireClickMode(ayat.numberInSurah, null);
-                                            }
-                                          }
-                                          toggleDiscoveryWithTransition(ayatCompositeKey);
-                                        }}
-                                        style={{
-                                          fontSize: 12, padding: "2px 8px", minWidth: 28,
-                                          borderColor: isDiscoveryActiveHere ? "rgba(62,184,160,0.65)" : "rgba(255,255,255,0.18)",
-                                          color: isDiscoveryActiveHere ? "var(--teal,#56d4bc)" : "var(--text2)",
-                                          background: isDiscoveryActiveHere ? "rgba(62,184,160,0.14)" : "transparent",
-                                          fontWeight: 700, lineHeight: 1.2,
-                                        }}
-                                      >
-                                        <span aria-hidden="true">👁</span>
-                                      </button>
-                                    </EditableUiSlot>
-                                    <EditableUiSlot elementId="ayatInlineReviseToggle" inline={true}>
-                                      <button
-                                        type="button"
-                                        className="btn-small"
-                                        data-testid={`inline-revise-toggle-${ayat.numberInSurah}`}
-                                        aria-label={isReviseModeHere
-                                          ? "Désactiver le mode mots à réviser sur ce verset"
-                                          : "Activer le mode mots à réviser sur ce verset"}
-                                        aria-pressed={isReviseModeHere}
-                                        title={isReviseModeHere
-                                          ? "Quitter le mode mots à réviser"
-                                          : "Cliquer des mots pour les marquer à réviser (fonctionne avec ou sans découverte)"}
-                                        onClick={e => {
-                                          e.stopPropagation();
-                                          if (!isReviseModeHere) {
-                                            setInlineGroupCreate(null);
-                                            setInlineGroupEdit(null);
-                                            setPartGroupSelectionId(null);
-                                            setPartGroupSelectionAyat(null);
-                                            setPartTemplateAssignTarget(null);
-                                            setPartSelectAyat(null);
-                                            setPartSelectStep(null);
-                                            setPartSelectStart(null);
-                                            setPartSelectGroupId(null);
-                                            if (aideMemoireClickModes[ayat.numberInSurah]) {
-                                              handleSetAideMemoireClickMode(ayat.numberInSurah, null);
-                                            }
-                                          }
-                                          setInlineReviseModeByAyat(prev => ({
-                                            ...prev,
-                                            [ayatCompositeKey]: !prev[ayatCompositeKey],
-                                          }));
-                                        }}
-                                        style={{
-                                          fontSize: 12, padding: "2px 8px", minWidth: 28,
-                                          borderColor: isReviseModeHere ? "rgba(255,159,67,0.75)" : "rgba(255,255,255,0.18)",
-                                          color: isReviseModeHere ? "#ffb366" : "var(--text2)",
-                                          background: isReviseModeHere ? "rgba(255,159,67,0.18)" : "transparent",
-                                          fontWeight: 700, lineHeight: 1.2,
-                                        }}
-                                      >
-                                        <span aria-hidden="true">🔖</span>
-                                      </button>
-                                    </EditableUiSlot>
-                                    <EditableUiSlot elementId="ayatInlineTajweedToggle" inline={true}>
-                                      <button
-                                        type="button"
-                                        className="btn-small"
-                                        data-testid={`inline-tajweed-toggle-${ayat.numberInSurah}`}
-                                        aria-label={isAyatTajweedModeHere
-                                          ? "Désactiver le mode Tajwid prioritaire sur ce verset"
-                                          : "Activer le mode Tajwid prioritaire sur ce verset uniquement"}
-                                        aria-pressed={isAyatTajweedModeHere}
-                                        title={isAyatTajweedModeHere
-                                          ? "Quitter le mode Tajwid sur ce verset"
-                                          : (tajweedMode
-                                            ? "Mode Tajwid global actif — activer/mémoriser aussi sur ce verset"
-                                            : "Activer le mode Tajwid sur ce verset uniquement : colore les lettres selon les règles (prioritaire sur les autres couleurs)")}
-                                        onClick={e => {
-                                          e.stopPropagation();
-                                          setLData(ayatSurahNum, ayat.numberInSurah, d => ({
-                                            ...d,
-                                            tajweedMode: !d?.tajweedMode,
-                                          }));
-                                        }}
-                                        style={{
-                                          fontSize: 13, padding: "1px 8px", minWidth: 28,
-                                          fontFamily: "'Amiri Quran',serif",
-                                          borderColor: isAyatTajweedModeHere
-                                            ? "rgba(56,189,248,0.8)"
-                                            : (tajweedMode ? "rgba(56,189,248,0.35)" : "rgba(255,255,255,0.18)"),
-                                          color: isAyatTajweedModeHere
-                                            ? "#38bdf8"
-                                            : (tajweedMode ? "rgba(56,189,248,0.75)" : "var(--text2)"),
-                                          background: isAyatTajweedModeHere ? "rgba(56,189,248,0.18)" : "transparent",
-                                          boxShadow: isAyatTajweedModeHere ? "0 0 8px rgba(56,189,248,0.28)" : "none",
-                                          fontWeight: 700, lineHeight: 1.2,
-                                        }}
-                                      >
-                                        <span aria-hidden="true">ت</span>
-                                      </button>
-                                    </EditableUiSlot>
-                                    <EditableUiSlot elementId="wordTypesColoring" inline={true}>
-                                      <button
-                                        type="button"
-                                        className="btn-small"
-                                        data-testid={`inline-word-types-toggle-${ayat.numberInSurah}`}
-                                        aria-label={aideMemoireClickModes[ayat.numberInSurah] === "wordColor"
-                                          ? "Désactiver la coloration par type ou couleur globale"
-                                          : "Colorer les mots selon leur type (Sujet, Verbe, Liaison, Nom…)"}
-                                        aria-pressed={aideMemoireClickModes[ayat.numberInSurah] === "wordColor"}
-                                        title={aideMemoireClickModes[ayat.numberInSurah] === "wordColor"
-                                          ? "Quitter le mode coloration par type / couleur globale"
-                                          : "Colorer les mots selon leur type grammatical ou par couleur globale"}
-                                        onClick={e => {
-                                          e.stopPropagation();
-                                          const isWordColorActiveHere = aideMemoireClickModes[ayat.numberInSurah] === "wordColor";
-                                          if (!isWordColorActiveHere) {
-                                            setInlineGroupCreate(null);
-                                            setInlineGroupEdit(null);
-                                            setPartGroupSelectionId(null);
-                                            setPartGroupSelectionAyat(null);
-                                            setPartTemplateAssignTarget(null);
-                                            setPartSelectAyat(null);
-                                            setPartSelectStep(null);
-                                            setPartSelectStart(null);
-                                            setPartSelectGroupId(null);
-                                            setInlineReviseModeByAyat(prev => ({ ...prev, [ayatCompositeKey]: false }));
-                                            if (!selectedGlobalWordTypeId && Array.isArray(globalWordTypes) && globalWordTypes.length > 0) {
-                                              setSelectedGlobalWordTypeId(globalWordTypes[0].id);
-                                            }
-                                            handleSetAideMemoireClickMode(ayat.numberInSurah, "wordColor");
-                                          } else {
-                                            handleSetAideMemoireClickMode(ayat.numberInSurah, null);
-                                          }
-                                        }}
-                                        style={{
-                                          fontSize: 12, padding: "2px 8px", minWidth: 28,
-                                          borderColor: aideMemoireClickModes[ayat.numberInSurah] === "wordColor"
-                                            ? (activeGlobalWordType?.color || selectedGlobalWordColor)
-                                            : "rgba(255,255,255,0.18)",
-                                          color: aideMemoireClickModes[ayat.numberInSurah] === "wordColor"
-                                            ? (activeGlobalWordType?.color || selectedGlobalWordColor)
-                                            : "var(--text2)",
-                                          background: aideMemoireClickModes[ayat.numberInSurah] === "wordColor"
-                                            ? `${activeGlobalWordType?.color || selectedGlobalWordColor}22`
-                                            : "transparent",
-                                          fontWeight: 700, lineHeight: 1.2,
-                                        }}
-                                      >
-                                        <span aria-hidden="true">🏷️</span>
-                                      </button>
-                                    </EditableUiSlot>
-                                    {selectedHighlightRoot && (
-                                      <button
-                                        type="button"
-                                        className="btn-small"
-                                        data-testid={`clear-focused-root-${ayat.numberInSurah}`}
-                                        onClick={(e) => { e.stopPropagation(); setSelectedHighlightRoot(null); }}
-                                        style={{ fontSize: 8.5, padding: "1px 6px", color: "var(--gold2)", borderColor: "var(--gold)" }}
-                                      >
-                                        ✕ {selectedHighlightRoot}
-                                      </button>
-                                    )}
-                                    <EditableUiSlot elementId="minimalistGroupsToggle" inline={true}>
-                                      <button
-                                        type="button"
-                                        className="btn-small"
-                                        data-testid={`minimalist-groups-toggle-${ayat.numberInSurah}`}
-                                        aria-label={minimalistGroupsMode
-                                          ? "Désactiver le mode minimaliste des groupes et parties"
-                                          : "Activer le mode minimaliste des groupes et parties"}
-                                        aria-pressed={minimalistGroupsMode}
-                                        title={minimalistGroupsMode
-                                          ? "Mode minimaliste actif : nom et bordure uniquement"
-                                          : "Mode minimaliste : afficher uniquement nom et bordure des groupes et parties"}
-                                        onClick={e => {
-                                          e.stopPropagation();
-                                          setMinimalistGroupsMode(v => {
-                                            const next = !v;
-                                            if (next) {
-                                              setInlineGroupEdit(null);
-                                              setPartTemplateAssignTarget(null);
-                                              setPartGroupSelectionId(null);
-                                              setPartGroupSelectionAyat(null);
-                                            }
-                                            return next;
-                                          });
-                                        }}
-                                        style={{
-                                          fontSize: 12, padding: "2px 8px", minWidth: 28,
-                                          borderColor: minimalistGroupsMode ? "rgba(62,184,160,0.65)" : "rgba(255,255,255,0.18)",
-                                          color: minimalistGroupsMode ? "var(--teal,#56d4bc)" : "var(--text2)",
-                                          background: minimalistGroupsMode ? "rgba(62,184,160,0.14)" : "transparent",
-                                          fontWeight: 700, lineHeight: 1.2,
-                                        }}
-                                      >
-                                        <span aria-hidden="true">▫</span>
-                                      </button>
-                                    </EditableUiSlot>
-                                   {hasActiveSelectionHere && (
-                                     <>
-                                       <span aria-hidden="true">·</span>
-                                       <span style={{ color: activeSelGroup?.color || "var(--gold2)", fontWeight: 700 }}>
-                                         Sélection : {activeSelGroup?.name || "Bloc"} (cliquer une partie)
-                                       </span>
-                                     </>
-                                   )}
-                                 </div>
-                               </div>
-                               <AnimatedCollapsible isOpen={hasActiveTemplateAssignHere}>
-                                    {hasActiveTemplateAssignHere ? (() => {
-                                   const tplColor = activeAssignTemplate?.color || "#c878ff";
-                                   const linkedPartsCount = (ld.parts || []).filter(p => p?.templateId === activeAssignTemplate.id).length;
-                                   return (
-                                     <div
-                                       data-testid={`inline-template-assign-banner-${ayat.numberInSurah}`}
-                                       role="status"
-                                       style={{
-                                         display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap",
-                                         paddingTop: 6, borderTop: `1px solid ${tplColor}40`,
-                                         fontSize: 10.5, color: "var(--text2)", lineHeight: 1.4,
-                                       }}
-                                     >
-                                       <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap", minWidth: 0 }}>
-                                         <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: tplColor, flexShrink: 0 }} />
-                                         <span style={{ fontWeight: 600, color: tplColor }}>{activeAssignTemplate.name}</span>
-                                         <span aria-hidden="true" style={{ color: "var(--text3)" }}>·</span>
-                                         <span style={{ fontVariantNumeric: "tabular-nums", color: "var(--text2)" }}>
-                                           {linkedPartsCount} partie{linkedPartsCount > 1 ? "s" : ""} associée{linkedPartsCount > 1 ? "s" : ""}
-                                         </span>
-                                         <span aria-hidden="true" style={{ color: "var(--text3)" }}>·</span>
-                                         <span style={{ fontSize: 10, color: "var(--text3)" }}>
-                                           Cliquez une partie pour associer ou retirer (Échap pour quitter)
-                                         </span>
-                                       </div>
-                                       <button
-                                         type="button"
-                                         className="btn-small"
-                                         data-testid={`inline-stop-template-assign-${ayat.numberInSurah}`}
-                                         onClick={e => {
-                                           e.stopPropagation();
-                                           setPartTemplateAssignTarget(null);
-                                           showInlineGroupFeedback(ayatCompositeKey, {
-                                             icon: "✓",
-                                             message: `Association terminée pour le modèle « ${activeAssignTemplate?.name || "Modèle"} ».`,
-                                             color: tplColor,
-                                           }, 4000);
-                                         }}
-                                         style={{ fontSize: 9.5, padding: "4px 10px", borderColor: tplColor, color: tplColor, fontWeight: 600, whiteSpace: "nowrap", flexShrink: 0 }}
-                                       >Terminer</button>
-                                     </div>
-                                   );
-                                 })() : null}
-                                 </AnimatedCollapsible>
-                                 {(() => {
-                                   const inlineSubControlsNode = controlsExpanded ? (
-                                 <div className="inline-group-subcontrols-list" style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                                   {hasActiveSelectionHere && (
-                                     <button
-                                       type="button"
-                                       className="btn-small"
-                                       data-testid={`inline-stop-group-selection-${ayat.numberInSurah}`}
-                                       onClick={e => {
-                                         e.stopPropagation();
-                                         setPartGroupSelectionId(null);
-                                         setPartGroupSelectionAyat(null);
-                                         showInlineGroupFeedback(ayatCompositeKey, {
-                                           icon: "✓",
-                                           message: `Sélection terminée pour « ${activeSelGroup?.name || "Bloc"} ».`,
-                                           color: activeSelGroup?.color || "var(--teal)",
-                                         }, 4000);
-                                       }}
-                                       style={{ fontSize: 9.5, padding: "4px 10px", borderColor: "var(--gold2)", color: "var(--gold2)", whiteSpace: "nowrap" }}
-                                     >Terminer</button>
-                                   )}
-                                   {globalPartTemplates.length > 0 && hasPartsForAyat && !isCreatingGroupHere && (
-                                     <EditableUiSlot elementId="partTemplatePicker" inline={true}>
-                                       <label style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 10, color: "var(--text3)", whiteSpace: "nowrap" }}>
-                                         {activeAssignTemplate && (
-                                           <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: activeAssignTemplate.color || "#c878ff", flexShrink: 0 }} />
-                                         )}
-                                         <span>Modèle</span>
-                                         <select
-                                           data-testid={`inline-assign-template-select-${ayat.numberInSurah}`}
-                                           aria-label="Choisir une partie modèle à associer à une partie"
-                                           value={activeAssignTemplate?.id || ""}
-                                           onClick={e => e.stopPropagation()}
-                                           onChange={e => {
-                                             e.stopPropagation();
-                                             const nextTemplateId = e.target.value;
-                                             if (!nextTemplateId) {
-                                               setPartTemplateAssignTarget(null);
-                                               return;
-                                             }
-                                             const chosen = partTemplateCatalog.get(nextTemplateId);
-                                             if (!chosen) return;
-                                             setInlineGroupCreate(null);
-                                             setInlineGroupEdit(null);
-                                             setPartGroupSelectionId(null);
-                                             setPartGroupSelectionAyat(null);
-                                             setPartSelectAyat(null);
-                                             setPartSelectStep(null);
-                                             setPartSelectStart(null);
-                                             setPartSelectGroupId(null);
-                                             setPartTemplateAssignTarget({ ayatKey: ayatCompositeKey, templateId: nextTemplateId });
-                                             showInlineGroupFeedback(ayatCompositeKey, {
-                                               icon: "✓",
-                                               message: `Mode association actif pour « ${chosen.name} » — cliquez une partie dans l’ayat.`,
-                                               color: chosen.color || "#c878ff",
-                                               dismissKey: "template_assign_active",
-                                             }, 5000);
-                                           }}
-                                           style={{
-                                             maxWidth: 185, minWidth: 128, fontSize: 10, padding: "4px 8px", minHeight: 26,
-                                             borderRadius: 6, background: "var(--surface)", color: activeAssignTemplate ? (activeAssignTemplate.color || "#c878ff") : "var(--text2)",
-                                             border: activeAssignTemplate ? `1px solid ${activeAssignTemplate.color || "#c878ff"}` : "1px solid var(--border2)",
-                                           }}
-                                         >
-                                           <option value="">Associer un modèle…</option>
-                                           {globalPartTemplates.map(template => (
-                                             <option key={template.id} value={template.id}>{template.name}</option>
-                                           ))}
-                                         </select>
-                                       </label>
-                                     </EditableUiSlot>
-                                   )}
-                                  {!isCreatingGroupHere && !isOtherSurah && (
-                                    <button
-                                      type="button"
-                                      className="btn-small"
-                                      data-testid={`inline-create-part-btn-${ayat.numberInSurah}`}
-                                      title={nextAvail < ayatWords.length
-                                        ? "Découper une nouvelle partie en cliquant sur le 1er puis le dernier mot"
-                                        : "Tous les mots de cet ayat sont déjà découpés en parties"}
-                                      onClick={e => {
-                                        e.stopPropagation();
-                                        if (nextAvail >= ayatWords.length) {
-                                          showInlineGroupFeedback(ayatCompositeKey, {
-                                            icon: "ℹ",
-                                            message: "Tous les mots de cet ayat sont déjà découpés en parties.",
-                                            color: "#c9a84c",
-                                          }, 4500);
-                                          return;
-                                        }
-                                        setInlineGroupCreate(null);
-                                        setInlineGroupEdit(null);
-                                        setPartGroupSelectionId(null);
-                                        setPartGroupSelectionAyat(null);
-                                        setPartTemplateAssignTarget(null);
-                                        setPartSelectGroupId(null);
-                                        closeDiscoveryWithTransition(ayatCompositeKey);
-                                        setInlineReviseModeByAyat(prev => ({ ...prev, [ayatCompositeKey]: false }));
-                                        setPartSelectAyat(ayat.numberInSurah);
-                                        setPartSelectStep("start");
-                                        setPartSelectStart(null);
-                                        showInlineGroupFeedback(ayatCompositeKey, {
-                                          icon: "✂",
-                                          message: "Découpage actif — cliquez le 1er puis le dernier mot dans l’ayat.",
-                                          color: "#c9a84c",
-                                          dismissKey: "part_split_active",
-                                        }, 6000);
-                                      }}
-                                      style={{
-                                        fontSize: 9, padding: "2px 8px",
-                                        borderColor: nextAvail < ayatWords.length ? "rgba(201,168,76,0.5)" : "rgba(255,255,255,0.16)",
-                                        color: nextAvail < ayatWords.length ? "var(--gold2)" : "var(--text3)",
-                                        opacity: nextAvail < ayatWords.length ? 1 : 0.65,
-                                      }}
-                                    >＋ Nouvelle partie</button>
-                                  )}
-                                  {aideMemoireClickModes[ayat.numberInSurah] === "wordColor" && (
-                                    <>
-                                      <EditableUiSlot elementId="wordTypesColoring" inline={true}>
-                                        <div
-                                          data-testid={`inline-word-types-bar-${ayat.numberInSurah}`}
-                                          onClick={e => e.stopPropagation()}
-                                          style={{ display: "inline-flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}
-                                        >
-                                          <button
-                                            type="button"
-                                            className="btn-small"
-                                            data-testid={`inline-word-type-chip-${ayat.numberInSurah}-free`}
-                                            aria-pressed={!selectedGlobalWordTypeId}
-                                            onClick={e => {
-                                              e.stopPropagation();
-                                              setSelectedGlobalWordTypeId(null);
-                                            }}
-                                            style={{
-                                              fontSize: 9, padding: "2px 7px",
-                                              borderColor: !selectedGlobalWordTypeId ? selectedGlobalWordColor : "rgba(255,255,255,0.16)",
-                                              color: !selectedGlobalWordTypeId ? selectedGlobalWordColor : "var(--text3)",
-                                              background: !selectedGlobalWordTypeId ? `${selectedGlobalWordColor}20` : "transparent",
-                                            }}
-                                          >🎨 Libre</button>
-                                          {(Array.isArray(globalWordTypes) ? globalWordTypes : []).map(typeItem => {
-                                            const activeTypeChip = selectedGlobalWordTypeId === typeItem.id;
-                                            return (
-                                              <button
-                                                key={typeItem.id}
-                                                type="button"
-                                                className="btn-small"
-                                                data-testid={`inline-word-type-chip-${ayat.numberInSurah}-${typeItem.id}`}
-                                                aria-pressed={activeTypeChip}
-                                                onClick={e => {
-                                                  e.stopPropagation();
-                                                  setSelectedGlobalWordTypeId(typeItem.id);
-                                                }}
-                                                style={{
-                                                  fontSize: 9, padding: "2px 7px",
-                                                  display: "inline-flex", alignItems: "center", gap: 4,
-                                                  borderColor: activeTypeChip ? typeItem.color : `${typeItem.color}55`,
-                                                  color: activeTypeChip ? "#fff" : typeItem.color,
-                                                  background: activeTypeChip ? `${typeItem.color}36` : `${typeItem.color}12`,
-                                                  fontWeight: activeTypeChip ? 700 : 500,
-                                                }}
-                                              >
-                                                <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 2, background: typeItem.color, flexShrink: 0 }} />
-                                                <span>{typeItem.name}</span>
-                                                <span style={{ opacity: 0.72, fontSize: 8 }}>{Array.isArray(typeItem.words) ? typeItem.words.length : 0}</span>
-                                              </button>
-                                            );
-                                          })}
-                                          <button
-                                            type="button"
-                                            className="btn-small"
-                                            data-testid={`inline-manage-word-types-${ayat.numberInSurah}`}
-                                            title="Créer, modifier ou supprimer des types de mots"
-                                            onClick={e => {
-                                              e.stopPropagation();
-                                              setGlobalWordColorsModalTarget({
-                                                standalone: false,
-                                                tab: "types",
-                                                surahNum: ayatSurahNum,
-                                                ayatNum: ayat.numberInSurah,
-                                                ayatKey: ayatCompositeKey,
-                                                words: ayatWords,
-                                              });
-                                            }}
-                                            style={{ fontSize: 9, padding: "2px 7px", borderColor: "rgba(255,255,255,0.18)", color: "var(--text2)" }}
-                                          >⚙ Types</button>
-                                        </div>
-                                      </EditableUiSlot>
-                                      <button
-                                        type="button"
-                                        className="btn-small"
-                                        data-testid={`inline-stop-word-color-mode-${ayat.numberInSurah}`}
-                                        onClick={e => {
-                                          e.stopPropagation();
-                                          handleSetAideMemoireClickMode(ayat.numberInSurah, null);
-                                          showInlineGroupFeedback(ayatCompositeKey, {
-                                            icon: "✓",
-                                            message: "Mode coloration globale des mots terminé.",
-                                            color: activeGlobalWordType?.color || selectedGlobalWordColor,
-                                          }, 4000);
-                                        }}
-                                        style={{ fontSize: 9, padding: "2px 8px", borderColor: activeGlobalWordType?.color || selectedGlobalWordColor, color: activeGlobalWordType?.color || selectedGlobalWordColor }}
-                                      >✓ Fin coloration</button>
-                                    </>
-                                  )}
-                                  {!isCreatingGroupHere && (
-                                      <button
-                                        type="button"
-                                        className="btn-small"
-                                        data-testid={`inline-create-group-btn-${ayat.numberInSurah}`}
-                                        title="Créer un groupe local propre à cet ayat"
-                                        onClick={e => {
-                                          e.stopPropagation();
-                                          setInlineGroupEdit(null);
-                                          setInlineGroupCreate({
-                                            ayatKey: ayatCompositeKey,
-                                            name: "",
-                                            color: INLINE_GROUP_PALETTE[catalogEntries.length % INLINE_GROUP_PALETTE.length],
-                                          });
-                                        }}
-                                        style={{ fontSize: 9, padding: "2px 8px", borderColor: "rgba(91,200,245,0.45)", color: "#5bc8f5" }}
-                                      >＋ Nouveau groupe</button>
-                                  )}
-                                </div>
-                                    ) : null;
-                                    return (
-                                      <>
-                                        <AnimatedCollapsible
-                                          isOpen={!shouldDockSubControlsHere && controlsExpanded}
-                                          testId={`inline-group-controls-collapsible-${ayat.numberInSurah}`}
-                                        >
-                                          {!shouldDockSubControlsHere ? inlineSubControlsNode : null}
-                                        </AnimatedCollapsible>
-                                        {shouldDockSubControlsHere && createPortal(
-                                          <div
-                                            className="ayat-inline-right-dock-section ayat-inline-right-dock-section--groups"
-                                            data-testid={`inline-right-dock-controls-${ayat.numberInSurah}`}
-                                            onClick={e => e.stopPropagation()}
-                                          >
-                                            {inlineSubControlsNode}
-                                          </div>,
-                                          inlineRightDockEl
-                                        )}
-                                      </>
-                                    );
-                                  })()}
-                              <AnimatedCollapsible isOpen={isCreatingGroupHere}>
-                              {isCreatingGroupHere ? (
-                                <div
-                                  data-testid={`inline-create-group-form-${ayat.numberInSurah}`}
-                                  style={{
-                                    display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap",
-                                    paddingTop: 5, borderTop: "1px solid rgba(255,255,255,0.08)",
-                                  }}
-                                >
-                                  <input
-                                    type="text"
-                                    autoFocus
-                                    maxLength={60}
-                                    data-testid={`inline-create-group-name-input-${ayat.numberInSurah}`}
-                                    aria-label="Nom du nouveau groupe"
-                                    placeholder={`Nom du groupe (ex : Bloc ${catalogEntries.length + 1})`}
-                                    value={inlineGroupCreate.name}
-                                    onChange={e => {
-                                      const val = e.target.value;
-                                      setInlineGroupCreate(curr => curr ? { ...curr, name: val } : curr);
-                                    }}
-                                    onKeyDown={e => {
-                                      if (e.key === "Enter") {
-                                        e.preventDefault();
-                                        handleCreateInlineGroup(ayatSurahNum, ayat.numberInSurah, ayatCompositeKey, {
-                                          name: inlineGroupCreate.name,
-                                          color: inlineGroupCreate.color,
-                                          hasParts: hasPartsForAyat,
-                                          existingCount: catalogEntries.length,
-                                        });
-                                      }
-                                      if (e.key === "Escape") {
-                                        e.preventDefault();
-                                        setInlineGroupCreate(null);
-                                      }
-                                    }}
-                                    style={{
-                                      flex: "1 1 160px", minWidth: 120, padding: "4px 8px", borderRadius: 5,
-                                      border: `1px solid ${inlineGroupCreate.color || "#5bc8f5"}`,
-                                      background: "var(--surface2)", color: "var(--text)", fontSize: 10.5,
-                                    }}
-                                  />
-                                  <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                                    {INLINE_GROUP_PALETTE.map(swatch => {
-                                      const activeSwatch = (inlineGroupCreate.color || "").toLowerCase() === swatch.toLowerCase();
-                                      return (
-                                        <button
-                                          key={swatch}
-                                          type="button"
-                                          aria-label={`Choisir la couleur ${swatch}`}
-                                          onClick={e => {
-                                            e.stopPropagation();
-                                            setInlineGroupCreate(curr => curr ? { ...curr, color: swatch } : curr);
-                                          }}
-                                          style={{
-                                            width: 16, height: 16, borderRadius: 4, border: activeSwatch ? "2px solid #fff" : "1px solid rgba(255,255,255,0.25)",
-                                            background: swatch, cursor: "pointer", padding: 0,
-                                            boxShadow: activeSwatch ? `0 0 0 2px ${swatch}88` : "none",
-                                          }}
-                                        />
-                                      );
-                                    })}
-                                    <input
-                                      type="color"
-                                      aria-label="Couleur personnalisée du nouveau groupe"
-                                      data-testid={`inline-create-group-color-${ayat.numberInSurah}`}
-                                      value={inlineGroupCreate.color || "#5bc8f5"}
-                                      onChange={e => {
-                                        const val = e.target.value;
-                                        setInlineGroupCreate(curr => curr ? { ...curr, color: val } : curr);
-                                      }}
-                                      style={{ width: 22, height: 18, padding: 0, border: 0, background: "transparent", cursor: "pointer" }}
-                                    />
-                                  </div>
-                                  <button
-                                    type="button"
-                                    className="btn-small"
-                                    data-testid={`inline-create-group-submit-${ayat.numberInSurah}`}
-                                    onClick={e => {
-                                      e.stopPropagation();
-                                      handleCreateInlineGroup(ayatSurahNum, ayat.numberInSurah, ayatCompositeKey, {
-                                        name: inlineGroupCreate.name,
-                                        color: inlineGroupCreate.color,
-                                        hasParts: hasPartsForAyat,
-                                        existingCount: catalogEntries.length,
-                                      });
-                                    }}
-                                    style={{ fontSize: 9.5, padding: "3px 9px", borderColor: inlineGroupCreate.color || "#5bc8f5", color: inlineGroupCreate.color || "#5bc8f5", fontWeight: 700 }}
-                                  >✓ Créer</button>
-                                  <button
-                                    type="button"
-                                    className="btn-small"
-                                    data-testid={`inline-create-group-cancel-${ayat.numberInSurah}`}
-                                    aria-label="Annuler la création du groupe"
-                                    onClick={e => { e.stopPropagation(); setInlineGroupCreate(null); }}
-                                    style={{ fontSize: 9.5, padding: "3px 7px" }}
-                                  >✕</button>
-                                </div>
-                              ) : null}
-                              </AnimatedCollapsible>
-                              </div>
-                            </EditableUiSlot>
-                          );
-                        };
+                      const partGroupCatalog = new Map(
+                        [
+                          ...(Array.isArray(ld.partGroups) ? ld.partGroups : []),
+                          ...(Array.isArray(globalPartGroups) ? globalPartGroups : []),
+                        ].map(group => [group.id, group])
+                      );
+                      const partTemplateCatalog = new Map(
+                        (Array.isArray(globalPartTemplates) ? globalPartTemplates : [])
+                          .filter(tpl => tpl && tpl.id)
+                          .map(tpl => [tpl.id, tpl])
+                      );
+                      const hasFeedbackHere = inlineGroupFeedback?.ayatKey === ayatCompositeKey;
+                      const isCreatingGroupHere = inlineGroupCreate?.ayatKey === ayatCompositeKey;
+                      const isInlineDockOwner = isInlineDockActive && Boolean(activeInlineDockState.ayatKey) && ayatCompositeKey === activeInlineDockState.ayatKey;
 
-                        let unifiedInlineMode = null;
+                      let unifiedInlineMode = null;
+                      if (!isLetterHighlightPlaying) {
                         if ((isDiscoveryActiveHere || isDiscoveryClosingHere) && discoverySnap) {
                           unifiedInlineMode = "discovery";
                         } else if (showWordButtons && (isSelecting || !hasPartsOrLocalGroupsInline)) {
@@ -9025,6 +8464,943 @@ function AppInner({ currentUser, onSignOut }) {
                         } else if (!showWordButtons && !showPartColors && !hasAnnotations && (isOpen || hasFeedbackHere || isCreatingGroupHere)) {
                           unifiedInlineMode = "reading";
                         }
+                      }
+
+                      const inlineToolbarHasPartsArg = !isLetterHighlightPlaying
+                        ? (unifiedInlineMode === "discovery" || unifiedInlineMode === "wordColor" || unifiedInlineMode === "revise"
+                          ? Object.keys(wordPartMap).length > 0
+                          : unifiedInlineMode === "reading"
+                            ? ((isOpen || isCreatingGroupHere) ? false : null)
+                            : !unifiedInlineMode && showPartColors
+                              ? (((isOpen || isCreatingGroupHere) && showParts) || (!(isOpen || isCreatingGroupHere) && (aideMemoireClickMode === "wordColor" || isReviseModeHere))
+                                ? Object.keys(wordPartMap).length > 0
+                                : null)
+                              : !unifiedInlineMode && !showPartColors && hasAnnotations && (isOpen || isCreatingGroupHere)
+                                ? false
+                                : null)
+                        : null;
+                      const shouldRenderSideIconsRail = inlineIconsPosition !== "center" && inlineToolbarHasPartsArg !== null;
+
+                      const renderInlineGroupFeedbackBanner = () => {
+                        const fbColor = (hasFeedbackHere && inlineGroupFeedback?.color) || "#3eb8a0";
+                        return (
+                          <AnimatedCollapsible isOpen={hasFeedbackHere}>
+                            {hasFeedbackHere ? (
+                              <EditableUiSlot elementId="ayatInlineGroupFeedback" inline={false}>
+                                <div
+                                  dir="ltr"
+                                  role="status"
+                                  aria-live="polite"
+                                  data-testid={`inline-group-feedback-${ayat.numberInSurah}`}
+                                  onClick={e => e.stopPropagation()}
+                                  style={{
+                                    display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap",
+                                    padding: "6px 10px", marginBottom: inlineIconsPosition === "center" ? 6 : 0, marginTop: inlineIconsPosition === "center" ? 0 : 4, borderRadius: 8,
+                                    border: `1px solid ${fbColor}88`,
+                                    background: `linear-gradient(90deg, ${fbColor}1f 0%, rgba(19, 22, 31, 0.92) 100%)`,
+                                    color: "var(--text)", fontSize: 10.5, fontFamily: "'Cinzel',serif", lineHeight: 1.4,
+                                    boxShadow: `0 2px 10px ${fbColor}22`,
+                                  }}
+                                >
+                                  <span style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
+                                    <span aria-hidden="true" style={{ color: fbColor, fontWeight: 700, fontSize: 12 }}>{inlineGroupFeedback.icon || "✓"}</span>
+                                    <span style={{ letterSpacing: 0.3 }}>{inlineGroupFeedback.message}</span>
+                                  </span>
+                                  <span style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                                    {inlineGroupFeedback.undoSnapshot && (
+                                      <button
+                                        type="button"
+                                        className="btn-small"
+                                        data-testid={`inline-group-undo-${ayat.numberInSurah}`}
+                                        onClick={e => { e.stopPropagation(); handleUndoInlineGroupDelete(inlineGroupFeedback); }}
+                                        style={{ fontSize: 9, padding: "2px 8px", borderColor: fbColor, color: fbColor }}
+                                      >↺ Annuler</button>
+                                    )}
+                                    {inlineGroupFeedback.dismissKey && !inlineGroupFeedback.undoSnapshot && (
+                                      <button
+                                        type="button"
+                                        className="btn-small"
+                                        data-testid={`inline-group-dismiss-hint-${ayat.numberInSurah}`}
+                                        onClick={e => { e.stopPropagation(); dismissInlineHint(inlineGroupFeedback.dismissKey, ayatCompositeKey); }}
+                                        style={{ fontSize: 9, padding: "2px 8px", color: "var(--text3)", borderColor: "var(--border2)", whiteSpace: "nowrap" }}
+                                      >Ne plus afficher</button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      className="btn-small"
+                                      aria-label="Fermer le message"
+                                      onClick={e => { e.stopPropagation(); showInlineGroupFeedback(ayatCompositeKey, null); }}
+                                      style={{ fontSize: 9, padding: "2px 6px", color: "var(--text3)" }}
+                                    >✕</button>
+                                  </span>
+                                </div>
+                              </EditableUiSlot>
+                            ) : null}
+                          </AnimatedCollapsible>
+                        );
+                      };
+
+                      const renderInlineGroupToolbar = (hasPartsForAyat, toolbarMode = "full") => {
+                        const hasActiveSelectionHere = isPartGroupSelectionForAyat(partGroupSelectionId, partGroupSelectionAyat, ayatCompositeKey);
+                        const activeSelGroup = hasActiveSelectionHere ? partGroupCatalog.get(partGroupSelectionId) : null;
+                        const activeAssignTemplate = partTemplateAssignTarget?.ayatKey === ayatCompositeKey
+                          ? partTemplateCatalog.get(partTemplateAssignTarget.templateId) || null
+                          : null;
+                        const hasActiveTemplateAssignHere = Boolean(activeAssignTemplate);
+                        const isDeletePartModeHere = partDeleteAyatKey === ayatCompositeKey && hasPartsForAyat;
+                        const catalogEntries = [...partGroupCatalog.values()];
+                        const controlsExpanded = showInlineGroupControls || isCreatingGroupHere || hasActiveSelectionHere || hasActiveTemplateAssignHere || isDeletePartModeHere || aideMemoireClickModes[ayat.numberInSurah] === "wordColor";
+                        const shouldDockSubControlsHere = isInlineDockOwner && Boolean(inlineRightDockEl) && controlsExpanded;
+                        const isRailMode = toolbarMode === "rail";
+                        const isBottomMode = toolbarMode === "bottom";
+
+                        const renderInlineIconButtons = (compactRail = false) => {
+                          const iconPad = compactRail ? "2px 4px" : "2px 8px";
+                          const tajPad = compactRail ? "1px 4px" : "1px 8px";
+                          const minW = compactRail ? 24 : 28;
+                          return (
+                            <>
+                              <EditableUiSlot elementId="ayatInlineGroupToggle" inline={true}>
+                                <button
+                                  type="button"
+                                  className="btn-small"
+                                  data-testid={`toggle-inline-group-controls-${ayat.numberInSurah}`}
+                                  aria-label={showInlineGroupControls
+                                    ? "Masquer les contrôles de groupes et parties"
+                                    : "Afficher les contrôles de groupes et parties"}
+                                  aria-pressed={showInlineGroupControls}
+                                  aria-expanded={controlsExpanded}
+                                  title={showInlineGroupControls
+                                    ? "Masquer les contrôles de groupes et parties"
+                                    : "Afficher les contrôles de groupes et parties"}
+                                  onClick={e => {
+                                    e.stopPropagation();
+                                    setShowInlineGroupControls(v => {
+                                      const next = !v;
+                                      if (!next) {
+                                        setInlineGroupCreate(null);
+                                        setInlineGroupEdit(null);
+                                        setPartTemplateAssignTarget(null);
+                                        setPartDeleteAyatKey(null);
+                                      }
+                                      return next;
+                                    });
+                                  }}
+                                  style={{
+                                    fontSize: 12, padding: iconPad, minWidth: minW,
+                                    borderColor: showInlineGroupControls ? "rgba(201,168,76,0.55)" : "rgba(255,255,255,0.18)",
+                                    color: showInlineGroupControls ? "var(--gold2)" : "var(--text2)",
+                                    background: showInlineGroupControls ? "rgba(201,168,76,0.14)" : "transparent",
+                                    fontWeight: 700, lineHeight: 1.2,
+                                  }}
+                                >
+                                  <span aria-hidden="true">✂</span>
+                                </button>
+                              </EditableUiSlot>
+                              <EditableUiSlot elementId="ayatInlineDiscoveryToggle" inline={true}>
+                                <button
+                                  type="button"
+                                  className="btn-small"
+                                  data-testid={`inline-discovery-toggle-${ayat.numberInSurah}`}
+                                  aria-label={isDiscoveryActiveHere
+                                    ? "Désactiver la découverte mot à mot sur ce verset"
+                                    : "Activer la découverte mot à mot sur ce verset"}
+                                  aria-pressed={isDiscoveryActiveHere}
+                                  title={isDiscoveryActiveHere
+                                    ? "Quitter le mode découverte mot à mot"
+                                    : "Découvrir ce verset mot à mot"}
+                                  onClick={e => {
+                                    e.stopPropagation();
+                                    if (!isDiscoveryActiveHere) {
+                                      setInlineGroupCreate(null);
+                                      setInlineGroupEdit(null);
+                                      setPartGroupSelectionId(null);
+                                      setPartGroupSelectionAyat(null);
+                                      setPartTemplateAssignTarget(null);
+                                      setPartSelectAyat(null);
+                                      setPartSelectStep(null);
+                                      setPartSelectStart(null);
+                                      setPartSelectGroupId(null);
+                                      if (aideMemoireClickModes[ayat.numberInSurah]) {
+                                        handleSetAideMemoireClickMode(ayat.numberInSurah, null);
+                                      }
+                                    }
+                                    toggleDiscoveryWithTransition(ayatCompositeKey);
+                                  }}
+                                  style={{
+                                    fontSize: 12, padding: iconPad, minWidth: minW,
+                                    borderColor: isDiscoveryActiveHere ? "rgba(62,184,160,0.65)" : "rgba(255,255,255,0.18)",
+                                    color: isDiscoveryActiveHere ? "var(--teal,#56d4bc)" : "var(--text2)",
+                                    background: isDiscoveryActiveHere ? "rgba(62,184,160,0.14)" : "transparent",
+                                    fontWeight: 700, lineHeight: 1.2,
+                                  }}
+                                >
+                                  <span aria-hidden="true">👁</span>
+                                </button>
+                              </EditableUiSlot>
+                              <EditableUiSlot elementId="ayatInlineReviseToggle" inline={true}>
+                                <button
+                                  type="button"
+                                  className="btn-small"
+                                  data-testid={`inline-revise-toggle-${ayat.numberInSurah}`}
+                                  aria-label={isReviseModeHere
+                                    ? "Désactiver le mode mots à réviser sur ce verset"
+                                    : "Activer le mode mots à réviser sur ce verset"}
+                                  aria-pressed={isReviseModeHere}
+                                  title={isReviseModeHere
+                                    ? "Quitter le mode mots à réviser"
+                                    : "Cliquer des mots pour les marquer à réviser (fonctionne avec ou sans découverte)"}
+                                  onClick={e => {
+                                    e.stopPropagation();
+                                    if (!isReviseModeHere) {
+                                      setInlineGroupCreate(null);
+                                      setInlineGroupEdit(null);
+                                      setPartGroupSelectionId(null);
+                                      setPartGroupSelectionAyat(null);
+                                      setPartTemplateAssignTarget(null);
+                                      setPartSelectAyat(null);
+                                      setPartSelectStep(null);
+                                      setPartSelectStart(null);
+                                      setPartSelectGroupId(null);
+                                      if (aideMemoireClickModes[ayat.numberInSurah]) {
+                                        handleSetAideMemoireClickMode(ayat.numberInSurah, null);
+                                      }
+                                    }
+                                    setInlineReviseModeByAyat(prev => ({
+                                      ...prev,
+                                      [ayatCompositeKey]: !prev[ayatCompositeKey],
+                                    }));
+                                  }}
+                                  style={{
+                                    fontSize: 12, padding: iconPad, minWidth: minW,
+                                    borderColor: isReviseModeHere ? "rgba(255,159,67,0.75)" : "rgba(255,255,255,0.18)",
+                                    color: isReviseModeHere ? "#ffb366" : "var(--text2)",
+                                    background: isReviseModeHere ? "rgba(255,159,67,0.18)" : "transparent",
+                                    fontWeight: 700, lineHeight: 1.2,
+                                  }}
+                                >
+                                  <span aria-hidden="true">🔖</span>
+                                </button>
+                              </EditableUiSlot>
+                              <EditableUiSlot elementId="ayatInlineTajweedToggle" inline={true}>
+                                <button
+                                  type="button"
+                                  className="btn-small"
+                                  data-testid={`inline-tajweed-toggle-${ayat.numberInSurah}`}
+                                  aria-label={isAyatTajweedModeHere
+                                    ? "Désactiver le mode Tajwid prioritaire sur ce verset"
+                                    : "Activer le mode Tajwid prioritaire sur ce verset uniquement"}
+                                  aria-pressed={isAyatTajweedModeHere}
+                                  title={isAyatTajweedModeHere
+                                    ? "Quitter le mode Tajwid sur ce verset"
+                                    : (tajweedMode
+                                      ? "Mode Tajwid global actif — activer/mémoriser aussi sur ce verset"
+                                      : "Activer le mode Tajwid sur ce verset uniquement : colore les lettres selon les règles (prioritaire sur les autres couleurs)")}
+                                  onClick={e => {
+                                    e.stopPropagation();
+                                    setLData(ayatSurahNum, ayat.numberInSurah, d => ({
+                                      ...d,
+                                      tajweedMode: !d?.tajweedMode,
+                                    }));
+                                  }}
+                                  style={{
+                                    fontSize: 13, padding: tajPad, minWidth: minW,
+                                    fontFamily: "'Amiri Quran',serif",
+                                    borderColor: isAyatTajweedModeHere
+                                      ? "rgba(56,189,248,0.8)"
+                                      : (tajweedMode ? "rgba(56,189,248,0.35)" : "rgba(255,255,255,0.18)"),
+                                    color: isAyatTajweedModeHere
+                                      ? "#38bdf8"
+                                      : (tajweedMode ? "rgba(56,189,248,0.75)" : "var(--text2)"),
+                                    background: isAyatTajweedModeHere ? "rgba(56,189,248,0.18)" : "transparent",
+                                    boxShadow: isAyatTajweedModeHere ? "0 0 8px rgba(56,189,248,0.28)" : "none",
+                                    fontWeight: 700, lineHeight: 1.2,
+                                  }}
+                                >
+                                  <span aria-hidden="true">ت</span>
+                                </button>
+                              </EditableUiSlot>
+                              <EditableUiSlot elementId="wordTypesColoring" inline={true}>
+                                <button
+                                  type="button"
+                                  className="btn-small"
+                                  data-testid={`inline-word-types-toggle-${ayat.numberInSurah}`}
+                                  aria-label={aideMemoireClickModes[ayat.numberInSurah] === "wordColor"
+                                    ? "Désactiver la coloration par type ou couleur globale"
+                                    : "Colorer les mots selon leur type (Sujet, Verbe, Liaison, Nom…)"}
+                                  aria-pressed={aideMemoireClickModes[ayat.numberInSurah] === "wordColor"}
+                                  title={aideMemoireClickModes[ayat.numberInSurah] === "wordColor"
+                                    ? "Quitter le mode coloration par type / couleur globale"
+                                    : "Colorer les mots selon leur type grammatical ou par couleur globale"}
+                                  onClick={e => {
+                                    e.stopPropagation();
+                                    const isWordColorActiveHere = aideMemoireClickModes[ayat.numberInSurah] === "wordColor";
+                                    if (!isWordColorActiveHere) {
+                                      setInlineGroupCreate(null);
+                                      setInlineGroupEdit(null);
+                                      setPartGroupSelectionId(null);
+                                      setPartGroupSelectionAyat(null);
+                                      setPartTemplateAssignTarget(null);
+                                      setPartSelectAyat(null);
+                                      setPartSelectStep(null);
+                                      setPartSelectStart(null);
+                                      setPartSelectGroupId(null);
+                                      setInlineReviseModeByAyat(prev => ({ ...prev, [ayatCompositeKey]: false }));
+                                      if (!selectedGlobalWordTypeId && Array.isArray(globalWordTypes) && globalWordTypes.length > 0) {
+                                        setSelectedGlobalWordTypeId(globalWordTypes[0].id);
+                                      }
+                                      handleSetAideMemoireClickMode(ayat.numberInSurah, "wordColor");
+                                    } else {
+                                      handleSetAideMemoireClickMode(ayat.numberInSurah, null);
+                                    }
+                                  }}
+                                  style={{
+                                    fontSize: 12, padding: iconPad, minWidth: minW,
+                                    borderColor: aideMemoireClickModes[ayat.numberInSurah] === "wordColor"
+                                      ? (activeGlobalWordType?.color || selectedGlobalWordColor)
+                                      : "rgba(255,255,255,0.18)",
+                                    color: aideMemoireClickModes[ayat.numberInSurah] === "wordColor"
+                                      ? (activeGlobalWordType?.color || selectedGlobalWordColor)
+                                      : "var(--text2)",
+                                    background: aideMemoireClickModes[ayat.numberInSurah] === "wordColor"
+                                      ? `${activeGlobalWordType?.color || selectedGlobalWordColor}22`
+                                      : "transparent",
+                                    fontWeight: 700, lineHeight: 1.2,
+                                  }}
+                                >
+                                  <span aria-hidden="true">🏷️</span>
+                                </button>
+                              </EditableUiSlot>
+                              {selectedHighlightRoot && (
+                                <button
+                                  type="button"
+                                  className="btn-small"
+                                  data-testid={`clear-focused-root-${ayat.numberInSurah}`}
+                                  onClick={(e) => { e.stopPropagation(); setSelectedHighlightRoot(null); }}
+                                  style={{ fontSize: 8.5, padding: "1px 6px", color: "var(--gold2)", borderColor: "var(--gold)" }}
+                                >
+                                  ✕ {selectedHighlightRoot}
+                                </button>
+                              )}
+                              <EditableUiSlot elementId="minimalistGroupsToggle" inline={true}>
+                                <button
+                                  type="button"
+                                  className="btn-small"
+                                  data-testid={`minimalist-groups-toggle-${ayat.numberInSurah}`}
+                                  aria-label={minimalistGroupsMode
+                                    ? "Désactiver le mode minimaliste des groupes et parties"
+                                    : "Activer le mode minimaliste des groupes et parties"}
+                                  aria-pressed={minimalistGroupsMode}
+                                  title={minimalistGroupsMode
+                                    ? "Mode minimaliste actif : nom et bordure uniquement"
+                                    : "Mode minimaliste : afficher uniquement nom et bordure des groupes et parties"}
+                                  onClick={e => {
+                                    e.stopPropagation();
+                                    setMinimalistGroupsMode(v => {
+                                      const next = !v;
+                                      if (next) {
+                                        setInlineGroupEdit(null);
+                                        setPartTemplateAssignTarget(null);
+                                        setPartGroupSelectionId(null);
+                                        setPartGroupSelectionAyat(null);
+                                      }
+                                      return next;
+                                    });
+                                  }}
+                                  style={{
+                                    fontSize: 12, padding: iconPad, minWidth: minW,
+                                    borderColor: minimalistGroupsMode ? "rgba(62,184,160,0.65)" : "rgba(255,255,255,0.18)",
+                                    color: minimalistGroupsMode ? "var(--teal,#56d4bc)" : "var(--text2)",
+                                    background: minimalistGroupsMode ? "rgba(62,184,160,0.14)" : "transparent",
+                                    fontWeight: 700, lineHeight: 1.2,
+                                  }}
+                                >
+                                  <span aria-hidden="true">▫</span>
+                                </button>
+                              </EditableUiSlot>
+                            </>
+                          );
+                        };
+
+                        if (isRailMode) {
+                          return (
+                            <EditableUiSlot elementId="ayatInlineGroupToolbar" inline={false}>
+                              <div
+                                dir="ltr"
+                                className={`ayat-inline-icons-rail is-${inlineIconsPosition}${submenuAnimationEnabled ? " is-animated" : " no-anim"}`}
+                                data-testid={`ayat-inline-group-toolbar-${ayat.numberInSurah}`}
+                                data-icons-position={inlineIconsPosition}
+                                onClick={e => e.stopPropagation()}
+                              >
+                                {renderInlineIconButtons(true)}
+                              </div>
+                            </EditableUiSlot>
+                          );
+                        }
+
+                        const panelBorder = hasActiveSelectionHere
+                          ? `1px solid ${activeSelGroup?.color || "var(--gold2)"}`
+                          : (hasActiveTemplateAssignHere
+                            ? `1px solid ${activeAssignTemplate?.color || "#c878ff"}`
+                            : (isDeletePartModeHere
+                              ? "1px solid rgba(224,90,90,0.65)"
+                              : "1px solid rgba(255,255,255,0.08)"));
+                        const panelBg = (hasActiveSelectionHere || hasActiveTemplateAssignHere)
+                          ? "rgba(201,168,76,0.08)"
+                          : (isDeletePartModeHere ? "rgba(224,90,90,0.09)" : "rgba(19, 22, 31, 0.55)");
+
+                        const renderTemplateAssignBannerNode = () => {
+                          if (!hasActiveTemplateAssignHere) return null;
+                          const tplColor = activeAssignTemplate?.color || "#c878ff";
+                          const linkedPartsCount = (ld.parts || []).filter(p => p?.templateId === activeAssignTemplate.id).length;
+                          return (
+                            <div
+                              data-testid={`inline-template-assign-banner-${ayat.numberInSurah}`}
+                              role="status"
+                              style={{
+                                display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap",
+                                paddingTop: 6, borderTop: `1px solid ${tplColor}40`,
+                                fontSize: 10.5, color: "var(--text2)", lineHeight: 1.4,
+                              }}
+                            >
+                              <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap", minWidth: 0 }}>
+                                <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: tplColor, flexShrink: 0 }} />
+                                <span style={{ fontWeight: 600, color: tplColor }}>{activeAssignTemplate.name}</span>
+                                <span aria-hidden="true" style={{ color: "var(--text3)" }}>·</span>
+                                <span style={{ fontVariantNumeric: "tabular-nums", color: "var(--text2)" }}>
+                                  {linkedPartsCount} partie{linkedPartsCount > 1 ? "s" : ""} associée{linkedPartsCount > 1 ? "s" : ""}
+                                </span>
+                                <span aria-hidden="true" style={{ color: "var(--text3)" }}>·</span>
+                                <span style={{ fontSize: 10, color: "var(--text3)" }}>
+                                  Cliquez une partie pour associer ou retirer (Échap pour quitter)
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                className="btn-small"
+                                data-testid={`inline-stop-template-assign-${ayat.numberInSurah}`}
+                                onClick={e => {
+                                  e.stopPropagation();
+                                  setPartTemplateAssignTarget(null);
+                                  showInlineGroupFeedback(ayatCompositeKey, {
+                                    icon: "✓",
+                                    message: `Association terminée pour le modèle « ${activeAssignTemplate?.name || "Modèle"} ».`,
+                                    color: tplColor,
+                                  }, 4000);
+                                }}
+                                style={{ fontSize: 9.5, padding: "4px 10px", borderColor: tplColor, color: tplColor, fontWeight: 600, whiteSpace: "nowrap", flexShrink: 0 }}
+                              >Terminer</button>
+                            </div>
+                          );
+                        };
+
+                        const inlineSubControlsNode = controlsExpanded ? (
+                          <div className="inline-group-subcontrols-list" style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                            {hasActiveSelectionHere && (
+                              <button
+                                type="button"
+                                className="btn-small"
+                                data-testid={`inline-stop-group-selection-${ayat.numberInSurah}`}
+                                onClick={e => {
+                                  e.stopPropagation();
+                                  setPartGroupSelectionId(null);
+                                  setPartGroupSelectionAyat(null);
+                                  showInlineGroupFeedback(ayatCompositeKey, {
+                                    icon: "✓",
+                                    message: `Sélection terminée pour « ${activeSelGroup?.name || "Bloc"} ».`,
+                                    color: activeSelGroup?.color || "var(--teal)",
+                                  }, 4000);
+                                }}
+                                style={{ fontSize: 9.5, padding: "4px 10px", borderColor: "var(--gold2)", color: "var(--gold2)", whiteSpace: "nowrap" }}
+                              >Terminer</button>
+                            )}
+                            {globalPartTemplates.length > 0 && hasPartsForAyat && !isCreatingGroupHere && (
+                              <EditableUiSlot elementId="partTemplatePicker" inline={true}>
+                                <label style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 10, color: "var(--text3)", whiteSpace: "nowrap" }}>
+                                  {activeAssignTemplate && (
+                                    <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: activeAssignTemplate.color || "#c878ff", flexShrink: 0 }} />
+                                  )}
+                                  <span>Modèle</span>
+                                  <select
+                                    data-testid={`inline-assign-template-select-${ayat.numberInSurah}`}
+                                    aria-label="Choisir une partie modèle à associer à une partie"
+                                    value={activeAssignTemplate?.id || ""}
+                                    onClick={e => e.stopPropagation()}
+                                    onChange={e => {
+                                      e.stopPropagation();
+                                      const nextTemplateId = e.target.value;
+                                      if (!nextTemplateId) {
+                                        setPartTemplateAssignTarget(null);
+                                        return;
+                                      }
+                                      const chosen = partTemplateCatalog.get(nextTemplateId);
+                                      if (!chosen) return;
+                                      setInlineGroupCreate(null);
+                                      setInlineGroupEdit(null);
+                                      setPartGroupSelectionId(null);
+                                      setPartGroupSelectionAyat(null);
+                                      setPartSelectAyat(null);
+                                      setPartSelectStep(null);
+                                      setPartSelectStart(null);
+                                      setPartSelectGroupId(null);
+                                      setPartTemplateAssignTarget({ ayatKey: ayatCompositeKey, templateId: nextTemplateId });
+                                      showInlineGroupFeedback(ayatCompositeKey, {
+                                        icon: "✓",
+                                        message: `Mode association actif pour « ${chosen.name} » — cliquez une partie dans l’ayat.`,
+                                        color: chosen.color || "#c878ff",
+                                        dismissKey: "template_assign_active",
+                                      }, 5000);
+                                    }}
+                                    style={{
+                                      maxWidth: 185, minWidth: 128, fontSize: 10, padding: "4px 8px", minHeight: 26,
+                                      borderRadius: 6, background: "var(--surface)", color: activeAssignTemplate ? (activeAssignTemplate.color || "#c878ff") : "var(--text2)",
+                                      border: activeAssignTemplate ? `1px solid ${activeAssignTemplate.color || "#c878ff"}` : "1px solid var(--border2)",
+                                    }}
+                                  >
+                                    <option value="">Associer un modèle…</option>
+                                    {globalPartTemplates.map(template => (
+                                      <option key={template.id} value={template.id}>{template.name}</option>
+                                    ))}
+                                  </select>
+                                </label>
+                              </EditableUiSlot>
+                            )}
+                            {!isCreatingGroupHere && !isOtherSurah && (
+                              <button
+                                type="button"
+                                className="btn-small"
+                                data-testid={`inline-create-part-btn-${ayat.numberInSurah}`}
+                                title={nextAvail < ayatWords.length
+                                  ? "Découper une nouvelle partie en cliquant sur le 1er puis le dernier mot"
+                                  : "Tous les mots de cet ayat sont déjà découpés en parties"}
+                                onClick={e => {
+                                  e.stopPropagation();
+                                  if (nextAvail >= ayatWords.length) {
+                                    showInlineGroupFeedback(ayatCompositeKey, {
+                                      icon: "ℹ",
+                                      message: "Tous les mots de cet ayat sont déjà découpés en parties.",
+                                      color: "#c9a84c",
+                                    }, 4500);
+                                    return;
+                                  }
+                                  setInlineGroupCreate(null);
+                                  setInlineGroupEdit(null);
+                                  setPartGroupSelectionId(null);
+                                  setPartGroupSelectionAyat(null);
+                                  setPartTemplateAssignTarget(null);
+                                  setPartDeleteAyatKey(null);
+                                  setPartSelectGroupId(null);
+                                  closeDiscoveryWithTransition(ayatCompositeKey);
+                                  setInlineReviseModeByAyat(prev => ({ ...prev, [ayatCompositeKey]: false }));
+                                  setPartSelectAyat(ayat.numberInSurah);
+                                  setPartSelectStep("start");
+                                  setPartSelectStart(null);
+                                  showInlineGroupFeedback(ayatCompositeKey, {
+                                    icon: "✂",
+                                    message: "Découpage actif — cliquez le 1er puis le dernier mot dans l’ayat.",
+                                    color: "#c9a84c",
+                                    dismissKey: "part_split_active",
+                                  }, 6000);
+                                }}
+                                style={{
+                                  fontSize: 9, padding: "2px 8px",
+                                  borderColor: nextAvail < ayatWords.length ? "rgba(201,168,76,0.5)" : "rgba(255,255,255,0.16)",
+                                  color: nextAvail < ayatWords.length ? "var(--gold2)" : "var(--text3)",
+                                  opacity: nextAvail < ayatWords.length ? 1 : 0.65,
+                                }}
+                              >＋ Nouvelle partie</button>
+                            )}
+                            {hasPartsForAyat && !isCreatingGroupHere && (
+                              <EditableUiSlot elementId="ayatInlinePartDelete" inline={true}>
+                                <button
+                                  type="button"
+                                  className="btn-small"
+                                  data-testid={`inline-delete-part-mode-btn-${ayat.numberInSurah}`}
+                                  aria-pressed={isDeletePartModeHere}
+                                  title={isDeletePartModeHere
+                                    ? "Terminer la suppression de parties par clic"
+                                    : "Activer la suppression par clic sur une partie existante"}
+                                  onClick={e => {
+                                    e.stopPropagation();
+                                    if (isDeletePartModeHere) {
+                                      setPartDeleteAyatKey(null);
+                                      showInlineGroupFeedback(ayatCompositeKey, {
+                                        icon: "✓",
+                                        message: "Mode suppression de partie terminé.",
+                                        color: "#3eb8a0",
+                                      }, 3500);
+                                    } else {
+                                      setInlineGroupCreate(null);
+                                      setInlineGroupEdit(null);
+                                      setPartGroupSelectionId(null);
+                                      setPartGroupSelectionAyat(null);
+                                      setPartTemplateAssignTarget(null);
+                                      setPartSelectAyat(null);
+                                      setPartSelectStep(null);
+                                      setPartSelectStart(null);
+                                      setPartSelectGroupId(null);
+                                      setPartDeleteAyatKey(ayatCompositeKey);
+                                      showInlineGroupFeedback(ayatCompositeKey, {
+                                        icon: "🗑",
+                                        message: "Mode suppression actif — cliquez une partie dans l’ayat pour la supprimer.",
+                                        color: "#e05a5a",
+                                        dismissKey: "part_delete_active",
+                                      }, 5500);
+                                    }
+                                  }}
+                                  style={{
+                                    fontSize: 9,
+                                    padding: "2px 8px",
+                                    borderColor: isDeletePartModeHere ? "#e05a5a" : "rgba(224,90,90,0.42)",
+                                    color: isDeletePartModeHere ? "#fff" : "#e05a5a",
+                                    background: isDeletePartModeHere ? "rgba(224,90,90,0.28)" : "rgba(224,90,90,0.08)",
+                                    fontWeight: isDeletePartModeHere ? 700 : 500,
+                                  }}
+                                >{isDeletePartModeHere ? "✓ Fin suppr. partie" : "🗑 Supprimer partie"}</button>
+                              </EditableUiSlot>
+                            )}
+                            {aideMemoireClickModes[ayat.numberInSurah] === "wordColor" && (
+                              <>
+                                <EditableUiSlot elementId="wordTypesColoring" inline={true}>
+                                  <div
+                                    data-testid={`inline-word-types-bar-${ayat.numberInSurah}`}
+                                    onClick={e => e.stopPropagation()}
+                                    style={{ display: "inline-flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}
+                                  >
+                                    <button
+                                      type="button"
+                                      className="btn-small"
+                                      data-testid={`inline-word-type-chip-${ayat.numberInSurah}-free`}
+                                      aria-pressed={!selectedGlobalWordTypeId}
+                                      onClick={e => {
+                                        e.stopPropagation();
+                                        setSelectedGlobalWordTypeId(null);
+                                      }}
+                                      style={{
+                                        fontSize: 9, padding: "2px 7px",
+                                        borderColor: !selectedGlobalWordTypeId ? selectedGlobalWordColor : "rgba(255,255,255,0.16)",
+                                        color: !selectedGlobalWordTypeId ? selectedGlobalWordColor : "var(--text3)",
+                                        background: !selectedGlobalWordTypeId ? `${selectedGlobalWordColor}20` : "transparent",
+                                      }}
+                                    >🎨 Libre</button>
+                                    {(Array.isArray(globalWordTypes) ? globalWordTypes : []).map(typeItem => {
+                                      const activeTypeChip = selectedGlobalWordTypeId === typeItem.id;
+                                      return (
+                                        <button
+                                          key={typeItem.id}
+                                          type="button"
+                                          className="btn-small"
+                                          data-testid={`inline-word-type-chip-${ayat.numberInSurah}-${typeItem.id}`}
+                                          aria-pressed={activeTypeChip}
+                                          onClick={e => {
+                                            e.stopPropagation();
+                                            setSelectedGlobalWordTypeId(typeItem.id);
+                                          }}
+                                          style={{
+                                            fontSize: 9, padding: "2px 7px",
+                                            display: "inline-flex", alignItems: "center", gap: 4,
+                                            borderColor: activeTypeChip ? typeItem.color : `${typeItem.color}55`,
+                                            color: activeTypeChip ? "#fff" : typeItem.color,
+                                            background: activeTypeChip ? `${typeItem.color}36` : `${typeItem.color}12`,
+                                            fontWeight: activeTypeChip ? 700 : 500,
+                                          }}
+                                        >
+                                          <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 2, background: typeItem.color, flexShrink: 0 }} />
+                                          <span>{typeItem.name}</span>
+                                          <span style={{ opacity: 0.72, fontSize: 8 }}>{Array.isArray(typeItem.words) ? typeItem.words.length : 0}</span>
+                                        </button>
+                                      );
+                                    })}
+                                    <button
+                                      type="button"
+                                      className="btn-small"
+                                      data-testid={`inline-manage-word-types-${ayat.numberInSurah}`}
+                                      title="Créer, modifier ou supprimer des types de mots"
+                                      onClick={e => {
+                                        e.stopPropagation();
+                                        setGlobalWordColorsModalTarget({
+                                          standalone: false,
+                                          tab: "types",
+                                          surahNum: ayatSurahNum,
+                                          ayatNum: ayat.numberInSurah,
+                                          ayatKey: ayatCompositeKey,
+                                          words: ayatWords,
+                                        });
+                                      }}
+                                      style={{ fontSize: 9, padding: "2px 7px", borderColor: "rgba(255,255,255,0.18)", color: "var(--text2)" }}
+                                    >⚙ Types</button>
+                                  </div>
+                                </EditableUiSlot>
+                                <button
+                                  type="button"
+                                  className="btn-small"
+                                  data-testid={`inline-stop-word-color-mode-${ayat.numberInSurah}`}
+                                  onClick={e => {
+                                    e.stopPropagation();
+                                    handleSetAideMemoireClickMode(ayat.numberInSurah, null);
+                                    showInlineGroupFeedback(ayatCompositeKey, {
+                                      icon: "✓",
+                                      message: "Mode coloration globale des mots terminé.",
+                                      color: activeGlobalWordType?.color || selectedGlobalWordColor,
+                                    }, 4000);
+                                  }}
+                                  style={{ fontSize: 9, padding: "2px 8px", borderColor: activeGlobalWordType?.color || selectedGlobalWordColor, color: activeGlobalWordType?.color || selectedGlobalWordColor }}
+                                >✓ Fin coloration</button>
+                              </>
+                            )}
+                            {!isCreatingGroupHere && (
+                              <button
+                                type="button"
+                                className="btn-small"
+                                data-testid={`inline-create-group-btn-${ayat.numberInSurah}`}
+                                title="Créer un groupe local propre à cet ayat"
+                                onClick={e => {
+                                  e.stopPropagation();
+                                  setInlineGroupEdit(null);
+                                  setInlineGroupCreate({
+                                    ayatKey: ayatCompositeKey,
+                                    name: "",
+                                    color: INLINE_GROUP_PALETTE[catalogEntries.length % INLINE_GROUP_PALETTE.length],
+                                  });
+                                }}
+                                style={{ fontSize: 9, padding: "2px 8px", borderColor: "rgba(91,200,245,0.45)", color: "#5bc8f5" }}
+                              >＋ Nouveau groupe</button>
+                            )}
+                          </div>
+                        ) : null;
+
+                        const subControlsCollapsibleAndPortalNode = (
+                          <>
+                            <AnimatedCollapsible
+                              isOpen={!shouldDockSubControlsHere && controlsExpanded}
+                              testId={`inline-group-controls-collapsible-${ayat.numberInSurah}`}
+                            >
+                              {!shouldDockSubControlsHere ? inlineSubControlsNode : null}
+                            </AnimatedCollapsible>
+                            {shouldDockSubControlsHere && createPortal(
+                              <div
+                                className={`ayat-inline-right-dock-section ayat-inline-right-dock-section--groups${submenuAnimationEnabled ? " is-animated" : " no-anim"}`}
+                                data-testid={`inline-right-dock-controls-${ayat.numberInSurah}`}
+                                onClick={e => e.stopPropagation()}
+                              >
+                                {inlineSubControlsNode}
+                              </div>,
+                              inlineRightDockEl
+                            )}
+                          </>
+                        );
+
+                        const createGroupCollapsibleNode = (
+                          <AnimatedCollapsible isOpen={isCreatingGroupHere}>
+                            {isCreatingGroupHere ? (
+                              <div
+                                data-testid={`inline-create-group-form-${ayat.numberInSurah}`}
+                                style={{
+                                  display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap",
+                                  paddingTop: 5, borderTop: "1px solid rgba(255,255,255,0.08)",
+                                }}
+                              >
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  maxLength={60}
+                                  data-testid={`inline-create-group-name-input-${ayat.numberInSurah}`}
+                                  aria-label="Nom du nouveau groupe"
+                                  placeholder={`Nom du groupe (ex : Bloc ${catalogEntries.length + 1})`}
+                                  value={inlineGroupCreate.name}
+                                  onChange={e => {
+                                    const val = e.target.value;
+                                    setInlineGroupCreate(curr => curr ? { ...curr, name: val } : curr);
+                                  }}
+                                  onKeyDown={e => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault();
+                                      handleCreateInlineGroup(ayatSurahNum, ayat.numberInSurah, ayatCompositeKey, {
+                                        name: inlineGroupCreate.name,
+                                        color: inlineGroupCreate.color,
+                                        hasParts: hasPartsForAyat,
+                                        existingCount: catalogEntries.length,
+                                      });
+                                    }
+                                    if (e.key === "Escape") {
+                                      e.preventDefault();
+                                      setInlineGroupCreate(null);
+                                    }
+                                  }}
+                                  style={{
+                                    flex: "1 1 160px", minWidth: 120, padding: "4px 8px", borderRadius: 5,
+                                    border: `1px solid ${inlineGroupCreate.color || "#5bc8f5"}`,
+                                    background: "var(--surface2)", color: "var(--text)", fontSize: 10.5,
+                                  }}
+                                />
+                                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                  {INLINE_GROUP_PALETTE.map(swatch => {
+                                    const activeSwatch = (inlineGroupCreate.color || "").toLowerCase() === swatch.toLowerCase();
+                                    return (
+                                      <button
+                                        key={swatch}
+                                        type="button"
+                                        aria-label={`Choisir la couleur ${swatch}`}
+                                        onClick={e => {
+                                          e.stopPropagation();
+                                          setInlineGroupCreate(curr => curr ? { ...curr, color: swatch } : curr);
+                                        }}
+                                        style={{
+                                          width: 16, height: 16, borderRadius: 4, border: activeSwatch ? "2px solid #fff" : "1px solid rgba(255,255,255,0.25)",
+                                          background: swatch, cursor: "pointer", padding: 0,
+                                          boxShadow: activeSwatch ? `0 0 0 2px ${swatch}88` : "none",
+                                        }}
+                                      />
+                                    );
+                                  })}
+                                  <input
+                                    type="color"
+                                    aria-label="Couleur personnalisée du nouveau groupe"
+                                    data-testid={`inline-create-group-color-${ayat.numberInSurah}`}
+                                    value={inlineGroupCreate.color || "#5bc8f5"}
+                                    onChange={e => {
+                                      const val = e.target.value;
+                                      setInlineGroupCreate(curr => curr ? { ...curr, color: val } : curr);
+                                    }}
+                                    style={{ width: 22, height: 18, padding: 0, border: 0, background: "transparent", cursor: "pointer" }}
+                                  />
+                                </div>
+                                <button
+                                  type="button"
+                                  className="btn-small"
+                                  data-testid={`inline-create-group-submit-${ayat.numberInSurah}`}
+                                  onClick={e => {
+                                    e.stopPropagation();
+                                    handleCreateInlineGroup(ayatSurahNum, ayat.numberInSurah, ayatCompositeKey, {
+                                      name: inlineGroupCreate.name,
+                                      color: inlineGroupCreate.color,
+                                      hasParts: hasPartsForAyat,
+                                      existingCount: catalogEntries.length,
+                                    });
+                                  }}
+                                  style={{ fontSize: 9.5, padding: "3px 9px", borderColor: inlineGroupCreate.color || "#5bc8f5", color: inlineGroupCreate.color || "#5bc8f5", fontWeight: 700 }}
+                                >✓ Créer</button>
+                                <button
+                                  type="button"
+                                  className="btn-small"
+                                  data-testid={`inline-create-group-cancel-${ayat.numberInSurah}`}
+                                  aria-label="Annuler la création du groupe"
+                                  onClick={e => { e.stopPropagation(); setInlineGroupCreate(null); }}
+                                  style={{ fontSize: 9.5, padding: "3px 7px" }}
+                                >✕</button>
+                              </div>
+                            ) : null}
+                          </AnimatedCollapsible>
+                        );
+
+                        if (isBottomMode) {
+                          const hasVisibleBottomBox = hasActiveSelectionHere || isDeletePartModeHere || hasActiveTemplateAssignHere || isCreatingGroupHere || (controlsExpanded && !shouldDockSubControlsHere);
+                          if (!hasVisibleBottomBox && !shouldDockSubControlsHere) return null;
+                          if (!hasVisibleBottomBox && shouldDockSubControlsHere) {
+                            return createPortal(
+                              <div
+                                className={`ayat-inline-right-dock-section ayat-inline-right-dock-section--groups${submenuAnimationEnabled ? " is-animated" : " no-anim"}`}
+                                data-testid={`inline-right-dock-controls-${ayat.numberInSurah}`}
+                                onClick={e => e.stopPropagation()}
+                              >
+                                {inlineSubControlsNode}
+                              </div>,
+                              inlineRightDockEl
+                            );
+                          }
+                          return (
+                            <div
+                              dir="ltr"
+                              className={`inline-group-toolbar-panel is-bottom-contextual${submenuAnimationEnabled ? " inline-mode-transition" : ""}`}
+                              data-testid={`ayat-inline-contextual-panel-${ayat.numberInSurah}`}
+                              data-icons-position={inlineIconsPosition}
+                              onClick={e => e.stopPropagation()}
+                              style={{
+                                display: "flex", flexDirection: "column", gap: 5, width: "100%", boxSizing: "border-box",
+                                marginTop: 6, marginBottom: 0,
+                                padding: "5px 8px", borderRadius: 8,
+                                border: panelBorder,
+                                background: panelBg,
+                              }}
+                            >
+                              <AnimatedCollapsible isOpen={hasActiveSelectionHere || isDeletePartModeHere}>
+                                {(hasActiveSelectionHere || isDeletePartModeHere) ? (
+                                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", fontSize: 9.5, fontFamily: "'Cinzel',serif", color: "var(--text3)" }}>
+                                    {hasActiveSelectionHere && (
+                                      <span style={{ color: activeSelGroup?.color || "var(--gold2)", fontWeight: 700 }}>
+                                        Sélection : {activeSelGroup?.name || "Bloc"} (cliquer une partie)
+                                      </span>
+                                    )}
+                                    {isDeletePartModeHere && (
+                                      <span style={{ color: "#e05a5a", fontWeight: 700 }}>
+                                        Suppression active : cliquer une partie pour la supprimer
+                                      </span>
+                                    )}
+                                  </div>
+                                ) : null}
+                              </AnimatedCollapsible>
+                              <AnimatedCollapsible isOpen={hasActiveTemplateAssignHere}>
+                                {renderTemplateAssignBannerNode()}
+                              </AnimatedCollapsible>
+                              {subControlsCollapsibleAndPortalNode}
+                              {createGroupCollapsibleNode}
+                            </div>
+                          );
+                        }
+
+                        return (
+                          <EditableUiSlot elementId="ayatInlineGroupToolbar" inline={false}>
+                            <div
+                              dir="ltr"
+                              className="inline-group-toolbar-panel"
+                              data-testid={`ayat-inline-group-toolbar-${ayat.numberInSurah}`}
+                              data-icons-position={inlineIconsPosition}
+                              data-toolbar-anim={submenuAnimationEnabled ? "on" : "off"}
+                              onClick={e => e.stopPropagation()}
+                              style={{
+                                display: "flex", flexDirection: "column", gap: 5, width: "100%", boxSizing: "border-box",
+                                marginBottom: 6, padding: "5px 8px", borderRadius: 8,
+                                border: panelBorder,
+                                background: panelBg,
+                              }}
+                            >
+                              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", width: "100%" }}>
+                                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", fontSize: 9.5, fontFamily: "'Cinzel',serif", color: "var(--text3)", minWidth: 0 }}>
+                                  {renderInlineIconButtons(false)}
+                                  {hasActiveSelectionHere && (
+                                    <>
+                                      <span aria-hidden="true">·</span>
+                                      <span style={{ color: activeSelGroup?.color || "var(--gold2)", fontWeight: 700 }}>
+                                        Sélection : {activeSelGroup?.name || "Bloc"} (cliquer une partie)
+                                      </span>
+                                    </>
+                                  )}
+                                  {isDeletePartModeHere && (
+                                    <>
+                                      <span aria-hidden="true">·</span>
+                                      <span style={{ color: "#e05a5a", fontWeight: 700 }}>
+                                        Suppression active : cliquer une partie pour la supprimer
+                                      </span>
+                                    </>
+                                  )}
+                                </div>
+                               </div>
+                               <AnimatedCollapsible isOpen={hasActiveTemplateAssignHere}>
+                                 {renderTemplateAssignBannerNode()}
+                               </AnimatedCollapsible>
+                               {subControlsCollapsibleAndPortalNode}
+                               {createGroupCollapsibleNode}
+                            </div>
+                          </EditableUiSlot>
+                        );
+                      };
+
+                      const renderAyatText = () => {
+                        if (isPlaying && ts && enableLetterByLetter) return <PlayingArabicHighlighted text={ayat.text} timestamps={ts} mode="main" showQalqala={effectiveTajweed.showQalqala} showMadd={effectiveTajweed.showMadd} showIzhar={effectiveTajweed.showIzhar} showIdgham={effectiveTajweed.showIdgham} showIkhfa={effectiveTajweed.showIkhfa} showIqlab={effectiveTajweed.showIqlab} showGhunnah={effectiveTajweed.showGhunnah} showShadda={effectiveTajweed.showShadda} showTajweedTone={effectiveTajweed.showTajweedTone} palette={effectiveTajweed.palette} customColors={effectiveTajweed.customColors} colors={effectiveTajweed.colors} />;
+                        if (playingPart?.ayatNum === ayat.numberInSurah && ts && enableLetterByLetter)
+                          return <PlayingArabicHighlighted text={ayat.text} timestamps={ts} mode="part" playingPart={playingPart} ld={ld} showQalqala={effectiveTajweed.showQalqala} showMadd={effectiveTajweed.showMadd} showIzhar={effectiveTajweed.showIzhar} showIdgham={effectiveTajweed.showIdgham} showIkhfa={effectiveTajweed.showIkhfa} showIqlab={effectiveTajweed.showIqlab} showGhunnah={effectiveTajweed.showGhunnah} showShadda={effectiveTajweed.showShadda} showTajweedTone={effectiveTajweed.showTajweedTone} palette={effectiveTajweed.palette} customColors={effectiveTajweed.customColors} colors={effectiveTajweed.colors} />;
+                        if (localPlaying?.ayatNum === ayat.numberInSurah && ts && enableLetterByLetter)
+                          return <PlayingArabicHighlighted text={ayat.text} timestamps={ts} mode="local" showQalqala={effectiveTajweed.showQalqala} showMadd={effectiveTajweed.showMadd} showIzhar={effectiveTajweed.showIzhar} showIdgham={effectiveTajweed.showIdgham} showIkhfa={effectiveTajweed.showIkhfa} showIqlab={effectiveTajweed.showIqlab} showGhunnah={effectiveTajweed.showGhunnah} showShadda={effectiveTajweed.showShadda} showTajweedTone={effectiveTajweed.showTajweedTone} palette={effectiveTajweed.palette} customColors={effectiveTajweed.customColors} colors={effectiveTajweed.colors} />;
 
                         if (unifiedInlineMode) {
                           const discoveryWordDecorations = ayatWords.map((w, wi) => {
@@ -9098,15 +9474,17 @@ function AppInner({ currentUser, onSignOut }) {
                               part: partMeta,
                             };
                           });
+                          const inlineToolbarMode = inlineIconsPosition === "center" ? "full" : "bottom";
                           const unifiedToolbar = unifiedInlineMode === "discovery" || unifiedInlineMode === "wordColor" || unifiedInlineMode === "revise"
-                            ? renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)
+                            ? renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0, inlineToolbarMode)
                             : unifiedInlineMode === "reading"
-                              ? ((isOpen || isCreatingGroupHere) ? renderInlineGroupToolbar(false) : null)
+                              ? ((isOpen || isCreatingGroupHere) ? renderInlineGroupToolbar(false, inlineToolbarMode) : null)
                               : null;
                           return (
                             <InlineWordDiscovery
                               ayatNum={ayat.numberInSurah}
                               mode={unifiedInlineMode}
+                              controlsPlacement={inlineIconsPosition}
                               words={ayatWords}
                               revealedSet={discoverySnap?.revealedSet}
                               wbwWords={ayatWbw}
@@ -9169,6 +9547,15 @@ function AppInner({ currentUser, onSignOut }) {
                               }
                               onClose={() => closeDiscoveryWithTransition(ayatCompositeKey)}
                               dockSubControlsToEl={isInlineDockOwner && isInlineDockActive ? inlineRightDockEl : null}
+                              onDeletePart={(partMetaOrId) => {
+                                const targetId = typeof partMetaOrId === "object" ? partMetaOrId?.id : partMetaOrId;
+                                const targetPart = (ld.parts || []).find(p => String(p?.id ?? "") === String(targetId ?? ""));
+                                if (targetPart) {
+                                  handleDeleteInlinePart(ayatSurahNum, ayat.numberInSurah, ayatCompositeKey, targetPart, ld);
+                                }
+                              }}
+                              canDeletePartsInline={isOpen && showInlineGroupControls && !minimalistGroupsMode && uiElementsVisibility.ayatInlinePartDelete !== false}
+                              isPartDeleteMode={partDeleteAyatKey === ayatCompositeKey}
                             />
                           );
                         }
@@ -9632,6 +10019,19 @@ function AppInner({ currentUser, onSignOut }) {
                                 const isTemplateAssignTarget = Boolean(activeAssignTemplateObj);
                                 const isInTargetTemplate = isTemplateAssignTarget && part?.templateId === activeAssignTemplateObj.id;
                                 const isEditingThisPartsGroup = Boolean(part?.groupId && inlineGroupEdit?.ayatKey === ayatCompositeKey && inlineGroupEdit?.groupId === part.groupId);
+                                const isPartDeleteTarget = Boolean(part && partDeleteAyatKey === ayatCompositeKey && !isGroupTarget && !isTemplateAssignTarget);
+                                const showDirectPartDeleteBtn = Boolean(
+                                  part &&
+                                  isOpen &&
+                                  showInlineGroupControls &&
+                                  !minimalistGroupsMode &&
+                                  !isEditingThisPartsGroup &&
+                                  !isGroupTarget &&
+                                  !isTemplateAssignTarget &&
+                                  !isPartDeleteTarget &&
+                                  !hasInteractiveClickMode &&
+                                  uiElementsVisibility.ayatInlinePartDelete !== false
+                                );
                                 const showInlineTemplateBadge = Boolean(assignedTemplate && !isEditingThisPartsGroup && part && uiElementsVisibility.partTemplatePicker !== false);
                                 const templateTitleSuffix = assignedTemplate ? ` · Modèle : ${assignedTemplate.name}` : "";
                                 return (
@@ -9690,6 +10090,10 @@ function AppInner({ currentUser, onSignOut }) {
                                         }
                                         return;
                                       }
+                                      if (isPartDeleteTarget) {
+                                        handleDeleteInlinePart(ayatSurahNum, ayat.numberInSurah, ayatCompositeKey, part, ld);
+                                        return;
+                                      }
                                       if (hasInteractiveClickMode && !isGroupTarget && !isTemplateAssignTarget) {
                                         return;
                                       }
@@ -9697,7 +10101,7 @@ function AppInner({ currentUser, onSignOut }) {
                                     }}
                                     title={isTemplateAssignTarget
                                       ? (part ? (isInTargetTemplate ? `Cliquer pour dissocier le modèle « ${activeAssignTemplateObj.name} »` : `Cliquer pour associer le modèle « ${activeAssignTemplateObj.name} »`) : "Aucune partie à sélectionner")
-                                      : (isGroupTarget ? (part ? (isInTargetGroup ? "Cliquer pour retirer cette partie du groupe" : "Cliquer pour ajouter cette partie au groupe") : "Aucune partie à sélectionner") : (hasInteractiveClickMode ? undefined : (canPlay ? `${isPlaying ? "Stopper" : "Lire cette partie"}${templateTitleSuffix}` : (assignedTemplate ? `Modèle : ${assignedTemplate.name}` : undefined))))}
+                                      : (isGroupTarget ? (part ? (isInTargetGroup ? "Cliquer pour retirer cette partie du groupe" : "Cliquer pour ajouter cette partie au groupe") : "Aucune partie à sélectionner") : (isPartDeleteTarget ? "Cliquer pour supprimer cette partie" : (hasInteractiveClickMode ? undefined : (canPlay ? `${isPlaying ? "Stopper" : "Lire cette partie"}${templateTitleSuffix}` : (assignedTemplate ? `Modèle : ${assignedTemplate.name}` : undefined)))))}
                                     style={{
                                       display: showInlineTemplateBadge ? "inline-flex" : "inline-block",
                                       flexDirection: showInlineTemplateBadge ? "column" : undefined,
@@ -9709,16 +10113,20 @@ function AppInner({ currentUser, onSignOut }) {
                                         ? ((activeAssignTemplateObj?.color || "#c878ff") + "18")
                                         : (isGroupTarget && part && !isInTargetGroup
                                           ? ((activeTargetGroupObj?.color || "#c9a84c") + "18")
-                                          : (effectivePartColor ? effectivePartColor + "24" : segBg)),
+                                          : (isPartDeleteTarget
+                                            ? "rgba(224,90,90,0.16)"
+                                            : (effectivePartColor ? effectivePartColor + "24" : segBg))),
                                       border:isTemplateAssignTarget && part && !isInTargetTemplate
                                         ? `2px dashed ${activeAssignTemplateObj?.color || "#c878ff"}`
                                         : (isGroupTarget && part && !isInTargetGroup
                                           ? `2px dashed ${activeTargetGroupObj?.color || "var(--gold2)"}`
-                                          : (effectivePartColor ? `1.5px solid ${effectivePartColor}` : segBorder)),
+                                          : (isPartDeleteTarget
+                                            ? "2px dashed #e05a5a"
+                                            : (effectivePartColor ? `1.5px solid ${effectivePartColor}` : segBorder))),
                                       borderRadius:6,
                                       padding: showInlineTemplateBadge ? "3px 7px 2px" : "1px 7px",
                                       margin:"2px 2px",
-                                      cursor:(isGroupTarget || isTemplateAssignTarget) && part ? "pointer" : (hasInteractiveClickMode ? "pointer" : (canPlay?"pointer":"default")),
+                                      cursor:(isGroupTarget || isTemplateAssignTarget || isPartDeleteTarget) && part ? "pointer" : (hasInteractiveClickMode ? "pointer" : (canPlay?"pointer":"default")),
                                       outline:(isInTargetGroup || isInTargetTemplate) ? "2px solid var(--gold2)" : "none",
                                       boxShadow: (isInTargetGroup || isInTargetTemplate) ? "0 0 8px rgba(201,168,76,0.28)" : "none",
                                       transition:"background-color .15s ease, border-color .15s ease, box-shadow .15s ease",
@@ -9884,15 +10292,37 @@ function AppInner({ currentUser, onSignOut }) {
                                         }}
                                       >✕</button>
                                     )}
+                                    {showDirectPartDeleteBtn && (
+                                      <EditableUiSlot elementId="ayatInlinePartDelete" inline={true}>
+                                        <button
+                                          type="button"
+                                          data-testid={`inline-delete-part-btn-${part.id}`}
+                                          aria-label={`Supprimer la partie ${part.name || (pi + 1)}`}
+                                          title="Supprimer cette partie"
+                                          onClick={e => {
+                                            e.stopPropagation();
+                                            handleDeleteInlinePart(ayatSurahNum, ayat.numberInSurah, ayatCompositeKey, part, ld);
+                                          }}
+                                          style={{
+                                            marginInlineStart: 6, padding: "0 5px", borderRadius: 4,
+                                            border: "1px solid rgba(224,90,90,0.42)", background: "rgba(224,90,90,0.14)",
+                                            color: "var(--red, #e05a5a)", fontSize: 10, cursor: "pointer", lineHeight: 1.4,
+                                          }}
+                                        >🗑</button>
+                                      </EditableUiSlot>
+                                    )}
                                     </span>
                                   </span>
                                 );
                             };
 return (
-                            <div className={`ayat-arabic${submenuAnimationEnabled ? " inline-mode-transition" : ""}`}>
-                              {renderInlineGroupFeedbackBanner()}
-                              {(isOpen || isCreatingGroupHere) && showParts && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}
-                              {!(isOpen || isCreatingGroupHere) && (aideMemoireClickMode === "wordColor" || isReviseModeHere) && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0)}
+                            <div
+                              className={`ayat-arabic${submenuAnimationEnabled ? " inline-mode-transition" : ""}`}
+                              data-controls-placement={inlineIconsPosition}
+                            >
+                              {inlineIconsPosition === "center" && renderInlineGroupFeedbackBanner()}
+                              {inlineIconsPosition === "center" && (isOpen || isCreatingGroupHere) && showParts && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0, "full")}
+                              {inlineIconsPosition === "center" && !(isOpen || isCreatingGroupHere) && (aideMemoireClickMode === "wordColor" || isReviseModeHere) && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0, "full")}
                               {groupedAyatRuns.map((run, ri) => {
                                 if (!run.groupId) return run.segments.map(({seg,index}) => renderAyatPartSegment(seg,index));
                                 const group = partGroupCatalog.get(run.groupId);
@@ -9919,15 +10349,21 @@ return (
                                   </div>
                                 )
                               ))}
+                              {inlineIconsPosition !== "center" && (isOpen || isCreatingGroupHere) && showParts && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0, "bottom")}
+                              {inlineIconsPosition !== "center" && !(isOpen || isCreatingGroupHere) && (aideMemoireClickMode === "wordColor" || isReviseModeHere) && renderInlineGroupToolbar(Object.keys(wordPartMap).length > 0, "bottom")}
+                              {inlineIconsPosition !== "center" && renderInlineGroupFeedbackBanner()}
                             </div>
                           );
                         }
 
                         if (hasAnnotations) {
                           return (
-                            <div className={`ayat-arabic${submenuAnimationEnabled ? " inline-mode-transition" : ""}`}>
-                              {renderInlineGroupFeedbackBanner()}
-                              {(isOpen || isCreatingGroupHere) && renderInlineGroupToolbar(false)}
+                            <div
+                              className={`ayat-arabic${submenuAnimationEnabled ? " inline-mode-transition" : ""}`}
+                              data-controls-placement={inlineIconsPosition}
+                            >
+                              {inlineIconsPosition === "center" && renderInlineGroupFeedbackBanner()}
+                              {inlineIconsPosition === "center" && (isOpen || isCreatingGroupHere) && renderInlineGroupToolbar(false, "full")}
                               {ayatWords.map((w, wi) => {
                                 const hit = hlIndices.has(wi);
                                 const unk = unkIndices.has(wi);
@@ -9993,6 +10429,8 @@ return (
                                   </React.Fragment>
                                 );
                               })}
+                              {inlineIconsPosition !== "center" && (isOpen || isCreatingGroupHere) && renderInlineGroupToolbar(false, "bottom")}
+                              {inlineIconsPosition !== "center" && renderInlineGroupFeedbackBanner()}
                             </div>
                           );
                         }
@@ -10106,6 +10544,7 @@ return (
                             data-surah={ayatSurahNum}
                             data-ayat={ayat.numberInSurah}
                             data-ayat-selected={isOpen ? "true" : "false"}
+                            data-inline-dock-owner={isInlineDockOwner ? "true" : undefined}
                             data-page={ayat.page ?? ""}
                             data-hizb={ayatHizb ?? ""}
                             data-quarter-hizb={ayatQuarter ?? ""}
@@ -10376,6 +10815,7 @@ return (
                               </FastUiSlot>
                               {isOpen && (
                                 <button
+                                  className={`ayat-inline-fs-btn${submenuAnimationEnabled ? " is-animated" : " no-anim"}`}
                                   title="Afficher en plein écran (Focus)"
                                   onClick={e => {
                                     e.stopPropagation();
@@ -10404,7 +10844,7 @@ return (
                                     background:"rgba(201,168,76,.06)",
                                     color:"var(--gold2)",
                                     fontSize:9, cursor:"pointer", display:"flex", alignItems:"center",
-                                    justifyContent:"center", flexShrink:0, transition:"all .15s",
+                                    justifyContent:"center", flexShrink:0, transition:"background-color .15s ease,border-color .15s ease,color .15s ease",
                                   }}>⛶</button>
                               )}
                               {!isSelecting && (
@@ -10415,109 +10855,115 @@ return (
                                   <span className="ayat-submenu-indicator-chevron">▾</span>
                                 </span>
                               )}
+                              {inlineIconsPosition === "left" && shouldRenderSideIconsRail && renderInlineGroupToolbar(Boolean(inlineToolbarHasPartsArg), "rail")}
                             </div>
                             {renderAyatText()}
-                            <FastUiSlot
-                              elementId="ayatMastery"
-                              visibilityMap={uiElementsVisibility}
-                              uiEditMode={uiEditMode}
-                              inline={true}
-                              showPlaceholder={visIdx === 0}
-                              showRemove={visIdx === 0}
-                            >
-                              {(() => {
-                                const m = masteryMap[lkey(ayatSurahNum, ayat.numberInSurah)] ?? 0;
-                                return (
-                                  <div
-                                    className="ayat-mastery-col"
-                                    title={`Maîtrise du verset : ${m}%${ld.learned ? " · Appris" : ""}${ld.toRevise ? " · À réviser" : ""}${studyRecency ? ` · ${studyRecency.tooltip}` : ""}`}
-                                    style={{
-                                      display: "flex",
-                                      flexDirection: "column",
-                                      gap: 3,
-                                      alignItems: "flex-end",
-                                      justifyContent: "flex-start",
-                                      flexShrink: 0,
-                                      paddingTop: 3,
-                                      minWidth: 52,
-                                    }}
-                                  >
-                                    {/* Badge Maîtrise toujours visible */}
-                                    <div
-                                      className="ayat-mastery-badge"
-                                      style={{
-                                        display: "inline-flex",
-                                        alignItems: "center",
-                                        gap: 3,
-                                        fontSize: 8,
-                                        letterSpacing: 0.6,
-                                        padding: "2px 5px",
-                                        borderRadius: 8,
-                                        border: `1px solid ${masteryColor(m)}`,
-                                        color: masteryColor(m),
-                                        background: m > 0 ? "rgba(255,255,255,.04)" : "rgba(255,255,255,.01)",
-                                        fontFamily: "'Cinzel',serif",
-                                        fontWeight: 700,
-                                        whiteSpace: "nowrap",
-                                      }}
-                                    >
-                                      <span style={{ fontSize: 6.5, opacity: 0.8, letterSpacing: 0.4 }}>MAÎTRISE</span>
-                                      <span>{m}%</span>
-                                      {ld.learned && <span style={{ color: "var(--green)", fontSize: 8 }}>✓</span>}
-                                    </div>
-
-                                    {/* Micro barre de progression de maîtrise */}
-                                    <div
-                                      style={{
-                                        width: 46,
-                                        height: 2.5,
-                                        background: "var(--surface3)",
-                                        borderRadius: 2,
-                                        overflow: "hidden",
-                                      }}
-                                    >
+                            {(isElementVisible(uiElementsVisibility, "ayatMastery") || uiEditMode || (inlineIconsPosition === "right" && shouldRenderSideIconsRail)) && (
+                              <div className="ayat-right-col">
+                                <FastUiSlot
+                                  elementId="ayatMastery"
+                                  visibilityMap={uiElementsVisibility}
+                                  uiEditMode={uiEditMode}
+                                  inline={true}
+                                  showPlaceholder={visIdx === 0}
+                                  showRemove={visIdx === 0}
+                                >
+                                  {(() => {
+                                    const m = masteryMap[lkey(ayatSurahNum, ayat.numberInSurah)] ?? 0;
+                                    return (
                                       <div
+                                        className="ayat-mastery-col"
+                                        title={`Maîtrise du verset : ${m}%${ld.learned ? " · Appris" : ""}${ld.toRevise ? " · À réviser" : ""}${studyRecency ? ` · ${studyRecency.tooltip}` : ""}`}
                                         style={{
-                                          height: "100%",
-                                          width: `${m}%`,
-                                          background: masteryColor(m),
-                                          borderRadius: 2,
-                                          transition: "width .3s ease",
-                                        }}
-                                      />
-                                    </div>
-
-                                    {/* Badge d'ancienneté d'étude (code couleurs sémantique) */}
-                                    {showStudyRecency && studyRecency && (
-                                      <span
-                                        className="study-recency-badge"
-                                        title={studyRecency.tooltip}
-                                        style={{
-                                          background: studyRecency.rgbaBg,
-                                          border: `1px solid ${studyRecency.rgbaBorder}`,
-                                          color: studyRecency.textColor,
+                                          display: "flex",
+                                          flexDirection: "column",
+                                          gap: 3,
+                                          alignItems: "flex-end",
+                                          justifyContent: "flex-start",
+                                          flexShrink: 0,
+                                          paddingTop: 3,
+                                          minWidth: 52,
                                         }}
                                       >
-                                        <span className="study-recency-dot" style={{ background: studyRecency.hex }} />
-                                        <span>{studyRecency.shortLabel}</span>
-                                      </span>
-                                    )}
+                                        {/* Badge Maîtrise toujours visible */}
+                                        <div
+                                          className="ayat-mastery-badge"
+                                          style={{
+                                            display: "inline-flex",
+                                            alignItems: "center",
+                                            gap: 3,
+                                            fontSize: 8,
+                                            letterSpacing: 0.6,
+                                            padding: "2px 5px",
+                                            borderRadius: 8,
+                                            border: `1px solid ${masteryColor(m)}`,
+                                            color: masteryColor(m),
+                                            background: m > 0 ? "rgba(255,255,255,.04)" : "rgba(255,255,255,.01)",
+                                            fontFamily: "'Cinzel',serif",
+                                            fontWeight: 700,
+                                            whiteSpace: "nowrap",
+                                          }}
+                                        >
+                                          <span style={{ fontSize: 6.5, opacity: 0.8, letterSpacing: 0.4 }}>MAÎTRISE</span>
+                                          <span>{m}%</span>
+                                          {ld.learned && <span style={{ color: "var(--green)", fontSize: 8 }}>✓</span>}
+                                        </div>
 
-                                    {/* Indicateurs complémentaires */}
-                                    {ld.learned && (
-                                      <span style={{ fontSize: 7.5, letterSpacing: 0.8, color: "var(--green)", fontFamily: "'Cinzel',serif", fontWeight: 700 }} title="Verset appris">
-                                         ✓ APPRIS
-                                      </span>
-                                    )}
-                                    {ld.toRevise && (
-                                      <span style={{ fontSize: 7.5, letterSpacing: 0.6, color: "var(--gold2)", fontFamily: "'Cinzel',serif", fontWeight: 600 }} title="À réviser">
-                                         🔖 RÉVISER
-                                      </span>
-                                    )}
-                                  </div>
-                                );
-                              })()}
-                            </FastUiSlot>
+                                        {/* Micro barre de progression de maîtrise */}
+                                        <div
+                                          style={{
+                                            width: 46,
+                                            height: 2.5,
+                                            background: "var(--surface3)",
+                                            borderRadius: 2,
+                                            overflow: "hidden",
+                                          }}
+                                        >
+                                          <div
+                                            style={{
+                                              height: "100%",
+                                              width: `${m}%`,
+                                              background: masteryColor(m),
+                                              borderRadius: 2,
+                                              transition: "width .3s ease",
+                                            }}
+                                          />
+                                        </div>
+
+                                        {/* Badge d'ancienneté d'étude (code couleurs sémantique) */}
+                                        {showStudyRecency && studyRecency && (
+                                          <span
+                                            className="study-recency-badge"
+                                            title={studyRecency.tooltip}
+                                            style={{
+                                              background: studyRecency.rgbaBg,
+                                              border: `1px solid ${studyRecency.rgbaBorder}`,
+                                              color: studyRecency.textColor,
+                                            }}
+                                          >
+                                            <span className="study-recency-dot" style={{ background: studyRecency.hex }} />
+                                            <span>{studyRecency.shortLabel}</span>
+                                          </span>
+                                        )}
+
+                                        {/* Indicateurs complémentaires */}
+                                        {ld.learned && (
+                                          <span style={{ fontSize: 7.5, letterSpacing: 0.8, color: "var(--green)", fontFamily: "'Cinzel',serif", fontWeight: 700 }} title="Verset appris">
+                                             ✓ APPRIS
+                                          </span>
+                                        )}
+                                        {ld.toRevise && (
+                                          <span style={{ fontSize: 7.5, letterSpacing: 0.6, color: "var(--gold2)", fontFamily: "'Cinzel',serif", fontWeight: 600 }} title="À réviser">
+                                             🔖 RÉVISER
+                                          </span>
+                                        )}
+                                      </div>
+                                    );
+                                  })()}
+                                </FastUiSlot>
+                                {inlineIconsPosition === "right" && shouldRenderSideIconsRail && renderInlineGroupToolbar(Boolean(inlineToolbarHasPartsArg), "rail")}
+                              </div>
+                            )}
                           </div>
 
                           {/* Translation — full-width block below Arabic */}
@@ -10723,8 +11169,9 @@ return (
                 <aside
                   ref={setInlineRightDockEl}
                   id="ayat-inline-right-dock"
-                  className={`ayat-inline-right-dock${activeInlineDockState.hasControls ? " is-active" : ""}`}
+                  className={`ayat-inline-right-dock${activeInlineDockState.hasControls ? " is-active" : ""}${submenuAnimationEnabled ? "" : " no-anim"}`}
                   data-dock-active={activeInlineDockState.hasControls ? "true" : "false"}
+                  data-dock-anim={submenuAnimationEnabled ? "on" : "off"}
                   data-dock-ayat={activeInlineDockState.ayatNum || ""}
                   dir="ltr"
                   aria-label="Sous-contrôles inline"
@@ -10736,6 +11183,7 @@ return (
                     </div>
                   )}
                 </aside>
+                </div>
 
                 {/* Floating quick surah navigation buttons */}
                 {selectedSurah && (
@@ -10777,16 +11225,25 @@ return (
         </div>
 
         {/* CONTEXT MENU — apparaît sur clic droit / appui long avec une sélection de texte dans un ayat */}
-        {selMenu && (
+        {selMenuPresence.shouldRender && lastSelMenuRef.current && (() => {
+          const activeSelMenu = selMenu || lastSelMenuRef.current;
+          return (
           <>
-            <div onClick={() => setSelMenu(null)} onContextMenu={e => { e.preventDefault(); setSelMenu(null); }}
-              style={{ position:"fixed", inset:0, zIndex:998 }} />
-            <div style={{
-              position:"fixed", top:selMenu.y, left:selMenu.x, zIndex:999,
-              background:"var(--surface2)", border:"1px solid #c878ff", borderRadius:8,
-              boxShadow:"0 6px 20px rgba(0,0,0,.4)", overflow:"hidden", minWidth:200,
-              transform:"translate(4px,4px)",
-            }}>
+            <div
+              className={`sel-menu-backdrop${selMenuPresence.isClosing ? " is-closing" : ""}`}
+              onClick={() => setSelMenu(null)}
+              onContextMenu={e => { e.preventDefault(); setSelMenu(null); }}
+              style={{ position:"fixed", inset:0, zIndex:998 }}
+            />
+            <div
+              className={`sel-context-menu${selMenuPresence.isClosing ? " is-closing" : ""}${selMenuPresence.effectiveAnim ? "" : " no-anim"}`}
+              aria-hidden={selMenuPresence.isClosing || undefined}
+              style={{
+                position:"fixed", top:activeSelMenu.y, left:activeSelMenu.x, zIndex:999,
+                background:"var(--surface2)", border:"1px solid #c878ff", borderRadius:8,
+                boxShadow:"0 6px 20px rgba(0,0,0,.4)", overflow:"hidden", minWidth:200,
+              }}
+            >
               <button onClick={searchSelectionInCollections} style={{
                 display:"flex", alignItems:"center", gap:8, width:"100%", padding:"10px 14px",
                 background:"transparent", border:"none", color:"var(--text)", fontSize:11,
@@ -10798,11 +11255,12 @@ return (
               </button>
               <div style={{ padding:"0 14px 8px", fontSize:9, color:"var(--text3)",
                 whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis", maxWidth:260, direction:"rtl" }}>
-                {selMenu.text}
+                {activeSelMenu.text}
               </div>
             </div>
           </>
-        )}
+          );
+        })()}
 
         {/* HEADER TOOLS & ACCOUNT MODAL */}
         {showHeaderToolsModal && (
@@ -10836,6 +11294,8 @@ return (
             onToggleTooltips={() => setTooltipsEnabled(v => !v)}
             minimalistGroupsMode={minimalistGroupsMode}
             onToggleMinimalistGroups={() => setMinimalistGroupsMode(v => !v)}
+            inlineIconsPosition={inlineIconsPosition}
+            onChangeInlineIconsPosition={setInlineIconsPosition}
           /></Suspense>
         )}
 
@@ -10857,6 +11317,30 @@ return (
 
         {/* DIRECT INLINE UI EDITING FLOATING TOOLBAR */}
         {uiEditMode && <Suspense fallback={null}><UiEditToolbar /></Suspense>}
+
+        {/* Unremovable recovery trigger when a parent containing the UI editor button is hidden */}
+        {uiRecoveryPresence.shouldRender && (() => {
+          const isHeaderBarShown = shouldShowUiRecovery
+            ? isHeaderBarShownForRecovery
+            : lastRecoveryHeaderShownRef.current;
+          return (
+            <button
+              id="ui-edit-recovery-btn"
+              data-testid="ui-edit-recovery-btn"
+              type="button"
+              className={`ui-edit-recovery-btn${isHeaderBarShown ? " is-header-visible" : " is-header-hidden"}${uiRecoveryPresence.isClosing ? " is-closing" : ""}${uiRecoveryPresence.effectiveAnim ? "" : " no-anim"}`}
+              aria-hidden={uiRecoveryPresence.isClosing || undefined}
+              onClick={() => dispatch(uiActions.setUiEditMode(true))}
+              title={isHeaderBarShown
+                ? "Ouvrir l'éditeur d'interface (barre d'outils header masquée)"
+                : "Ouvrir l'éditeur d'interface (en-tête masqué)"}
+              aria-label="Ouvrir l'éditeur d'interface pour restaurer les éléments masqués"
+            >
+              <span className="ui-edit-recovery-icon" aria-hidden="true">✏️</span>
+              <span className="ui-edit-recovery-label">UI ±</span>
+            </button>
+          );
+        })()}
 
         {/* PLAYER AUDIO & TAJWEED OPTIONS MODAL */}
         {showPlayerAudioModal && (
@@ -11111,6 +11595,18 @@ return (
               showParts={showParts}
               playingPart={playingPart}
               onPlayPartInline={(part, loop) => playPartInlineCommon(currentAyat, currentTs, part, loop)}
+              onDeletePart={(part, opts) => handleDeleteInlinePart(selectedSurah.number, currentAyat.numberInSurah, getAyatSelectionKey(selectedSurah.number, currentAyat.numberInSurah), part, currentLd, opts)}
+              onRestoreDeletedPart={(snap) => {
+                if (!snap) return;
+                setLData(snap.surahNum, snap.ayatNum, d =>
+                  restoreDeletedLearningPartToEntry(d, {
+                    part: snap.part,
+                    prevParts: snap.prevParts,
+                    prevPartTombstones: snap.prevPartTombstones,
+                    deletedAt: snap.deletedAt,
+                  })
+                );
+              }}
               partSelectStart={partSelectStart}
               setPartSelectStart={setPartSelectStart}
               setPartSelectStep={setPartSelectStep}
@@ -11200,6 +11696,8 @@ return (
               discoveryShowParts={discoveryShowParts}
               onToggleDiscoveryShowParts={() => setDiscoveryShowParts(v => !v)}
               minimalistGroupsMode={minimalistGroupsMode}
+              inlineIconsPosition={inlineIconsPosition}
+              onChangeInlineIconsPosition={setInlineIconsPosition}
               isInlineReviseMode={Boolean(inlineReviseModeByAyat[getAyatSelectionKey(selectedSurah.number, currentAyat.numberInSurah)])}
               onToggleInlineReviseMode={() => {
                 const key = getAyatSelectionKey(selectedSurah.number, currentAyat.numberInSurah);

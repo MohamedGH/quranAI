@@ -87,17 +87,22 @@ export function InlineWordDiscovery({
   isPartDeleteMode = false,
   controlsPlacement = "center",
   bottomContent = null,
+  audioMuteState = null,
+  globalSilencedSet = null,
+  globalSilenceMode = "mute",
 }) {
   const isDiscoveryMode = mode === "discovery";
+  const isAudioMuteMode = mode === "audioMute";
   const [showColorHints, setShowColorHints] = useState(true);
   const effectiveAnimEnabled = Boolean(animEnabled) && !prefersReducedMotion();
+  const hasCollapsibleModeBar = isDiscoveryMode || isAudioMuteMode;
   const [barPhase, setBarPhase] = useState(() => {
-    if (!isDiscoveryMode || isClosing) return effectiveAnimEnabled ? "closing" : "closed";
+    if (!hasCollapsibleModeBar || isClosing) return effectiveAnimEnabled ? "closing" : "closed";
     return effectiveAnimEnabled ? "opening" : "open";
   });
 
   useEffect(() => {
-    if (!isDiscoveryMode || isClosing) {
+    if (!hasCollapsibleModeBar || isClosing) {
       setBarPhase(effectiveAnimEnabled ? "closing" : "closed");
       return undefined;
     }
@@ -110,10 +115,16 @@ export function InlineWordDiscovery({
       setBarPhase("open");
     }, INLINE_COLLAPSIBLE_OPEN_MS);
     return () => clearTimeout(timer);
-  }, [isDiscoveryMode, isClosing, effectiveAnimEnabled]);
+  }, [hasCollapsibleModeBar, isClosing, effectiveAnimEnabled]);
 
   const totalWords = words.length;
   const revealedCount = words.reduce((acc, _, i) => (revealedSet?.has(i) ? acc + 1 : acc), 0);
+  const silencedSet = audioMuteState?.silencedSet || null;
+  const silencedCount = isAudioMuteMode
+    ? words.reduce((acc, _, i) => (silencedSet?.has(i) ? acc + 1 : acc), 0)
+    : 0;
+  const allSilenced = totalWords > 0 && silencedCount >= totalWords;
+  const noneSilenced = silencedCount === 0;
   const reviseCount = Array.isArray(wordDecorations)
     ? wordDecorations.reduce((acc, meta) => (meta?.isRevW ? acc + 1 : acc), 0)
     : 0;
@@ -187,16 +198,21 @@ export function InlineWordDiscovery({
     const globalWordColor = meta?.globalWordColor || null;
     const partIdAttr = meta?.part?.id != null ? String(meta.part.id) : undefined;
 
+    const isGlobalSilencedHere = Boolean(globalSilencedSet?.has(wi));
+
     if (isDiscoveryMode) {
       const isRevealed = Boolean(revealedSet?.has(wi));
       const hintColor = showColorHints ? getHintAccentColor(meta) : null;
-      const title = isRevealed
+      const baseTitle = isRevealed
         ? (reviseMode
           ? `${isRevW ? "Retirer de « À réviser »" : "Marquer « À réviser »"} — ${buildRevealedWordTitle(wi, meta, fallbackWbw).replace(" — cliquer pour masquer", "")}`
           : buildRevealedWordTitle(wi, meta, fallbackWbw))
         : (showColorHints && meta?.part?.name
           ? `Cliquer pour révéler le mot ${wi + 1} (${meta.part.name})`
           : `Cliquer pour révéler le mot ${wi + 1}`);
+      const title = isGlobalSilencedHere
+        ? `${baseTitle} · 🔇 Passé sous silence (lecteur global)`
+        : baseTitle;
 
       const revealedStyle = isRevealed && visual ? {
         color: visual.color,
@@ -234,12 +250,15 @@ export function InlineWordDiscovery({
           key={`word-${wi}`}
           role="button"
           tabIndex={0}
-          className={`ayat-word-node inline-discovery-word${isRevealed ? " inline-discovery-word--revealed" : " inline-discovery-word--hidden"}${isRevW ? " is-to-revise" : ""}`}
+          className={`ayat-word-node inline-discovery-word${isRevealed ? " inline-discovery-word--revealed" : " inline-discovery-word--hidden"}${isRevW ? " is-to-revise" : ""}${isGlobalSilencedHere ? " is-silenced-word is-global-silenced-word" : ""}`}
           data-ayat-word-index={wi}
           data-word-mode="discovery"
           data-testid={`inline-discovery-word-${ayatNum}-${wi}`}
           data-revealed={isRevealed ? "true" : "false"}
           data-revise-marked={isRevW ? "true" : "false"}
+          data-silenced={isGlobalSilencedHere ? "true" : undefined}
+          data-global-silenced={isGlobalSilencedHere ? "true" : undefined}
+          data-silence-mode={isGlobalSilencedHere ? globalSilenceMode : undefined}
           data-global-word-color={globalWordColor || undefined}
           data-global-word-type-id={resolvedStyle?.typeId || undefined}
           data-global-word-type-name={resolvedStyle?.typeName || undefined}
@@ -250,8 +269,8 @@ export function InlineWordDiscovery({
           data-part-id={partIdAttr}
           aria-pressed={reviseMode && isRevealed ? isRevW : isRevealed}
           aria-label={isRevealed
-            ? `Mot ${wi + 1} : ${word}${isRevW ? " (à réviser)" : ""}${reviseMode ? " — cliquer pour basculer à réviser" : ""}`
-            : `Mot ${wi + 1} masqué${isRevW && showColorHints ? " (à réviser)" : ""}`}
+            ? `Mot ${wi + 1} : ${word}${isRevW ? " (à réviser)" : ""}${isGlobalSilencedHere ? " (passé sous silence)" : ""}${reviseMode ? " — cliquer pour basculer à réviser" : ""}`
+            : `Mot ${wi + 1} masqué${isRevW && showColorHints ? " (à réviser)" : ""}${isGlobalSilencedHere ? " (passé sous silence)" : ""}`}
           title={title}
           style={isRevealed ? revealedStyle : hiddenStyle}
           onClick={activateDiscoveryWord}
@@ -266,6 +285,15 @@ export function InlineWordDiscovery({
             <span className="inline-discovery-word-content">
               {showIconPrefix ? `${resolvedStyle.icon} ` : ""}
               {renderTajweedOrWord(word, meta)}
+              {isGlobalSilencedHere && (
+                <span
+                  className="inline-audio-mute-word-badge silenced-word-inline-badge"
+                  data-testid={`inline-global-mute-badge-${ayatNum}-${wi}`}
+                  aria-hidden="true"
+                >
+                  🔇
+                </span>
+              )}
               {isRevW && (
                 <span
                   className="inline-discovery-revise-badge"
@@ -289,6 +317,13 @@ export function InlineWordDiscovery({
                   />
                 )}
                 {wi + 1}
+                {showColorHints && isGlobalSilencedHere && (
+                  <span
+                    className="inline-audio-mute-word-badge silenced-word-inline-badge"
+                    data-testid={`inline-global-mute-badge-${ayatNum}-${wi}`}
+                    aria-hidden="true"
+                  >🔇</span>
+                )}
                 {showColorHints && isRevW && (
                   <span className="inline-discovery-revise-badge" aria-hidden="true">🔖</span>
                 )}
@@ -307,9 +342,39 @@ export function InlineWordDiscovery({
     let ariaLabel = undefined;
     let ariaPressed = undefined;
     let showReviseMark = false;
+    let showMuteMark = false;
     let showIconPrefix = false;
+    const isInlineSilencedWord = isAudioMuteMode && Boolean(silencedSet?.has(wi));
+    const isSilencedWord = isInlineSilencedWord || isGlobalSilencedHere;
 
-    if (mode === "revise") {
+    if (mode === "audioMute") {
+      testId = `inline-mute-word-${ayatNum}-${wi}`;
+      ariaPressed = isSilencedWord;
+      ariaLabel = isInlineSilencedWord
+        ? `Mot ${wi + 1} (${word}) passé sous silence — cliquer pour réactiver l'audio`
+        : isGlobalSilencedHere
+          ? `Mot ${wi + 1} (${word}) passé sous silence par le lecteur global — cliquer pour personnaliser`
+          : `Mot ${wi + 1} (${word}) audible — cliquer pour passer sous silence`;
+      title = isInlineSilencedWord
+        ? "Mot passé sous silence pendant l'écoute — cliquer pour réactiver"
+        : isGlobalSilencedHere
+          ? "Mot passé sous silence par le lecteur global — cliquer pour verrouiller en mode inline"
+          : "Cliquer pour passer ce mot sous silence pendant l'écoute";
+      showMuteMark = isSilencedWord;
+      wordStyle = {
+        cursor: "pointer",
+        padding: "2px 6px",
+        borderRadius: 6,
+        userSelect: "none",
+        color: isSilencedWord ? "#fca5a5" : (visual?.color || undefined),
+        background: isSilencedWord ? "rgba(239, 68, 68, 0.16)" : (visual?.background || "transparent"),
+        ...uniformBorder(isSilencedWord
+          ? "1.5px solid rgba(239, 68, 68, 0.72)"
+          : "1px dashed rgba(62, 184, 160, 0.34)"),
+        textDecoration: isSilencedWord ? "line-through rgba(239, 68, 68, 0.8)" : "none",
+        boxShadow: isSilencedWord ? "0 0 8px rgba(239, 68, 68, 0.28)" : "none",
+      };
+    } else if (mode === "revise") {
       testId = `inline-revise-word-${ayatNum}-${wi}`;
       ariaPressed = isRevW;
       title = isRevW
@@ -445,21 +510,41 @@ export function InlineWordDiscovery({
       } : undefined;
     }
 
+    if (!isAudioMuteMode && isGlobalSilencedHere) {
+      showMuteMark = true;
+      const globalSilenceLabel = globalSilenceMode === "skip"
+        ? "Mot sauté par le lecteur global"
+        : "Mot passé sous silence par le lecteur global";
+      title = title ? `${title} · 🔇 ${globalSilenceLabel}` : `🔇 ${globalSilenceLabel}`;
+    }
+
     const handleActivate = (e) => {
       if (!isInteractive) return;
+      if (isAudioMuteMode && audioMuteState?.onToggleMuteWord) {
+        e.stopPropagation();
+        audioMuteState.onToggleMuteWord(wi);
+        return;
+      }
       onWordAction?.(e, wi);
     };
+
+    const effectiveSilenceModeAttr = isSilencedWord
+      ? (isAudioMuteMode ? (audioMuteState?.silenceMode || globalSilenceMode) : globalSilenceMode)
+      : undefined;
 
     return (
       <span
         key={`word-${wi}`}
         role={isInteractive ? "button" : undefined}
         tabIndex={isInteractive ? 0 : undefined}
-        className={`ayat-word-node ayat-word-node--${mode}${isRevW ? " is-to-revise" : ""}`}
+        className={`ayat-word-node ayat-word-node--${mode}${isRevW ? " is-to-revise" : ""}${isSilencedWord ? " is-silenced-word" : ""}${isGlobalSilencedHere ? " is-global-silenced-word" : ""}`}
         data-ayat-word-index={wi}
         data-word-mode={mode}
         data-testid={testId}
         data-revise-marked={mode === "revise" ? (isRevW ? "true" : "false") : undefined}
+        data-silenced={isAudioMuteMode ? (isSilencedWord ? "true" : "false") : (isSilencedWord ? "true" : undefined)}
+        data-global-silenced={isGlobalSilencedHere ? "true" : undefined}
+        data-silence-mode={effectiveSilenceModeAttr}
         data-global-word-color={globalWordColor || undefined}
         data-global-word-type-id={resolvedStyle?.typeId || undefined}
         data-global-word-type-name={resolvedStyle?.typeName || undefined}
@@ -483,6 +568,13 @@ export function InlineWordDiscovery({
         <span className="inline-discovery-word-content">
           {showIconPrefix ? `${resolvedStyle.icon} ` : ""}
           {renderTajweedOrWord(word, meta)}
+          {showMuteMark && (
+            <span
+              className="inline-audio-mute-word-badge silenced-word-inline-badge"
+              data-testid={isAudioMuteMode ? `inline-mute-badge-${ayatNum}-${wi}` : `inline-global-mute-badge-${ayatNum}-${wi}`}
+              aria-hidden="true"
+            >🔇</span>
+          )}
           {showReviseMark && <span aria-hidden="true" style={{ fontSize: 10, marginInlineStart: 3 }}>🔖</span>}
         </span>
       </span>
@@ -609,13 +701,84 @@ export function InlineWordDiscovery({
       </button>
     </div>
   );
+  const audioMuteActionsContent = isAudioMuteMode && audioMuteState ? (
+    <div className="inline-discovery-actions inline-audio-mute-actions">
+      <button
+        type="button"
+        className={`btn-small inline-discovery-btn inline-audio-mute-btn inline-audio-mute-btn--play${audioMuteState.isPlaying ? " is-playing" : ""}`}
+        data-testid={`inline-audio-mute-play-${ayatNum}`}
+        aria-pressed={Boolean(audioMuteState.isPlaying)}
+        title={audioMuteState.isPlaying ? "Mettre en pause l'écoute de ce verset" : "Écouter ce verset en passant les mots sélectionnés sous silence"}
+        onClick={(e) => {
+          e.stopPropagation();
+          audioMuteState.onTogglePlay?.();
+        }}
+      >
+        {audioMuteState.isPlaying ? "⏸ Pause" : "▶ Écouter"}
+      </button>
+      <button
+        type="button"
+        className={`btn-small inline-discovery-btn inline-audio-mute-btn${audioMuteState.silenceMode === "skip" ? " is-skip-mode" : " is-mute-mode"}`}
+        data-testid={`inline-audio-mute-mode-${ayatNum}`}
+        title={audioMuteState.silenceMode === "skip"
+          ? "Mode Saut : les mots sélectionnés sont sautés — cliquer pour passer en Muet"
+          : "Mode Muet : les mots sélectionnés sont passés sous silence en gardant le rythme — cliquer pour passer en Saut"}
+        onClick={(e) => {
+          e.stopPropagation();
+          audioMuteState.onToggleSilenceMode?.();
+        }}
+      >
+        {audioMuteState.silenceMode === "skip" ? "⏭ Saut" : "🔇 Muet"}
+      </button>
+      <button
+        type="button"
+        className="btn-small inline-discovery-btn inline-audio-mute-btn"
+        data-testid={`inline-audio-mute-all-${ayatNum}`}
+        disabled={allSilenced}
+        title="Passer tous les mots du verset sous silence"
+        onClick={(e) => {
+          e.stopPropagation();
+          audioMuteState.onMuteAll?.();
+        }}
+      >
+        Tout
+      </button>
+      <button
+        type="button"
+        className="btn-small inline-discovery-btn inline-audio-mute-btn"
+        data-testid={`inline-audio-mute-clear-${ayatNum}`}
+        disabled={noneSilenced}
+        title="Réactiver l'audio sur tous les mots"
+        onClick={(e) => {
+          e.stopPropagation();
+          audioMuteState.onClearAll?.();
+        }}
+      >
+        Effacer
+      </button>
+      <button
+        type="button"
+        className="btn-small inline-discovery-btn inline-discovery-btn--close"
+        data-testid={`inline-audio-mute-close-${ayatNum}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          audioMuteState.onClose?.();
+        }}
+      >
+        ✕ Quitter
+      </button>
+    </div>
+  ) : null;
+
   const shouldDockDiscoveryActions = isDiscoveryMode && !isClosing && Boolean(dockSubControlsToEl);
   const hideInlineDiscoveryActions = isDiscoveryMode && Boolean(dockSubControlsToEl);
+  const shouldDockAudioMuteActions = isAudioMuteMode && !isClosing && Boolean(dockSubControlsToEl);
+  const hideInlineAudioMuteActions = isAudioMuteMode && Boolean(dockSubControlsToEl);
 
   const discoveryBarCollapsibleNode = (
     <div
       className={barCollapsibleClass}
-      data-testid={`inline-discovery-bar-collapsible-${ayatNum}`}
+      data-testid={isAudioMuteMode ? `inline-audio-mute-bar-collapsible-${ayatNum}` : `inline-discovery-bar-collapsible-${ayatNum}`}
       data-collapsible-anim={effectiveAnimEnabled ? "on" : "off"}
       data-collapsible-state={effectiveAnimEnabled ? barPhase : "no-anim"}
     >
@@ -643,19 +806,42 @@ export function InlineWordDiscovery({
           </div>
         </div>
       )}
+      {isAudioMuteMode && audioMuteState && (
+        <div className="inline-collapsible-inner">
+          <div
+            dir="ltr"
+            className="inline-discovery-bar inline-audio-mute-bar"
+            data-testid={`inline-audio-mute-bar-${ayatNum}`}
+            role="region"
+            aria-label={`Lecture audio avec mots silencieux du verset ${ayatNum}`}
+          >
+            <span className="inline-discovery-progress inline-audio-mute-progress" data-testid={`inline-audio-mute-progress-${ayatNum}`}>
+              <span aria-hidden="true">🔇</span> {silencedCount}/{totalWords} mot{totalWords > 1 ? "s" : ""} muet{silencedCount > 1 ? "s" : ""}
+              <span className="inline-audio-mute-ts-ok" title="Timestamps mot à mot chargés"> · ✓ TS</span>
+            </span>
+            {!hideInlineAudioMuteActions && audioMuteActionsContent}
+          </div>
+        </div>
+      )}
     </div>
   );
 
   return (
     <div
       className={wrapClassName}
-      data-testid={isDiscoveryMode ? `inline-discovery-panel-${ayatNum}` : `ayat-inline-surface-${ayatNum}`}
+      data-testid={
+        isDiscoveryMode
+          ? `inline-discovery-panel-${ayatNum}`
+          : isAudioMuteMode
+            ? `inline-audio-mute-panel-${ayatNum}`
+            : `ayat-inline-surface-${ayatNum}`
+      }
       data-ayat-text-mode={mode}
       data-controls-placement={controlsPlacement}
       data-discovery-anim={effectiveAnimEnabled ? "on" : "off"}
-      data-discovery-state={isDiscoveryMode ? (isClosing ? "closing" : "open") : "closed"}
-      aria-hidden={(isDiscoveryMode && isClosing) || undefined}
-      onClick={isDiscoveryMode ? (e) => e.stopPropagation() : undefined}
+      data-discovery-state={isDiscoveryMode || isAudioMuteMode ? (isClosing ? "closing" : "open") : "closed"}
+      aria-hidden={((isDiscoveryMode || isAudioMuteMode) && isClosing) || undefined}
+      onClick={isDiscoveryMode || isAudioMuteMode ? (e) => e.stopPropagation() : undefined}
     >
       {!isSideControlsPlacement && (
         <>
@@ -672,6 +858,17 @@ export function InlineWordDiscovery({
         >
           <div className="ayat-inline-right-dock-section-title">Découverte</div>
           {discoveryActionsContent}
+        </div>,
+        dockSubControlsToEl
+      )}
+      {shouldDockAudioMuteActions && createPortal(
+        <div
+          className={`ayat-inline-right-dock-section ayat-inline-right-dock-section--audio-mute${effectiveAnimEnabled ? " is-animated" : " no-anim"}`}
+          data-testid={`inline-right-dock-audio-mute-${ayatNum}`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="ayat-inline-right-dock-section-title">Silence audio</div>
+          {audioMuteActionsContent}
         </div>,
         dockSubControlsToEl
       )}

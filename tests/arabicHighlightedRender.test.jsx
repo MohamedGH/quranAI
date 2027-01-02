@@ -190,6 +190,22 @@ describe("Arabic highlighted text DOM footprint", () => {
 
     expect(spans).toHaveLength(2);
     expect(spans.map((node) => node.textContent).join("")).toBe("رب");
+
+    const { container: embeddedContainer } = render(
+      <div className="ayat-arabic" data-letter-highlight-playing="true">
+        <PlayingArabicHighlighted
+          className="playing-arabic-inline-text"
+          text="رب"
+          timestamps={timestamps}
+          mode="main"
+          {...disabledTajweed}
+        />
+      </div>
+    );
+    expect(embeddedContainer.querySelectorAll(".ayat-arabic")).toHaveLength(1);
+    const embeddedText = embeddedContainer.querySelector(".playing-arabic-inline-text");
+    expect(embeddedText).not.toBeNull();
+    expect(embeddedText?.querySelectorAll(".char-span")).toHaveLength(2);
   });
 
   it("wraps words with data-ayat-word-index only when wrapWordsWithIndex is enabled and keeps spaces outside", () => {
@@ -218,4 +234,62 @@ describe("Arabic highlighted text DOM footprint", () => {
     expect(tajWords[0].querySelectorAll(".char-span").length).toBeGreaterThan(0);
     expect(tajContainer.querySelector(".ayat-arabic")?.textContent).toBe(text);
   });
+
+  it("highlights silencedWordIndices on ArabicHighlightedStatic and PlayingArabicHighlighted without altering flat char-span indexing", () => {
+    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+
+    const text = "رَّبِّ الْعَالَمِينَ";
+    const { container: staticContainer } = render(
+      <ArabicHighlightedStatic
+        text={text}
+        {...disabledTajweed}
+        silencedWordIndices={[1]}
+        silenceMode="skip"
+        isGlobalSilence={true}
+      />
+    );
+    const word0 = staticContainer.querySelector('[data-ayat-word-index="0"]');
+    const word1 = staticContainer.querySelector('[data-ayat-word-index="1"]');
+    expect(word0?.className).toBe("");
+    expect(word0?.getAttribute("data-silenced")).toBeNull();
+    expect(word1?.className).toContain("is-silenced-word");
+    expect(word1?.className).toContain("is-global-silenced-word");
+    expect(word1?.className).toContain("ayat-word-silenced");
+    expect(word1?.getAttribute("data-silenced")).toBe("true");
+    expect(word1?.getAttribute("data-global-silenced")).toBe("true");
+    expect(word1?.getAttribute("data-silence-mode")).toBe("skip");
+    expect(word1?.querySelector(".silenced-word-inline-badge")?.textContent).toBe("🔇");
+
+    // Empty silencedWordIndices preserves zero-span optimization
+    const { container: flatContainer } = render(
+      <ArabicHighlightedStatic text={text} {...disabledTajweed} silencedWordIndices={[]} />
+    );
+    expect(flatContainer.querySelector(".ayat-arabic")?.children).toHaveLength(0);
+
+    // PlayingArabicHighlighted keeps exact flat .char-span count even with silenced badge rendered outside .char-span
+    const timestamps = {
+      words: [
+        { chars: [{ char: "ر", start: 0, end: 100 }, { char: "ب", start: 100, end: 200 }] },
+        { chars: [{ char: "ا", start: 200, end: 300 }, { char: "ل", start: 300, end: 400 }] },
+      ],
+    };
+    const { container: playingContainer } = render(
+      <PlayingArabicHighlighted
+        text="رب ال"
+        timestamps={timestamps}
+        mode="main"
+        {...disabledTajweed}
+        silencedWordIndices={[1]}
+        silenceMode="mute"
+        isGlobalSilence={true}
+      />
+    );
+    expect(playingContainer.querySelectorAll(".ayat-arabic .char-span")).toHaveLength(4);
+    const playingWord1 = playingContainer.querySelector('[data-ayat-word-index="1"]');
+    expect(playingWord1?.className).toContain("is-silenced-word");
+    expect(playingWord1?.getAttribute("data-silenced")).toBe("true");
+    expect(playingWord1?.querySelector(".silenced-word-inline-badge")?.classList.contains("char-span")).toBe(false);
+  });
 });
+

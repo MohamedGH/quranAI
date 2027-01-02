@@ -20,7 +20,7 @@ import {
 // Renders chars once, then updates active/done classes via direct RAF + DOM refs only.
 export const PlayingArabicHighlighted = React.memo(function PlayingArabicHighlighted({
   text, timestamps, mode, playingPart, ld, showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab, showGhunnah, showShadda, showTajweedTone,
-  palette, customColors, colors
+  palette, customColors, colors, className = "ayat-arabic", silencedWordIndices = null, silenceMode = "mute", isGlobalSilence = false,
 }) {
   const containerRef  = useRef(null);
   const charDataRef   = useRef(null); // flat array of {start,end,el}
@@ -143,6 +143,7 @@ export const PlayingArabicHighlighted = React.memo(function PlayingArabicHighlig
   return (
     <ArabicHighlighted
       ref={containerRef}
+      className={className}
       text={text}
       timestamps={timestamps}
       currentMs={-1}
@@ -159,6 +160,9 @@ export const PlayingArabicHighlighted = React.memo(function PlayingArabicHighlig
       palette={palette}
       customColors={customColors}
       colors={colors}
+      silencedWordIndices={silencedWordIndices}
+      silenceMode={silenceMode}
+      isGlobalSilence={isGlobalSilence}
     />
   );
 });
@@ -212,7 +216,8 @@ const ArabicHighlightedRenderer = React.forwardRef(function ArabicHighlightedRen
   text, timestamps, currentMs, rangeStartMs, showQalqala, showMadd, showIzhar, showIdgham,
   showIkhfa, showIqlab, showGhunnah, showShadda = true, showTajweedTone,
   palette, customColors, colors, tajweedColorsEnabled = true, preserveCharSpans = false,
-  deferTajweedUntilVisible = false, wrapWordsWithIndex = false,
+  deferTajweedUntilVisible = false, wrapWordsWithIndex = false, className = "ayat-arabic",
+  silencedWordIndices = null, silenceMode = "mute", isGlobalSilence = false,
 }, ref) {
   const elementRef = useRef(null);
   const [isNearViewport, setIsNearViewport] = useState(!deferTajweedUntilVisible);
@@ -246,13 +251,24 @@ const ArabicHighlightedRenderer = React.forwardRef(function ArabicHighlightedRen
     showGhunnah || effectiveShowShadda || showTajweedTone
   );
   const shouldRenderTajweed = hasTajweed && (!deferTajweedUntilVisible || isNearViewport);
+  const silencedSet = useMemo(() => {
+    if (!silencedWordIndices) return null;
+    if (silencedWordIndices instanceof Set) {
+      return silencedWordIndices.size > 0 ? silencedWordIndices : null;
+    }
+    if (Array.isArray(silencedWordIndices) && silencedWordIndices.length > 0) {
+      return new Set(silencedWordIndices);
+    }
+    return null;
+  }, [silencedWordIndices]);
+  const hasSilencedWords = Boolean(silencedSet && silencedSet.size > 0);
 
   // Avoid retaining per-character objects for every off-screen Ayat. The underlying
   // Arabic text remains present; only decorative Tajweed spans are deferred.
   const renderedContent = useMemo(() => {
     if (!shouldRenderTajweed && !preserveCharSpans) return null;
 
-    const canUseStaticFlat = !preserveCharSpans && !wrapWordsWithIndex;
+    const canUseStaticFlat = !preserveCharSpans && !wrapWordsWithIndex && !hasSilencedWords;
     const canUseCache = Boolean(
       text && shouldRenderTajweed && canUseStaticFlat && (!timestamps?.words || timestamps.words.length === 0)
     );
@@ -267,7 +283,7 @@ const ArabicHighlightedRenderer = React.forwardRef(function ArabicHighlightedRen
     if (timestamps?.words && timestamps.words.length > 0) {
       wordsWithChars = timestamps.words.map(w => fixChars(w.chars || []));
     } else if (text) {
-      const rawWords = wrapWordsWithIndex ? text.split(" ").filter(Boolean) : text.split(" ");
+      const rawWords = (wrapWordsWithIndex || hasSilencedWords) ? text.split(" ").filter(Boolean) : text.split(" ");
       wordsWithChars = rawWords.map(w => [...w].map(ch => ({ char: ch, start: 0, end: 0 })));
     } else {
       return null;
@@ -342,53 +358,84 @@ const ArabicHighlightedRenderer = React.forwardRef(function ArabicHighlightedRen
   }, [
     text, timestamps, showQalqala, showMadd, showIzhar, showIdgham, showIkhfa, showIqlab,
     showGhunnah, effectiveShowShadda, showTajweedTone, shouldRenderTajweed,
-    activePalette, activeCustom, activeColors, preserveCharSpans, wrapWordsWithIndex,
+    activePalette, activeCustom, activeColors, preserveCharSpans, wrapWordsWithIndex, hasSilencedWords,
   ]);
 
   const dataAttributes = {
     "data-tajweed-rendered": shouldRenderTajweed ? "true" : "false",
     "data-tajweed-deferred": deferTajweedUntilVisible ? "true" : "false",
   };
+  const silenceTitle = silenceMode === "skip"
+    ? "Mot sauté pendant la lecture (mode silence)"
+    : "Mot passé sous silence pendant la lecture (mode silence)";
 
   if (!renderedContent) {
-    if (wrapWordsWithIndex && text) {
+    if ((wrapWordsWithIndex || hasSilencedWords) && text) {
       const words = text.split(" ").filter(Boolean);
       return (
-        <div className="ayat-arabic" ref={setElementRef} {...dataAttributes}>
-          {words.map((w, wi) => (
-            <React.Fragment key={wi}>
-              <span data-ayat-word-index={wi}>{w}</span>
-              {wi < words.length - 1 ? " " : ""}
-            </React.Fragment>
-          ))}
+        <div className={className} ref={setElementRef} {...dataAttributes}>
+          {words.map((w, wi) => {
+            const isSilenced = Boolean(silencedSet?.has(wi));
+            return (
+              <React.Fragment key={wi}>
+                <span
+                  data-ayat-word-index={wi}
+                  className={isSilenced ? "is-silenced-word is-global-silenced-word ayat-word-silenced" : undefined}
+                  data-silenced={isSilenced ? "true" : undefined}
+                  data-global-silenced={isSilenced && isGlobalSilence ? "true" : undefined}
+                  data-silence-mode={isSilenced ? silenceMode : undefined}
+                  title={isSilenced ? silenceTitle : undefined}
+                >
+                  {w}
+                  {isSilenced && (
+                    <span className="silenced-word-inline-badge" aria-hidden="true">🔇</span>
+                  )}
+                </span>
+                {wi < words.length - 1 ? " " : ""}
+              </React.Fragment>
+            );
+          })}
         </div>
       );
     }
-    return <div className="ayat-arabic" ref={setElementRef} {...dataAttributes}>{text}</div>;
+    return <div className={className} ref={setElementRef} {...dataAttributes}>{text}</div>;
   }
 
   if (renderedContent.flat) {
     return (
-      <div className="ayat-arabic" ref={setElementRef} {...dataAttributes}>
+      <div className={className} ref={setElementRef} {...dataAttributes}>
         {renderedContent.nodes}
       </div>
     );
   }
 
   return (
-    <div className="ayat-arabic" ref={setElementRef} {...dataAttributes}>
-      {renderedContent.words.map((chars, wi) => (
-        <React.Fragment key={wi}>
-          <span data-ayat-word-index={wi}>
-            {chars.map((c, ci) => (
-              preserveCharSpans || c.tajStyle
-                ? <span key={ci} className="char-span" style={c.tajStyle}>{c.char}</span>
-                : c.char
-            ))}
-          </span>
-          {wi < renderedContent.words.length - 1 ? " " : ""}
-        </React.Fragment>
-      ))}
+    <div className={className} ref={setElementRef} {...dataAttributes}>
+      {renderedContent.words.map((chars, wi) => {
+        const isSilenced = Boolean(silencedSet?.has(wi));
+        return (
+          <React.Fragment key={wi}>
+            <span
+              data-ayat-word-index={wi}
+              className={isSilenced ? "is-silenced-word is-global-silenced-word ayat-word-silenced" : undefined}
+              data-silenced={isSilenced ? "true" : undefined}
+              data-global-silenced={isSilenced && isGlobalSilence ? "true" : undefined}
+              data-silence-mode={isSilenced ? silenceMode : undefined}
+              title={isSilenced ? silenceTitle : undefined}
+            >
+              {chars.map((c, ci) => (
+                preserveCharSpans || c.tajStyle
+                  ? <span key={ci} className="char-span" style={c.tajStyle}>{c.char}</span>
+                  : c.char
+              ))}
+              {isSilenced && (
+                <span className="silenced-word-inline-badge" aria-hidden="true">🔇</span>
+              )}
+            </span>
+            {wi < renderedContent.words.length - 1 ? " " : ""}
+          </React.Fragment>
+        );
+      })}
     </div>
   );
 });

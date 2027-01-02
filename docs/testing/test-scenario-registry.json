@@ -575,7 +575,7 @@
         "tests/globalAyatGroupsAndColors.test.jsx",
         "tests/globalWordTypes.test.jsx",
         "tests/accountIsolation.test.js",
-        "tests/uxControlsAndFixes.test.jsx"
+        "tests/fullScreenPlayback.test.jsx"
       ],
       "layers": [
         "unit",
@@ -719,9 +719,7 @@
         "src/utils/tooltipManager.js",
         "src/utils/fullscreenTransition.js",
         "src/utils/animatedMotionFallback.js",
-        "src/components/common/app.css",
-        "src/components/common/BeginnerGuideBanner.jsx",
-        "src/components/common/EditableUiSlot.jsx"
+        "src/components/common/app.css"
       ],
       "testFiles": [
         "tests/uxControlsAndFixes.test.jsx",

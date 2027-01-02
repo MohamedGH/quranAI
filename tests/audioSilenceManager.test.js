@@ -11,6 +11,7 @@ import {
   toggleWordInList,
   formatSilenceStatus,
   generateRandomPassageWordIndices,
+  resolveHighlightedSilencedWords,
 } from "../src/utils/audioSilenceManager.js";
 
 describe("audioSilenceManager - Functional Audio Masking & Silence Engine", () => {
@@ -269,6 +270,68 @@ describe("audioSilenceManager - Functional Audio Masking & Silence Engine", () =
       });
       expect(status.isSilencedNow).toBe(true);
       expect(status.badgeText).toContain("Silence en cours : الرَّحْمَٰنِ");
+    });
+  });
+
+  describe("resolveHighlightedSilencedWords", () => {
+    it("returns empty frozen sets when both inline mute and global silence modes are inactive", () => {
+      const res = resolveHighlightedSilencedWords({
+        ld: { toRevise: { words: [0, 2] } },
+        customIndices: [1],
+        totalWords: 4,
+        inlineMuteActive: false,
+        globalSilenceActive: false,
+      });
+      expect(res.hasAny).toBe(false);
+      expect(res.inlineIndices).toEqual([]);
+      expect(res.globalIndices).toEqual([]);
+      expect(res.combinedIndices).toEqual([]);
+      expect(Object.isFrozen(res)).toBe(true);
+    });
+
+    it("highlights only inline custom words when inlineMuteActive is true", () => {
+      const res = resolveHighlightedSilencedWords({
+        ld: { toRevise: { words: [0, 2] } },
+        customIndices: [3, 1, 99],
+        totalWords: 4,
+        inlineMuteActive: true,
+        globalSilenceActive: false,
+      });
+      expect(res.hasAny).toBe(true);
+      expect(res.inlineIndices).toEqual([1, 3]);
+      expect(res.globalIndices).toEqual([]);
+      expect(res.combinedIndices).toEqual([1, 3]);
+      expect(res.inlineSet.has(1)).toBe(true);
+      expect(res.globalSet.size).toBe(0);
+    });
+
+    it("combines ld.toRevise words/parts and customIndices when globalSilenceActive is true, and unions with inline mode", () => {
+      const ld = {
+        parts: [{ id: "p1", wordIndices: [2, 3] }],
+        toRevise: { words: [0], parts: ["p1"] },
+      };
+      const globalOnly = resolveHighlightedSilencedWords({
+        ld,
+        customIndices: [1],
+        totalWords: 4,
+        inlineMuteActive: false,
+        globalSilenceActive: true,
+      });
+      expect(globalOnly.inlineIndices).toEqual([]);
+      expect(globalOnly.globalIndices).toEqual([0, 1, 2, 3]);
+      expect(globalOnly.combinedSet.has(2)).toBe(true);
+
+      const bothActive = resolveHighlightedSilencedWords({
+        ld: { toRevise: { words: [0] } },
+        customIndices: [2],
+        totalWords: 4,
+        inlineMuteActive: true,
+        globalSilenceActive: true,
+      });
+      expect(bothActive.inlineIndices).toEqual([2]);
+      expect(bothActive.globalIndices).toEqual([0, 2]);
+      expect(bothActive.combinedIndices).toEqual([0, 2]);
+      expect(bothActive.hasAny).toBe(true);
     });
   });
 });

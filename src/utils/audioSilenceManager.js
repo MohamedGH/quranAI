@@ -157,6 +157,53 @@ export const resolveSilencedWordIndices = ({
   ).value;
 
 /**
+ * Pure helper: computes which word indices should be visually highlighted as silenced
+ * when inline audio mute mode and/or global player silence mode is active.
+ */
+export const resolveHighlightedSilencedWords = ({
+  ld = null,
+  customIndices = [],
+  totalWords = 0,
+  inlineMuteActive = false,
+  globalSilenceActive = false,
+} = {}) =>
+  trySync(
+    () => {
+      const count = Number.isFinite(totalWords) && totalWords > 0 ? totalWords : 0;
+      const normalizeList = (list) =>
+        Array.isArray(list)
+          ? [...new Set(list.filter((i) => typeof i === "number" && i >= 0 && (count === 0 || i < count)))].sort((a, b) => a - b)
+          : [];
+
+      const inlineIndices = inlineMuteActive ? normalizeList(customIndices) : [];
+      const globalIndices = globalSilenceActive
+        ? [...resolveSilencedWordIndices({ ld, customIndices, totalWords: count })]
+        : [];
+      const combinedIndices = [...new Set([...inlineIndices, ...globalIndices])].sort((a, b) => a - b);
+
+      return Object.freeze({
+        inlineIndices: Object.freeze(inlineIndices),
+        globalIndices: Object.freeze(globalIndices),
+        combinedIndices: Object.freeze(combinedIndices),
+        inlineSet: new Set(inlineIndices),
+        globalSet: new Set(globalIndices),
+        combinedSet: new Set(combinedIndices),
+        hasAny: combinedIndices.length > 0,
+      });
+    },
+    Object.freeze({
+      inlineIndices: Object.freeze([]),
+      globalIndices: Object.freeze([]),
+      combinedIndices: Object.freeze([]),
+      inlineSet: new Set(),
+      globalSet: new Set(),
+      combinedSet: new Set(),
+      hasAny: false,
+    }),
+    { code: ERROR_CODES.AUDIO_PLAYBACK_ERROR, context: "resolveHighlightedSilencedWords" }
+  ).value;
+
+/**
  * Pure function: merges adjacent or overlapping time intervals.
  * @param {ReadonlyArray<{ startMs: number, endMs: number, wordIndex?: number, text?: string }>} intervals
  * @returns {ReadonlyArray<{ startMs: number, endMs: number, wordIndices: number[], texts: string[] }>}

@@ -10,6 +10,7 @@ import { TajweedColorPickerModal } from "./TajweedColorPickerModal.jsx";
 import { masteryColor } from "./Mastery.jsx";
 import { SilenceReviseControl } from "../audio/SilenceReviseControl.jsx";
 import { TajweedAudioCoachControl } from "../audio/TajweedAudioCoachControl.jsx";
+import { resolveHighlightedSilencedWords } from "../../utils/audioSilenceManager.js";
 import { isSimplifiedUxMode, getUxProfile } from "../../utils/uxProfileManager.js";
 import { DEFAULT_AYAT_FONT_SIZE, MAX_AYAT_FONT_SIZE } from "../../utils/readingPerformance.js";
 import {
@@ -226,6 +227,7 @@ export function AyatFullScreenModal({
   setSubmenuMode,
   audioUrl = "",
   onLoadTimestamps,
+  onFetchTimestamps = null,
   onUpdateTimestamps,
   onLocalPlay,
   collections,
@@ -256,12 +258,16 @@ export function AyatFullScreenModal({
   onRestoreDeletedPart = null,
   inlineIconsPosition = "center",
   onChangeInlineIconsPosition = null,
+  isInlineAudioMuteActive = false,
 }) {
   // Detect mobile screen width
   const [isMobile, setIsMobile] = useState(() => (typeof window !== "undefined" ? window.innerWidth <= 640 : false));
   const uxMode = useSelector(sel.uxMode || ((s) => s?.ui?.uxMode || "standard"));
   const enableAnimations = useSelector(sel.enableAnimations || ((s) => s?.ui?.enableAnimations !== false));
   const uiElementsVisibility = useSelector(sel.uiElementsVisibility || ((s) => s?.ui?.uiElementsVisibility || {}));
+  const fsSilenceWordsToRevise = useSelector(sel.silenceWordsToRevise || ((s) => Boolean(s?.player?.silenceWordsToRevise)));
+  const fsSilenceMode = useSelector(sel.silenceMode || ((s) => s?.player?.silenceMode || "mute"));
+  const fsCustomSilencedWordsMap = useSelector(sel.customSilencedWordsMap || ((s) => s?.player?.customSilencedWordsMap || {}));
   const isChild = uxMode === "child";
   const isBeginner = uxMode === "beginner";
   const isLowVision = uxMode === "low_vision";
@@ -411,6 +417,24 @@ export function AyatFullScreenModal({
   const reviseData = ld?.toRevise;
   const revWordSet = useMemo(() => reviseData && typeof reviseData === "object" ? new Set(reviseData.words || []) : (reviseData === true ? "all" : null), [reviseData]);
   const revChars = useMemo(() => reviseData && typeof reviseData === "object" ? (reviseData.chars || {}) : {}, [reviseData]);
+  const fsAyatCompositeKey = (ayat?.surahNumber ?? ayat?.surah?.number ?? selectedSurah?.number) != null && ayat?.numberInSurah != null
+    ? `${ayat?.surahNumber ?? ayat?.surah?.number ?? selectedSurah?.number}:${ayat.numberInSurah}`
+    : "";
+  const fsCustomSilenced = useMemo(
+    () => (fsAyatCompositeKey && Array.isArray(fsCustomSilencedWordsMap?.[fsAyatCompositeKey]) ? fsCustomSilencedWordsMap[fsAyatCompositeKey] : []),
+    [fsCustomSilencedWordsMap, fsAyatCompositeKey]
+  );
+  const fsHighlightedSilence = useMemo(
+    () => resolveHighlightedSilencedWords({
+      ld,
+      customIndices: fsCustomSilenced,
+      totalWords: ayatWords.length,
+      inlineMuteActive: Boolean(isInlineAudioMuteActive),
+      globalSilenceActive: Boolean(fsSilenceWordsToRevise),
+    }),
+    [ld, fsCustomSilenced, ayatWords.length, isInlineAudioMuteActive, fsSilenceWordsToRevise]
+  );
+  const fsEffectiveSilencedSet = fsHighlightedSilence.combinedSet;
 
   const dispatch = useDispatch();
   const storeShowIkhfa = useSelector(sel.showIkhfa);
@@ -1080,6 +1104,9 @@ export function AyatFullScreenModal({
           text={ayat.text}
           timestamps={timestamps}
           mode="main"
+          silencedWordIndices={fsHighlightedSilence.combinedIndices}
+          silenceMode={fsSilenceMode}
+          isGlobalSilence={Boolean(fsSilenceWordsToRevise)}
           showQalqala={effectiveTajweed.showQalqala}
           showMadd={effectiveTajweed.showMadd}
           showIzhar={effectiveTajweed.showIzhar}
@@ -1104,6 +1131,9 @@ export function AyatFullScreenModal({
           mode="part"
           playingPart={playingPart}
           ld={ld}
+          silencedWordIndices={fsHighlightedSilence.combinedIndices}
+          silenceMode={fsSilenceMode}
+          isGlobalSilence={Boolean(fsSilenceWordsToRevise)}
           showQalqala={effectiveTajweed.showQalqala}
           showMadd={effectiveTajweed.showMadd}
           showIzhar={effectiveTajweed.showIzhar}
@@ -1285,11 +1315,27 @@ export function AyatFullScreenModal({
           canDeletePartsInline={Boolean(!minimalistGroupsMode && (setLData || onDeletePart) && uiElementsVisibility?.ayatInlinePartDelete !== false)}
           isPartDeleteMode={fsPartDeleteMode}
           controlsPlacement={inlineIconsPosition}
+          globalSilencedSet={fsHighlightedSilence.hasAny ? fsEffectiveSilencedSet : null}
+          globalSilenceMode={fsSilenceMode}
         />
       );
     }
 
     const renderFsInteractiveAideMemoireWord = (w, wi, trailingSpace = '') => {
+      const isFsSilencedW = fsEffectiveSilencedSet.has(wi);
+      const fsSilenceClass = isFsSilencedW ? "is-silenced-word is-global-silenced-word" : undefined;
+      const fsSilenceProps = isFsSilencedW ? {
+        "data-silenced": "true",
+        "data-global-silenced": fsSilenceWordsToRevise ? "true" : undefined,
+        "data-silence-mode": fsSilenceMode,
+      } : {};
+      const fsSilenceBadge = isFsSilencedW ? (
+        <span className="silenced-word-inline-badge" aria-hidden="true">🔇</span>
+      ) : null;
+      const fsSilenceSuffix = isFsSilencedW
+        ? (fsSilenceMode === "skip" ? " · 🔇 Sauté pendant la lecture" : " · 🔇 Passé sous silence pendant la lecture")
+        : "";
+
       if (aideMemoireClickMode === 'wordColor') {
         const normKey = normalizeAr(w);
         const directColor = globalWordColors[normKey] || null;
@@ -1299,17 +1345,19 @@ export function AyatFullScreenModal({
         return (
           <span
             key={wi}
+            className={fsSilenceClass}
             data-ayat-word-index={wi}
             data-testid={`fullscreen-word-color-word-${wi}`}
             data-global-word-type-id={(!directColor && matchedType?.id) || undefined}
             data-global-word-type-name={(!directColor && matchedType?.name) || undefined}
-            title={appliedColor
+            {...fsSilenceProps}
+            title={`${appliedColor
               ? ((!directColor && matchedType)
                 ? `Type « ${matchedType.name} »`
                 : `Couleur globale appliquée : ${appliedColor}`)
               : (activeGlobalWordType
                 ? `Cliquer pour classer dans « ${activeGlobalWordType.name} »`
-                : "Cliquer pour colorer toutes les occurrences de ce mot")}
+                : "Cliquer pour colorer toutes les occurrences de ce mot")}${fsSilenceSuffix}`}
             onClick={(e) => handleInlineWordClick(e, wi)}
             style={{
               display: 'inline-block',
@@ -1326,6 +1374,7 @@ export function AyatFullScreenModal({
             }}
           >
             {w}
+            {fsSilenceBadge}
             {trailingSpace}
           </span>
         );
@@ -1337,7 +1386,10 @@ export function AyatFullScreenModal({
         return (
           <span
             key={wi}
+            className={fsSilenceClass}
             data-ayat-word-index={wi}
+            {...fsSilenceProps}
+            title={isFsSilencedW ? `🔇 ${fsSilenceMode === "skip" ? "Sauté pendant la lecture" : "Passé sous silence pendant la lecture"}` : undefined}
             onClick={(e) => handleInlineWordClick(e, wi)}
             style={{
               display: 'inline-block',
@@ -1354,6 +1406,7 @@ export function AyatFullScreenModal({
             }}
           >
             {w}
+            {fsSilenceBadge}
             {trailingSpace}
           </span>
         );
@@ -1364,7 +1417,10 @@ export function AyatFullScreenModal({
         return (
           <span
             key={wi}
+            className={fsSilenceClass}
             data-ayat-word-index={wi}
+            {...fsSilenceProps}
+            title={isFsSilencedW ? `🔇 ${fsSilenceMode === "skip" ? "Sauté pendant la lecture" : "Passé sous silence pendant la lecture"}` : undefined}
             onClick={(e) => handleInlineWordClick(e, wi)}
             style={{
               display: 'inline-block',
@@ -1381,6 +1437,7 @@ export function AyatFullScreenModal({
             }}
           >
             {w}
+            {fsSilenceBadge}
             {trailingSpace}
           </span>
         );
@@ -1428,10 +1485,16 @@ export function AyatFullScreenModal({
               color = "var(--teal2)";
             }
 
+            const isFsSilencedW = fsEffectiveSilencedSet.has(wi);
             return (
               <span
                 key={wi}
+                className={isFsSilencedW ? "is-silenced-word is-global-silenced-word" : undefined}
                 data-ayat-word-index={wi}
+                data-silenced={isFsSilencedW ? "true" : undefined}
+                data-global-silenced={isFsSilencedW && fsSilenceWordsToRevise ? "true" : undefined}
+                data-silence-mode={isFsSilencedW ? fsSilenceMode : undefined}
+                title={isFsSilencedW ? `🔇 ${fsSilenceMode === "skip" ? "Sauté pendant la lecture" : "Passé sous silence pendant la lecture"}` : undefined}
                 onClick={(e) => handleInlineWordClick(e, wi)}
                 style={{
                   display: "inline-block",
@@ -1447,6 +1510,7 @@ export function AyatFullScreenModal({
                 }}
               >
                 {w}
+                {isFsSilencedW && <span className="silenced-word-inline-badge" aria-hidden="true">🔇</span>}
               </span>
             );
           })}
@@ -1548,14 +1612,22 @@ export function AyatFullScreenModal({
                     hasRevChars: Boolean(wRevChars?.length),
                     isRevealed,
                   });
-                  const titleText = !isRevW && resolvedStyle?.hideMode && resolvedStyle.hideMode !== "none" && !isRevealed
+                  const baseTitleText = !isRevW && resolvedStyle?.hideMode && resolvedStyle.hideMode !== "none" && !isRevealed
                     ? `${resolvedStyle.label ? `${resolvedStyle.label} — ` : ""}Cliquer pour révéler`
                     : (!isRevW && resolvedStyle?.label ? resolvedStyle.label : undefined);
+                  const isFsSilencedW = fsEffectiveSilencedSet.has(wi);
+                  const titleText = isFsSilencedW
+                    ? `${baseTitleText ? `${baseTitleText} · ` : ""}🔇 ${fsSilenceMode === "skip" ? "Sauté pendant la lecture" : "Passé sous silence pendant la lecture"}`
+                    : baseTitleText;
 
                   return (
                     <React.Fragment key={wii}>
                       <span
+                        className={isFsSilencedW ? "is-silenced-word is-global-silenced-word" : undefined}
                         data-ayat-word-index={wi}
+                        data-silenced={isFsSilencedW ? "true" : undefined}
+                        data-global-silenced={isFsSilencedW && fsSilenceWordsToRevise ? "true" : undefined}
+                        data-silence-mode={isFsSilencedW ? fsSilenceMode : undefined}
                         data-global-word-color={globalWordColor || undefined}
                         data-global-word-type-id={resolvedStyle?.typeId || undefined}
                         data-global-word-type-name={resolvedStyle?.typeName || undefined}
@@ -1594,6 +1666,7 @@ export function AyatFullScreenModal({
                           : (anyTajweedActive && (effectiveTajweed.priority || (!isUnk && !isHl && !accentColor))
                             ? (() => { const arr2 = [...w]; return arr2.map((ch, ci) => renderTajweedChar(ch, ci, arr2, wi)); })()
                             : w)}
+                        {isFsSilencedW && <span className="silenced-word-inline-badge" aria-hidden="true">🔇</span>}
                       </span>
                       {wii < seg.words.length - 1 ? " " : ""}
                     </React.Fragment>
@@ -1619,6 +1692,7 @@ export function AyatFullScreenModal({
             const unk = unkIndices.has(wi);
             const isRevWord = revWordSet === 'all' || (revWordSet && revWordSet.has(wi));
             const wordChars = isRevWord ? revChars[wi] : null;
+            const isFsSilencedW = fsEffectiveSilencedSet.has(wi);
 
             const baseStyle = {
               color: unk ? '#ff7eb3' : hit ? '#ffd166' : isRevWord ? 'var(--gold2)' : undefined,
@@ -1635,7 +1709,12 @@ export function AyatFullScreenModal({
               return (
                 <React.Fragment key={wi}>
                   <span
+                    className={isFsSilencedW ? "is-silenced-word is-global-silenced-word" : undefined}
                     data-ayat-word-index={wi}
+                    data-silenced={isFsSilencedW ? "true" : undefined}
+                    data-global-silenced={isFsSilencedW && fsSilenceWordsToRevise ? "true" : undefined}
+                    data-silence-mode={isFsSilencedW ? fsSilenceMode : undefined}
+                    title={isFsSilencedW ? `🔇 ${fsSilenceMode === "skip" ? "Sauté pendant la lecture" : "Passé sous silence pendant la lecture"}` : undefined}
                     style={{
                       display: 'inline',
                       padding: '0 3px',
@@ -1651,6 +1730,7 @@ export function AyatFullScreenModal({
                     <sup style={{ fontSize: '0.45em', color: '#5bc8f5', marginRight: 2, verticalAlign: 'super', fontWeight: 700 }}>
                       {wordChars.length}
                     </sup>
+                    {isFsSilencedW && <span className="silenced-word-inline-badge" aria-hidden="true">🔇</span>}
                   </span>
                   {wi < ayatWords.length - 1 ? ' ' : ''}
                 </React.Fragment>
@@ -1659,10 +1739,19 @@ export function AyatFullScreenModal({
 
             return (
               <React.Fragment key={wi}>
-                <span data-ayat-word-index={wi} style={baseStyle}>
+                <span
+                  className={isFsSilencedW ? "is-silenced-word is-global-silenced-word" : undefined}
+                  data-ayat-word-index={wi}
+                  data-silenced={isFsSilencedW ? "true" : undefined}
+                  data-global-silenced={isFsSilencedW && fsSilenceWordsToRevise ? "true" : undefined}
+                  data-silence-mode={isFsSilencedW ? fsSilenceMode : undefined}
+                  title={isFsSilencedW ? `🔇 ${fsSilenceMode === "skip" ? "Sauté pendant la lecture" : "Passé sous silence pendant la lecture"}` : undefined}
+                  style={baseStyle}
+                >
                   {anyTajweedActive && (effectiveTajweed.priority || (!hit && !unk))
                     ? (() => { const arr2 = [...w]; return arr2.map((ch, ci) => renderTajweedChar(ch, ci, arr2, wi)); })()
                     : w}
+                  {isFsSilencedW && <span className="silenced-word-inline-badge" aria-hidden="true">🔇</span>}
                 </span>
                 {wi < ayatWords.length - 1 ? ' ' : ''}
               </React.Fragment>
@@ -1678,6 +1767,9 @@ export function AyatFullScreenModal({
           text={ayat.text}
           timestamps={timestamps}
           currentMs={-1}
+          silencedWordIndices={fsHighlightedSilence.combinedIndices}
+          silenceMode={fsSilenceMode}
+          isGlobalSilence={Boolean(fsSilenceWordsToRevise)}
           showQalqala={effectiveTajweed.showQalqala}
           showMadd={effectiveTajweed.showMadd}
           showIzhar={effectiveTajweed.showIzhar}
@@ -1701,10 +1793,19 @@ export function AyatFullScreenModal({
         <>
           {ayatWords.map((w, wi) => {
             const arr2 = [...w];
+            const isFsSilencedW = fsEffectiveSilencedSet.has(wi);
             return (
               <React.Fragment key={wi}>
-                <span data-ayat-word-index={wi}>
+                <span
+                  data-ayat-word-index={wi}
+                  className={isFsSilencedW ? "is-silenced-word is-global-silenced-word ayat-word-silenced" : undefined}
+                  data-silenced={isFsSilencedW ? "true" : undefined}
+                  data-global-silenced={isFsSilencedW && fsSilenceWordsToRevise ? "true" : undefined}
+                  data-silence-mode={isFsSilencedW ? fsSilenceMode : undefined}
+                  title={isFsSilencedW ? `🔇 ${fsSilenceMode === "skip" ? "Sauté pendant la lecture" : "Passé sous silence pendant la lecture"}` : undefined}
+                >
                   {arr2.map((ch, ci) => renderTajweedChar(ch, ci, arr2, wi))}
+                  {isFsSilencedW && <span className="silenced-word-inline-badge" aria-hidden="true">🔇</span>}
                 </span>
                 {wi < ayatWords.length - 1 ? " " : ""}
               </React.Fragment>
@@ -1716,12 +1817,25 @@ export function AyatFullScreenModal({
 
     return (
       <>
-        {ayatWords.map((w, wi) => (
-          <React.Fragment key={wi}>
-            <span data-ayat-word-index={wi}>{w}</span>
-            {wi < ayatWords.length - 1 ? " " : ""}
-          </React.Fragment>
-        ))}
+        {ayatWords.map((w, wi) => {
+          const isFsSilencedW = fsEffectiveSilencedSet.has(wi);
+          return (
+            <React.Fragment key={wi}>
+              <span
+                data-ayat-word-index={wi}
+                className={isFsSilencedW ? "is-silenced-word is-global-silenced-word ayat-word-silenced" : undefined}
+                data-silenced={isFsSilencedW ? "true" : undefined}
+                data-global-silenced={isFsSilencedW && fsSilenceWordsToRevise ? "true" : undefined}
+                data-silence-mode={isFsSilencedW ? fsSilenceMode : undefined}
+                title={isFsSilencedW ? `🔇 ${fsSilenceMode === "skip" ? "Sauté pendant la lecture" : "Passé sous silence pendant la lecture"}` : undefined}
+              >
+                {w}
+                {isFsSilencedW && <span className="silenced-word-inline-badge" aria-hidden="true">🔇</span>}
+              </span>
+              {wi < ayatWords.length - 1 ? " " : ""}
+            </React.Fragment>
+          );
+        })}
       </>
     );
   };
@@ -4450,8 +4564,9 @@ export function AyatFullScreenModal({
           borderTop: "1px solid rgba(201,168,76,0.2)",
           padding: isMobile ? "8px 12px calc(8px + env(safe-area-inset-bottom, 0px))" : "12px 24px calc(12px + env(safe-area-inset-bottom, 0px))",
           display: "flex",
+          flexWrap: isMobile ? "wrap" : "nowrap",
           alignItems: "center",
-          justifyContent: "space-between",
+          justifyContent: isMobile ? "center" : "space-between",
           zIndex: 25,
           boxShadow: "0 -8px 32px rgba(0,0,0,0.5)",
           gap: 6,
@@ -4487,7 +4602,7 @@ export function AyatFullScreenModal({
         </div>
 
         {/* Center: Loop + Main Play/Pause Button */}
-        <div style={{ display: "flex", alignItems: "center", gap: isMobile ? 10 : 14 }}>
+        <div style={{ display: "flex", flexWrap: isMobile ? "wrap" : "nowrap", alignItems: "center", justifyContent: "center", gap: isMobile ? 8 : 14, minWidth: 0 }}>
           {/* Loop Button */}
           {onToggleLoop && (
             <button
@@ -4550,7 +4665,7 @@ export function AyatFullScreenModal({
                 surahNum={selectedSurah?.number}
                 ayatNum={currentAyatNum}
                 isPlaying={isPlaying}
-                onLoadTimestamps={onLoadTimestamps}
+                onLoadTimestamps={onFetchTimestamps || onLoadTimestamps}
               />
 
               <TajweedAudioCoachControl
@@ -4559,7 +4674,7 @@ export function AyatFullScreenModal({
                 ayatText={ayat?.text || ""}
                 surahNum={selectedSurah?.number}
                 ayatNum={currentAyatNum}
-                onLoadTimestamps={onLoadTimestamps}
+                onLoadTimestamps={onFetchTimestamps || onLoadTimestamps}
               />
             </>
           )}
@@ -4585,8 +4700,9 @@ export function AyatFullScreenModal({
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
+              flexShrink: 0,
               boxShadow: isPlaying ? "0 0 24px rgba(62,184,160,0.5)" : "0 0 20px rgba(201,168,76,0.35)",
-              transition: "all .2s",
+              transition: "background-color .2s ease, border-color .2s ease, color .2s ease, transform .18s ease, box-shadow .2s ease",
             }}
           >
             {isChild ? (isPlaying ? "⏸ PAUSE" : "▶ ÉCOUTER") : isBeginner ? (isPlaying ? "⏸ Pause" : "▶ Écouter") : (isPlaying ? "❚❚" : "▶")}

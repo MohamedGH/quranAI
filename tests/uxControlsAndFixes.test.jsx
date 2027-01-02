@@ -688,21 +688,29 @@ describe("6 UX improvements & fixes regression suite", () => {
     expect(cssSrc).toContain("@keyframes pageLoadingIn");
     expect(cssSrc).toContain("overflow-x: clip !important;");
   });
-  it("restores list fullscreen from cloud preferences and queues updates when the user toggles it", () => {
-    const appSrc = readFileSync(resolve(REPO_ROOT, "src/App.jsx"), "utf8");
-    const syncSrc = readFileSync(resolve(REPO_ROOT, "src/utils/syncUtils.js"), "utf8");
-    expect(appSrc).toContain('safeGetItem("quran_list_fullscreen", false) === true');
-    expect(appSrc).toContain('safeSetItem("quran_list_fullscreen", listFullscreen)');
-    expect(appSrc).toContain("setListFullscreen(nextListFullscreen)");
-    expect(appSrc).toContain('window.addEventListener("quran:cloud-restored", restoreGlobalPreferences)');
-    expect(appSrc).toContain('window.dispatchEvent(new Event("quran:preferences-updated"))');
-    expect(appSrc).toMatch(/listFullscreen,[\s\S]*?globalPartGroups/);
-    expect(syncSrc).toContain('listFullscreen: "quran_list_fullscreen"');
-    expect(syncSrc).toContain('listFullscreen: false');
+
+  it("styles inline and fallback ayat play/pause buttons with explicit transitions and reduced-motion opt-out", () => {
+    const cssSrc = readFileSync(resolve(REPO_ROOT, "src/components/common/app.css"), "utf8");
+    expect(cssSrc).toContain(".ayat-inline-play-btn {");
+    expect(cssSrc).toContain(".ayat-inline-play-btn.is-playing {");
+    expect(cssSrc).toContain(".ayat-play-fallback-btn {");
+    expect(cssSrc).toContain(".submenu-ayat-play-btn {");
+    expect(cssSrc).toContain(".playing-arabic-inline-text{width:100%;min-width:0;direction:rtl;text-align:right;overflow-wrap:break-word;word-break:break-word;color:var(--text);}");
+    expect(cssSrc).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*\.ayat-inline-play-btn,[\s\S]*\.ayat-play-fallback-btn,[\s\S]*\.submenu-ayat-play-btn/);
   });
 
+  it("styles silenced words prominently for both inline mute and global player silence modes with reduced-motion opt-out", () => {
+    const cssSrc = readFileSync(resolve(REPO_ROOT, "src/components/common/app.css"), "utf8");
+    expect(cssSrc).toContain(".ayat-word-node--audioMute.is-silenced-word {");
+    expect(cssSrc).toContain(".is-silenced-word.is-global-silenced-word,");
+    expect(cssSrc).toContain(".ayat-word-silenced {");
+    expect(cssSrc).toContain('.is-silenced-word.is-global-silenced-word[data-silence-mode="skip"],');
+    expect(cssSrc).toContain(".inline-discovery-word--hidden.is-silenced-word.is-global-silenced-word {");
+    expect(cssSrc).toContain(".silenced-word-inline-badge {");
+    const reducedBlock = cssSrc.slice(cssSrc.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
+    expect(reducedBlock).toContain(".is-silenced-word.is-global-silenced-word,");
+    expect(reducedBlock).toContain(".ayat-word-silenced,");
+    expect(reducedBlock).toContain(".is-silenced-word.is-audio-silenced-now,");
+  });
 });
-
-
-
 

@@ -701,5 +701,69 @@ describe("InlineWordDiscovery interactive component", () => {
     expect(panelRight.className).toContain("is-controls-right");
     expect(wordsRight.compareDocumentPosition(toolbarRight) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  it("highlights silenced words prominently in reading, revise, and discovery modes when globalSilencedSet is active", () => {
+    const words = ["بِسْمِ", "اللَّهِ", "الرَّحْمَٰنِ"];
+    const { rerender } = render(
+      <InlineWordDiscovery
+        ayatNum={8}
+        mode="reading"
+        words={words}
+        revealedSet={new Set()}
+        animEnabled={false}
+        globalSilencedSet={new Set([1])}
+        globalSilenceMode="skip"
+      />
+    );
+
+    const w0Read = screen.getByTestId("inline-word-8-0");
+    const w1Read = screen.getByTestId("inline-word-8-1");
+    expect(w0Read.className).not.toContain("is-silenced-word");
+    expect(w1Read.className).toContain("is-silenced-word");
+    expect(w1Read.className).toContain("is-global-silenced-word");
+    expect(w1Read.getAttribute("data-silenced")).toBe("true");
+    expect(w1Read.getAttribute("data-global-silenced")).toBe("true");
+    expect(w1Read.getAttribute("data-silence-mode")).toBe("skip");
+    expect(screen.getByTestId("inline-global-mute-badge-8-1").textContent).toBe("🔇");
+
+    // Works in revise mode without hiding revise badge
+    rerender(
+      <InlineWordDiscovery
+        ayatNum={8}
+        mode="revise"
+        words={words}
+        revealedSet={new Set()}
+        wordDecorations={[{ isRevW: false }, { isRevW: true }, { isRevW: false }]}
+        animEnabled={false}
+        globalSilencedSet={new Set([1])}
+        globalSilenceMode="mute"
+      />
+    );
+    const w1Rev = screen.getByTestId("inline-revise-word-8-1");
+    expect(w1Rev.className).toContain("is-silenced-word");
+    expect(w1Rev.className).toContain("is-global-silenced-word");
+    expect(w1Rev.getAttribute("data-silence-mode")).toBe("mute");
+    expect(screen.getByTestId("inline-global-mute-badge-8-1")).toBeTruthy();
+
+    // Works in discovery mode for both revealed and masked words
+    rerender(
+      <InlineWordDiscovery
+        ayatNum={8}
+        mode="discovery"
+        words={words}
+        revealedSet={new Set([1])}
+        animEnabled={false}
+        globalSilencedSet={new Set([0, 1])}
+        globalSilenceMode="mute"
+      />
+    );
+    const discMasked = screen.getByTestId("inline-discovery-word-8-0");
+    const discRevealed = screen.getByTestId("inline-discovery-word-8-1");
+    expect(discMasked.className).toContain("is-silenced-word");
+    expect(discMasked.className).toContain("is-global-silenced-word");
+    expect(discRevealed.className).toContain("is-silenced-word");
+    expect(screen.getByTestId("inline-global-mute-badge-8-0")).toBeTruthy();
+    expect(screen.getByTestId("inline-global-mute-badge-8-1")).toBeTruthy();
+  });
 });
 

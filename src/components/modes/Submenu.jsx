@@ -42,7 +42,7 @@ const TajweedExercice = lazy(() => loadSubmenuModuleWithRetry(() => import("./Ta
 const AyatMemorisationWorkflow = lazy(() => loadSubmenuModuleWithRetry(() => import("../memorisation/AyatMemorisationWorkflow.jsx").then((m) => ({ default: m.AyatMemorisationWorkflow }))));
 const SubmenuSelectorModal = lazy(() => loadSubmenuModuleWithRetry(() => import("../common/SubmenuSelectorModal.jsx").then((m) => ({ default: m.SubmenuSelectorModal }))));
 
-export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuMode, audioUrl, isMainPlaying, timestamps, onLoadTimestamps, onUpdateTimestamps, onLocalPlay, partSelectAyat, partSelectStep, onStartPartCreate, onStartPartGroupSelection, disableAutoScroll = false, onToggleAutoScroll, collections, ayatInCollections, onOpenCollModal, aideMemoireClickMode, setAideMemoireClickMode, spellCheck, onSetLoop, ayatLoopActive, translationLang, ayatTranslation, wbwWords, onFullScreen, globalPartGroups, globalWordColors, selectedGlobalWordColor, onSelectedGlobalWordColorChange, onUpdateGlobalWordColor, onClearGlobalWordColors, onCreateGlobalPartGroup, onUpdateGlobalPartGroup, onDeleteGlobalPartGroup, globalPartTemplates, selectedPartTemplateId, onSelectedPartTemplateIdChange }) {
+export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLData, submenuMode, setSubmenuMode, audioUrl, isMainPlaying, isAyatPlaying = false, onToggleAyatPlay = null, timestamps, onLoadTimestamps, onUpdateTimestamps, onLocalPlay, partSelectAyat, partSelectStep, onStartPartCreate, onStartPartGroupSelection, disableAutoScroll = false, onToggleAutoScroll, collections, ayatInCollections, onOpenCollModal, aideMemoireClickMode, setAideMemoireClickMode, spellCheck, onSetLoop, ayatLoopActive, translationLang, ayatTranslation, wbwWords, onFullScreen, globalPartGroups, globalWordColors, selectedGlobalWordColor, onSelectedGlobalWordColorChange, onUpdateGlobalWordColor, onClearGlobalWordColors, onCreateGlobalPartGroup, onUpdateGlobalPartGroup, onDeleteGlobalPartGroup, globalPartTemplates, selectedPartTemplateId, onSelectedPartTemplateIdChange }) {
   const [copied, setCopied] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showSelectorModal, setShowSelectorModal] = useState(false);
@@ -51,6 +51,8 @@ export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLDat
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
   const submenuAnimationEnabled = useSelector(sel.submenuAnimationEnabled);
+  const uiElementsVisibility = useSelector(sel.uiElementsVisibility);
+  const isAyatPlayBtnHidden = uiElementsVisibility?.ayatPlayBtn === false;
   const modeTransitionEnabled = Boolean(submenuAnimationEnabled) && !prefersReducedMotion();
 
   const shouldComputeTajweedNow = !modeTransitionEnabled || submenuMode === "decouverte" || submenuMode === "tajweed";
@@ -260,6 +262,20 @@ export const Submenu = React.memo(function Submenu({ ayat, surahNum, ld, setLDat
           </EditableUiSlot>
 
           <div className="submenu-meta-actions">
+            {isAyatPlayBtnHidden && typeof onToggleAyatPlay === "function" && (
+              <button
+                type="button"
+                className={`mode-btn submenu-ayat-play-btn${isAyatPlaying ? " is-playing" : ""}`}
+                data-testid="submenu-ayat-play-fallback-btn"
+                aria-label={isAyatPlaying ? "Mettre en pause ce verset" : "Lire ce verset"}
+                aria-pressed={Boolean(isAyatPlaying)}
+                title={isAyatPlaying ? "Mettre en pause la lecture de ce verset" : "Lire ce verset (bouton rapide masqué)"}
+                onClick={onToggleAyatPlay}
+              >
+                <span aria-hidden="true">{isAyatPlaying ? "⏸" : "▶"}</span>
+                <span>{isAyatPlaying ? "PAUSE" : "LIRE"}</span>
+              </button>
+            )}
             <EditableUiSlot elementId="studyAutoScrollToggle" inline={true}>
               <button
                 type="button"

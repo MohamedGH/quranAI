@@ -565,7 +565,9 @@
       "feature": "Cycle de vie de l'application : démarrage, restauration directe de la dernière route et performances du lecteur Coran. La liste virtualisée monte au plus 60 lignes et vérifie que les 286 Ayat visités reçoivent leur rendu Tajwid complet.",
       "sourceFiles": [
         "src/utils/readingPerformance.js",
-        "src/App.jsx"
+        "src/App.jsx",
+        "src/components/common/InlineWordDiscovery.jsx",
+        "src/components/common/app.css"
       ],
       "testFiles": [
         "e2e/auth-session.spec.js",
@@ -575,7 +577,8 @@
         "tests/globalAyatGroupsAndColors.test.jsx",
         "tests/globalWordTypes.test.jsx",
         "tests/accountIsolation.test.js",
-        "tests/fullScreenPlayback.test.jsx"
+        "tests/fullScreenPlayback.test.jsx",
+        "tests/inlineAudioMuteMode.test.jsx"
       ],
       "layers": [
         "unit",
